@@ -27,6 +27,19 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       page.on("pageerror", error => errors.push(error.message));
       await context.addInitScript(() => {
         localStorage.setItem("grandumi_password:safari16-fixture", "旧版测试密码");
+        const rememberedAccount = "remembered-guest-fixture";
+        if (!localStorage.getItem("grandumi_account")) localStorage.setItem("grandumi_account", rememberedAccount);
+        localStorage.setItem(`grandumi_decks_${rememberedAccount}`, JSON.stringify({ "账号卡组": { name: "账号卡组" } }));
+        localStorage.setItem(`grandumi_selected_deck_${rememberedAccount}`, "账号卡组");
+        window.guestFixtureRequests = [];
+        const handshake = new Promise((resolve) => {
+          window.releaseGuestHandshake = () => {
+            sessionStorage.setItem("guest-fixture-handshake", "ready");
+            resolve();
+          };
+          if (sessionStorage.getItem("guest-fixture-handshake")) resolve();
+        });
+        const leader = { leaderNumber: "OP01-001", rank: 1, games: 30, wins: 18, losses: 12, winRate: 0.6, usageRate: 0.2 };
         // 使用各代 WebKit 都支持的接口注入连接替身，杜绝向外部环境发送测试登录。
         class LoginSocket {
           constructor() {
@@ -38,9 +51,22 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
           }
           send(data) {
             const message = JSON.parse(data);
+            window.guestFixtureRequests.push(message.proto);
             let reply;
-            if (message.proto === "MsgSecret") reply = { proto: "MsgSecret", result: true };
+            if (message.proto === "MsgSecret") {
+              void handshake.then(() => this.onmessage?.({ data: JSON.stringify({ proto: "MsgSecret", result: true }) }));
+              return;
+            }
             if (message.proto === "MsgPing") reply = message;
+            if (message.proto === "MsgLeaderLeaderboard") {
+              reply = { ...message, result: true, totalMatches: message.period === "30d" ? 90 : 30, minimumGames: 20, items: [leader] };
+            }
+            if (message.proto === "MsgLeaderMatchups") {
+              reply = { ...message, result: true, items: [{ ...leader, isMirror: true }] };
+            }
+            if (message.proto === "MsgLeaderMatchupMatrix") {
+              reply = { ...message, result: true, rows: [{ leaderNumber: leader.leaderNumber, items: [leader] }] };
+            }
             if (message.proto === "MsgLogin") {
               const account = message.account;
               if (message.intent === "register") {
@@ -69,6 +95,9 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       assert.equal(await panel.count(), 0, "访客首屏不应打开登录面板。");
       const signIn = guest.getByRole("button", { name: "登录", exact: true });
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
+      const guestNav = guest.getByRole("navigation", { name: "访客导航" });
+      const deckLink = guestNav.getByRole("link", { name: "构建卡组" });
+      const statsButton = guestNav.getByRole("button", { name: "数据统计" });
       async function assertVisibleTouchTarget(control) {
         await control.click({ trial: true });
         const box = await control.boundingBox();
@@ -76,21 +105,75 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
           && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1,
         `首页或登录控件超出视口或不足 44×44：${JSON.stringify(box)}`);
       }
-      for (const control of [signIn, signUp, guest.getByRole("button", { name: "浏览卡牌图鉴", exact: true })]) {
+      for (const control of [signIn, signUp, guest.getByRole("button", { name: "浏览卡牌图鉴", exact: true }),
+        guestNav.getByRole("button", { name: "卡牌图鉴" }), deckLink, statsButton]) {
         await assertVisibleTouchTarget(control);
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "首页横向溢出。");
       if (javaScriptEnabled) {
-        // 读取页面实际引用的构建脚本，而不是只检查源码或配置声明。
+        await guest.getByRole("button", { name: "浏览卡牌图鉴", exact: true }).click();
+        await guest.locator("main").getByText("卡牌图鉴", { exact: true }).waitFor({ state: "visible" });
+        assert.equal(await panel.count(), 0);
+        await statsButton.click();
+        const stats = guest.getByTestId("leaderboard-page-scroll");
+        await stats.getByRole("heading", { name: "数据统计" }).waitFor();
+        await stats.getByText("正在连接统计服务…").waitFor();
+        await page.evaluate(() => window.releaseGuestHandshake());
+        const leaderRow = stats.getByRole("button").filter({ hasText: "OP01-001" });
+        await leaderRow.click();
+        await stats.getByText("30 场镜像对局").filter({ visible: true }).waitFor();
+        await stats.getByRole("button", { name: "近 30 天" }).click();
+        await stats.getByText("90", { exact: true }).waitFor();
+        const matrixButton = stats.getByRole("button", { name: "对阵一图流", exact: true });
+        await assertVisibleTouchTarget(matrixButton);
+        await matrixButton.click();
+        await stats.getByTestId("leader-matchup-matrix-scroll").getByRole("table").waitFor();
+        assert.equal(await stats.getByRole("button", { name: "排位榜", exact: true }).count(), 0);
+        assert.equal(await panel.count(), 0);
+
+        // 检查页面实际引用的构建脚本是否兼容 Safari 16.0。
         for (const src of await page.locator("script[src]").evaluateAll(nodes => nodes.map(node => node.src))) {
           const response = await page.request.get(src);
           assert.ok(response.ok(), `登录脚本下载失败：${src}`);
           assertSafari16Syntax(await response.text(), src);
         }
-        await guest.getByRole("button", { name: "浏览卡牌图鉴", exact: true }).click();
-        await guest.locator("main").getByText("卡牌图鉴", { exact: true }).waitFor({ state: "visible" });
-        assert.equal(await panel.count(), 0);
-        await guest.locator("header").getByRole("button", { name: "返回首页" }).click();
+        await deckLink.click();
+        await page.waitForURL("**/deck-editor");
+        const mobileDeckEditor = viewport.width < 768;
+        const editor = page.locator("[data-deck-editor-panel]");
+        if (mobileDeckEditor) {
+          const deckTab = page.getByRole("button", { name: "卡组", exact: true });
+          await assertVisibleTouchTarget(deckTab);
+          await deckTab.click();
+        }
+        await editor.getByRole("button", { name: "读取", exact: true }).click();
+        await editor.getByText("暂无保存的卡组").waitFor();
+        const importButton = editor.locator("[data-deck-toolbar-actions]").getByRole("button", { name: "导入" });
+        await assertVisibleTouchTarget(importButton);
+        await importButton.click();
+        const deckCode = ["领航: OP01-001", ...Array.from({ length: 13 }, (_, i) => (
+          `${i === 12 ? 2 : 4} OP01-${String(i + 4).padStart(3, "0")}`
+        ))].join("\n");
+        await editor.getByPlaceholder(/^粘贴卡组码/).fill(deckCode);
+        await editor.getByRole("button", { name: "导入", exact: true }).last().click();
+        const deckName = editor.getByPlaceholder("卡组名称");
+        await deckName.fill("访客测试卡组");
+        const save = editor.getByRole("button", { name: "保存到此浏览器", exact: true });
+        await assertVisibleTouchTarget(save);
+        await save.click();
+        await editor.getByRole("button", { name: "✓ 已保存到此浏览器" }).waitFor();
+        const sent = await page.evaluate(() => window.guestFixtureRequests);
+        for (const proto of ["MsgLeaderLeaderboard", "MsgLeaderMatchups", "MsgLeaderMatchupMatrix"]) assert.ok(sent.includes(proto));
+        for (const proto of ["MsgLogin", "MsgRankSnapshot", "MsgSaveDeck"]) assert.ok(!sent.includes(proto));
+
+        await page.reload();
+        if (mobileDeckEditor) await page.getByRole("button", { name: "卡组", exact: true }).click();
+        await editor.getByText("50/50", { exact: true }).waitFor();
+        assert.equal(await deckName.inputValue(), "访客测试卡组");
+        assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("grandumi_decks_remembered-guest-fixture"))["账号卡组"]));
+        const backLink = page.locator(mobileDeckEditor ? "[data-deck-mobile-back]" : "[data-deck-editor-back-link]");
+        await backLink.click();
+        await guest.getByRole("heading", { name: "在线卡牌对战" }).waitFor();
         await signUp.click();
         await page.getByRole("dialog", { name: "创建 GrandUMI 账号" }).waitFor();
         await page.keyboard.press("Escape");

@@ -6,6 +6,7 @@ import { loadAllCards, loadCardSet } from "@/data/CardLoader";
 import { getSelectedDeckName, loadDeck } from "@/data/DeckMapper";
 import { DEFAULT_SEARCH_SETS, ALL_SET_NAMES } from "@/data/cardSets";
 import { useDeckStore } from "@/store/deckStore";
+import { useNetStore } from "@/store/netStore";
 import SearchPanel from "@/components/deck-editor/SearchPanel";
 import SearchResultPanel from "@/components/deck-editor/SearchResultPanel";
 import DeckInfoPanel from "@/components/deck-editor/DeckInfoPanel";
@@ -16,6 +17,11 @@ type MobilePanel = "cards" | "deck";
 const GRID_COLS_KEY = "deckEditor_gridCols";
 
 export default function DeckEditorPage() {
+  const deckScope = useNetStore((s) => s.loggedIn ? `account:${s.account}` : "guest");
+  return <DeckEditor key={deckScope} />;
+}
+
+function DeckEditor() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loaded, setLoaded]       = useState(0);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>("cards");
@@ -23,6 +29,7 @@ export default function DeckEditorPage() {
   const total = DEFAULT_SEARCH_SETS.length;
 
   useEffect(() => {
+    let cancelled = false;
     // 从 localStorage 恢复列数设置
     const saved = parseInt(localStorage.getItem(GRID_COLS_KEY) ?? "", 10);
     if (!isNaN(saved)) useDeckStore.getState().setGridColumns(saved);
@@ -45,30 +52,24 @@ export default function DeckEditorPage() {
           const remaining = ALL_SET_NAMES.filter((s) => !DEFAULT_SEARCH_SETS.includes(s));
           await Promise.all(remaining.map((s) => loadCardSet(s).catch(() => {})));
         }
-        setLoadState("done");
-
-        // 新建模式（?new=1）：开空白卡组，不自动载入已选卡组
+        if (cancelled) return;
+        // 新建模式跳过已选卡组，切换账号时从当前存储重新载入。
         const isNew = new URLSearchParams(window.location.search).get("new") === "1";
-        if (isNew) {
-          useDeckStore.getState().clearDeck();
-        } else {
-          // 自动加载主页已选中的卡组
-          const selectedDeck = getSelectedDeckName();
-          if (selectedDeck) {
-            const deck = loadDeck(selectedDeck);
-            if (deck) {
-              const store = useDeckStore.getState();
-              store.clearDeck();
-              store.setLeader(deck.leader);
-              deck.cards.forEach((c) => store.addCard(c));
-            }
-          }
+        const selectedDeck = isNew ? null : getSelectedDeckName();
+        const deck = selectedDeck ? loadDeck(selectedDeck) : null;
+        const store = useDeckStore.getState();
+        store.clearDeck();
+        if (deck) {
+          store.setLeader(deck.leader);
+          deck.cards.forEach((card) => store.addCard(card));
         }
+        setLoadState("done");
       } catch {
-        setLoadState("error");
+        if (!cancelled) setLoadState("error");
       }
     }
-    load();
+    void load();
+    return () => { cancelled = true; };
   }, []);
 
   if (loadState === "loading") {
@@ -111,7 +112,7 @@ export default function DeckEditorPage() {
       {/* 手机竖屏主导航：牌池与卡组各自占满可用宽度，避免三栏互相挤压。 */}
       <nav
         data-deck-mobile-nav
-        className="grid h-12 shrink-0 grid-cols-[auto_auto_1fr_1fr] border-b border-gray-800 bg-gray-950 md:hidden"
+        className="grid h-12 shrink-0 grid-cols-[auto_auto_1fr_1fr] border-b border-gray-800 bg-gray-950 [padding-right:calc(var(--layout-safe-right,env(safe-area-inset-right))+3.875rem)] md:hidden"
         aria-label="卡组编辑视图"
       >
         <Link

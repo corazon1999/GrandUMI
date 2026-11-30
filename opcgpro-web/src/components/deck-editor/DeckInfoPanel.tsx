@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AnimatePresence } from "framer-motion";
 import { useDeckStore, type DeckEntry } from "@/store/deckStore";
 import { useNetStore } from "@/store/netStore";
-import { saveDeck, loadAllDecks, loadDeck, deleteDeck, nextDeckName, exportDeckString, importDeckString, getSelectedDeckName, subscribeDecksUpdated, type SavedDeck } from "@/data/DeckMapper";
+import { saveDeck, loadAllDecks, loadDeck, deleteDeck, nextDeckName, exportDeckString, importDeckString, getSelectedDeckName, setSelectedDeckName, subscribeDecksUpdated, type SavedDeck } from "@/data/DeckMapper";
 import { HomeRequest } from "@/net/HomeProtocol";
 import type { CardData } from "@/types/card";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
@@ -29,6 +29,7 @@ interface DeckImagePreview {
 }
 
 export default function DeckInfoPanel() {
+  const loggedIn = useNetStore((s) => s.loggedIn);
   const { leader, entries, totalCards, isValid, removeCard, addCard, clearDeck, setLeader, getMainSize, notice, clearNotice } =
     useDeckStore();
   const [deckName, setDeckName]     = useState("我的卡组");
@@ -101,8 +102,10 @@ export default function DeckInfoPanel() {
     try {
       const cards = entries.flatMap((e) => Array(e.count).fill(e.card) as CardData[]);
       const saved = saveDeck(name, leader!, cards);
-      if (!useNetStore.getState().loggedIn || !HomeRequest.saveDeck(saved)) {
-        throw new Error("未登录，云端同步请求发送失败");
+      if (loggedIn) {
+        if (!HomeRequest.saveDeck(saved)) throw new Error("云端同步请求发送失败");
+      } else {
+        setSelectedDeckName(name);
       }
       setSavedDecks(loadAllDecks());
       setSaveState("saved");
@@ -126,13 +129,15 @@ export default function DeckInfoPanel() {
     // 把卡组里的卡片逐张加入 store
     const { addCard } = useDeckStore.getState();
     result.cards.forEach((c) => addCard(c));
+    if (!loggedIn) setSelectedDeckName(name);
     setDeckName(name);
     setShowLoad(false);
   };
 
   const handleDelete = (name: string) => {
     deleteDeck(name);
-    if (useNetStore.getState().loggedIn) HomeRequest.deleteDeck(name);
+    if (loggedIn) HomeRequest.deleteDeck(name);
+    else if (getSelectedDeckName() === name) setSelectedDeckName(null);
     setSavedDecks(loadAllDecks());
   };
 
@@ -246,31 +251,31 @@ export default function DeckInfoPanel() {
         >
           <button
             onClick={handleNew}
-            className="w-full text-emerald-400 hover:text-emerald-300 text-xs px-1 py-1 rounded hover:bg-gray-800 transition-colors"
+            className="min-h-11 w-full text-emerald-400 hover:text-emerald-300 text-xs px-1 py-1 rounded hover:bg-gray-800 transition-colors"
           >
             新建
           </button>
           <button
             onClick={() => setShowLoad(!showLoad)}
-            className="w-full text-gray-400 hover:text-white text-xs px-1 py-1 rounded hover:bg-gray-800 transition-colors"
+            className="min-h-11 w-full text-gray-400 hover:text-white text-xs px-1 py-1 rounded hover:bg-gray-800 transition-colors"
           >
             读取
           </button>
           <button
             onClick={clearDeck}
-            className="w-full text-gray-400 hover:text-red-400 text-xs px-1 py-1 rounded hover:bg-gray-800 transition-colors"
+            className="min-h-11 w-full text-gray-400 hover:text-red-400 text-xs px-1 py-1 rounded hover:bg-gray-800 transition-colors"
           >
             清空
           </button>
           <button
             onClick={handleExport}
-            className="w-full text-sky-400 hover:text-sky-300 text-xs px-1 py-1 rounded hover:bg-gray-800 transition-colors"
+            className="min-h-11 w-full text-sky-400 hover:text-sky-300 text-xs px-1 py-1 rounded hover:bg-gray-800 transition-colors"
           >
             导出
           </button>
           <button
             onClick={() => { setShowImport((v) => !v); setShowExport(false); setShowLoad(false); setImportMsg(null); }}
-            className="w-full text-sky-400 hover:text-sky-300 text-xs px-1 py-1 rounded hover:bg-gray-800 transition-colors"
+            className="min-h-11 w-full text-sky-400 hover:text-sky-300 text-xs px-1 py-1 rounded hover:bg-gray-800 transition-colors"
           >
             导入
           </button>
@@ -613,11 +618,11 @@ export default function DeckInfoPanel() {
           }`}
         >
           {saveState === "saved"
-            ? "✓ 已保存"
+            ? (loggedIn ? "✓ 已保存" : "✓ 已保存到此浏览器")
             : saveState === "error"
               ? "保存失败"
               : isValid()
-                ? "保存卡组"
+                ? (loggedIn ? "保存卡组" : "保存到此浏览器")
                 : `还需 ${!leader ? "选择领航卡" : remaining > 0 ? `${remaining}张卡` : `减少${-remaining}张卡`}`}
         </button>
       </div>

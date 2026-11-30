@@ -13,7 +13,7 @@ test("排行榜页面在同一位置切换 Leader 榜和排位榜", async () => 
     readSource("../../服务端WebSocket/Game/Ranked/RankedStore.cs"),
   ]);
 
-  assert.match(panel, /<h2[^>]*>排行榜<\/h2>/);
+  assert.match(panel, /<h2[^>]*>\{publicStats \? "数据统计" : "排行榜"\}<\/h2>/);
   assert.match(panel, /setRankingTab\("leader"\)/);
   assert.match(panel, /setRankingTab\("ranked"\)/);
   assert.match(panel, /useState<"leader" \| "ranked">\("ranked"\)/);

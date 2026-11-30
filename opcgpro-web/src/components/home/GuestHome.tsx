@@ -2,18 +2,21 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import Modal from "@/components/ui/Modal";
 import CardCatalogPanel from "./CardCatalogPanel";
 import ChangelogModal from "./ChangelogModal";
 import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import { useLayoutSettings } from "./LayoutSettingsProvider";
+import LeaderLeaderboardPanel from "./LeaderLeaderboardPanel";
 import LoginPanel, { type LoginMode } from "./LoginPanel";
 
 const TEXT_BUTTON = "inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-300";
 const PRIMARY_BUTTON = "inline-flex min-h-11 items-center justify-center rounded-xl bg-orange-400 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300";
+const NAV_BUTTON = `${TEXT_BUTTON} px-1 @[640px]:px-3 aria-[current=page]:bg-slate-800 aria-[current=page]:text-orange-200`;
 
 export default function GuestHome() {
-  const [view, setView] = useState<"home" | "catalog">("home");
+  const [view, setView] = useState<"home" | "catalog" | "stats">("home");
   const [loginMode, setLoginMode] = useState<LoginMode | null>(null);
   const [showChangelog, setShowChangelog] = useState(false);
   const { mode, suppressSettingsTrigger } = useLayoutSettings();
@@ -38,7 +41,7 @@ export default function GuestHome() {
     <LayoutPreviewFrame mode={mode}>
       <div data-guest-home className="flex h-full min-w-0 flex-col bg-slate-950 text-slate-100 [padding-bottom:var(--layout-safe-bottom,0px)] [padding-left:var(--layout-safe-left,0px)] [padding-right:var(--layout-safe-right,0px)] [padding-top:var(--layout-safe-top,0px)]">
         <header className="shrink-0 border-b border-slate-800 bg-slate-950">
-          <div className="mx-auto flex min-h-16 max-w-7xl items-center gap-2 pl-3 pr-[3.875rem] @[640px]:gap-5 @[640px]:pl-6">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center px-3 @[760px]:min-h-16 @[760px]:flex-nowrap @[760px]:gap-5 @[760px]:pl-6 @[760px]:pr-[3.875rem]">
             <button
               type="button"
               onClick={() => setView("home")}
@@ -48,23 +51,22 @@ export default function GuestHome() {
               <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-[9px] bg-orange-400 text-sm text-slate-950">G</span>
               GrandUMI
             </button>
-            <nav aria-label="访客导航" className="hidden items-center @[640px]:flex">
-              <button type="button" onClick={() => setView("catalog")} aria-current={view === "catalog" ? "page" : undefined} className={TEXT_BUTTON}>卡牌图鉴</button>
-              <button type="button" onClick={() => setShowChangelog(true)} className={TEXT_BUTTON}>更新日志</button>
+            <nav aria-label="访客导航" className="order-last grid w-full grid-cols-3 gap-1 pb-2 @[760px]:order-none @[760px]:flex @[760px]:w-auto @[760px]:items-center @[760px]:pb-0">
+              <button type="button" onClick={() => setView("catalog")} aria-current={view === "catalog" ? "page" : undefined} className={NAV_BUTTON}>卡牌图鉴</button>
+              <Link href="/deck-editor" className={NAV_BUTTON}>构建卡组</Link>
+              <button type="button" onClick={() => setView("stats")} aria-current={view === "stats" ? "page" : undefined} className={NAV_BUTTON}>数据统计</button>
+              <button type="button" onClick={() => setShowChangelog(true)} className={`${TEXT_BUTTON} hidden @[760px]:inline-flex`}>更新日志</button>
             </nav>
-            <div className="ml-auto flex shrink-0 items-center gap-1 @[640px]:gap-2">
+            <div className="ml-auto mr-[3.125rem] flex min-h-16 shrink-0 items-center gap-1 @[760px]:mr-0 @[760px]:gap-2">
               <button type="button" onClick={() => setLoginMode("signIn")} className={TEXT_BUTTON}>登录</button>
               <button type="button" onClick={() => setLoginMode("register")} className={PRIMARY_BUTTON}>注册</button>
             </div>
           </div>
         </header>
 
-        {view === "catalog" ? (
+        {view !== "home" ? (
           <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-            <div className="flex shrink-0 border-b border-slate-800 px-3 @[640px]:hidden">
-              <button type="button" onClick={() => setView("home")} className={TEXT_BUTTON}>返回首页</button>
-            </div>
-            <CardCatalogPanel />
+            {view === "catalog" ? <CardCatalogPanel /> : <LeaderLeaderboardPanel publicStats />}
           </main>
         ) : (
           <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -72,7 +74,7 @@ export default function GuestHome() {
               <section className="relative isolate grid overflow-hidden rounded-3xl border border-slate-700 bg-[radial-gradient(ellipse_at_100%_58%,#66402c_0%,#233041_46%,#101827_83%)] @[780px]:grid-cols-[minmax(0,1fr)_minmax(240px,0.7fr)]">
                 <div className="relative z-10 flex min-w-0 flex-col items-start px-5 py-8 @[640px]:px-10 @[640px]:py-14">
                   <h1 className="text-3xl font-black tracking-tight text-white @[640px]:text-5xl">在线卡牌对战</h1>
-                  <p className="mt-4 max-w-md text-sm leading-6 text-slate-200 @[640px]:text-base">浏览卡牌图鉴，登录后组建卡组、匹配对手或与好友开房。</p>
+                  <p className="mt-4 max-w-md text-sm leading-6 text-slate-200 @[640px]:text-base">游客可浏览卡牌图鉴、构建卡组和查看数据统计。登录后可匹配对手或与好友开房。</p>
                   <div className="mt-6 flex flex-wrap gap-2">
                     <button type="button" onClick={() => setLoginMode("signIn")} className={PRIMARY_BUTTON}>登录开始对战</button>
                     <button type="button" onClick={() => setView("catalog")} className={`${TEXT_BUTTON} border border-slate-500 bg-slate-950/30`}>浏览卡牌图鉴</button>
@@ -88,7 +90,7 @@ export default function GuestHome() {
                 </div>
               </section>
               <footer className="mt-4">
-                <button type="button" onClick={() => setShowChangelog(true)} className={`${TEXT_BUTTON} @[640px]:hidden`}>更新日志</button>
+                <button type="button" onClick={() => setShowChangelog(true)} className={`${TEXT_BUTTON} @[760px]:hidden`}>更新日志</button>
                 <aside aria-label="项目免责声明" className="px-1 py-2 text-xs leading-5 text-slate-400 @[640px]:py-4">
                   本项目为独立学术研究项目，与任何卡牌游戏的发行商、版权方或商标权利人均无隶属、授权或合作关系。相关商标、卡牌名称及美术素材归各自权利人所有。本平台不提供付费服务。
                 </aside>

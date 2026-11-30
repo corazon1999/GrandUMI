@@ -3031,7 +3031,7 @@ public static partial class WebSocketBridge
         var filterTier = LeaderStatsStore.NormalizeFilterTier(requestedFilterTier, requestedPeriod);
         var responseFilterTier = LeaderStatsStore.NormalizeFilterTierForResponse(requestedFilterTier, requestedPeriod);
         var requestId = Str(msg, "requestId");
-        if (!s.IsLoggedIn)
+        if (!s.IsLoggedIn && !s.TryConsumeRateLimit("guest-leader-stats", capacity: 12, refillPerSecond: 1))
         {
             Send(s.SessionId, new
             {
@@ -3040,7 +3040,7 @@ public static partial class WebSocketBridge
                 period = requestedPeriod,
                 filterTier = responseFilterTier,
                 requestId,
-                error = "请先登录",
+                error = "查询过于频繁，请稍后再试。",
             });
             return;
         }
@@ -3050,12 +3050,14 @@ public static partial class WebSocketBridge
             var snapshot = LeaderStatsStore.Default.GetLeaderboard(
                 requestedPeriod,
                 requestedFilterTier: filterTier);
-            var championsByLeader = snapshot.Items
-                .Select(item => LeaderChampionStore.Default.GetChampion(item.LeaderNumber))
-                .Where(champion => champion is not null)
-                .Cast<LeaderChampion>()
-                .ToDictionary(champion => champion.LeaderNumber, StringComparer.Ordinal);
-            var championNames = _playerDataStore.GetDisplayNamesByLeaderStatKeys(
+            var championsByLeader = s.IsLoggedIn
+                ? snapshot.Items
+                    .Select(item => LeaderChampionStore.Default.GetChampion(item.LeaderNumber))
+                    .Where(champion => champion is not null)
+                    .Cast<LeaderChampion>()
+                    .ToDictionary(champion => champion.LeaderNumber, StringComparer.Ordinal)
+                : null;
+            var championNames = championsByLeader is null ? null : _playerDataStore.GetDisplayNamesByLeaderStatKeys(
                 championsByLeader.Values.Select(champion => champion.PlayerKey));
             Send(s.SessionId, new
             {
@@ -3070,8 +3072,10 @@ public static partial class WebSocketBridge
                 minimumGames = snapshot.MinimumGames,
                 items = snapshot.Items.Select(x =>
                 {
-                    championsByLeader.TryGetValue(x.LeaderNumber, out var champion);
-                    championNames.TryGetValue(champion?.PlayerKey ?? "", out var championName);
+                    LeaderChampion? champion = null;
+                    string? championName = null;
+                    championsByLeader?.TryGetValue(x.LeaderNumber, out champion);
+                    championNames?.TryGetValue(champion?.PlayerKey ?? "", out championName);
                     return new
                     {
                         rank = x.Rank,
@@ -3165,7 +3169,7 @@ public static partial class WebSocketBridge
         var responseFilterTier = LeaderStatsStore.NormalizeFilterTierForResponse(requestedFilterTier, requestedPeriod);
         var requestId = Str(msg, "requestId");
         var requestedLeader = (Str(msg, "leaderNumber") ?? "").Trim();
-        if (!s.IsLoggedIn)
+        if (!s.IsLoggedIn && !s.TryConsumeRateLimit("guest-leader-stats", capacity: 12, refillPerSecond: 1))
         {
             Send(s.SessionId, new
             {
@@ -3175,7 +3179,7 @@ public static partial class WebSocketBridge
                 filterTier = responseFilterTier,
                 requestId,
                 leaderNumber = requestedLeader,
-                error = "请先登录",
+                error = "查询过于频繁，请稍后再试。",
             });
             return;
         }
@@ -3261,7 +3265,7 @@ public static partial class WebSocketBridge
         var filterTier = LeaderStatsStore.NormalizeFilterTier(requestedFilterTier, requestedPeriod);
         var responseFilterTier = LeaderStatsStore.NormalizeFilterTierForResponse(requestedFilterTier, requestedPeriod);
         var requestId = Str(msg, "requestId");
-        if (!s.IsLoggedIn)
+        if (!s.IsLoggedIn && !s.TryConsumeRateLimit("guest-leader-stats", capacity: 12, refillPerSecond: 1))
         {
             Send(s.SessionId, new
             {
@@ -3270,7 +3274,7 @@ public static partial class WebSocketBridge
                 period = requestedPeriod,
                 filterTier = responseFilterTier,
                 requestId,
-                error = "请先登录",
+                error = "查询过于频繁，请稍后再试。",
             });
             return;
         }

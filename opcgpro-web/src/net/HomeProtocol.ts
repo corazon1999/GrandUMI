@@ -568,6 +568,7 @@ export function registerHomeProtocols() {
     pendingLegacyImport = null;
     useGameStore.getState().resetGame();
     const store = useNetStore.getState();
+    setDeckStorageAccount("");
     store.reset();
     store.setError(notice);
     if (typeof window !== "undefined" && window.location.pathname !== "/home") {
@@ -671,12 +672,9 @@ function handleLogin(msg: MsgLogin) {
     NetManager.finishRecovery();
     if (msg.needsPassword) {
       clearAuthToken(msg.account ?? "");
-      store.setLoggedIn(false);
-      if (typeof window !== "undefined" && window.location.pathname === "/game") {
-        store.setNavigateTo("/home");
-      }
     }
-    if (msg.needsQqBinding || msg.needsQqWhitelistInitialization) {
+    if (msg.needsPassword || msg.needsQqBinding || msg.needsQqWhitelistInitialization) {
+      setDeckStorageAccount("");
       store.setLoggedIn(false);
       if (typeof window !== "undefined" && window.location.pathname === "/game") {
         store.setNavigateTo("/home");

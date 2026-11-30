@@ -344,8 +344,10 @@ function SortableHeader({
   );
 }
 
-export default function LeaderLeaderboardPanel() {
+export default function LeaderLeaderboardPanel({ publicStats = false }: { publicStats?: boolean }) {
   const { locale } = useLanguage();
+  const connState = useNetStore((s) => s.connState);
+  const statsConnectionReady = !publicStats || connState === "connected";
   const leaderboard = useNetStore((s) => s.leaderLeaderboard);
   const rankProfiles = useNetStore((s) => s.rankProfiles);
   const rankLeaderboards = useNetStore((s) => s.rankLeaderboards);
@@ -359,7 +361,8 @@ export default function LeaderLeaderboardPanel() {
   const [search, setSearch] = useState("");
   const [cardRevision, setCardRevision] = useState(0);
   const [selectedLeader, setSelectedLeader] = useState<string | null>(null);
-  const [rankingTab, setRankingTab] = useState<"leader" | "ranked">("ranked");
+  const [selectedTab, setRankingTab] = useState<"leader" | "ranked">("ranked");
+  const rankingTab = publicStats ? "leader" : selectedTab;
   const [rankedMode, setRankedMode] = useState<RankedMode>("standard");
   const [viewMode, setViewMode] = useState<"ranking" | "matrix">("ranking");
   const [matrixExportState, setMatrixExportState] = useState<"idle" | "exporting" | "error" | "success">("idle");
@@ -419,10 +422,10 @@ export default function LeaderLeaderboardPanel() {
   }, []);
 
   useEffect(() => {
-    if (rankingTab !== "leader" || !filterTierRestored) return;
+    if (rankingTab !== "leader" || !filterTierRestored || !statsConnectionReady) return;
     setSelectedLeader(null);
     HomeRequest.requestLeaderLeaderboard(period, filterTier);
-  }, [filterTier, filterTierRestored, period, rankingTab]);
+  }, [filterTier, filterTierRestored, period, rankingTab, statsConnectionReady]);
 
   useEffect(() => {
     matrixExportSequence.current += 1;
@@ -453,6 +456,7 @@ export default function LeaderLeaderboardPanel() {
   useEffect(() => {
     if (
       rankingTab === "leader"
+      && statsConnectionReady
       && leaderboard?.period === period
       && leaderboard.filterTier === filterTier
       && leaderboard.result !== false
@@ -462,7 +466,7 @@ export default function LeaderLeaderboardPanel() {
     ) {
       HomeRequest.requestLeaderMatchupMatrix(period, filterTier);
     }
-  }, [filterTier, leaderboard, leaderMatchupMatrix, period, rankingTab]);
+  }, [filterTier, leaderboard, leaderMatchupMatrix, period, rankingTab, statsConnectionReady]);
 
   const items = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase("zh-CN");
@@ -557,7 +561,7 @@ export default function LeaderLeaderboardPanel() {
     >
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-white">排行榜</h2>
+          <h2 className="text-xl font-bold text-white">{publicStats ? "数据统计" : "排行榜"}</h2>
           <p className="mt-1 text-sm leading-5 text-gray-500 @[640px]:text-xs">
             {rankingTab === "leader"
               ? "统计全部真人对局；第 7 回合及以前或因掉线结束的对局不计入数据 · 支持排行榜与对阵一图流"
@@ -565,7 +569,7 @@ export default function LeaderLeaderboardPanel() {
           </p>
         </div>
         <div className="flex w-full flex-col gap-2 @[640px]:w-auto @[640px]:items-end">
-          <div className="grid w-full grid-cols-2 rounded-lg border border-gray-800 bg-gray-950 p-1 @[640px]:w-auto">
+          {!publicStats && <div className="grid w-full grid-cols-2 rounded-lg border border-gray-800 bg-gray-950 p-1 @[640px]:w-auto">
             <button
               type="button"
               onClick={() => setRankingTab("ranked")}
@@ -582,7 +586,7 @@ export default function LeaderLeaderboardPanel() {
             >
               Leader榜
             </button>
-          </div>
+          </div>}
           {rankingTab === "ranked" && (
             <div className="grid w-full grid-cols-2 rounded-lg border border-violet-900/70 bg-gray-950 p-1 @[640px]:w-auto" aria-label="排位榜模式">
               <button
@@ -672,7 +676,8 @@ export default function LeaderLeaderboardPanel() {
                 <button
                   type="button"
                   onClick={() => request(period)}
-                  className="min-h-11 min-w-11 rounded-lg border border-gray-800 bg-gray-950 px-3 text-sm text-gray-400 transition-colors hover:border-orange-500 hover:text-white @[900px]:text-xs"
+                  disabled={!statsConnectionReady}
+                  className="min-h-11 min-w-11 rounded-lg border border-gray-800 bg-gray-950 px-3 text-sm text-gray-400 transition-colors hover:border-orange-500 hover:text-white disabled:opacity-50 @[900px]:text-xs"
                 >
                   刷新
                 </button>
@@ -690,7 +695,7 @@ export default function LeaderLeaderboardPanel() {
           <span>
             排名门槛 <strong className="ml-1 text-white">{leaderboard?.minimumGames ?? 20} 场</strong>
           </span>
-          <span className="flex items-center gap-1.5">
+          {!publicStats && <span className="flex items-center gap-1.5">
             最强称号
             <button
               type="button"
@@ -701,7 +706,7 @@ export default function LeaderLeaderboardPanel() {
             >
               <span aria-hidden="true">❓️</span>
             </button>
-          </span>
+          </span>}
           {leaderboard?.generatedAtUtc && (
             <span className="hidden text-gray-600 @[640px]:inline">
               更新于 {formatGeneratedAt(leaderboard.generatedAtUtc, locale)}
@@ -725,7 +730,7 @@ export default function LeaderLeaderboardPanel() {
             <button
               type="button"
               onClick={() => setViewMode("ranking")}
-              className={`min-h-9 rounded-md px-3 text-xs font-bold transition-colors ${
+              className={`min-h-11 rounded-md px-3 text-xs font-bold transition-colors ${
                 viewMode === "ranking" ? "bg-gray-700 text-white" : "text-gray-500 hover:text-gray-200"
               }`}
             >
@@ -734,7 +739,7 @@ export default function LeaderLeaderboardPanel() {
             <button
               type="button"
               onClick={() => setViewMode("matrix")}
-              className={`min-h-9 rounded-md px-3 text-xs font-bold transition-colors ${
+              className={`min-h-11 rounded-md px-3 text-xs font-bold transition-colors ${
                 viewMode === "matrix" ? "bg-orange-500 text-white" : "text-gray-500 hover:text-gray-200"
               }`}
             >
@@ -795,6 +800,10 @@ export default function LeaderLeaderboardPanel() {
           </div>
         ) : (
           <p className="py-16 text-center text-sm text-gray-600">正在加载{rankedMode === "standard" ? "标准" : "狂野"}排位榜…</p>
+        ) : !statsConnectionReady ? (
+          <p role="status" className="px-4 py-10 text-center text-sm text-gray-400">
+            {connState === "failed" ? "统计服务暂时无法连接，请刷新页面重试。" : "正在连接统计服务…"}
+          </p>
         ) : loading ? (
           <p className="py-16 text-center text-sm text-gray-600">正在加载排行榜…</p>
         ) : failed ? (
@@ -859,9 +868,9 @@ export default function LeaderLeaderboardPanel() {
                         {card?.color && <span className={`rounded border px-1.5 py-0.5 text-xs ${colorClasses(card.color)}`}>{card.color}</span>}
                         {item.insufficientSample && <span className="rounded bg-gray-800 px-1.5 py-0.5 text-xs text-gray-500">样本不足</span>}
                       </div>
-                      <div className="mt-2">
+                      {!publicStats && <div className="mt-2">
                         <ChampionOwner item={item} compact />
-                      </div>
+                      </div>}
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-lg font-black text-orange-300">{percent(item.winRate)}</p>
@@ -889,12 +898,12 @@ export default function LeaderLeaderboardPanel() {
               );
             })}
           </ul>
-          <table className="hidden w-full min-w-[1120px] border-collapse text-left @[1024px]:table">
+          <table className={`hidden w-full border-collapse text-left @[1024px]:table ${publicStats ? "min-w-[960px]" : "min-w-[1120px]"}`}>
             <thead className="sticky top-0 z-10 bg-gray-900 text-[11px] uppercase tracking-wide text-gray-500">
               <tr>
                 <th className="w-16 px-4 py-3 text-center">排名</th>
                 <th className="px-3 py-3">Leader</th>
-                <th className="w-56 px-3 py-3">最强使用者</th>
+                {!publicStats && <th className="w-56 px-3 py-3">最强使用者</th>}
                 {(["games", "record", "winRate", "usageRate", "firstWinRate", "secondWinRate"] as const).map((column) => (
                   <SortableHeader
                     key={column}
@@ -967,9 +976,9 @@ export default function LeaderLeaderboardPanel() {
                         <span className={`ml-auto text-xs text-gray-600 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true">▾</span>
                       </div>
                     </td>
-                    <td className="px-3 py-2.5">
+                    {!publicStats && <td className="px-3 py-2.5">
                       <ChampionOwner item={item} />
-                    </td>
+                    </td>}
                     <td className="px-3 py-2.5 text-right text-sm font-semibold text-gray-200">{item.games}</td>
                     <td className="px-3 py-2.5 text-right text-sm">
                       <span className="text-emerald-400">{item.wins}</span>
@@ -991,7 +1000,7 @@ export default function LeaderLeaderboardPanel() {
                   </tr>
                   {expanded && (
                     <tr className="bg-gray-950/80">
-                      <td colSpan={9} className="px-3 py-3">
+                      <td colSpan={publicStats ? 8 : 9} className="px-3 py-3">
                         <LeaderMatchupBreakdown
                           data={selectedMatchups}
                           onRetry={() => HomeRequest.requestLeaderMatchups(period, item.leaderNumber, filterTier)}

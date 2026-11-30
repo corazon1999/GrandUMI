@@ -6,6 +6,8 @@ export type { SavedDeck } from "@/types/deck";
 
 const LEGACY_STORAGE_KEY = "grandumi_decks";
 const LEGACY_SELECTED_KEY = "grandumi_selected_deck";
+const GUEST_STORAGE_KEY = "grandumi_guest_decks";
+const GUEST_SELECTED_KEY = "grandumi_guest_selected_deck";
 const DECKS_UPDATED_EVENT = "grandumi:decks-updated";
 let activeAccount = "";
 
@@ -13,18 +15,12 @@ function encodedAccount(account: string): string {
   return encodeURIComponent(account.trim().toLocaleLowerCase());
 }
 
-function resolveAccount(): string {
-  if (activeAccount) return activeAccount;
-  if (typeof window === "undefined") return "";
-  return localStorage.getItem("grandumi_account") ?? "";
+function storageKey(account = activeAccount): string {
+  return account ? `grandumi_decks_${encodedAccount(account)}` : GUEST_STORAGE_KEY;
 }
 
-function storageKey(account = resolveAccount()): string {
-  return account ? `grandumi_decks_${encodedAccount(account)}` : LEGACY_STORAGE_KEY;
-}
-
-function selectedKey(account = resolveAccount()): string {
-  return account ? `grandumi_selected_deck_${encodedAccount(account)}` : LEGACY_SELECTED_KEY;
+function selectedKey(account = activeAccount): string {
+  return account ? `grandumi_selected_deck_${encodedAccount(account)}` : GUEST_SELECTED_KEY;
 }
 
 function migrationKey(account: string): string {
@@ -69,10 +65,10 @@ export function markLegacyDecksMigrated(account: string): void {
 
 export function getSelectedDeckName(): string | null {
   if (typeof window === "undefined") return null;
-  const account = resolveAccount();
+  const account = activeAccount;
   const scoped = localStorage.getItem(selectedKey(account));
   if (scoped) return scoped;
-  if (account && localStorage.getItem(migrationKey(account))) return null;
+  if (!account || localStorage.getItem(migrationKey(account))) return null;
   return localStorage.getItem(LEGACY_SELECTED_KEY);
 }
 

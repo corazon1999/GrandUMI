@@ -8,7 +8,7 @@ const source = await readFile(
 );
 
 test("手机窄屏下非矩阵视图继续共用页面纵向滚动容器", () => {
-  const leaderboardPanel = source.match(/export default function LeaderLeaderboardPanel\(\)[\s\S]*$/)?.[0];
+  const leaderboardPanel = source.match(/^export default function LeaderLeaderboardPanel\b[\s\S]*$/m)?.[0];
 
   assert.ok(leaderboardPanel, "应能找到排行榜页面组件");
   assert.match(leaderboardPanel, /data-testid="leaderboard-page-scroll"/);
