@@ -18,6 +18,14 @@ public sealed record AccountAuthenticationResult(
 public sealed record PasswordChangeResult(bool Success, string? AuthToken, string Message);
 public sealed record AdminPasswordResetResult(string Account, string TemporaryPassword);
 
+public enum AccountAuthenticationIntent
+{
+    Legacy,
+    SignIn,
+    Register,
+    SetUpPassword,
+}
+
 /// <summary>共享账号库中的密码与短期会话令牌；密码只保存 ASP.NET Core Identity 哈希。</summary>
 public sealed class AccountAuthenticationStore
 {
@@ -53,11 +61,15 @@ public sealed class AccountAuthenticationStore
             AdministratorPolicy.GetAuthorizedAccounts());
     }
 
-    public AccountAuthenticationResult Authenticate(string account, string? password, string? authToken)
+    public AccountAuthenticationResult Authenticate(
+        string account,
+        string? password,
+        string? authToken,
+        AccountAuthenticationIntent intent = AccountAuthenticationIntent.Legacy)
     {
         var normalizedAccount = NormalizeAccount(account);
         if (_fixedTestAccounts?.Contains(normalizedAccount) == true)
-            return _fixedTestAccounts.Authentication.Authenticate(normalizedAccount, password, authToken);
+            return _fixedTestAccounts.Authentication.Authenticate(normalizedAccount, password, authToken, intent);
         var accountKey = normalizedAccount.ToUpperInvariant();
         var accountGate = _accountLocks.GetOrAdd(accountKey, static _ => new object());
 
@@ -71,6 +83,8 @@ public sealed class AccountAuthenticationStore
                 var identity = FindAccount(connection, transaction: null, accountKey);
                 if (identity is null)
                 {
+                    if (intent is AccountAuthenticationIntent.SignIn or AccountAuthenticationIntent.SetUpPassword)
+                        return Failure(normalizedAccount, setup: false, "账号或密码错误。");
                     if (string.IsNullOrEmpty(password))
                         return Challenge(normalizedAccount, setup: true, "这是新账号，请设置登录密码。");
                     var validationError = ValidatePassword(password);
@@ -103,9 +117,12 @@ public sealed class AccountAuthenticationStore
                 }
 
                 var canonicalAccount = identity.Value.Account;
+                if (intent == AccountAuthenticationIntent.Register)
+                    return Failure(canonicalAccount, setup: false, "该账号已存在，请登录。");
+
                 if (identity.Value.PasswordHash is null)
                 {
-                    if (string.IsNullOrEmpty(password))
+                    if (intent == AccountAuthenticationIntent.SignIn || string.IsNullOrEmpty(password))
                         return Challenge(canonicalAccount, setup: true, "该账号需要先设置登录密码。");
                     var validationError = ValidatePassword(password);
                     if (validationError is not null)
@@ -122,6 +139,9 @@ public sealed class AccountAuthenticationStore
                     EnsureLocalPlayer(canonicalAccount, latest.Value.DisplayName);
                     return Success(canonicalAccount, token, "密码设置成功，已登录。");
                 }
+
+                if (intent == AccountAuthenticationIntent.SetUpPassword)
+                    return Failure(canonicalAccount, setup: false, "该账号已设置密码，请登录。");
 
                 if (!string.IsNullOrWhiteSpace(authToken)
                     && ValidateSession(connection, transaction: null, accountKey, authToken))

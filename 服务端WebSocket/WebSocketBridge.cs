@@ -552,10 +552,18 @@ public static partial class WebSocketBridge
         }
         try
         {
+            var intent = Str(msg, "intent") switch
+            {
+                "signIn" => AccountAuthenticationIntent.SignIn,
+                "register" => AccountAuthenticationIntent.Register,
+                "setUpPassword" => AccountAuthenticationIntent.SetUpPassword,
+                _ => AccountAuthenticationIntent.Legacy,
+            };
             var authentication = _accountAuthenticationStore.Authenticate(
                 requestedAccount,
                 Str(msg, "password"),
-                Str(msg, "authToken"));
+                Str(msg, "authToken"),
+                intent);
             if (!authentication.Success)
             {
                 Send(s.SessionId, new

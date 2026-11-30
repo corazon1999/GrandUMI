@@ -4,13 +4,14 @@ import test from "node:test";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("登录成功后按账号记住密码并在刷新流程恢复", async () => {
+test("登录交给浏览器密码管理器并移除旧版保存的明文密码", async () => {
   const source = await readSource("../src/components/home/LoginPanel.tsx");
+  const home = await readSource("../src/components/home/GuestHome.tsx");
 
-  assert.match(source, /PASSWORD_STORAGE_PREFIX = "grandumi_password:"/);
-  assert.match(source, /if \(submitted\?\.password\) rememberPassword\(submitted\.account, submitted\.password\)/);
-  assert.match(source, /setPassword\(nextStep === "setup" \? "" : loadRememberedPassword\(nextAccount\)\)/);
-  assert.match(source, /passwordStorageKey\(normalized\)/);
+  assert.match(source, /autoComplete="username"/);
+  assert.match(source, /autoComplete=\{confirmNewPassword \? "new-password" : "current-password"\}/);
+  assert.doesNotMatch(source, /localStorage\.setItem\(/);
+  assert.match(home, /key\.startsWith\("grandumi_password:"\)\) localStorage\.removeItem\(key\)/);
 });
 
 test("密码框提供可访问的显示隐藏按钮", async () => {

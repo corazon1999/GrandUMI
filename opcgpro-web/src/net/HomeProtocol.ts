@@ -1586,6 +1586,7 @@ export const HomeRequest = {
     resume = false,
     qq?: string,
     authTokenOverride?: string,
+    intent?: MsgLogin["intent"],
   ) {
     return NetManager.send({
       proto: "MsgLogin",
@@ -1596,6 +1597,7 @@ export const HomeRequest = {
         ? { authToken: authTokenOverride ?? readAuthToken(account) }
         : { password }),
       ...(qq === undefined ? {} : { qq }),
+      ...(intent === undefined ? {} : { intent }),
     } as MsgLogin);
   },
 

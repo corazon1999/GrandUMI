@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { useNetStore } from "@/store/netStore";
 import { NetManager } from "@/net/NetManager";
@@ -14,7 +14,10 @@ import {
   getSessionReplacedNotice,
 } from "@/net/sessionReplacement";
 
-const STATE_LABEL: Record<string, string> = {
+export type LoginMode = "signIn" | "register";
+type AuthStep = LoginMode | "setUpPassword" | "qq" | "bootstrap";
+
+const STATE_LABEL = {
   disconnected: "未连接",
   connecting: "连接中...",
   handshaking: "握手中...",
@@ -24,95 +27,87 @@ const STATE_LABEL: Record<string, string> = {
   failed: "连接失败",
 };
 
-const PASSWORD_STORAGE_PREFIX = "grandumi_password:";
+const INPUT_CLASS = "h-12 w-full rounded-xl border border-slate-600 bg-slate-950 px-3.5 text-base text-white outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-400/25";
 
-function passwordStorageKey(account: string) {
-  return `${PASSWORD_STORAGE_PREFIX}${account.trim().toLocaleLowerCase("zh-CN")}`;
-}
-
-function loadRememberedPassword(account: string) {
-  const normalized = account.trim();
-  if (!normalized) return "";
-  return localStorage.getItem(passwordStorageKey(normalized)) ?? "";
-}
-
-function rememberPassword(account: string, password: string) {
-  const normalized = account.trim();
-  if (!normalized || !password) return;
-  localStorage.setItem(passwordStorageKey(normalized), password);
-}
-
-export default function LoginPanel() {
+export default function LoginPanel({
+  mode,
+  onChangeMode,
+}: {
+  mode: LoginMode;
+  onChangeMode: (mode: LoginMode) => void;
+}) {
   const [account, setAccount] = useState("");
-  const [storedAccount, setStoredAccount] = useState("");
-  const [editingAccount, setEditingAccount] = useState(true);
-  const [authStep, setAuthStep] = useState<"account" | "password" | "setup" | "qq" | "bootstrap">("account");
+  const [authStep, setAuthStep] = useState<AuthStep>(mode);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showRecovery, setShowRecovery] = useState(false);
   const [qq, setQq] = useState("");
   const [qqAuthToken, setQqAuthToken] = useState("");
   const [pending, setPending] = useState(false);
-  const submittedLoginRef = useRef<{ account: string; password?: string } | null>(null);
+  const submittedAccount = useRef<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const qqInput = useRef<HTMLInputElement>(null);
   const connState = useNetStore((s) => s.connState);
   const error = useNetStore((s) => s.error);
   const canLogin = connState === "connected";
-  const accountReady = account.trim().length > 0;
-  const isConnecting = ["connecting", "handshaking", "reconnecting", "recovering"].includes(connState);
-  const canRetry = connState === "failed" || connState === "disconnected" || connState === "reconnecting";
+  const canRetry = ["failed", "disconnected", "reconnecting"].includes(connState);
+  const confirmNewPassword = authStep === "register" || authStep === "setUpPassword";
 
   useEffect(() => {
-    const saved = localStorage.getItem("grandumi_account")?.trim() ?? "";
-    setAccount(saved);
-    setStoredAccount(saved);
-    setEditingAccount(!saved);
+    const focus = requestAnimationFrame(() => panel.current?.closest<HTMLElement>("[data-modal-dialog]")?.focus());
+    if (mode === "signIn") {
+      try {
+        setAccount(localStorage.getItem("grandumi_account")?.trim() ?? "");
+      } catch {
+        // 禁用本地存储时可直接输入账号。
+      }
+    }
     const sessionReplacedNotice = getSessionReplacedNotice();
-    if (sessionReplacedNotice) useNetStore.getState().setError(sessionReplacedNotice);
-  }, []);
+    useNetStore.getState().setError(sessionReplacedNotice);
+    return () => cancelAnimationFrame(focus);
+  }, [mode]);
+
+  useEffect(() => {
+    if (authStep === "qq") qqInput.current?.focus();
+    if (authStep === "setUpPassword") passwordInput.current?.focus();
+  }, [authStep]);
 
   useEffect(() => {
     const onMessage = (message: { proto: string }) => {
-      if (message.proto !== "MsgLogin") return;
+      if (message.proto !== "MsgLogin" || submittedAccount.current === null) return;
       const login = message as MsgLogin;
+      const requestedAccount = submittedAccount.current;
+      submittedAccount.current = null;
       setPending(false);
-      if (login.result) {
-        const submitted = submittedLoginRef.current;
-        if (submitted?.password) rememberPassword(submitted.account, submitted.password);
-        setConfirmPassword("");
-        setQq("");
-        setQqAuthToken("");
-        return;
-      }
+      if (login.result) return;
+
       if (login.needsQqWhitelistInitialization && login.canInitializeQqWhitelist) {
-        const nextAccount = (login.account || submittedLoginRef.current?.account || "").trim();
-        if (nextAccount) setAccount(nextAccount);
-        setQqAuthToken((current) => login.authToken ?? current);
+        setAccount(login.account || requestedAccount);
+        setQqAuthToken(login.authToken ?? "");
         setAuthStep("bootstrap");
+        setPassword("");
         setConfirmPassword("");
-        setShowPassword(false);
         HomeRequest.requestQqWhitelistStatus();
-        return;
-      }
-      if (login.needsQqBinding) {
-        const nextAccount = (login.account || submittedLoginRef.current?.account || "").trim();
-        if (nextAccount) setAccount(nextAccount);
-        if (login.authToken) setQqAuthToken(login.authToken);
+      } else if (login.needsQqBinding && login.authToken) {
+        setAccount(login.account || requestedAccount);
+        setQqAuthToken(login.authToken);
         setAuthStep("qq");
+        setPassword("");
         setConfirmPassword("");
-        setShowPassword(false);
-        return;
-      }
-      if (login.needsPassword) {
-        const nextAccount = (login.account || submittedLoginRef.current?.account || "").trim();
-        if (nextAccount) setAccount(nextAccount);
-        const nextStep = login.needsPasswordSetup ? "setup" : "password";
-        setAuthStep(nextStep);
-        setPassword(nextStep === "setup" ? "" : loadRememberedPassword(nextAccount));
+      } else if (login.authChallenge && login.needsPasswordSetup) {
+        setAccount(login.account || requestedAccount);
+        setAuthStep("setUpPassword");
+        setPassword("");
         setConfirmPassword("");
         setShowPassword(false);
       }
     };
-    const onClose = () => setPending(false);
+    const onClose = () => {
+      submittedAccount.current = null;
+      setPending(false);
+    };
     eventBus.on("message", onMessage);
     eventBus.on("close", onClose);
     return () => {
@@ -121,27 +116,19 @@ export default function LoginPanel() {
     };
   }, []);
 
-  const handleLogin = () => {
-    if (!canLogin || pending || !account.trim()) return;
-    const store = useNetStore.getState();
+  const handleLogin = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalizedAccount = account.trim();
+    if (!canLogin || submittedAccount.current || !normalizedAccount || authStep === "bootstrap") return;
     clearSessionReplacedNotice();
+    const store = useNetStore.getState();
     store.setError(null);
-
-    if ((authStep === "password" || authStep === "setup") && !password) {
-      store.setError("请输入密码。");
+    if (confirmNewPassword && password !== confirmPassword) {
+      store.setError("两次输入的密码不一致。");
       return;
     }
-    if (authStep === "setup") {
-      if (password.length < 8 || password.length > 128) {
-        store.setError("密码长度需为 8–128 个字符。");
-        return;
-      }
-      if (password !== confirmPassword) {
-        store.setError("两次输入的密码不一致。");
-        return;
-      }
-    }
 
+    let sent: boolean;
     if (authStep === "qq") {
       let normalizedQq: string;
       try { normalizedQq = normalizeQq(qq); }
@@ -149,301 +136,176 @@ export default function LoginPanel() {
         store.setError(validationError instanceof Error ? validationError.message : "QQ 格式无效。");
         return;
       }
-      const normalizedAccount = account.trim();
-      const fallbackPassword = qqAuthToken ? undefined : submittedLoginRef.current?.password;
-      const sent = HomeRequest.login(
-        normalizedAccount,
-        fallbackPassword,
-        false,
-        normalizedQq,
-        qqAuthToken || undefined,
-      );
-      if (sent) {
-        submittedLoginRef.current = {
-          account: normalizedAccount,
-          password: submittedLoginRef.current?.password,
-        };
-        setPending(true);
-      }
-      return;
+      sent = HomeRequest.login(normalizedAccount, undefined, false, normalizedQq, qqAuthToken);
+    } else {
+      sent = HomeRequest.login(normalizedAccount, password, false, undefined, undefined, authStep);
     }
-
-    if (authStep === "bootstrap") return;
-
-    const normalizedAccount = account.trim();
-    const submittedPassword = authStep === "account" ? undefined : password;
-    const sent = HomeRequest.login(normalizedAccount, submittedPassword);
     if (sent) {
-      submittedLoginRef.current = { account: normalizedAccount, password: submittedPassword };
+      submittedAccount.current = normalizedAccount;
       setPending(true);
     }
   };
 
   const handleRetry = () => {
-    useNetStore.getState().setError(null);
+    if (!getSessionReplacedNotice()) useNetStore.getState().setError(null);
     if (connState === "reconnecting") NetManager.retryNow(getWebSocketEndpoints());
     else NetManager.connect(getWebSocketEndpoints());
   };
 
-  const startChangingAccount = () => {
-    clearSessionReplacedNotice();
-    setEditingAccount(true);
-    setAuthStep("account");
+  const resetToSignIn = () => {
+    setAuthStep("signIn");
     setPassword("");
     setConfirmPassword("");
     setShowPassword(false);
     setQq("");
     setQqAuthToken("");
-    setPending(false);
-    useNetStore.getState().setError(null);
+    useNetStore.getState().setError(getSessionReplacedNotice());
+    onChangeMode("signIn");
+  };
+
+  const caption = {
+    signIn: "登录",
+    register: "创建账号",
+    setUpPassword: "设置密码",
+    qq: "绑定 QQ 并登录",
   };
 
   return (
-    <main
-      className="flex h-[100dvh] flex-col items-center overflow-y-auto bg-gray-950 px-4 py-8"
-      style={{
-        paddingTop: "calc(2rem + env(safe-area-inset-top))",
-        paddingBottom: "calc(2rem + env(safe-area-inset-bottom))",
-      }}
-    >
-      {/* 登录入口首屏直接可见，不能依赖浏览器脚本或入场动画解除透明状态。 */}
-      <div
-        data-login-panel
-        className={`mt-auto w-full rounded-3xl border border-gray-800 bg-gray-900 p-6 shadow-2xl sm:p-8 ${authStep === "bootstrap" ? "max-w-xl" : "max-w-sm"}`}
-      >
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-500 text-xl font-black text-white shadow-lg shadow-orange-950/40">
-          G
+    <div ref={panel} data-login-panel className="pb-1">
+      {authStep === "bootstrap" ? (
+        <div className="space-y-4">
+          <p className="rounded-xl border border-amber-800/70 bg-amber-950/25 px-3 py-2 text-sm leading-6 text-amber-100">
+            当前会话只能导入首份 QQ 白名单。导入完成后，你也必须绑定名单内 QQ 才能进入大厅或对局。
+          </p>
+          <QqWhitelistImportPanel bootstrap onImported={() => setAuthStep("qq")} />
+          <button type="button" onClick={resetToSignIn} className="min-h-11 w-full text-sm text-orange-300">返回登录</button>
         </div>
-        <h1 className="mb-1 text-center text-2xl font-bold text-white">
-          GrandUMI
-        </h1>
-        <p className="mb-4 text-center text-sm leading-5 text-gray-500">
-          TCG Intelligence Project｜集换式卡牌博弈智能ai研究项目。
-        </p>
-
-        {authStep === "account" && storedAccount && !editingAccount ? (
-          <div className="mb-5 rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4 text-center">
-            <p className="text-sm text-gray-500">欢迎回来</p>
-            <p className="mt-1 truncate text-lg font-bold text-white">{storedAccount}</p>
-          </div>
-        ) : authStep === "bootstrap" ? (
-          <div className="mb-5 space-y-4">
-            <div className="flex items-center justify-between rounded-xl border border-amber-800/70 bg-amber-950/20 px-4 py-3">
-              <div className="min-w-0">
-                <p className="text-xs text-amber-300">受限初始化管理员</p>
-                <p className="truncate font-bold text-white">{account}</p>
-              </div>
-              <button type="button" onClick={startChangingAccount} className="min-h-11 shrink-0 px-3 text-sm text-amber-200 hover:text-white">
-                更换账号
-              </button>
-            </div>
-            <p className="rounded-xl border border-amber-800/70 bg-amber-950/25 px-4 py-3 text-sm leading-6 text-amber-100">
-              当前会话只能导入首份 QQ 白名单。导入完成后，你也必须绑定名单内 QQ 才能进入大厅或对局。
-            </p>
-            <QqWhitelistImportPanel bootstrap onImported={() => setAuthStep("qq")} />
-          </div>
-        ) : authStep === "qq" ? (
-          <div className="mb-5 space-y-4">
-            <div className="flex items-center justify-between rounded-xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-              <div className="min-w-0">
-                <p className="text-xs text-gray-500">已验证登录账号</p>
-                <p className="truncate font-bold text-white">{account}</p>
-              </div>
-              <button type="button" onClick={startChangingAccount} className="min-h-11 shrink-0 px-3 text-sm text-orange-300 hover:text-orange-200">
-                更换账号
-              </button>
-            </div>
-            <div>
-              <label htmlFor="login-qq" className="mb-2 block text-sm font-medium text-gray-300">绑定 QQ</label>
+      ) : (
+        <form onSubmit={handleLogin} className="space-y-4" aria-busy={pending}>
+          {authStep === "qq" ? (
+            <div className="space-y-3">
+              <p className="break-words text-sm text-slate-300">已验证登录账号 <strong className="text-white">{account}</strong></p>
+              <label htmlFor="login-qq" className="block text-sm font-semibold text-slate-200">绑定 QQ</label>
               <input
+                ref={qqInput}
                 id="login-qq"
+                className={INPUT_CLASS}
                 type="text"
                 inputMode="numeric"
-                pattern="[0-9]*"
-                className="h-12 w-full rounded-xl border border-gray-700 bg-gray-800 px-4 text-base text-white outline-none transition-colors placeholder:text-gray-600 focus:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/30"
-                placeholder="5–12 位 QQ 号"
+                autoComplete="off"
                 value={qq}
                 onChange={(event) => setQq(event.target.value.normalize("NFKC").replace(/[^0-9]/g, "").slice(0, 12))}
-                onKeyDown={(event) => event.key === "Enter" && handleLogin()}
-                autoComplete="off"
                 maxLength={12}
-                autoFocus
+                required
               />
-              <p className="mt-2 rounded-xl border border-amber-900/70 bg-amber-950/20 px-3 py-2 text-sm leading-6 text-amber-200">
-                QQ 必须位于当前群白名单；一经绑定，玩家不能自行修改或解绑。
-              </p>
+              <p className="text-sm leading-6 text-slate-400">QQ 必须位于当前群白名单；一经绑定，玩家不能自行修改或解绑。</p>
             </div>
-          </div>
-        ) : authStep !== "account" ? (
-          <div className="mb-5 space-y-4">
-            <div className="flex items-center justify-between rounded-xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-              <div className="min-w-0">
-                <p className="text-xs text-gray-500">登录账号</p>
-                <p className="truncate font-bold text-white">{account}</p>
-              </div>
-              <button type="button" onClick={startChangingAccount} className="min-h-11 shrink-0 px-3 text-sm text-orange-300 hover:text-orange-200">
-                更换账号
-              </button>
-            </div>
-
-            <div>
-              <label htmlFor="login-password" className="mb-2 block text-sm font-medium text-gray-300">
-                {authStep === "setup" ? "设置密码" : "密码"}
-              </label>
-              <div className="relative">
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <label htmlFor="login-account" className="block text-sm font-semibold text-slate-200">玩家账号</label>
                 <input
-                  id="login-password"
-                  type={showPassword ? "text" : "password"}
-                  className="h-12 w-full rounded-xl border border-gray-700 bg-gray-800 px-4 pr-12 text-base text-white outline-none transition-colors placeholder:text-gray-600 focus:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/30"
-                  placeholder={authStep === "setup" ? "8–128 个字符" : "请输入密码"}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  onKeyDown={(event) => event.key === "Enter" && authStep === "password" && handleLogin()}
-                  autoComplete={authStep === "setup" ? "new-password" : "current-password"}
-                  maxLength={128}
-                  autoFocus
+                  id="login-account"
+                  name="username"
+                  className={INPUT_CLASS}
+                  value={account}
+                  onChange={(event) => setAccount(event.target.value)}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={32}
+                  readOnly={authStep === "setUpPassword"}
+                  required
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  aria-label={showPassword ? "隐藏密码" : "显示密码"}
-                  aria-pressed={showPassword}
-                  className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-700 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
-                >
-                  {showPassword ? (
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="login-password" className="block text-sm font-semibold text-slate-200">密码</label>
+                <div className="relative">
+                  <input
+                    ref={passwordInput}
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    className={`${INPUT_CLASS} pr-14`}
+                    autoComplete={confirmNewPassword ? "new-password" : "current-password"}
+                    minLength={confirmNewPassword ? 8 : undefined}
+                    maxLength={128}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                    aria-pressed={showPassword}
+                    className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
+                  >
                     <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8">
-                      <path d="M3 3l18 18" strokeLinecap="round" />
-                      <path d="M10.6 10.7a2 2 0 0 0 2.7 2.7M9.9 4.3A10.8 10.8 0 0 1 12 4c5.5 0 9 5.5 9 8a10.4 10.4 0 0 1-2.1 3.4M6.2 6.2C4.1 7.7 3 10.3 3 12c0 2.5 3.5 8 9 8 1.4 0 2.7-.4 3.8-1" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8">
-                      <path d="M3 12c0-2.5 3.5-8 9-8s9 5.5 9 8-3.5 8-9 8-9-5.5-9-8Z" strokeLinejoin="round" />
+                      <path d="M3 12c2-4.5 5-7 9-7s7 2.5 9 7c-2 4.5-5 7-9 7s-7-2.5-9-7Z" />
                       <circle cx="12" cy="12" r="2.5" />
+                      {showPassword && <path d="m3 3 18 18" strokeLinecap="round" />}
                     </svg>
-                  )}
-                </button>
+                  </button>
+                </div>
               </div>
-              {authStep === "password" && (
-                <p className="mt-2 text-xs leading-5 text-gray-500">密码会保存在当前浏览器，下次刷新自动填入。</p>
+              {confirmNewPassword && (
+                <div className="space-y-1.5">
+                  <label htmlFor="login-password-confirm" className="block text-sm font-semibold text-slate-200">确认密码</label>
+                  <input
+                    id="login-password-confirm"
+                    name="password-confirmation"
+                    type={showPassword ? "text" : "password"}
+                    className={INPUT_CLASS}
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    required
+                  />
+                  <p className="text-xs leading-5 text-slate-400">密码长度需为 8–128 个字符。</p>
+                </div>
               )}
-            </div>
-
-            {authStep === "setup" && (
-              <div>
-                <label htmlFor="login-password-confirm" className="mb-2 block text-sm font-medium text-gray-300">
-                  确认密码
-                </label>
-                <input
-                  id="login-password-confirm"
-                  type={showPassword ? "text" : "password"}
-                  className="h-12 w-full rounded-xl border border-gray-700 bg-gray-800 px-4 text-base text-white outline-none transition-colors placeholder:text-gray-600 focus:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/30"
-                  placeholder="再输入一次密码"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  onKeyDown={(event) => event.key === "Enter" && handleLogin()}
-                  autoComplete="new-password"
-                  maxLength={128}
-                />
-                <p className="mt-2 text-sm leading-5 text-gray-500">
-                  新账号和尚未设密的旧账号，将从本次起使用该密码登录。
-                </p>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="mb-5">
-            <label htmlFor="login-account" className="mb-2 block text-sm font-medium text-gray-300">
-              玩家账号
-            </label>
-            <input
-              id="login-account"
-              className="h-12 w-full rounded-xl border border-gray-700 bg-gray-800 px-4 text-base text-white outline-none transition-colors placeholder:text-gray-600 focus:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/30"
-              placeholder="请输入账号"
-              value={account}
-              onChange={(e) => setAccount(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-              autoComplete="username"
-              maxLength={32}
-            />
-            <p className="mt-2 text-sm leading-5 text-gray-500">
-              首次使用的账号会在设置密码后自动创建。
+            </>
+          )}
+          {error && (
+            <p role="alert" className="rounded-xl border border-red-800 bg-red-950/45 px-3 py-2 text-sm leading-5 text-red-200">
+              {error}
             </p>
-          </div>
-        )}
-
-        {error && (
-          <p
-            role="alert"
-            className="mb-4 rounded-xl border border-red-900/70 bg-red-950/40 px-3 py-2.5 text-sm leading-5 text-red-300"
-          >
-            {error}
-          </p>
-        )}
-
-        {authStep !== "bootstrap" && (
+          )}
           <button
-            onClick={handleLogin}
-            disabled={!canLogin || !accountReady || pending}
-            aria-busy={isConnecting || pending}
-            className="h-12 w-full rounded-xl bg-orange-500 text-base font-bold text-white transition-colors hover:bg-orange-400 active:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-500"
+            type="submit"
+            disabled={!canLogin || pending}
+            className="h-12 w-full rounded-xl bg-orange-400 font-bold text-slate-950 transition-colors hover:bg-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400"
           >
-            {canLogin
-              ? pending
-                ? "正在验证..."
-                : authStep === "setup"
-                  ? "设置密码并继续绑定 QQ"
-                  : authStep === "password"
-                    ? "验证密码"
-                    : authStep === "qq"
-                      ? "绑定 QQ 并登录"
-                      : storedAccount && !editingAccount
-                        ? `以 ${storedAccount} 继续`
-                        : "继续"
-              : STATE_LABEL[connState]}
+            {pending ? "正在验证..." : caption[authStep]}
           </button>
-        )}
-
-        {authStep === "account" && storedAccount && !editingAccount && (
-          <button
-            type="button"
-            onClick={startChangingAccount}
-            className="mt-2 h-11 w-full rounded-xl text-sm font-medium text-gray-400 transition-colors hover:bg-gray-800 hover:text-white"
-          >
-            更换账号
-          </button>
-        )}
-
-        <div className="mt-4 flex min-h-11 items-center justify-center gap-2" aria-live="polite">
-          <span
-            className={`h-2 w-2 rounded-full ${
-              connState === "connected"
-                ? "bg-green-400"
-                : isConnecting
-                  ? "bg-yellow-400 animate-pulse"
-                  : "bg-red-500"
-            }`}
-          />
-          <span className="text-sm text-gray-500">{STATE_LABEL[connState]}</span>
+        </form>
+      )}
+      {!canLogin && (
+        <div className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-2 text-sm text-slate-300" aria-live="polite">
+          <span>{STATE_LABEL[connState]}</span>
           {canRetry && (
-            <button
-              type="button"
-              onClick={handleRetry}
-              className="ml-1 min-h-11 rounded-lg px-3 text-sm font-medium text-orange-300 hover:bg-gray-800 hover:text-orange-200"
-            >
+            <button type="button" onClick={handleRetry} className="min-h-11 rounded-lg px-3 font-semibold text-orange-300 hover:bg-slate-800">
               {connState === "reconnecting" ? "立即换线重试" : "重新连接"}
             </button>
           )}
         </div>
-      </div>
-
-      <aside
-        aria-label="项目免责声明"
-        className="mb-auto mt-5 w-full max-w-5xl rounded-2xl border border-gray-800/80 bg-gray-900/60 px-5 py-4 text-center shadow-lg shadow-black/20 sm:mt-6 sm:px-8"
-      >
-        <p className="text-xs leading-5 text-gray-500 sm:text-sm sm:leading-6">
-          本项目为独立学术研究项目，与任何卡牌游戏的发行商、版权方或商标权利人均无隶属、授权或合作关系。相关商标、卡牌名称及美术素材归各自权利人所有。本平台不提供付费服务。
-        </p>
-      </aside>
-    </main>
+      )}
+      {authStep === "signIn" ? (
+        <>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-slate-800">
+            <button type="button" disabled={pending} onClick={() => setShowRecovery((open) => !open)} aria-expanded={showRecovery} className="min-h-11 rounded-lg px-2 text-sm text-slate-300 hover:text-white">忘记密码？</button>
+            <button type="button" disabled={pending} onClick={() => onChangeMode("register")} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-orange-300 hover:bg-slate-800">创建账号</button>
+          </div>
+          {showRecovery && <p className="px-2 text-sm text-slate-400">请联系管理员重置密码。</p>}
+        </>
+      ) : authStep !== "bootstrap" && (
+        <button type="button" disabled={pending} onClick={resetToSignIn} className="mt-2 min-h-11 w-full rounded-lg text-sm font-semibold text-orange-300 hover:bg-slate-800">
+          返回登录
+        </button>
+      )}
+    </div>
   );
 }

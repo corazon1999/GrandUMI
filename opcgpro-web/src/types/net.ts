@@ -99,6 +99,7 @@ export interface MsgPing extends MsgBase {
 export interface MsgLogin extends MsgBase {
   proto: "MsgLogin";
   account: string;
+  intent?: "signIn" | "register" | "setUpPassword";
   password?: string;
   authToken?: string;
   /** QQ 始终作为字符串传输，禁止用 JS number。 */

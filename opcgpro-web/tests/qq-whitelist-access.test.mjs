@@ -60,7 +60,7 @@ test("登录协议仅在服务端要求时展示 QQ 绑定和 bootstrap 初始�
     readSource("../src/types/net.ts"),
   ]);
 
-  assert.match(login, /authStep.*"qq".*"bootstrap"/);
+  assert.match(login, /type AuthStep.*"qq".*"bootstrap"/);
   assert.match(login, /login\.needsQqBinding/);
   assert.match(login, /login\.needsQqWhitelistInitialization && login\.canInitializeQqWhitelist/);
   assert.match(login, /一经绑定，玩家不能自行修改或解绑/);
@@ -105,9 +105,11 @@ test("管理员导入界面提供选择、预览、确认、摘要和移动端�
 });
 
 test("390×844 与 360×780 手机竖屏下 QQ 登录和导入保持可滚动且可触控", async () => {
-  const [login, panel] = await Promise.all([
+  const [login, panel, guest, modal] = await Promise.all([
     readSource("../src/components/home/LoginPanel.tsx"),
     readSource("../src/components/home/QqWhitelistImportPanel.tsx"),
+    readSource("../src/components/home/GuestHome.tsx"),
+    readSource("../src/components/ui/Modal.tsx"),
   ]);
 
   const mobileBreakpoint = 640;
@@ -117,12 +119,12 @@ test("390×844 与 360×780 手机竖屏下 QQ 登录和导入保持可滚动且
     assert.ok(height >= 780, `${height}px 应由动态视口滚动容器完整承载流程`);
   }
 
-  assert.match(login, /h-\[100dvh\][^\"]*overflow-y-auto/);
-  assert.match(login, /safe-area-inset-top/);
-  assert.match(login, /safe-area-inset-bottom/);
-  assert.match(login, /authStep === "bootstrap" \? "max-w-xl" : "max-w-sm"/);
-  assert.match(login, /id="login-qq"[\s\S]*?className="h-12 w-full/);
-  assert.match(login, /authStep !== "bootstrap"[\s\S]*?className="h-12 w-full/);
+  assert.match(guest, /<Modal[\s\S]*?open=\{loginMode !== null\}/);
+  assert.match(modal, /overflow-y-auto/);
+  assert.match(modal, /--layout-safe-top/);
+  assert.match(modal, /--layout-safe-bottom/);
+  assert.match(login, /INPUT_CLASS = "h-12 w-full/);
+  assert.match(login, /id="login-qq"[\s\S]*?className=\{INPUT_CLASS\}/);
   assert.ok((login.match(/min-h-11/g) ?? []).length >= 4);
 
   assert.match(panel, /flex flex-col gap-2 sm:flex-row/);

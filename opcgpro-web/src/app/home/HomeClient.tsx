@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useNetStore } from "@/store/netStore";
-import LoginPanel from "@/components/home/LoginPanel";
+import GuestHome from "@/components/home/GuestHome";
 import MainPanel from "@/components/home/MainPanel";
 import FeedbackOverlay from "@/components/game/FeedbackOverlay";
 
@@ -15,6 +15,6 @@ export default function HomeClient() {
       <FeedbackOverlay context="lobby" openRequest={feedbackOpenRequest} />
     </>
   ) : (
-    <LoginPanel />
+    <GuestHome />
   );
 }

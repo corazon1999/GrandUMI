@@ -75,6 +75,39 @@ public sealed class AccountAuthenticationStoreTests : IDisposable
     }
 
     [Fact]
+    public void ExplicitSignInDoesNotCreateAccountsAndRegisterDoesNotReplaceCredentials()
+    {
+        var players = CreatePlayers();
+        var auth = CreateAuth(players);
+
+        var unknown = auth.Authenticate("Nami", "correct horse", null, AccountAuthenticationIntent.SignIn);
+        Assert.False(unknown.Success);
+        Assert.False(unknown.NeedsPasswordSetup);
+        Assert.Throws<PlayerDataValidationException>(() => players.GetPlayerData("Nami"));
+
+        Assert.True(auth.Authenticate("Nami", "correct horse", null, AccountAuthenticationIntent.Register).Success);
+        Assert.False(auth.Authenticate("nami", "replacement password", null, AccountAuthenticationIntent.Register).Success);
+        Assert.True(auth.Authenticate("nami", "correct horse", null, AccountAuthenticationIntent.SignIn).Success);
+        Assert.False(auth.Authenticate("nami", "replacement password", null, AccountAuthenticationIntent.SignIn).Success);
+    }
+
+    [Fact]
+    public void ExplicitSignInRequiresASeparateStepForLegacyPasswordSetup()
+    {
+        var players = CreatePlayers();
+        players.Login("Robin");
+        var auth = CreateAuth(players);
+
+        var challenge = auth.Authenticate("robin", "correct horse", null, AccountAuthenticationIntent.SignIn);
+        Assert.True(challenge.NeedsPasswordSetup);
+        Assert.True(challenge.IsChallenge);
+        Assert.False(auth.Authenticate("robin", "correct horse", null, AccountAuthenticationIntent.Register).Success);
+        Assert.True(auth.Authenticate("robin", "correct horse", null, AccountAuthenticationIntent.SetUpPassword).Success);
+        Assert.False(auth.Authenticate("robin", "replacement password", null, AccountAuthenticationIntent.SetUpPassword).Success);
+        Assert.False(auth.Authenticate("new-user", "correct horse", null, AccountAuthenticationIntent.SetUpPassword).Success);
+    }
+
+    [Fact]
     public void SessionTokenSupportsReconnect_AndPasswordChangeRevokesOldCredentials()
     {
         var players = CreatePlayers();

@@ -4,7 +4,6 @@ import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useNet } from "@/hooks/useNet";
 import { useNetStore } from "@/store/netStore";
-import LoginPanel from "@/components/home/LoginPanel";
 import GlobalAnnouncementBanner from "@/components/ui/GlobalAnnouncementBanner";
 import MessageBox from "@/components/ui/MessageBox";
 import { getSessionReplacedNotice } from "@/net/sessionReplacement";
@@ -75,7 +74,7 @@ export default function NetProvider({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {!loggedIn && requiresLogin ? <LoginPanel /> : children}
+      {(loggedIn || !requiresLogin) && children}
       <GlobalAnnouncementBanner />
       <MessageBox />
     </>

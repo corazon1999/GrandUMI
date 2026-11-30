@@ -1,0 +1,111 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import Modal from "@/components/ui/Modal";
+import CardCatalogPanel from "./CardCatalogPanel";
+import ChangelogModal from "./ChangelogModal";
+import LayoutPreviewFrame from "./LayoutPreviewFrame";
+import { useLayoutSettings } from "./LayoutSettingsProvider";
+import LoginPanel, { type LoginMode } from "./LoginPanel";
+
+const TEXT_BUTTON = "inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-300";
+const PRIMARY_BUTTON = "inline-flex min-h-11 items-center justify-center rounded-xl bg-orange-400 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300";
+
+export default function GuestHome() {
+  const [view, setView] = useState<"home" | "catalog">("home");
+  const [loginMode, setLoginMode] = useState<LoginMode | null>(null);
+  const [showChangelog, setShowChangelog] = useState(false);
+  const { mode, suppressSettingsTrigger } = useLayoutSettings();
+  const modalOpen = loginMode !== null || showChangelog;
+
+  useEffect(() => {
+    if (modalOpen) return suppressSettingsTrigger();
+  }, [modalOpen, suppressSettingsTrigger]);
+
+  useEffect(() => {
+    try {
+      // 旧版曾在当前域名保存密码。升级后交给浏览器密码管理器。
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith("grandumi_password:")) localStorage.removeItem(key);
+      }
+    } catch {
+      // 本地存储不可用时仍可浏览首页和手动登录。
+    }
+  }, []);
+
+  return (
+    <LayoutPreviewFrame mode={mode}>
+      <div data-guest-home className="flex h-full min-w-0 flex-col bg-slate-950 text-slate-100 [padding-bottom:var(--layout-safe-bottom,0px)] [padding-left:var(--layout-safe-left,0px)] [padding-right:var(--layout-safe-right,0px)] [padding-top:var(--layout-safe-top,0px)]">
+        <header className="shrink-0 border-b border-slate-800 bg-slate-950">
+          <div className="mx-auto flex min-h-16 max-w-7xl items-center gap-2 pl-3 pr-[3.875rem] @[640px]:gap-5 @[640px]:pl-6">
+            <button
+              type="button"
+              onClick={() => setView("home")}
+              aria-label="返回首页"
+              className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg font-black tracking-tight text-white focus-visible:outline-2 focus-visible:outline-orange-300"
+            >
+              <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-[9px] bg-orange-400 text-sm text-slate-950">G</span>
+              GrandUMI
+            </button>
+            <nav aria-label="访客导航" className="hidden items-center @[640px]:flex">
+              <button type="button" onClick={() => setView("catalog")} aria-current={view === "catalog" ? "page" : undefined} className={TEXT_BUTTON}>卡牌图鉴</button>
+              <button type="button" onClick={() => setShowChangelog(true)} className={TEXT_BUTTON}>更新日志</button>
+            </nav>
+            <div className="ml-auto flex shrink-0 items-center gap-1 @[640px]:gap-2">
+              <button type="button" onClick={() => setLoginMode("signIn")} className={TEXT_BUTTON}>登录</button>
+              <button type="button" onClick={() => setLoginMode("register")} className={PRIMARY_BUTTON}>注册</button>
+            </div>
+          </div>
+        </header>
+
+        {view === "catalog" ? (
+          <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <div className="flex shrink-0 border-b border-slate-800 px-3 @[640px]:hidden">
+              <button type="button" onClick={() => setView("home")} className={TEXT_BUTTON}>返回首页</button>
+            </div>
+            <CardCatalogPanel />
+          </main>
+        ) : (
+          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="mx-auto max-w-7xl px-4 py-5 @[640px]:px-6 @[640px]:py-8">
+              <section className="relative isolate grid overflow-hidden rounded-3xl border border-slate-700 bg-[radial-gradient(ellipse_at_100%_58%,#66402c_0%,#233041_46%,#101827_83%)] @[780px]:grid-cols-[minmax(0,1fr)_minmax(240px,0.7fr)]">
+                <div className="relative z-10 flex min-w-0 flex-col items-start px-5 py-8 @[640px]:px-10 @[640px]:py-14">
+                  <h1 className="text-3xl font-black tracking-tight text-white @[640px]:text-5xl">在线卡牌对战</h1>
+                  <p className="mt-4 max-w-md text-sm leading-6 text-slate-200 @[640px]:text-base">浏览卡牌图鉴，登录后组建卡组、匹配对手或与好友开房。</p>
+                  <div className="mt-6 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => setLoginMode("signIn")} className={PRIMARY_BUTTON}>登录开始对战</button>
+                    <button type="button" onClick={() => setView("catalog")} className={`${TEXT_BUTTON} border border-slate-500 bg-slate-950/30`}>浏览卡牌图鉴</button>
+                  </div>
+                </div>
+                <div aria-hidden="true" className="pointer-events-none relative hidden min-h-72 place-items-center @[780px]:grid">
+                  <div className="absolute h-56 w-56 -translate-x-10 -rotate-[20deg] rounded-[32px] border border-orange-100/20" />
+                  <div className="absolute h-56 w-56 translate-x-10 rotate-[20deg] rounded-[32px] border border-orange-100/20" />
+                  <div className="relative grid h-44 w-32 rotate-[12deg] place-items-center rounded-xl border border-orange-300/45 bg-[radial-gradient(ellipse_at_top,#58413d,#1a2539_65%)] shadow-[0_20px_70px_#0b101b]">
+                    <div className="absolute inset-2 rounded-lg border border-orange-200/25" />
+                    <Image src="/icon.svg" alt="" width={72} height={72} className="relative opacity-90" />
+                  </div>
+                </div>
+              </section>
+              <footer className="mt-4">
+                <button type="button" onClick={() => setShowChangelog(true)} className={`${TEXT_BUTTON} @[640px]:hidden`}>更新日志</button>
+                <aside aria-label="项目免责声明" className="px-1 py-2 text-xs leading-5 text-slate-400 @[640px]:py-4">
+                  本项目为独立学术研究项目，与任何卡牌游戏的发行商、版权方或商标权利人均无隶属、授权或合作关系。相关商标、卡牌名称及美术素材归各自权利人所有。本平台不提供付费服务。
+                </aside>
+              </footer>
+            </div>
+          </main>
+        )}
+        <Modal
+          open={loginMode !== null}
+          onClose={() => setLoginMode(null)}
+          title={loginMode === "register" ? "创建 GrandUMI 账号" : "登录 GrandUMI"}
+          maxWidthClass="max-w-md"
+        >
+          {loginMode && <LoginPanel key={loginMode} mode={loginMode} onChangeMode={setLoginMode} />}
+        </Modal>
+        <ChangelogModal open={showChangelog} onClose={() => setShowChangelog(false)} />
+      </div>
+    </LayoutPreviewFrame>
+  );
+}
