@@ -27,7 +27,7 @@ public enum AccountAuthenticationIntent
 }
 
 /// <summary>共享账号库中的密码与短期会话令牌；密码只保存 ASP.NET Core Identity 哈希。</summary>
-public sealed class AccountAuthenticationStore
+public sealed partial class AccountAuthenticationStore
 {
     public const int MinPasswordLength = 8;
     public const int MaxPasswordLength = 128;
@@ -65,11 +65,12 @@ public sealed class AccountAuthenticationStore
         string account,
         string? password,
         string? authToken,
-        AccountAuthenticationIntent intent = AccountAuthenticationIntent.Legacy)
+        AccountAuthenticationIntent intent = AccountAuthenticationIntent.Legacy,
+        bool allowUnverifiedAccountClaim = true)
     {
         var normalizedAccount = NormalizeAccount(account);
         if (_fixedTestAccounts?.Contains(normalizedAccount) == true)
-            return _fixedTestAccounts.Authentication.Authenticate(normalizedAccount, password, authToken, intent);
+            return _fixedTestAccounts.Authentication.Authenticate(normalizedAccount, password, authToken, intent, allowUnverifiedAccountClaim);
         var accountKey = normalizedAccount.ToUpperInvariant();
         var accountGate = _accountLocks.GetOrAdd(accountKey, static _ => new object());
 
@@ -85,6 +86,9 @@ public sealed class AccountAuthenticationStore
                 {
                     if (intent is AccountAuthenticationIntent.SignIn or AccountAuthenticationIntent.SetUpPassword)
                         return Failure(normalizedAccount, setup: false, "账号或密码错误。");
+                    if (!allowUnverifiedAccountClaim && (AdministratorPolicy.IsAuthorized(normalizedAccount)
+                        || NormalizeInternationalEmail(normalizedAccount) is not null))
+                        return Failure(normalizedAccount, setup: false, "该账号名不可用，请换一个账号名。");
                     if (string.IsNullOrEmpty(password))
                         return Challenge(normalizedAccount, setup: true, "这是新账号，请设置登录密码。");
                     var validationError = ValidatePassword(password);
@@ -95,20 +99,7 @@ public sealed class AccountAuthenticationStore
                     using var transaction = connection.BeginTransaction(deferred: false);
                     if (FindAccount(connection, transaction, accountKey) is not null) continue;
                     var now = Now();
-                    using (var insertAccount = connection.CreateCommand())
-                    {
-                        insertAccount.Transaction = transaction;
-                        insertAccount.CommandText = """
-                            INSERT INTO shared_accounts(
-                                account_key, account, display_name, created_at, updated_at, last_login_at)
-                            VALUES($accountKey, $account, $displayName, $now, $now, $now);
-                            """;
-                        insertAccount.Parameters.AddWithValue("$accountKey", accountKey);
-                        insertAccount.Parameters.AddWithValue("$account", normalizedAccount);
-                        insertAccount.Parameters.AddWithValue("$displayName", normalizedAccount);
-                        insertAccount.Parameters.AddWithValue("$now", now);
-                        insertAccount.ExecuteNonQuery();
-                    }
+                    InsertAccount(connection, transaction, accountKey, normalizedAccount, now);
                     InsertCredential(connection, transaction, accountKey, passwordHash);
                     var token = IssueSession(connection, transaction, accountKey);
                     transaction.Commit();
@@ -122,6 +113,9 @@ public sealed class AccountAuthenticationStore
 
                 if (identity.Value.PasswordHash is null)
                 {
+                    // 开放准入环境不能仅凭用户名为存量账号设密。
+                    if (!allowUnverifiedAccountClaim)
+                        return Failure(canonicalAccount, setup: false, "该账号需要先由管理员核实身份并重置密码。");
                     if (intent == AccountAuthenticationIntent.SignIn || string.IsNullOrEmpty(password))
                         return Challenge(canonicalAccount, setup: true, "该账号需要先设置登录密码。");
                     var validationError = ValidatePassword(password);

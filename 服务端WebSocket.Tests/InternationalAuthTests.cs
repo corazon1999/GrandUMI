@@ -1,0 +1,248 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using GrandUMI.Persistence;
+using Microsoft.AspNetCore.Authentication.OAuth;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Xunit;
+
+namespace GrandUMI.Tests;
+
+public sealed class InternationalAuthTests : IDisposable
+{
+    private const string Scope = "hk-test-01";
+    private const string Origin = "https://test.grand-umi.com";
+    private const string AuthPath = "/backend/auth";
+    private readonly string _directory;
+    private readonly SharedAccountDatabase _database;
+    private readonly AccountAuthenticationStore _accounts;
+
+    public InternationalAuthTests()
+    {
+        var root = Environment.GetEnvironmentVariable("GRANDUMI_TEST_TEMP_ROOT")
+            ?? throw new InvalidOperationException("海外账号测试需要 GrandUMI 临时目录。");
+        _directory = Path.Combine(root, Guid.NewGuid().ToString("N"));
+        var players = new PlayerDataStore(Path.Combine(_directory, "players.db"));
+        players.Initialize();
+        players.Login("释迦");
+        _database = new SharedAccountDatabase(Path.Combine(_directory, "accounts.db"));
+        _accounts = new AccountAuthenticationStore(players, _database);
+        _accounts.Initialize();
+    }
+
+    [Fact]
+    public void 海外账号与QQ账号共用对局准入且测试服资格不跨环境()
+    {
+        var access = new QqAccessStore(_database, ["释迦"], internationalScope: Scope);
+        access.Initialize();
+        Assert.True(_accounts.Authenticate("Mainland", "valid-password", null).Success);
+        access.Import("释迦", "[\"12345\",\"23456\"]");
+        Assert.True(access.EvaluateLogin("Mainland", "12345").Allowed);
+
+        var token = _accounts.BeginInternationalEmailRegistration(Scope, "PLAYER@EXAMPLE.TEST")!;
+        Assert.Null(_accounts.BeginInternationalEmailRegistration(Scope, "PLAYER@EXAMPLE.TEST"));
+        Assert.Throws<PlayerDataValidationException>(() =>
+            _accounts.RegisterInternationalEmail("other", token, "Overseas", "valid-password"));
+        Assert.Throws<PlayerDataValidationException>(() =>
+            _accounts.RegisterInternationalEmail(Scope, token, "mainland", "valid-password"));
+        var session = _accounts.RegisterInternationalEmail(Scope, token, "Overseas", "valid-password");
+        Assert.Throws<PlayerDataValidationException>(() =>
+            _accounts.RegisterInternationalEmail(Scope, token, "OtherAccount", "valid-password"));
+        Assert.Equal("Overseas", _accounts.ResolveSignInAccount("Player@Example.Test", Scope));
+        Assert.Null(_accounts.ResolveSignInAccount("Player@Example.Test", "other"));
+        Assert.True(_accounts.Authenticate(session.Account, null, session.AuthToken).Success);
+
+        Assert.True(access.EvaluateLogin("Overseas", null).UsesInternationalAccess);
+        Assert.True(access.CheckNewGameAccess("Overseas").Allowed);
+        Assert.Equal("共用房间", access.ExecuteNewGameAdmission(["Mainland", "Overseas"], () => "共用房间"));
+        Assert.False(new QqAccessStore(_database, internationalScope: "other").CheckNewGameAccess("Overseas").Allowed);
+
+        access.Import("释迦", "[\"23456\"]");
+        Assert.True(access.CheckNewGameAccess("Overseas").Allowed);
+        Assert.Throws<QqAccessDeniedException>(() =>
+            access.ExecuteNewGameAdmission(["Mainland", "Overseas"], () => "应被拒绝"));
+    }
+
+    [Fact]
+    public void 测试服允许未绑定与被移出名单的已验证账号登录和共同开局()
+    {
+        var whitelistAccess = new QqAccessStore(_database, ["释迦"]);
+        var openAccess = new QqAccessStore(_database, requiresWhitelist: false);
+        whitelistAccess.Initialize();
+
+        var first = _accounts.Authenticate("Unbound", "valid-password", null);
+        var second = _accounts.Authenticate("Removed", "valid-password", null);
+        Assert.True(first.Success);
+        Assert.True(second.Success);
+        Assert.False(_accounts.Authenticate(first.Account, "incorrect-password", null).Success);
+        Assert.True(openAccess.EvaluateLogin(first.Account, null).Allowed);
+        Assert.True(openAccess.CheckNewGameAccess(first.Account).Allowed);
+
+        whitelistAccess.Import("释迦", "[\"12345\",\"23456\"]");
+        Assert.True(whitelistAccess.EvaluateLogin(second.Account, "12345").Allowed);
+        whitelistAccess.Import("释迦", "[\"23456\"]");
+
+        Assert.False(whitelistAccess.EvaluateLogin(first.Account, null).Allowed);
+        Assert.False(whitelistAccess.CheckNewGameAccess(second.Account).Allowed);
+        Assert.True(openAccess.EvaluateLogin(second.Account, null).Allowed);
+        Assert.True(openAccess.CheckNewGameAccess(second.Account).Allowed);
+        Assert.Equal(1, openAccess.ExecuteNewGameAdmission([first.Account, second.Account], () => 1));
+        Assert.Throws<QqAccessDeniedException>(() => openAccess.ExecuteNewGameAdmission([null], () => 1));
+    }
+
+    [Fact]
+    public void 开放注册保留管理员账号且存量无密码账号不能仅凭用户名设密()
+    {
+        const string password = "valid-password";
+        foreach (var intent in new[] { AccountAuthenticationIntent.Legacy, AccountAuthenticationIntent.SetUpPassword })
+        {
+            var result = _accounts.Authenticate("释迦", password, null, intent, allowUnverifiedAccountClaim: false);
+            Assert.False(result.Success);
+            Assert.False(result.NeedsPasswordSetup);
+            Assert.Contains("核实身份", result.Message);
+        }
+
+        Assert.False(_accounts.Authenticate("栗子", password, null, AccountAuthenticationIntent.Register,
+            allowUnverifiedAccountClaim: false).Success);
+        Assert.False(_accounts.Authenticate("test@example.test", password, null, AccountAuthenticationIntent.Register,
+            allowUnverifiedAccountClaim: false).Success);
+        Assert.True(_accounts.Authenticate("Ordinary", password, null, AccountAuthenticationIntent.Register,
+            allowUnverifiedAccountClaim: false).Success);
+        Assert.True(_accounts.Authenticate("Ordinary", password, null, AccountAuthenticationIntent.SignIn,
+            allowUnverifiedAccountClaim: false).Success);
+    }
+
+    [Fact]
+    public void Google仅按主体登录且票据不能重放或代替口令()
+    {
+        var token = _accounts.CreateGoogleSignInTicket(Scope, "google-first", "FIRST@EXAMPLE.TEST", mayEnroll: true);
+        Assert.Null(_accounts.RedeemGoogleSignInTicket("other", token));
+        var session = Assert.IsType<InternationalSession>(_accounts.RedeemGoogleSignInTicket(Scope, token));
+        Assert.Null(_accounts.RedeemGoogleSignInTicket(Scope, token));
+        Assert.True(_accounts.Authenticate(session.Account, null, session.AuthToken).Success);
+        Assert.False(_accounts.Authenticate(session.Account, "guessed-password", null, AccountAuthenticationIntent.SetUpPassword).Success);
+        Assert.Throws<PlayerDataValidationException>(() =>
+            _accounts.CreateGoogleSignInTicket(Scope, "google-second", "FIRST@EXAMPLE.TEST", mayEnroll: true));
+        Assert.Throws<PlayerDataValidationException>(() =>
+            _accounts.CreateGoogleSignInTicket(Scope, "google-second", "SECOND@EXAMPLE.TEST", mayEnroll: false));
+        var next = _accounts.CreateGoogleSignInTicket(Scope, "google-first", "NEW@EXAMPLE.TEST", mayEnroll: false);
+        Assert.Equal(session.Account, _accounts.RedeemGoogleSignInTicket(Scope, next)!.Account);
+    }
+
+    [Fact]
+    public void 只接受可信Cloudflare节点的海外地区信号()
+    {
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = IPAddress.Loopback;
+        context.Request.Headers["X-GrandUMI-Client-IP"] = "198.51.100.12";
+        context.Request.Headers["X-GrandUMI-Country"] = "JP";
+        context.Request.Headers["X-GrandUMI-Proxy-Peer"] = "192.0.2.3";
+        Assert.False(InternationalAuthEndpoints.MayEnroll(context));
+        Assert.False(InternationalAuthEndpoints.MayEnroll(context, allowFromAllRegions: true));
+        context.Request.Headers["X-GrandUMI-Proxy-Peer"] = "173.245.48.2";
+        Assert.True(InternationalAuthEndpoints.MayEnroll(context));
+        context.Request.Headers["X-GrandUMI-Country"] = "CN";
+        Assert.False(InternationalAuthEndpoints.MayEnroll(context));
+        Assert.True(InternationalAuthEndpoints.MayEnroll(context, allowFromAllRegions: true));
+        context.Request.Headers.Remove("X-GrandUMI-Country");
+        Assert.False(InternationalAuthEndpoints.MayEnroll(context));
+        Assert.True(InternationalAuthEndpoints.MayEnroll(context, allowFromAllRegions: true));
+    }
+
+    [Fact]
+    public async Task HTTP验证邮件与Google回调能签发可进入同一准入门禁的会话()
+    {
+        var options = new InternationalAuthOptions(Scope, new Uri(Origin),
+            new InternationalSmtpOptions("smtp.example.test", 587, "test", "test", "mail@example.test"),
+            new InternationalGoogleOptions("test-client", "test-secret"));
+        var builder = WebApplication.CreateSlimBuilder([]);
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseKestrel(server => server.Listen(IPAddress.Loopback, 0));
+        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        InternationalAuthEndpoints.ConfigureServices(builder.Services, options, _accounts);
+        using var google = new HttpClient(new FakeGoogleEndpoint());
+        builder.Services.Configure<OAuthOptions>(InternationalAuthEndpoints.GoogleScheme, settings => settings.Backchannel = google);
+        await using var app = builder.Build();
+        app.UseRouting();
+        string? emailedLink = null;
+        InternationalAuthEndpoints.Map(app, options, _accounts, (_, address, link, _) =>
+        {
+            Assert.Equal("player@example.test", address);
+            emailedLink = link;
+            return Task.CompletedTask;
+        });
+        await app.StartAsync();
+        using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false })
+        {
+            BaseAddress = new Uri(app.Urls.Single()),
+        };
+        client.DefaultRequestHeaders.Add("Origin", Origin);
+        client.DefaultRequestHeaders.Add("X-GrandUMI-Country", "JP");
+        client.DefaultRequestHeaders.Add("X-GrandUMI-Proxy-Peer", "173.245.48.2");
+        client.DefaultRequestHeaders.Add("X-GrandUMI-Client-IP", "198.51.100.25");
+        using var sent = await client.PostAsJsonAsync(AuthPath + "/email/start", new { email = "player@example.test" });
+        Assert.Equal(HttpStatusCode.NoContent, sent.StatusCode);
+        var token = new Uri(Assert.IsType<string>(emailedLink)).Fragment["#verify-email=".Length..];
+        using var complete = await client.PostAsJsonAsync(AuthPath + "/email/complete",
+            new { token, account = "EmailPlayer", password = "valid-password" });
+        Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+        var emailSession = (await complete.Content.ReadFromJsonAsync<InternationalSession>())!;
+
+        using var start = await client.GetAsync(AuthPath + "/google/start");
+        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(start.Headers.Location!.Query);
+        Assert.Equal(Origin + AuthPath + "/google/callback", query["redirect_uri"].ToString());
+        Assert.Equal("S256", query["code_challenge_method"].ToString());
+        var callback = AuthPath + "/google/callback?code=fixture-code&state=" + Uri.EscapeDataString(query["state"].ToString());
+        using var noCookie = await client.GetAsync(callback);
+        Assert.Equal("/home#google=failed", noCookie.Headers.Location!.OriginalString);
+        using var callbackRequest = new HttpRequestMessage(HttpMethod.Get, callback);
+        callbackRequest.Headers.Add("Cookie", ResponseCookie(start, ".AspNetCore.Correlation."));
+        using var authorized = await client.SendAsync(callbackRequest);
+        Assert.Equal("/home#google=complete", authorized.Headers.Location!.OriginalString);
+        var googleCookie = ResponseCookie(authorized, "__Host-GrandUMIGoogle=");
+        Assert.DoesNotContain("fixture-code", googleCookie, StringComparison.Ordinal);
+        using var redeem = new HttpRequestMessage(HttpMethod.Post, AuthPath + "/google/complete");
+        redeem.Headers.Add("Cookie", googleCookie);
+        using var redeemed = await client.SendAsync(redeem);
+        var googleSession = (await redeemed.Content.ReadFromJsonAsync<InternationalSession>())!;
+        Assert.Equal(HttpStatusCode.OK, redeemed.StatusCode);
+        Assert.True(_accounts.Authenticate(emailSession.Account, null, emailSession.AuthToken).Success);
+        Assert.True(_accounts.Authenticate(googleSession.Account, null, googleSession.AuthToken).Success);
+
+        var access = new QqAccessStore(_database, internationalScope: Scope);
+        Assert.Equal(2, access.ExecuteNewGameAdmission([emailSession.Account, googleSession.Account], () => 2));
+    }
+
+    private static string ResponseCookie(HttpResponseMessage response, string prefix)
+        => response.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith(prefix, StringComparison.Ordinal)).Split(';')[0];
+
+    private sealed class FakeGoogleEndpoint : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.Host == "oauth2.googleapis.com")
+            {
+                Assert.Contains("code_verifier=", await request.Content!.ReadAsStringAsync(cancellationToken));
+                return Json(new { access_token = "fixture-access-token", token_type = "Bearer" });
+            }
+            Assert.Equal("openidconnect.googleapis.com", request.RequestUri.Host);
+            Assert.Equal("fixture-access-token", request.Headers.Authorization?.Parameter);
+            return Json(new { sub = "google-fixture", email = "google@example.test", email_verified = true });
+        }
+
+        private static HttpResponseMessage Json<T>(T data)
+            => new(HttpStatusCode.OK) { Content = JsonContent.Create(data) };
+    }
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
+}

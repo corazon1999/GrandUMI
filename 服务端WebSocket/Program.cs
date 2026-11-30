@@ -157,8 +157,10 @@ var sharedAccountSummary = sharedAccountDatabase.Initialize(
     AdministratorPolicy.GetAuthorizedAccounts(),
     requirePreparedMigration: usesIndependentSharedAccountDatabase);
 var fixedTestAccounts = FixedTestAccounts.FromEnvironment(playerDataStore, sharedAccountDatabase);
+var internationalAuth = InternationalAuthOptions.Read();
 var accountAuthenticationStore = new AccountAuthenticationStore(playerDataStore, sharedAccountDatabase, fixedTestAccounts);
-var qqAccessStore = new QqAccessStore(sharedAccountDatabase, AdministratorPolicy.GetAuthorizedAccounts(), fixedTestAccounts);
+var qqAccessStore = new QqAccessStore(sharedAccountDatabase, AdministratorPolicy.GetAuthorizedAccounts(), fixedTestAccounts,
+    internationalAuth.Scope, requiresWhitelist: !internationalAuth.OpenAccountAccess);
 if (fixedTestAccounts is not null) Console.WriteLine($"[固定测试账号] 已启用16个测试白名单账号；凭证库：{fixedTestAccounts.DatabasePath}");
 var operationsCenterStore = new OperationsCenterStore(Path.Combine(
     Path.GetDirectoryName(playerDataStore.DatabasePath)!,
@@ -178,10 +180,14 @@ Console.WriteLine($"[玩家数据] SQLite: {playerDataStore.DatabasePath}");
 Console.WriteLine($"[共享账号] SQLite: {sharedAccountDatabase.DatabasePath}；账号 {sharedAccountSummary.AccountCount}，绑定 {sharedAccountSummary.BindingCount}");
 Console.WriteLine($"[运营中心] SQLite: {operationsCenterStore.DatabasePath}；待处理一致性差异 {initialConsistencySnapshot.OpenFindings}");
 Console.WriteLine($"[云回放] SQLite: {cloudReplayStore.DatabasePath}；只录制功能上线后新完成的对局");
-var qqWhitelistStatus = qqAccessStore.GetStatus();
-Console.WriteLine(qqWhitelistStatus.Initialized
-    ? $"[QQ 准入] 白名单 v{qqWhitelistStatus.Version}，{qqWhitelistStatus.MemberCount} 人"
-    : "[QQ 准入] 白名单尚未初始化，仅既有授权管理员可导入首份名单");
+if (qqAccessStore.RequiresWhitelist)
+{
+    var qqWhitelistStatus = qqAccessStore.GetStatus();
+    Console.WriteLine(qqWhitelistStatus.Initialized
+        ? $"[QQ 准入] 白名单 v{qqWhitelistStatus.Version}，{qqWhitelistStatus.MemberCount} 人"
+        : "[QQ 准入] 白名单尚未初始化，仅既有授权管理员可导入首份名单");
+}
+else Console.WriteLine("[QQ 准入] 测试服允许所有已验证账号登录和对局。");
 var qqWhitelistSyncOptions = QqWhitelistSyncOptions.FromEnvironment();
 Console.WriteLine(qqWhitelistSyncOptions is null
     ? "[QQ 白名单同步] 自动整点同步安全关闭"
@@ -277,8 +283,11 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(15);
     options.Limits.MaxRequestBodySize = 256 * 1024;
 });
+InternationalAuthEndpoints.ConfigureServices(builder.Services, internationalAuth, accountAuthenticationStore);
 
 var app = builder.Build();
+app.UseRouting();
+InternationalAuthEndpoints.Map(app, internationalAuth, accountAuthenticationStore);
 app.UseWebSockets(new WebSocketOptions
 {
     KeepAliveInterval = TimeSpan.FromSeconds(20),

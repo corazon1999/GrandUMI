@@ -11,6 +11,7 @@ User=grandumi
 Group=grandumi
 EnvironmentFile=-/etc/grandumi/qq-whitelist-sync.env
 EnvironmentFile=-/etc/grandumi/grandumi-test-replay-artifact.env
+EnvironmentFile=-/etc/grandumi/grandumi-test-international-auth.env
 WorkingDirectory=/opt/grandumi-test/服务端WebSocket/publish
 ExecStart=/opt/dotnet/dotnet /opt/grandumi-test/服务端WebSocket/publish/GrandUMIServer.dll 8081
 Restart=always
@@ -32,6 +33,9 @@ Environment=GRANDUMI_RECORD_DAILY_ACTIVE=0
 Environment=GRANDUMI_LEADER_STATS_READ_PATH=/data/grandumi/leader-stats.db
 Environment=GRANDUMI_REQUIRE_SINGLE_WRITER=1
 Environment=GRANDUMI_NODE_ID=hk-test-01
+Environment=GRANDUMI_TEST_OPEN_ACCOUNT_ACCESS=1
+Environment=GRANDUMI_INTL_SCOPE=hk-test-01
+Environment=GRANDUMI_INTL_ORIGIN=https://test.grand-umi.com
 Environment=GRANDUMI_MAX_CONNECTIONS=300
 Environment=GRANDUMI_MAX_ROOMS=100
 Environment=GRANDUMI_PRIVATE_SNAPSHOT_LOG=0

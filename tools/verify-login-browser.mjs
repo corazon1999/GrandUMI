@@ -25,6 +25,29 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      const emailToken = "A".repeat(43);
+      let emailSent = false;
+      let googleExchanges = 0;
+      await context.route("**/backend/auth/**", async (route) => {
+        const endpoint = new URL(route.request().url()).pathname;
+        if (endpoint.endsWith("/status")) {
+          await route.fulfill({ json: { email: true, google: true } });
+        } else if (endpoint.endsWith("/email/start")) {
+          assert.equal(route.request().postDataJSON().email, "browser-fixture@example.test");
+          emailSent = true;
+          await route.fulfill({ status: 204 });
+        } else if (endpoint.endsWith("/email/complete")) {
+          assert.deepEqual(route.request().postDataJSON(), { token: emailToken, account: "email-fixture", password: "fixture-password" });
+          await route.fulfill({ json: { account: "email-fixture", authToken: "fixture-email-token" } });
+        } else if (endpoint.endsWith("/google/start")) {
+          await route.fulfill({ status: 302, headers: { Location: "/home#google=complete" } });
+        } else if (endpoint.endsWith("/google/complete")) {
+          googleExchanges++;
+          await route.fulfill({ json: { account: "google-fixture", authToken: "fixture-google-token" } });
+        } else {
+          await route.abort();
+        }
+      });
       await context.addInitScript(() => {
         localStorage.setItem("grandumi_password:safari16-fixture", "旧版测试密码");
         const rememberedAccount = "remembered-guest-fixture";
@@ -72,7 +95,9 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
               if (message.intent === "register") {
                 reply = { proto: "MsgLogin", result: false, account, needsQqBinding: true, authChallenge: true, authToken: "qt-fixture" };
               } else if (message.intent === "signIn" && message.password === "safari16-fixture-password"
-                || message.qq === "123456789" && message.authToken === "qt-fixture") {
+                || message.qq === "123456789" && message.authToken === "qt-fixture"
+                || account === "email-fixture" && message.authToken === "fixture-email-token"
+                || account === "google-fixture" && message.authToken === "fixture-google-token") {
                 reply = { proto: "MsgLogin", result: true, account, name: "兼容性验证玩家", decks: [] };
               } else {
                 reply = { proto: "MsgLogin", result: false, account, needsPassword: true, logStr: "账号或密码错误。" };
@@ -195,7 +220,8 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await signIn.click();
         const dialog = page.getByRole("dialog", { name: "登录 GrandUMI" });
         await dialog.waitFor();
-        for (const control of [account, password, panel.getByRole("button", { name: "登录", exact: true })]) {
+        const signInAccount = panel.getByLabel("账号或邮箱", { exact: true });
+        for (const control of [signInAccount, password, panel.getByRole("button", { name: "登录", exact: true })]) {
           await assertVisibleTouchTarget(control);
         }
         if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({
@@ -203,7 +229,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         });
         await panel.getByRole("button", { name: "忘记密码？" }).click();
         await panel.getByText("请联系管理员重置密码。").waitFor();
-        await account.fill("safari16-fixture");
+        await signInAccount.fill("safari16-fixture");
         await password.fill("invalid-password");
         await panel.getByRole("button", { name: "登录", exact: true }).click();
         await panel.getByRole("alert").filter({ hasText: "账号或密码错误。" }).waitFor();
@@ -212,6 +238,37 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor({ state: "visible" });
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "safari16-fixture");
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_password:safari16-fixture")), null);
+
+        await page.goto(baseUrl, { waitUntil: "load" });
+        await signUp.click();
+        const emailSignUp = panel.getByRole("button", { name: "邮箱注册", exact: true });
+        await assertVisibleTouchTarget(emailSignUp);
+        await emailSignUp.click();
+        const international = page.locator("[data-international-auth]");
+        await international.getByLabel("邮箱地址").fill("browser-fixture@example.test");
+        await assertVisibleTouchTarget(international.getByRole("button", { name: "发送验证邮件" }));
+        await international.getByRole("button", { name: "发送验证邮件" }).click();
+        await international.getByRole("status").waitFor();
+        assert.equal(emailSent, true);
+        await page.goto(`${baseUrl}/home#verify-email=${emailToken}`);
+        await page.getByRole("dialog", { name: "设置海外账号" }).waitFor();
+        await international.getByLabel("玩家账号").fill("email-fixture");
+        await international.getByLabel("密码", { exact: true }).fill("fixture-password");
+        await international.getByLabel("确认密码").fill("fixture-password");
+        await assertVisibleTouchTarget(international.getByRole("button", { name: "创建账号", exact: true }));
+        await international.getByRole("button", { name: "创建账号", exact: true }).click();
+        await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "email-fixture");
+        assert.equal(new URL(page.url()).hash, "", "邮箱验证票据应从地址栏清除。");
+
+        await page.goto(baseUrl, { waitUntil: "load" });
+        await signIn.click();
+        const googleSignIn = panel.getByRole("link", { name: "使用 Google 登录" });
+        await assertVisibleTouchTarget(googleSignIn);
+        await googleSignIn.click();
+        await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "google-fixture");
+        assert.equal(googleExchanges, 1, "Google 回跳只能兑换一次登录票据。");
         assert.deepEqual(errors, [], "登录和进入大厅出现浏览器异常。");
       }
       if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({

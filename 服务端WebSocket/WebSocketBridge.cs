@@ -559,11 +559,18 @@ public static partial class WebSocketBridge
                 "setUpPassword" => AccountAuthenticationIntent.SetUpPassword,
                 _ => AccountAuthenticationIntent.Legacy,
             };
-            var authentication = _accountAuthenticationStore.Authenticate(
-                requestedAccount,
-                Str(msg, "password"),
-                Str(msg, "authToken"),
-                intent);
+            var signInAccount = intent == AccountAuthenticationIntent.SignIn
+                && _qqAccessStore.InternationalScope is { } scope
+                ? _accountAuthenticationStore.ResolveSignInAccount(requestedAccount, scope)
+                : requestedAccount;
+            var authentication = signInAccount is null
+                ? new AccountAuthenticationResult(false, requestedAccount, null, true, false, false, "账号或密码错误。")
+                : _accountAuthenticationStore.Authenticate(
+                    signInAccount,
+                    Str(msg, "password"),
+                    Str(msg, "authToken"),
+                    intent,
+                    allowUnverifiedAccountClaim: _qqAccessStore.RequiresWhitelist);
             if (!authentication.Success)
             {
                 Send(s.SessionId, new
@@ -581,15 +588,14 @@ public static partial class WebSocketBridge
             }
 
             string? submittedQq = null;
-            if (msg.TryGetValue("qq", out var qqElement))
+            if (_qqAccessStore.RequiresWhitelist && msg.TryGetValue("qq", out var qqElement))
             {
                 if (qqElement.ValueKind != JsonValueKind.String)
                     throw new QqAccessValidationException("QQ 必须以字符串提交，不能使用 JSON number。");
                 submittedQq = qqElement.GetString();
             }
 
-            // 密码或会话令牌认证只是第一道门。每一次登录/恢复都必须重新读取服务端 QQ 权威状态；
-            // 只有 Allowed 才能进入账号索引、恢复赛前房间或重领进行中的对局。
+            // 密码或会话令牌验证后，按当前环境的准入策略决定是否进入账号索引或恢复房间。
             var qqAccess = _qqAccessStore.EvaluateLogin(authentication.Account, submittedQq);
             var restrictedGameRecovery = false;
             if (qqAccess.Kind == QqLoginAccessKind.WhitelistUninitialized)
@@ -7092,6 +7098,7 @@ public static partial class WebSocketBridge
 
         if (string.Equals(securityEvent.EventType, "whitelist_replaced", StringComparison.Ordinal))
         {
+            if (!_qqAccessStore.RequiresWhitelist) return;
             EvictIneligibleWaitingActivities();
             foreach (var currentSession in Sessions.Values.Where(IsCurrentAccountSession).ToArray())
                 ReconcileQqAccessForSession(currentSession);
@@ -7107,6 +7114,7 @@ public static partial class WebSocketBridge
 
     private static void ApplyQqBindingSecurityMutation(string account)
     {
+        if (!_qqAccessStore.RequiresWhitelist) return;
         EvictIneligibleWaitingActivities();
         if (!TryGetActiveSession(account, out var session)) return;
         if (IsRegisteredPlayerSession(session))
@@ -7140,6 +7148,7 @@ public static partial class WebSocketBridge
         if (access.Allowed)
         {
             session.ClearQqAccessRevoked();
+            if (access.UsesInternationalAccess) return;
             Send(session.SessionId, new
             {
                 proto = "MsgQqBindingChanged",

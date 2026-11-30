@@ -219,6 +219,29 @@ public sealed class SharedAccountDatabase
             CREATE INDEX IF NOT EXISTS ix_shared_auth_sessions_expiry
                 ON shared_player_auth_sessions(expires_at);
 
+            CREATE TABLE IF NOT EXISTS shared_international_accounts (
+                account_key    TEXT PRIMARY KEY REFERENCES shared_accounts(account_key) ON DELETE CASCADE,
+                scope          TEXT NOT NULL,
+                email_key      TEXT NOT NULL,
+                google_subject TEXT,
+                UNIQUE(scope, email_key),
+                UNIQUE(scope, google_subject)
+            );
+            CREATE TABLE IF NOT EXISTS shared_international_email_challenges (
+                scope      TEXT NOT NULL,
+                email_key  TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                sent_at    INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL,
+                PRIMARY KEY(scope, email_key)
+            );
+            CREATE TABLE IF NOT EXISTS shared_international_google_tickets (
+                token_hash TEXT PRIMARY KEY,
+                account_key TEXT NOT NULL REFERENCES shared_international_accounts(account_key) ON DELETE CASCADE,
+                scope      TEXT NOT NULL,
+                expires_at INTEGER NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS shared_qq_whitelist_state (
                 singleton_id        INTEGER PRIMARY KEY CHECK(singleton_id = 1),
                 version             INTEGER NOT NULL CHECK(version > 0),

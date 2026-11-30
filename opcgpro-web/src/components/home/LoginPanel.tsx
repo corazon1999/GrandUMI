@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { useNetStore } from "@/store/netStore";
 import { NetManager } from "@/net/NetManager";
@@ -32,9 +32,11 @@ const INPUT_CLASS = "h-12 w-full rounded-xl border border-slate-600 bg-slate-950
 export default function LoginPanel({
   mode,
   onChangeMode,
+  internationalActions,
 }: {
   mode: LoginMode;
   onChangeMode: (mode: LoginMode) => void;
+  internationalActions?: ReactNode;
 }) {
   const [account, setAccount] = useState("");
   const [authStep, setAuthStep] = useState<AuthStep>(mode);
@@ -203,7 +205,9 @@ export default function LoginPanel({
           ) : (
             <>
               <div className="space-y-1.5">
-                <label htmlFor="login-account" className="block text-sm font-semibold text-slate-200">玩家账号</label>
+                <label htmlFor="login-account" className="block text-sm font-semibold text-slate-200">
+                  {authStep === "signIn" ? "账号或邮箱" : "玩家账号"}
+                </label>
                 <input
                   id="login-account"
                   name="username"
@@ -213,7 +217,7 @@ export default function LoginPanel({
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
-                  maxLength={32}
+                  maxLength={authStep === "signIn" ? 254 : 32}
                   readOnly={authStep === "setUpPassword"}
                   required
                 />
@@ -306,6 +310,7 @@ export default function LoginPanel({
           返回登录
         </button>
       )}
+      {(authStep === "signIn" || authStep === "register") && !pending && internationalActions}
     </div>
   );
 }

@@ -10,14 +10,26 @@ import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import { useLayoutSettings } from "./LayoutSettingsProvider";
 import LeaderLeaderboardPanel from "./LeaderLeaderboardPanel";
 import LoginPanel, { type LoginMode } from "./LoginPanel";
+import InternationalAuthPanel, { type InternationalAuthView } from "./InternationalAuthPanel";
 
 const TEXT_BUTTON = "inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-300";
 const PRIMARY_BUTTON = "inline-flex min-h-11 items-center justify-center rounded-xl bg-orange-400 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300";
 const NAV_BUTTON = `${TEXT_BUTTON} px-1 @[640px]:px-3 aria-[current=page]:bg-slate-800 aria-[current=page]:text-orange-200`;
 
+const AUTH_TITLE: Record<LoginMode | InternationalAuthView, string> = {
+  signIn: "登录 GrandUMI",
+  register: "创建 GrandUMI 账号",
+  email: "邮箱注册",
+  verifyEmail: "设置海外账号",
+  google: "Google 登录",
+  googleFailed: "Google 登录",
+};
+
 export default function GuestHome() {
   const [view, setView] = useState<"home" | "catalog" | "stats">("home");
-  const [loginMode, setLoginMode] = useState<LoginMode | null>(null);
+  const [loginMode, setLoginMode] = useState<LoginMode | InternationalAuthView | null>(null);
+  const [emailToken, setEmailToken] = useState("");
+  const [authAvailability, setAuthAvailability] = useState({ email: false, google: false });
   const [showChangelog, setShowChangelog] = useState(false);
   const { mode, suppressSettingsTrigger } = useLayoutSettings();
   const modalOpen = loginMode !== null || showChangelog;
@@ -36,6 +48,49 @@ export default function GuestHome() {
       // 本地存储不可用时仍可浏览首页和手动登录。
     }
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/backend/auth/status", { cache: "no-store", signal: controller.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((status) => {
+        if (status) setAuthAvailability({ email: status.email === true, google: status.google === true });
+      }).catch(() => {
+        // 国际注册服务不可用时，可继续使用原有账号入口。
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const handleAuthReturn = () => {
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const token = fragment.get("verify-email");
+      const google = fragment.get("google");
+      if (token && /^[A-Za-z0-9_-]{43}$/.test(token)) {
+        setEmailToken(token);
+        setLoginMode("verifyEmail");
+      } else if (google === "complete" || google === "failed") {
+        setLoginMode(google === "complete" ? "google" : "googleFailed");
+      } else {
+        return;
+      }
+      history.replaceState(history.state, "", location.pathname + location.search);
+    };
+    handleAuthReturn();
+    window.addEventListener("hashchange", handleAuthReturn);
+    return () => window.removeEventListener("hashchange", handleAuthReturn);
+  }, []);
+
+  const internationalActions = (authAvailability.email || authAvailability.google) && (
+    <div className="mt-3 grid gap-2 border-t border-slate-800 pt-3">
+      {authAvailability.email && (
+        <button type="button" onClick={() => setLoginMode("email")} className={`${TEXT_BUTTON} border border-slate-600`}>邮箱注册</button>
+      )}
+      {authAvailability.google && (
+        <a href="/backend/auth/google/start" className={`${TEXT_BUTTON} border border-slate-600`}>使用 Google 登录</a>
+      )}
+    </div>
+  );
 
   return (
     <LayoutPreviewFrame mode={mode}>
@@ -100,11 +155,13 @@ export default function GuestHome() {
         )}
         <Modal
           open={loginMode !== null}
-          onClose={() => setLoginMode(null)}
-          title={loginMode === "register" ? "创建 GrandUMI 账号" : "登录 GrandUMI"}
+          onClose={() => { setLoginMode(null); setEmailToken(""); }}
+          title={loginMode ? AUTH_TITLE[loginMode] : undefined}
           maxWidthClass="max-w-md"
         >
-          {loginMode && <LoginPanel key={loginMode} mode={loginMode} onChangeMode={setLoginMode} />}
+          {(loginMode === "signIn" || loginMode === "register")
+            ? <LoginPanel key={loginMode} mode={loginMode} onChangeMode={setLoginMode} internationalActions={internationalActions} />
+            : loginMode && <InternationalAuthPanel key={loginMode} view={loginMode} emailToken={emailToken} onBack={() => { setEmailToken(""); setLoginMode("signIn"); }} />}
         </Modal>
         <ChangelogModal open={showChangelog} onClose={() => setShowChangelog(false)} />
       </div>

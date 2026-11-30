@@ -14,13 +14,15 @@ public enum QqLoginAccessKind
     WhitelistUninitialized,
     NotWhitelisted,
     QqAlreadyBound,
+    InternationalUnavailable,
 }
 
 public sealed record QqLoginAccessResult(
     QqLoginAccessKind Kind,
     string Message,
     long? WhitelistVersion = null,
-    string? MaskedQq = null)
+    string? MaskedQq = null,
+    bool UsesInternationalAccess = false)
 {
     public bool Allowed => Kind == QqLoginAccessKind.Allowed;
     public bool NeedsBinding => Kind == QqLoginAccessKind.NeedsBinding;
@@ -201,10 +203,14 @@ public sealed partial class QqAccessStore
     public QqAccessStore(
         SharedAccountDatabase accounts,
         IEnumerable<string>? bootstrapAdministratorAccounts = null,
-        FixedTestAccounts? fixedTestAccounts = null)
+        FixedTestAccounts? fixedTestAccounts = null,
+        string? internationalScope = null,
+        bool requiresWhitelist = true)
     {
         _accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
         _fixedTestAccounts = fixedTestAccounts;
+        InternationalScope = internationalScope;
+        RequiresWhitelist = requiresWhitelist;
         _gate = DatabaseGates.GetOrAdd(accounts.DatabasePath, static _ => new ReaderWriterLockSlim());
         _bootstrapAdministratorAccounts = (bootstrapAdministratorAccounts ?? [])
             .Select(NormalizeAccount)
@@ -213,6 +219,10 @@ public sealed partial class QqAccessStore
     }
 
     public string DatabasePath => _accounts.DatabasePath;
+    internal string? InternationalScope { get; }
+    internal bool RequiresWhitelist { get; }
+
+    private static readonly QqLoginAccessResult OpenAccess = new(QqLoginAccessKind.Allowed, "已通过账号验证。");
 
     public void Initialize()
         => _accounts.Initialize(bootstrapAdministratorAccounts: _bootstrapAdministratorAccounts);
@@ -632,6 +642,7 @@ public sealed partial class QqAccessStore
     {
         var normalizedAccount = NormalizeAccount(account);
         if (_fixedTestAccounts?.Contains(normalizedAccount) == true) return FixedTestAccounts.Allowed();
+        if (!RequiresWhitelist) return OpenAccess;
         var normalizedQq = submittedQq is null ? null : NormalizeQq(submittedQq);
 
         _gate.EnterUpgradeableReadLock();
@@ -639,6 +650,8 @@ public sealed partial class QqAccessStore
         {
             using (var connection = _accounts.OpenConnection())
             {
+                if (ReadInternationalAccess(connection, null, normalizedAccount) is { } international)
+                    return international;
                 var status = ReadStatus(connection, transaction: null);
                 if (!status.Initialized)
                     return new QqLoginAccessResult(QqLoginAccessKind.WhitelistUninitialized,
@@ -733,6 +746,7 @@ public sealed partial class QqAccessStore
     {
         var normalizedAccount = NormalizeAccount(account);
         if (_fixedTestAccounts?.Contains(normalizedAccount) == true) return FixedTestAccounts.Allowed();
+        if (!RequiresWhitelist) return OpenAccess;
         _gate.EnterReadLock();
         try
         {
@@ -757,7 +771,8 @@ public sealed partial class QqAccessStore
             .ToArray();
         if (normalizedAccounts.Length == 0)
             throw new QqAccessDeniedException(NewGameDeniedMessage);
-        if (_fixedTestAccounts is not null && normalizedAccounts.All(_fixedTestAccounts.Contains)) return registerGame();
+        if (!RequiresWhitelist || (_fixedTestAccounts is not null && normalizedAccounts.All(_fixedTestAccounts.Contains)))
+            return registerGame();
 
         _gate.EnterReadLock();
         try
@@ -970,6 +985,8 @@ public sealed partial class QqAccessStore
 
             var identity = ReadAccountIdentity(connection, transaction, normalizedTarget)
                 ?? throw new QqAccessValidationException("玩家账号不存在。");
+            if (ReadInternationalAccess(connection, transaction, identity.Account) is not null)
+                throw new QqAccessValidationException("海外账号使用独立准入渠道，无需绑定 QQ。");
             var status = ReadStatus(connection, transaction);
             if (!status.Initialized)
                 throw new QqAccessValidationException("QQ 群白名单尚未初始化，不能修改绑定。");
@@ -1114,6 +1131,8 @@ public sealed partial class QqAccessStore
         string normalizedAccount)
     {
         if (_fixedTestAccounts?.Contains(normalizedAccount) == true) return FixedTestAccounts.Allowed();
+        if (ReadInternationalAccess(connection, transaction, normalizedAccount) is { } international)
+            return international;
         var status = ReadStatus(connection, transaction);
         if (!status.Initialized)
             return new QqLoginAccessResult(QqLoginAccessKind.WhitelistUninitialized, NewGameDeniedMessage);
@@ -1125,6 +1144,20 @@ public sealed partial class QqAccessStore
                 "QQ 群白名单验证通过。", status.Version, MaskQq(binding.Qq))
             : new QqLoginAccessResult(QqLoginAccessKind.NotWhitelisted,
                 NewGameDeniedMessage, status.Version, MaskQq(binding.Qq));
+    }
+
+    private QqLoginAccessResult? ReadInternationalAccess(
+        SqliteConnection connection, SqliteTransaction? transaction, string account)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT scope FROM shared_international_accounts WHERE account_key=$key;";
+        command.Parameters.AddWithValue("$key", account.ToUpperInvariant());
+        if (command.ExecuteScalar() is not string scope) return null;
+
+        return string.Equals(scope, InternationalScope, StringComparison.Ordinal)
+            ? new QqLoginAccessResult(QqLoginAccessKind.Allowed, "海外账号准入验证通过。", UsesInternationalAccess: true)
+            : new QqLoginAccessResult(QqLoginAccessKind.InternationalUnavailable, "该海外账号不能在当前环境使用。", UsesInternationalAccess: true);
     }
 
     private static MutationReplay? ReadMutationReplay(
