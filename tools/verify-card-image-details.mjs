@@ -46,14 +46,38 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   }));
   const acknowledge = page.getByRole("button", { name: "我知道了", exact: true });
   await page.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+  const lobby = page.getByRole("heading", { name: "开始对战", exact: true });
+  await lobby.waitFor();
   await acknowledge.waitFor({ state: "visible" });
   await acknowledge.click();
   await acknowledge.waitFor({ state: "hidden" });
-  const desktopCatalog = page.getByRole("button", { name: "卡牌图鉴", exact: true });
-  await (await desktopCatalog.isVisible()
-    ? desktopCatalog : page.getByRole("button", { name: "图鉴", exact: true })).click();
+  const header = page.getByRole("banner");
+  const catalog = header.getByRole("navigation", { name: "顶部导航" })
+    .getByRole("button", { name: "卡牌图鉴", exact: true });
+  await catalog.click({ trial: true });
+  const catalogBox = await catalog.boundingBox();
+  const mainBox = await page.getByRole("main").boundingBox();
+  assert.ok(catalogBox && mainBox && catalogBox.width >= 44 && catalogBox.height >= 44
+    && catalogBox.x >= 0 && catalogBox.y >= 0 && catalogBox.x + catalogBox.width <= viewport.width
+    && catalogBox.y + catalogBox.height <= mainBox.y,
+  `顶部卡牌图鉴入口越界或触控范围不足：${JSON.stringify(catalogBox)}`);
+
+  const mobile = viewport.width < 1024;
+  const adjacent = [page.getByRole("button", { name: "打开设置", exact: true })];
+  if (mobile) {
+    adjacent.push(...["打开聊天", "打开好友中心", "更换头像"].map(name =>
+      header.getByRole("button", { name, exact: true })));
+  }
+  for (const control of adjacent) {
+    await control.click({ trial: true });
+    const box = await control.boundingBox();
+    assert.ok(box && (catalogBox.x + catalogBox.width <= box.x || box.x + box.width <= catalogBox.x
+      || catalogBox.y + catalogBox.height <= box.y || box.y + box.height <= catalogBox.y),
+    "顶部卡牌图鉴入口与其他控件重叠。");
+  }
+  await catalog.click();
   await page.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
+  assert.equal(await catalog.getAttribute("aria-current"), "page");
   await page.locator('input[type="search"]:visible').fill("OP12-102");
   const card = page.getByRole("button", { name: "查看 白星（OP12-102）详情", exact: true });
   await card.waitFor();
@@ -97,6 +121,10 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
     await page.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `qq-karoo-image-${viewport.width}.png`) });
   await karooDialog.getByRole("button", { name: "关闭弹窗", exact: true }).click();
   await karooDialog.waitFor({ state: "hidden" });
+  const otherNav = page.getByRole("navigation", { name: mobile ? "主要导航" : "桌面主要导航", exact: true });
+  await otherNav.getByRole("button", { name: mobile ? "对战" : "大厅", exact: true }).click();
+  await lobby.waitFor();
+  assert.equal(await catalog.getAttribute("aria-current"), null);
   assert.deepEqual(errors, []);
-  console.log(`卡图回退、卡鲁正确卡图及详情验证通过：${viewport.width}×${viewport.height}`);
+  console.log(`顶部卡牌图鉴入口、卡图回退和卡牌详情验证通过：${viewport.width}×${viewport.height}`);
 }

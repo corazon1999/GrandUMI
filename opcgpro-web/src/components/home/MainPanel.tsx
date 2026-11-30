@@ -787,7 +787,6 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
     { view: "lobby", label: "对战" },
     { view: "deck", label: "卡组" },
     { view: "tournaments", label: "赛事" },
-    { view: "catalog", label: "图鉴" },
     { view: "leaderboard", label: "排行榜" },
     { view: "exchange", label: "交易所" },
     { view: "cardBackPlaza", label: "卡背" },
@@ -802,18 +801,31 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
       <div
         className="flex h-full flex-col overflow-hidden bg-gray-950"
         style={{
-          paddingTop: "env(safe-area-inset-top)",
-          paddingLeft: "env(safe-area-inset-left)",
-          paddingRight: "env(safe-area-inset-right)",
-          paddingBottom: "env(safe-area-inset-bottom)",
+          paddingTop: "var(--layout-safe-top, 0px)",
+          paddingLeft: "var(--layout-safe-left, 0px)",
+          paddingRight: "var(--layout-safe-right, 0px)",
+          paddingBottom: "var(--layout-safe-bottom, 0px)",
         }}
       >
-      <header className="flex h-16 shrink-0 items-center justify-between border-b border-gray-800 bg-gray-900/95 px-4 pr-16 @[1024px]:hidden">
-        <div>
-          <p className="text-base font-black tracking-tight text-white">GrandUMI</p>
-          <p className="text-xs text-gray-500">TCG博弈智能AI研究项目</p>
+      <header className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-gray-800 bg-gray-900/95 pl-3 pr-16 @[640px]:flex-nowrap @[640px]:gap-x-4 @[640px]:pl-4">
+        <div className="flex min-h-16 min-w-0 flex-1 flex-col justify-center @[640px]:flex-none">
+          <p className="truncate text-base font-black tracking-tight text-white">GrandUMI</p>
+          <p className="text-xs leading-tight text-gray-500 @[1024px]:hidden">TCG博弈智能AI研究项目</p>
         </div>
-        <div className="flex items-center gap-1">
+        <nav aria-label="顶部导航" className="order-last flex w-full @[640px]:order-none @[640px]:w-auto @[640px]:self-stretch">
+          <button
+            type="button"
+            onClick={() => setView("catalog")}
+            aria-current={view === "catalog" ? "page" : undefined}
+            className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 text-sm font-semibold text-gray-300 transition-colors hover:bg-gray-800 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-400 aria-[current=page]:border-orange-400 aria-[current=page]:bg-orange-500/10 aria-[current=page]:text-orange-300"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <NavIcon name="catalog" />
+            </svg>
+            卡牌图鉴
+          </button>
+        </nav>
+        <div className="ml-auto flex shrink-0 items-center gap-1 @[1024px]:hidden">
           <button
             type="button"
             onClick={() => setShowPlayerList(true)}
@@ -858,7 +870,6 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
             <SidebarButton label="卡组" icon="deck" active={view === "deck"} onClick={() => setView("deck")} />
             <SidebarButton label="赛事" icon="tournaments" active={view === "tournaments"} onClick={() => setView("tournaments")} />
             <SidebarButton label={incomingFriendCount ? `好友 · ${incomingFriendCount} 条新申请` : "好友"} icon="friends" badge={incomingFriendCount} onClick={() => setShowFriends(true)} />
-            <SidebarButton label="卡牌图鉴" icon="catalog" active={view === "catalog"} onClick={() => setView("catalog")} />
             <SidebarButton label="排行榜" icon="leaderboard" active={view === "leaderboard"} onClick={() => setView("leaderboard")} />
             <SidebarButton label="聊天装饰交易所" icon="exchange" active={view === "exchange"} onClick={() => setView("exchange")} />
             <SidebarButton label="卡背广场" icon="cardBackPlaza" active={view === "cardBackPlaza"} onClick={() => setView("cardBackPlaza")} />
