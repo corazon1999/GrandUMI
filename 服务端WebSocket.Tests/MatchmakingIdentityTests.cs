@@ -32,6 +32,7 @@ public sealed class MatchmakingIdentityTests : IDisposable
     private readonly ConcurrentDictionary<string, string> _matchAccountReservations =
         (ConcurrentDictionary<string, string>)MatchAccountReservationsField.GetValue(null)!;
     private readonly List<WsSession> _sessions = [];
+    private readonly DateTime _enqueuedAtUtc = DateTime.UtcNow;
 
     public MatchmakingIdentityTests()
     {
@@ -188,6 +189,8 @@ public sealed class MatchmakingIdentityTests : IDisposable
             Socket = new OpenTestWebSocket(),
             Account = account,
             PlayerName = account,
+            // 模拟当前规则下的正常入队，避免默认时间触发旧卡组的跨生效点重验。
+            MatchEnqueuedAtUtc = _enqueuedAtUtc.AddTicks(_sessions.Count),
         };
         _sessions.Add(session);
         _accountIndex[account] = session.SessionId;

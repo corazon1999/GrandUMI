@@ -5,7 +5,7 @@
  *
  * 用法：
  *   node tools/import-tencent-doc-card-updates.mjs OP18 EB05
- *   node tools/import-tencent-doc-card-updates.mjs ST37 ST38
+ *   node tools/import-tencent-doc-card-updates.mjs EB06 ST37 ST38 --new-only --local-art=图片目录
  */
 
 import fs from "node:fs/promises";
@@ -41,6 +41,11 @@ const SOURCES = {
     setName: "特别补充包【EBC-05】",
     subscript: 4,
   },
+  EB06: {
+    tab: "fy88nf",
+    setName: "特别补充包【EBC-06】",
+    subscript: 5,
+  },
   ST37: {
     tab: "a2o53u",
     setName: "起始卡组【ST-37】",
@@ -54,6 +59,8 @@ const SOURCES = {
 };
 
 const PREVIEW = process.argv.includes("--preview");
+const localArtDirectory = process.argv.find(value => value.startsWith("--local-art="))?.slice("--local-art=".length);
+const newOnly = process.argv.includes("--new-only");
 const requestedSets = process.argv
   .slice(2)
   .filter((value) => !value.startsWith("--"))
@@ -408,8 +415,15 @@ async function writeCardImages(cards, setCode, sharp, existingManifest) {
   await fs.mkdir(outputDir, { recursive: true });
   const written = new Map();
   for (const card of cards) {
-    const mainUrl = card.chineseImageUrl || card.originalImageUrl;
-    if (!mainUrl) {
+    const filename = `${card.number}.png`;
+    const localArt = localArtDirectory && !card.chineseImageUrl
+      ? await fs.readFile(path.join(localArtDirectory, filename)).catch(error => {
+        if (error.code !== "ENOENT") throw error;
+        return null;
+      })
+      : null;
+    const mainUrl = card.chineseImageUrl || (localArt ? "" : card.originalImageUrl);
+    if (!mainUrl && !localArt) {
       const existingSprites = existingManifest[card.number];
       const existingImage = path.join(outputDir, `${card.number}.png`);
       if (existingSprites?.length && await fs.stat(existingImage).then(() => true, () => false)) {
@@ -418,13 +432,13 @@ async function writeCardImages(cards, setCode, sharp, existingManifest) {
       }
       throw new Error(`${card.number} 缺少卡图，且本地没有可兼容的旧图`);
     }
-    const tasks = [{ url: mainUrl, filename: `${card.number}.png` }];
+    const tasks = [{ url: mainUrl, filename, localArt }];
     if (card.alternateImageUrl && card.alternateImageUrl !== mainUrl) {
       tasks.push({ url: card.alternateImageUrl, filename: `${card.number}_01.png` });
     }
     const sprites = [];
     for (const task of tasks) {
-      const buffer = await fetchImage(task.url);
+      const buffer = task.localArt ?? await fetchImage(task.url);
       const outputPath = path.join(outputDir, task.filename);
       await sharp(buffer)
         .resize({ width: 868, withoutEnlargement: true })
@@ -443,7 +457,7 @@ async function writeCardImages(cards, setCode, sharp, existingManifest) {
     );
     written.set(card.number, mergedSprites);
     console.log(
-      `  卡图 ${card.number}：${card.chineseImageUrl ? "中文图" : "外文图"}为正画，${mergedSprites.length} 张`,
+      `  卡图 ${card.number}：${card.chineseImageUrl ? "文档中文图" : localArt ? "本地中文图" : "外文图"}为正画，${mergedSprites.length} 张`,
     );
   }
   return written;
@@ -493,12 +507,19 @@ async function main() {
   const sharp = PREVIEW ? null : await loadSharp();
   const manifestPath = path.join(ROOT, "opcgpro-web", "public", "data", "imageManifest.json");
   let manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
+  const updatedSets = new Map();
   for (const setCode of setCodes) {
     console.log(`读取 ${setCode}……`);
     const buffer = await loadSheetBuffer(SOURCES[setCode].tab, setCode);
-    const sourceCards = decodeSheet(buffer, setCode).map(withTencentImageFallback);
-    if (!sourceCards.length) throw new Error(`${setCode} 没有已填写的卡牌`);
     const existingCards = await readExistingCards(setCode);
+    const sourceCards = decodeSheet(buffer, setCode)
+      .filter(card => !newOnly || !existingCards.some(existing => existing.number === card.number))
+      .map(withTencentImageFallback);
+    if (!sourceCards.length) {
+      if (!newOnly) throw new Error(`${setCode} 没有已填写的卡牌`);
+      console.log(`  ${setCode} 没有新增卡牌`);
+      continue;
+    }
     const importedCards = sourceCards.map((card) => normalizeCard(card, setCode));
     const cards = mergeTencentCardUpdates(existingCards, importedCards);
     const changes = describeCardChanges(existingCards, cards);
@@ -510,29 +531,24 @@ async function main() {
     console.log(
       `  兼容处理：保留旧值 ${compatibility.blankFieldsPreserved.length} 项，非空冲突 ${compatibility.nonEmptyConflicts.length} 项`,
     );
-    const imageChoices = sourceCards.reduce((summary, card) => {
-      if (card.chineseImageUrl) summary.chinese++;
-      else if (card.originalImageUrl) summary.japanese++;
-      else summary.preserved++;
-      return summary;
-    }, { chinese: 0, japanese: 0, preserved: 0 });
-    console.log(
-      `  卡图来源：中文 ${imageChoices.chinese}，外文 ${imageChoices.japanese}，沿用旧图 ${imageChoices.preserved}`,
-    );
-    const japaneseCards = sourceCards
-      .filter((card) => !card.chineseImageUrl && card.originalImageUrl)
+    const missingChinese = sourceCards
+      .filter((card) => !card.chineseImageUrl)
       .map((card) => card.number);
-    if (japaneseCards.length) console.log(`  暂无中文图：${japaneseCards.join(", ")}`);
+    console.log(`  文档中文图 ${sourceCards.length - missingChinese.length} 张`);
+    if (missingChinese.length) console.log(`  文档暂缺中文图：${missingChinese.join(", ")}`);
     if (PREVIEW) {
       console.log(`  预演 ${setCode}：合并后 ${cards.length} 张，未写入文件`);
       continue;
     }
-    await writeJsonCopies(cards, setCode);
     const sprites = await writeCardImages(sourceCards, setCode, sharp, manifest);
     manifest = mergeManifestGroup(manifest, setCode, sprites);
-    console.log(`  数据 ${setCode}：${cards.length} 张`);
+    updatedSets.set(setCode, cards);
   }
-  if (!PREVIEW) {
+  if (updatedSets.size) {
+    for (const [setCode, cards] of updatedSets) {
+      await writeJsonCopies(cards, setCode);
+      console.log(`  数据 ${setCode}：${cards.length} 张`);
+    }
     await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   }
 }

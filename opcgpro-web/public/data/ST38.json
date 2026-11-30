@@ -21,5 +21,143 @@
     "set": "起始卡组【ST-38】",
     "image": "/cards/st38/ST38-001.png",
     "cartograph": ""
+  },
+  {
+    "number": "ST38-003",
+    "name": "Miss.全周日",
+    "color": "蓝",
+    "type": "角色",
+    "property": "打",
+    "power": "6000",
+    "cost": "5",
+    "keyWords": "巴洛克工作室",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField",
+      "OnKO"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-003.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-004",
+    "name": "Miss.黄金周(玛丽安奴)",
+    "color": "蓝",
+    "type": "角色",
+    "property": "知",
+    "power": "5000",
+    "cost": "4",
+    "keyWords": "巴洛克工作室",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField",
+      "OnKO"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-004.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-008",
+    "name": "Mr.0（克洛克达尔）",
+    "color": "黑",
+    "type": "角色",
+    "property": "特",
+    "power": "7000",
+    "cost": "7",
+    "keyWords": "王下七武海/巴洛克工作室",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField",
+      "OnKO"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-008.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-011",
+    "name": "Mr.3(加尔迪诺)",
+    "color": "黑",
+    "type": "角色",
+    "property": "特",
+    "power": "2000",
+    "cost": "3",
+    "keyWords": "巴洛克工作室",
+    "counter": "反击+2000",
+    "effectTags": [
+      "OnEnterField",
+      "OnKO"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-011.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-015",
+    "name": "别自以为是了 小角色",
+    "color": "蓝",
+    "type": "事件",
+    "property": "",
+    "power": "",
+    "cost": "1",
+    "keyWords": "王下七武海/巴洛克工作室",
+    "counter": "",
+    "effectTags": [
+      "EventMain",
+      "EventCounter"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-015.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-016",
+    "name": "你把我当什么人了！！！",
+    "color": "黑",
+    "type": "事件",
+    "property": "",
+    "power": "",
+    "cost": "1",
+    "keyWords": "王下七武海/巴洛克工作室",
+    "counter": "",
+    "effectTags": [
+      "EventMain",
+      "EventCounter"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-016.png",
+    "cartograph": ""
   }
 ]

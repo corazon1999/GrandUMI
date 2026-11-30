@@ -37,8 +37,9 @@ test("两张新领航前后端资料一致且卡面数值正确", async () => {
     const server = await readJson(`../../卡牌数据/${set}.json`);
     const client = await readJson(`../public/data/${set}.json`);
     assert.deepEqual(client, server);
-    assert.equal(server.length, 1);
-    const [card] = server;
+    const leaders = server.filter(card => card.type === "领航");
+    assert.equal(leaders.length, 1);
+    const [card] = leaders;
     assert.equal(card.number, `${set}-001`);
     assert.equal(card.color, color);
     assert.equal(card.cost, life);
@@ -47,6 +48,28 @@ test("两张新领航前后端资料一致且卡面数值正确", async () => {
     assert.equal(card.type, "领航");
     assert.ok(card.effectTags.includes("OnAttackDeclare"));
     assert.equal(Object.hasOwn(card, "effectText"), false);
+  }
+});
+
+test("EB06 和两套预组的新增卡同步到前后端及正画清单", async () => {
+  const manifest = await readJson("../public/data/imageManifest.json");
+  const bundle = await readJson("../public/data/allCards.json");
+  const additions = {
+    EB06: ["001"],
+    ST37: ["005", "006", "007", "013", "015", "016"],
+    ST38: ["003", "004", "008", "011", "015", "016"],
+  };
+  for (const [set, suffixes] of Object.entries(additions)) {
+    const server = await readJson(`../../卡牌数据/${set}.json`);
+    assert.deepEqual(await readJson(`../public/data/${set}.json`), server);
+    for (const suffix of suffixes) {
+      const number = `${set}-${suffix}`;
+      const card = server.find(card => card.number === number);
+      assert.ok(card?.effectTags.length, number);
+      assert.equal(card.subscript, 5, number);
+      assert.ok(bundle.cards.some(card => card.number === number), number);
+      assert.match(manifest[number][0], new RegExp(`^/cards/${set.toLowerCase()}/${number}\\.png\\?v=[a-f0-9]{12}$`));
+    }
   }
 });
 

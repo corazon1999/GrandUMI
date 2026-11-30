@@ -159,5 +159,18 @@ export const CARD_IMAGE_REVISIONS: Readonly<Record<string, string>> = {
   "op18/OP18-119_01": "9a3f7b8339ae9934",
   "op18/OP18-119_02": "e5175c0fc639be73",
   "st24/ST24-004_01": "b3e8bfcaa3fdc42a",
-  "st34/ST34-004_01": "ca111de94446144f"
+  "st34/ST34-004_01": "ca111de94446144f",
+  "eb06/EB06-001": "2a71edcc9a421fd3",
+  "st37/ST37-005": "076a263aa07c4b4d",
+  "st37/ST37-006": "907cd43f6b2d55df",
+  "st37/ST37-007": "7389e05b13038b4e",
+  "st37/ST37-013": "95cb7d80d3648084",
+  "st37/ST37-015": "d18c04fedf82f11c",
+  "st37/ST37-016": "c24a81681641dc4c",
+  "st38/ST38-003": "f4c146ed27e4381f",
+  "st38/ST38-004": "5140b569669aadf0",
+  "st38/ST38-008": "df6a3932840f7d1d",
+  "st38/ST38-011": "b06c95116ab6e5fb",
+  "st38/ST38-015": "d0b3d6861fb07ab3",
+  "st38/ST38-016": "d964309cb29ecce5"
 };

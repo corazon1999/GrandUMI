@@ -1,0 +1,24 @@
+[
+  {
+    "number": "EB06-001",
+    "name": "蒙奇·D·路飞",
+    "color": "红/黑",
+    "type": "领航",
+    "property": "打",
+    "power": "5000",
+    "cost": "4",
+    "keyWords": "东海/草帽一伙",
+    "counter": "",
+    "effectTags": [
+      "ActivatedMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "L",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-001.png",
+    "cartograph": ""
+  }
+]

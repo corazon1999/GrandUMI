@@ -20,5 +20,142 @@
     "set": "起始卡组【ST-37】",
     "image": "/cards/st37/ST37-001.png",
     "cartograph": ""
+  },
+  {
+    "number": "ST37-005",
+    "name": "奈美",
+    "color": "红",
+    "type": "角色",
+    "property": "知",
+    "power": "1000",
+    "cost": "1",
+    "keyWords": "阿拉巴斯坦王国/草帽一伙",
+    "counter": "反击+2000",
+    "effectTags": [
+      "ActivatedMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-37】",
+    "image": "/cards/st37/ST37-005.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST37-006",
+    "name": "波特夹斯·D·艾斯",
+    "color": "红",
+    "type": "角色",
+    "property": "特",
+    "power": "8000",
+    "cost": "8",
+    "keyWords": "阿拉巴斯坦王国/白胡子海盗团",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [
+      "阻挡者"
+    ],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-37】",
+    "image": "/cards/st37/ST37-006.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST37-007",
+    "name": "蒙奇·D·路飞",
+    "color": "红",
+    "type": "角色",
+    "property": "打",
+    "power": "9000",
+    "cost": "7",
+    "keyWords": "阿拉巴斯坦王国/草帽一伙",
+    "counter": "",
+    "effectTags": [
+      "ActivatedMain"
+    ],
+    "abilities": [
+      "速攻"
+    ],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-37】",
+    "image": "/cards/st37/ST37-007.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST37-013",
+    "name": "奈菲特·薇薇",
+    "color": "蓝",
+    "type": "角色",
+    "property": "斩/打",
+    "power": "0",
+    "cost": "3",
+    "keyWords": "动物/阿拉巴斯坦王国",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnKO",
+      "ActivatedMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-37】",
+    "image": "/cards/st37/ST37-013.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST37-015",
+    "name": "你才是小角色吧！！！",
+    "color": "红",
+    "type": "事件",
+    "property": "",
+    "power": "",
+    "cost": "1",
+    "keyWords": "阿拉巴斯坦王国/草帽一伙",
+    "counter": "",
+    "effectTags": [
+      "EventCounter"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "【触发】将对方最多1张力量不高于5000的角色放置到废弃区。",
+    "set": "起始卡组【ST-37】",
+    "image": "/cards/st37/ST37-015.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST37-016",
+    "name": "我要超越你！！！！",
+    "color": "红",
+    "type": "事件",
+    "property": "",
+    "power": "",
+    "cost": "6",
+    "keyWords": "阿拉巴斯坦王国/草帽一伙",
+    "counter": "",
+    "effectTags": [
+      "EventMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "【触发】本回合中，对方最多1张领袖或角色力量-3000。",
+    "set": "起始卡组【ST-37】",
+    "image": "/cards/st37/ST37-016.png",
+    "cartograph": ""
   }
 ]

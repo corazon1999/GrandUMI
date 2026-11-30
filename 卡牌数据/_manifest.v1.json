@@ -4,8 +4,8 @@
     "path": "_schema.v1.json",
     "sha256": "1b6c7137784cd78d92d7cbe83b3b5954be92e92b878282aeeb75c841c7f97212"
   },
-  "totalCards": 3014,
-  "contentSha256": "039e8e94616cce9056a189097351b672283e97cd8b5dc13bf3beecf5929f3a83",
+  "totalCards": 3027,
+  "contentSha256": "f0f8753af693f3d8fd7ff38e7a378cb2dd92db8c4403635d0fd2f66e65d6c8d1",
   "files": [
     {
       "path": "EB01.json",
@@ -31,6 +31,11 @@
       "path": "EB05.json",
       "sha256": "812c3ba589f02f6f74d4e526ca4ccc969ad2f3f7b01bf8d70473eb472dfcfa80",
       "cardCount": 61
+    },
+    {
+      "path": "EB06.json",
+      "sha256": "af5f74dbcdfeb59bcbc0ecba3398d935797900c851defeb93b488947c3eb9439",
+      "cardCount": 1
     },
     {
       "path": "OP01.json",
@@ -319,13 +324,13 @@
     },
     {
       "path": "ST37.json",
-      "sha256": "31fdec95bd69de8844e14541164dd11f65207e2d04e671f4fd9eff398088884d",
-      "cardCount": 1
+      "sha256": "27bbe3be58085cf658e7f990ac204067cd4b24af01aea0105b009ce2ade1aaaf",
+      "cardCount": 7
     },
     {
       "path": "ST38.json",
-      "sha256": "58170f6fa284f6aeb562da48512c3448053bc02455487d67b6a760d1afc116f8",
-      "cardCount": 1
+      "sha256": "d1b3c95de5ed56d9862e778d2355953aa6a71270eb35bb7c6a35a996dfd8d8f5",
+      "cardCount": 7
     }
   ],
   "playability": {

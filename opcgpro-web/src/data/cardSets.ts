@@ -25,6 +25,7 @@ export const CARD_SET_PATHS: Record<string, string> = {
   EB03: "/data/EB03.json",
   EB04: "/data/EB04.json",
   EB05: "/data/EB05.json",
+  EB06: "/data/EB06.json",
   // Starter（ST）
   ST01: "/data/ST01.json",
   ST02: "/data/ST02.json",
@@ -76,7 +77,7 @@ export const ALL_SET_NAMES = Object.keys(CARD_SET_PATHS);
 export const DEFAULT_SEARCH_SETS = [
   "OP01","OP02","OP03","OP04","OP05","OP06","OP07","OP08",
   "OP09","OP10","OP11","OP12","OP13","OP14","OP15","OP16","OP17","OP18",
-  "EB01","EB02","EB03","EB04","EB05",
+  "EB01","EB02","EB03","EB04","EB05","EB06",
   "ST01","ST02","ST03","ST04","ST05","ST06","ST07","ST08",
   "ST09","ST10","ST11","ST12","ST13","ST14","ST15","ST16",
   "ST17","ST18","ST19","ST20","ST21","ST22","ST23","ST24",

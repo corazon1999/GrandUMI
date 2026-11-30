@@ -1,7 +1,7 @@
 {
   "schemaVersion": "grandumi.card-effect-registry.v1",
-  "cardContentSha256": "039e8e94616cce9056a189097351b672283e97cd8b5dc13bf3beecf5929f3a83",
-  "implementationCardCount": 2678,
+  "cardContentSha256": "f0f8753af693f3d8fd7ff38e7a378cb2dd92db8c4403635d0fd2f66e65d6c8d1",
+  "implementationCardCount": 2691,
   "scriptedSources": [
     {
       "source": "服务端WebSocket/Effects/Scripted/ConfirmedMissingEffects.cs",
@@ -805,6 +805,24 @@
         "EB05-057",
         "EB05-060",
         "EB05-061"
+      ]
+    },
+    {
+      "source": "服务端WebSocket/Effects/Scripted/EB06_ST37_ST38_Cards.cs",
+      "cards": [
+        "EB06-001",
+        "ST37-005",
+        "ST37-006",
+        "ST37-007",
+        "ST37-013",
+        "ST37-015",
+        "ST37-016",
+        "ST38-003",
+        "ST38-004",
+        "ST38-008",
+        "ST38-011",
+        "ST38-015",
+        "ST38-016"
       ]
     },
     {
@@ -9297,5 +9315,5 @@
   "unresolvedTaggedCards": [],
   "orphanImplementations": [],
   "duplicateScripted": [],
-  "registrySha256": "7aaf1b19718f6ad519f580cd1d39ca27bdf929c208776e0577a0ba42e11b00fd"
+  "registrySha256": "f08eb9acd823cb1794c822e1c7432340edc4e98f3dffd76a692e709e0ac39ac5"
 }

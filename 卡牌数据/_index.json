@@ -110,6 +110,15 @@
     "abilities": []
   },
   {
+    "set": "EB06",
+    "count": 1,
+    "file": "EB06.json",
+    "effectTags": [
+      "ActivatedMain"
+    ],
+    "abilities": []
+  },
+  {
     "set": "OP01",
     "count": 121,
     "file": "OP01.json",
@@ -1157,20 +1166,32 @@
   },
   {
     "set": "ST37",
-    "count": 1,
+    "count": 7,
     "file": "ST37.json",
     "effectTags": [
-      "OnAttackDeclare"
+      "ActivatedMain",
+      "EventCounter",
+      "EventMain",
+      "OnAttackDeclare",
+      "OnEnterField",
+      "OnKO"
     ],
-    "abilities": []
+    "abilities": [
+      "速攻",
+      "阻挡者"
+    ]
   },
   {
     "set": "ST38",
-    "count": 1,
+    "count": 7,
     "file": "ST38.json",
     "effectTags": [
       "ActivatedMain",
-      "OnAttackDeclare"
+      "EventCounter",
+      "EventMain",
+      "OnAttackDeclare",
+      "OnEnterField",
+      "OnKO"
     ],
     "abilities": []
   }
