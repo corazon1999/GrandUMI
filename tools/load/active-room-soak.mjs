@@ -29,6 +29,17 @@ function nextAction(state, playedTurn) {
   return action("EndTurn");
 }
 
+/** 仅在服务端明确要求重新匹配时等待，其他准入错误交给压测报告。 */
+export function retryMatchAdmission(client, errorCode, now) {
+  if (errorCode !== "terminal_finalizing" && errorCode !== "match_opponent_unavailable") return false;
+  const attempts = client.admissionRetries ?? 0;
+  if (attempts >= 10) return false;
+  client.admissionRetries = attempts + 1;
+  client.matchAfter = now + 2_000;
+  client.joinedAt = 0;
+  return true;
+}
+
 export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duration, runId }) {
   const endpoint = localEndpoint(wsUrl);
   const metrics = localEndpoint(metricsUrl);
@@ -88,13 +99,17 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
         }
         if (m.roomId !== c.latest?.roomId) { c.playedTurn = -1; c.lastStateKey = ""; }
         c.latest = m;
-        if (!m.isGameOver) c.joinedAt = 0;
+        if (!m.isGameOver) {
+          c.joinedAt = 0;
+          c.admissionRetries = 0;
+        }
       } else if (m.proto === "MsgActionRejected") {
         if (m.requestId === c.inFlight?.id) c.inFlight = null;
         counts.set("拒绝", (counts.get("拒绝") ?? 0) + 1);
       } else if ((m.proto === "MsgEnterMatch" || m.proto === "MsgSpectateRoom") && m.result === false) {
-        if (c.role === "对局") failure ??= new Error(m.logStr || "测试匹配失败");
-        else c.joinedAt = 0;
+        if (c.role === "对局") {
+          if (!retryMatchAdmission(c, m.errorCode, performance.now())) failure ??= new Error(m.logStr || "测试匹配失败");
+        } else c.joinedAt = 0;
       }
     };
     try { await ready; } finally { clearTimeout(timeout); }
@@ -217,11 +232,18 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
   } finally {
     clearInterval(keepAlive);
     stopping = true;
+    const endedRooms = new Set();
     for (const c of clients) {
-      if (c.role === "对局" && c.socket?.readyState === WebSocket.OPEN && c.latest && !c.latest.isGameOver)
-        send(c, { proto: "MsgGameAction", action: "Surrender", data: {}, requestId: randomUUID() });
+      const state = c.latest;
+      if (c.role !== "对局" || c.socket?.readyState !== WebSocket.OPEN || !state || state.isGameOver || endedRooms.has(state.roomId)) continue;
+      endedRooms.add(state.roomId);
+      send(c, { proto: "MsgGameAction", action: "Surrender", data: {}, requestId: randomUUID() });
+      if (endedRooms.size % 16 === 0) await delay(100);
     }
     await delay(1000);
-    for (const c of clients) c.socket?.close();
+    for (let i = 0; i < clients.length; i += 32) {
+      for (const c of clients.slice(i, i + 32)) c.socket?.close();
+      await delay(100);
+    }
   }
 }

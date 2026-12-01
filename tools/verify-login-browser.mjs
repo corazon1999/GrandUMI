@@ -28,6 +28,8 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const emailToken = "A".repeat(43);
       let emailSent = false;
       let googleExchanges = 0;
+      // 登录回归单独验证同源脚本与界面，第三方卡图回源由资源回归覆盖。
+      await context.route("https://source.windoent.com/**", route => route.abort());
       await context.route("**/backend/auth/**", async (route) => {
         const endpoint = new URL(route.request().url()).pathname;
         if (endpoint.endsWith("/status")) {
@@ -113,7 +115,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         LoginSocket.CLOSED = 3;
         window.WebSocket = LoginSocket;
       });
-      await page.goto(baseUrl, { waitUntil: "load" });
+      await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
       const guest = page.locator("[data-guest-home]");
       const panel = page.locator("[data-login-panel]");
       await guest.getByRole("heading", { name: "查卡、组卡，上桌对战" }).waitFor({ state: "visible" });
@@ -254,7 +256,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await panel.getByLabel("绑定 QQ", { exact: true }).fill("123456789");
         await panel.getByRole("button", { name: "绑定 QQ 并登录" }).click();
         await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
-        await page.goto(baseUrl, { waitUntil: "load" });
+        await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
         await signIn.click();
         const dialog = page.getByRole("dialog", { name: "登录 GrandUMI" });
         await dialog.waitFor();
@@ -277,7 +279,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "safari16-fixture");
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_password:safari16-fixture")), null);
 
-        await page.goto(baseUrl, { waitUntil: "load" });
+        await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
         await signUp.click();
         const emailSignUp = panel.getByRole("button", { name: "邮箱注册", exact: true });
         await assertVisibleTouchTarget(emailSignUp);
@@ -299,7 +301,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "email-fixture");
         assert.equal(new URL(page.url()).hash, "", "邮箱验证票据应从地址栏清除。");
 
-        await page.goto(baseUrl, { waitUntil: "load" });
+        await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
         await signIn.click();
         const googleSignIn = panel.getByRole("link", { name: "使用 Google 登录" });
         await assertVisibleTouchTarget(googleSignIn);
