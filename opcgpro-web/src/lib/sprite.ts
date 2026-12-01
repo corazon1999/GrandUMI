@@ -1,5 +1,6 @@
 import { DATA_VERSION } from "@/data/dataVersion";
 import { CARD_IMAGE_BASE_VERSION, CARD_IMAGE_REVISIONS } from "@/data/cardImageVersions";
+import { CATALOG_IMAGE_VARIANTS } from "./catalogImageVariants.mjs";
 
 // 浏览器统一使用 WebP 派生图；PNG/JPG 原图仅作为缺失派生图时的回退。
 // - /cards-thumb/：宽 128，小卡、网格和列表使用。
@@ -54,6 +55,17 @@ export function assetSrc(src: string): string {
 /** 小尺寸展示图：对战卡牌、网格、列表、领袖头像等。 */
 export function thumbSrc(src?: string | null): string {
   return assetSrc(mapLocalSource(src || CARD_BACK_SRC, "cards-thumb"));
+}
+
+/** 图鉴根据卡片的实际显示宽度和屏幕像素密度选择清晰图。 */
+export function catalogImageSrcSet(src: string): string | undefined {
+  const match = src.match(CARD_SOURCE_RE);
+  if (!match) return undefined;
+  const [, path, , suffix] = match;
+  const version = withCardAssetVersion(path, suffix);
+  return CATALOG_IMAGE_VARIANTS.map(({ directory, width }) =>
+    `${assetSrc(`/${directory}/${path}.avif${version}`)} ${width}w`,
+  ).join(", ");
 }
 
 /** 大尺寸展示图：悬停预览、详情面板、Leader 开场和全屏大图。 */

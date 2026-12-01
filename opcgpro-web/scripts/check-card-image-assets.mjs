@@ -2,12 +2,14 @@ import sharp from "sharp";
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { CATALOG_IMAGE_VARIANTS } from "../src/lib/catalogImageVariants.mjs";
 
 const SOURCE_IMAGE_RE = /\.(png|jpe?g)$/i;
 
 export const CARD_IMAGE_VARIANTS = [
   { directory: "cards-thumb", maxWidth: 128 },
   { directory: "cards-webp", maxWidth: 960 },
+  ...CATALOG_IMAGE_VARIANTS.map(({ directory, width }) => ({ directory, width })),
 ];
 
 export function derivedRelativePath(sourceRelativePath) {
@@ -22,7 +24,11 @@ async function* walk(dir) {
   }
 }
 
-async function inspectDerivedFile(filePath, sourceMtimeMs, maxWidth) {
+function variantPath(variant, relativeWebpPath) {
+  return variant.width ? relativeWebpPath.replace(/\.webp$/, ".avif") : relativeWebpPath;
+}
+
+async function inspectDerivedFile(filePath, sourceMtimeMs, variant) {
   let fileStat;
   try {
     fileStat = await stat(filePath);
@@ -35,9 +41,12 @@ async function inspectDerivedFile(filePath, sourceMtimeMs, maxWidth) {
 
   try {
     const metadata = await sharp(filePath).metadata();
-    if (metadata.format !== "webp") return `格式为 ${metadata.format ?? "未知"}`;
+    if (variant.width ? metadata.compression !== "av1" : metadata.format !== "webp") {
+      return `格式不符：${metadata.format ?? "未知"}`;
+    }
     if (!metadata.width || !metadata.height) return "无法读取尺寸";
-    if (metadata.width > maxWidth) return `宽度 ${metadata.width}px 超过 ${maxWidth}px`;
+    if (variant.width && metadata.width !== variant.width) return `宽度 ${metadata.width}px，应为 ${variant.width}px`;
+    if (variant.maxWidth && metadata.width > variant.maxWidth) return `宽度 ${metadata.width}px 超过 ${variant.maxWidth}px`;
   } catch (error) {
     return `无法解码：${error.message}`;
   }
@@ -68,7 +77,7 @@ export async function auditCardImageAssets(publicDir, concurrency = 16) {
   const tasksByPath = new Map();
   for (const source of sources) {
     for (const variant of CARD_IMAGE_VARIANTS) {
-      const outputRelativePath = derivedRelativePath(source.relativePath);
+      const outputRelativePath = variantPath(variant, derivedRelativePath(source.relativePath));
       tasksByPath.set(`${variant.directory}/${outputRelativePath.toLowerCase()}`, {
         variant,
         outputRelativePath,
@@ -84,12 +93,18 @@ export async function auditCardImageAssets(publicDir, concurrency = 16) {
     if (!Array.isArray(sprites)) continue;
     for (const sprite of sprites) {
       if (typeof sprite !== "string" || !sprite.startsWith("/cards/")) continue;
-      const outputRelativePath = derivedRelativePath(sprite.slice("/cards/".length));
-      manifestReferences.add(outputRelativePath.toLowerCase());
+      const relativeWebpPath = derivedRelativePath(sprite.slice("/cards/".length));
+      const relativeKey = relativeWebpPath.toLowerCase();
+      if (manifestReferences.has(relativeKey)) continue;
+      manifestReferences.add(relativeKey);
+      // 只有历史高清 WebP 的异画也要随其来源刷新图鉴分档。
+      const fallbackMtimeMs = expectedPaths.has(relativeKey) ? 0
+        : await stat(path.join(publicDir, "cards-webp", relativeWebpPath)).then((file) => file.mtimeMs).catch(() => 0);
       for (const variant of CARD_IMAGE_VARIANTS) {
+        const outputRelativePath = variantPath(variant, relativeWebpPath);
         const key = `${variant.directory}/${outputRelativePath.toLowerCase()}`;
         if (!tasksByPath.has(key)) {
-          tasksByPath.set(key, { variant, outputRelativePath, sourceMtimeMs: 0 });
+          tasksByPath.set(key, { variant, outputRelativePath, sourceMtimeMs: variant.width ? fallbackMtimeMs : 0 });
         }
       }
     }
@@ -106,7 +121,7 @@ export async function auditCardImageAssets(publicDir, concurrency = 16) {
       const reason = await inspectDerivedFile(
         outputPath,
         task.sourceMtimeMs,
-        task.variant.maxWidth,
+        task.variant,
       );
       if (reason) {
         failures.push({
@@ -155,7 +170,7 @@ async function main() {
   }
 
   console.log(
-    `卡图资源校验通过：${result.sourceCount} 张原图及清单引用的 ${result.referencedCount} 张卡图，缩略图和高清展示图均完整、最新且可正常解码。`,
+    `卡图资源校验通过：${result.sourceCount} 张原图及清单引用的 ${result.referencedCount} 张卡图，缩略图、图鉴分档图和详情图均完整、最新且格式正确。`,
   );
 }
 

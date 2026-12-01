@@ -28,7 +28,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   const errors = [];
   const requests = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.route("**/cards*/op12/OP12-102*", async route => {
+  await page.route(/\/cards[^/]*(?:\/catalog-v1\/\d+)?\/op12\/OP12-102/, async route => {
     const pathname = new URL(route.request().url()).pathname;
     requests.push(pathname);
     // 只提供默认原图，真实走完缺失派生图、缺失异画到默认原图的回退链。
@@ -128,6 +128,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
     .some(element => element.complete && element.naturalWidth > 0 && element.src.includes("/cards/op12/OP12-102.png")),
   null, { timeout: 15_000 });
   assert.ok(requests.includes("/cards-thumb/op12/OP12-102_01.webp"));
+  assert.ok(requests.some((pathname) => /^\/cards-thumb\/catalog-v1\/\d+\/op12\/OP12-102_01\.avif$/.test(pathname)));
   assert.ok(requests.includes("/cards/op12/OP12-102.png"));
   assert.doesNotMatch(await card.innerText(), /图片暂不可用/);
   await card.click();

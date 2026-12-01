@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 import { imageFingerprint, updateImageCacheState, verifyCardImageVersions } from "../scripts/build-card-image-versions.mjs";
+import { CATALOG_IMAGE_VARIANTS } from "../src/lib/catalogImageVariants.mjs";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -15,6 +16,7 @@ function compiledSprite(dataVersion, revisions = state.revisions) {
   vm.runInNewContext(ts.transpileModule(sprite, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, {
     exports, URL, process: { env: { NEXT_PUBLIC_ASSET_ORIGIN: "https://assets.grand-umi.com" } },
     require: id => id.endsWith("/dataVersion") ? { DATA_VERSION: dataVersion }
+      : id.endsWith("catalogImageVariants.mjs") ? { CATALOG_IMAGE_VARIANTS }
       : { CARD_IMAGE_BASE_VERSION: state.baseVersion, CARD_IMAGE_REVISIONS: revisions },
   });
   return exports;
@@ -53,6 +55,18 @@ test("新卡的独立图片修订同时覆盖两档派生图并保留原图摘�
     assert.equal(versioned.searchParams.get("v"), "original-digest");
     assert.equal(versioned.searchParams.get("r"), "new-card-image-v1");
   }
+});
+
+test("图鉴 AVIF 的宽度描述和缓存版本与发布资源一致", () => {
+  const revisions = { "op18/OP18-010": "new-card-image-v1" };
+  const raw = "/cards/op18/OP18-010.png?v=original-digest#detail";
+  const before = compiledSprite("v1", revisions);
+  const after = compiledSprite("v2", revisions);
+  assert.equal(after.catalogImageSrcSet(raw), before.catalogImageSrcSet(raw));
+  assert.deepEqual(before.catalogImageSrcSet(raw).split(", "), [192, 256, 384].map((width) =>
+    `https://assets.grand-umi.com/cards-thumb/catalog-v1/${width}/op18/OP18-010.avif?v=original-digest&r=new-card-image-v1#detail ${width}w`,
+  ));
+  assert.equal(before.catalogImageSrcSet("https://example.com/remote.png"), undefined);
 });
 
 test("仅修改一张图片时，其余图片继续使用原缓存", () => {

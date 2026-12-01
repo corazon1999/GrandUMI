@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { CATALOG_IMAGE_VARIANTS } from "../src/lib/catalogImageVariants.mjs";
 
 export const CARD_IMAGE_ASSET_DIRECTORIES = ["cards-thumb", "cards-webp"];
 
@@ -23,11 +24,13 @@ export function expectedManifestAssetPaths(manifest) {
   for (const sprites of Object.values(manifest)) {
     if (!Array.isArray(sprites)) continue;
     for (const sprite of sprites) {
-      const relativeWebpPath = manifestSpriteToWebpPath(sprite);
+      const relativeWebpPath = manifestSpriteToWebpPath(sprite)?.replaceAll("\\", "/");
       if (!relativeWebpPath) continue;
       for (const directory of CARD_IMAGE_ASSET_DIRECTORIES) {
-        paths.add(path.posix.join(directory, relativeWebpPath.replaceAll("\\", "/")));
+        paths.add(path.posix.join(directory, relativeWebpPath));
       }
+      const relativeAvifPath = relativeWebpPath.replace(/\.webp$/, ".avif");
+      for (const { directory } of CATALOG_IMAGE_VARIANTS) paths.add(path.posix.join(directory, relativeAvifPath));
     }
   }
   return [...paths].sort();
@@ -86,7 +89,7 @@ async function main() {
     return;
   }
 
-  console.log(`卡图清单完整性校验通过：${result.expected.length} 个缩略图和高清图文件均已就绪。`);
+  console.log(`卡图清单完整性校验通过：${result.expected.length} 个缩略图、图鉴分档图和详情图文件均已就绪。`);
 }
 
 const isMain = process.argv[1]

@@ -21,6 +21,18 @@ interface RawCardData {
   image?: string;
 }
 
+export interface CardBundle {
+  manifest?: Record<string, string[]>;
+  playability?: { cards?: Array<{ number?: string; state?: string }> };
+  cards: RawCardData[];
+}
+
+export interface CardCatalogPreview {
+  cards: CardData[];
+  totalCount: number;
+  visibleCount: number;
+}
+
 const TYPE_MAP: Record<string, CardData["type"]> = {
   "领航": "Leader",
   "角色": "Character",
@@ -68,10 +80,10 @@ async function ensureManifest(): Promise<void> {
   if (!manifestLoaded && manifestPromise === pending) manifestPromise = null;
 }
 
-function parseCard(raw: RawCardData): CardData {
+export function parseCard(raw: RawCardData, manifest = imageManifest, pending = pendingCardNumbers): CardData {
   const setPrefix = raw.number.split("-")[0];
   const defaultSprite = `/cards/${setPrefix.toLowerCase()}/${raw.number}.png`;
-  const sprites = imageManifest[raw.number] ?? [defaultSprite];
+  const sprites = manifest[raw.number] ?? [defaultSprite];
   return {
     number: raw.number,
     name: raw.name,
@@ -97,7 +109,7 @@ function parseCard(raw: RawCardData): CardData {
     rarity: raw.rarity ?? "",
     subscript: parseNumericField(raw.subscript),
     trigger: raw.trigger ?? "",
-    playability: pendingCardNumbers.has(raw.number) ? "pending" : "playable",
+    playability: pending.has(raw.number) ? "pending" : "playable",
   };
 }
 
@@ -111,7 +123,7 @@ export function loadCardSet(setName: string): Promise<CardData[]> {
   const pending = (async () => {
     // 卡集本体与附属资料同时下载，避免一个慢清单阻止全部卡集请求。
     const [raw] = await Promise.all([fetchCardData<RawCardData[]>(path), ensureManifest()]);
-    const cards = raw.map(parseCard);
+    const cards = raw.map((card) => parseCard(card));
     cards.forEach((card) => cardCache.set(card.number, card));
     return cards;
   })();
@@ -137,11 +149,7 @@ export function loadAllCards(): Promise<void> {
   // 记忆化：全量包只下载一次（对战页与卡组编辑器共享缓存，避免重复请求）
   if (allCardsPromise) return allCardsPromise;
   allCardsPromise = (async () => {
-    const bundle: {
-      manifest?: Record<string, string[]>;
-      playability?: { cards?: Array<{ number?: string; state?: string }> };
-      cards: RawCardData[];
-    } = await fetchCardData("/data/allCards.json");
+    const bundle = await fetchCardData<CardBundle>("/data/allCards.json");
 
     // 单包自带 manifest，直接填充，避免再发一次 imageManifest.json 请求
     if (bundle.manifest) {
@@ -156,7 +164,7 @@ export function loadAllCards(): Promise<void> {
       );
     }
 
-    bundle.cards.map(parseCard).forEach((c) => cardCache.set(c.number, c));
+    for (const raw of bundle.cards) cardCache.set(raw.number, parseCard(raw));
   })();
   // 失败时清空记忆化，允许后续重试
   allCardsPromise.catch(() => { allCardsPromise = null; });

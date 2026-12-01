@@ -20,6 +20,7 @@ interface VirtualListResult {
   columns: number;
   itemWidth: number;
   itemHeight: number;
+  measured: boolean;
   visibleItems: { index: number; row: number; col: number }[];
 }
 
@@ -37,20 +38,23 @@ export function useVirtualList({
 }: VirtualListOptions): VirtualListResult {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
-  const [containerSize, setContainerSize] = useState({ width: rowWidth, height: 600 });
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number } | null>(null);
 
   // 根据容器宽度动态计算列数
-  const metrics = getGridMetrics?.(containerSize.width);
-  const effectiveColumns = metrics?.columns ?? Math.max(1, Math.floor((containerSize.width + gap) / (rowWidth + gap)));
+  const width = containerSize?.width ?? rowWidth;
+  const metrics = getGridMetrics?.(width);
+  const effectiveColumns = metrics?.columns ?? Math.max(1, Math.floor((width + gap) / (rowWidth + gap)));
   const effectiveHeight = metrics?.itemHeight ?? itemHeight;
   const rowCount = Math.ceil(itemCount / effectiveColumns);
   const cellHeight = effectiveHeight + gap;
   const totalHeight = rowCount * cellHeight + gap;
 
   // 计算可视行范围
-  const startRow = Math.max(0, Math.floor(scrollTop / cellHeight) - overscan);
-  const visibleRows = Math.ceil(containerSize.height / cellHeight) + overscan * 2;
-  const endRow = Math.min(rowCount, startRow + visibleRows);
+  const height = containerSize?.height ?? 600;
+  const firstVisibleRow = Math.floor(scrollTop / cellHeight);
+  const endVisibleRow = Math.ceil((scrollTop + height) / cellHeight);
+  const startRow = Math.max(0, firstVisibleRow - overscan);
+  const endRow = Math.min(rowCount, endVisibleRow + overscan);
 
   const startIndex = startRow * effectiveColumns;
   const endIndex = Math.min(itemCount, endRow * effectiveColumns);
@@ -96,6 +100,7 @@ export function useVirtualList({
     itemHeight: effectiveHeight,
     startIndex,
     endIndex,
+    measured: Boolean(containerSize && containerSize.width > 0 && containerSize.height > 0),
     visibleItems,
   };
 }

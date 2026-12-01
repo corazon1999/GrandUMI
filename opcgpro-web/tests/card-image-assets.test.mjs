@@ -24,7 +24,7 @@ test("原始 PNG 和 JPEG 会映射到同目录的 WebP", () => {
   );
 });
 
-test("卡图发布清单会展开为缩略图和高清图，并忽略缓存参数", () => {
+test("卡图发布清单会展开为缩略图、图鉴分档图和详情图，并忽略缓存参数", () => {
   assert.equal(
     manifestSpriteToWebpPath("/cards/op17/OP17-046_01.png?v=2617121c4341"),
     "op17/OP17-046_01.webp",
@@ -34,6 +34,12 @@ test("卡图发布清单会展开为缩略图和高清图，并忽略缓存参�
       "OP17-046": ["/cards/op17/OP17-046.png", "/cards/op17/OP17-046_01.png?v=1"],
     }),
     [
+      "cards-thumb/catalog-v1/192/op17/OP17-046.avif",
+      "cards-thumb/catalog-v1/192/op17/OP17-046_01.avif",
+      "cards-thumb/catalog-v1/256/op17/OP17-046.avif",
+      "cards-thumb/catalog-v1/256/op17/OP17-046_01.avif",
+      "cards-thumb/catalog-v1/384/op17/OP17-046.avif",
+      "cards-thumb/catalog-v1/384/op17/OP17-046_01.avif",
       "cards-thumb/op17/OP17-046.webp",
       "cards-thumb/op17/OP17-046_01.webp",
       "cards-webp/op17/OP17-046.webp",

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomeCatalogFilters } from "./homeLocation";
 import type { CardData } from "@/types/card";
-import { getAllCachedCards, loadAllCards } from "@/data/CardLoader";
+import { getAllCachedCards, loadAllCards, type CardCatalogPreview } from "@/data/CardLoader";
+import { fetchCardData } from "@/data/fetchCardData";
 import { useVirtualList } from "@/hooks/useVirtualList";
-import { CARD_BACK_SRC, nextCardImageSrc, thumbSrc } from "@/lib/sprite";
+import { CARD_BACK_SRC, catalogImageSrcSet, nextCardImageSrc, thumbSrc } from "@/lib/sprite";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
 import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
 import {
@@ -35,9 +36,19 @@ const CARD_IMAGE_TIMEOUT_MS = 15_000;
 
 type LoadState = "loading" | "done" | "error";
 
+let previewRequest: Promise<CardCatalogPreview> | undefined;
+
+function loadCatalogPreview() {
+  return previewRequest ??= fetchCardData<CardCatalogPreview>("/catalog-preview?format=1").catch((error) => {
+    previewRequest = undefined;
+    throw error;
+  });
+}
+
 export default function CardCatalogPanel({ initialQuery = "", initialFilters }: { initialQuery?: string; initialFilters?: HomeCatalogFilters }) {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [cards, setCards] = useState<CardData[]>([]);
+  const [preview, setPreview] = useState<CardCatalogPreview>();
   const [selectedCard, setSelectedCard] = useState<CardData | null>(null);
 
   const [query, setQuery] = useState(initialFilters?.query ?? initialQuery);
@@ -62,10 +73,6 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
       setLoadState("error");
     }
   }, [initialFilters?.card]);
-
-  useEffect(() => {
-    void loadCards();
-  }, [loadCards]);
 
   const filteredCards = useMemo(() => {
     return filterAndSortCards(
@@ -98,7 +105,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   ]);
 
   const hasFilters = Boolean(
-    query ||
+    query.trim() ||
       filterSets.length > 0 ||
       filterColor ||
       filterType ||
@@ -107,6 +114,23 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
       filterCost !== null ||
       filterShowSub1,
   );
+  const canShowPreview = !hasFilters && !initialFilters?.card;
+
+  useEffect(() => {
+    if (!canShowPreview || loadState !== "loading" || preview) return;
+    let active = true;
+    void loadCatalogPreview().then((result) => {
+      if (active) setPreview(result);
+    }).catch(() => { /* 全量卡表仍会独立加载。 */ });
+    return () => { active = false; };
+  }, [canShowPreview, loadState, preview]);
+
+  useEffect(() => {
+    void loadCards();
+  }, [loadCards]);
+
+  const showPreview = loadState !== "done" && canShowPreview && preview;
+  const visibleCards = showPreview ? showPreview.cards : filteredCards;
 
   const resetFilters = () => {
     setQuery("");
@@ -127,39 +151,17 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
     );
   };
 
-  if (loadState === "loading") {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-gray-950">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-700 border-t-orange-500" />
-        <p className="text-sm text-gray-400">正在加载卡牌图鉴…</p>
-      </div>
-    );
-  }
-
-  if (loadState === "error") {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-gray-950">
-        <p className="text-sm text-red-400">卡牌数据加载失败</p>
-        <button
-          type="button"
-          onClick={() => void loadCards()}
-          className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-orange-400"
-        >
-          重新加载
-        </button>
-      </div>
-    );
-  }
-
   return (
     <section className="mx-auto flex h-full w-full max-w-[92rem] min-w-0 flex-col bg-gray-950 @[1024px]:px-5">
       <header className="relative z-10 shrink-0 border-b border-gray-800 bg-gray-950 px-3 py-3 @[640px]:px-4 @[1024px]:rounded-b-xl @[1024px]:border-x @[1024px]:bg-gray-900/75 @[1024px]:py-4">
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-black tracking-tight text-white @[1024px]:text-4xl">卡牌图鉴</h1>
-            <p className="mt-0.5 text-xs text-gray-500">
-              共 {cards.length} 张卡牌，当前显示 {filteredCards.length} 张
-            </p>
+            {(loadState === "done" || showPreview) && (
+              <p className="mt-0.5 text-xs text-gray-500">
+                共 {showPreview ? showPreview.totalCount : cards.length} 张卡牌，当前显示 {showPreview ? showPreview.visibleCount : filteredCards.length} 张
+              </p>
+            )}
           </div>
           {hasFilters && (
             <button
@@ -314,8 +316,10 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
       </header>
 
       <CatalogGrid
-        cards={filteredCards}
+        cards={visibleCards}
         desktopColumns={desktopColumns}
+        loading={loadState === "loading"}
+        onRetry={loadState === "error" ? loadCards : undefined}
         onSelect={setSelectedCard}
         onReset={resetFilters}
         resetSignal={[
@@ -340,19 +344,19 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   );
 }
 
-/**
- * 仅在卡牌数据加载完成后挂载网格，确保 useVirtualList 首次执行副作用时
- * 滚动容器已经存在，可以正确绑定 ResizeObserver 与 scroll 事件。
- */
 function CatalogGrid({
   cards,
+  desktopColumns,
+  loading,
+  onRetry,
   onSelect,
   onReset,
   resetSignal,
-  desktopColumns,
 }: {
   cards: CardData[];
   desktopColumns: number;
+  loading: boolean;
+  onRetry?: () => void;
   onSelect: (card: CardData) => void;
   onReset: () => void;
   resetSignal: string;
@@ -362,13 +366,13 @@ function CatalogGrid({
     const itemWidth = Math.max(1, (width - (columns - 1) * CARD_GAP) / columns);
     return { columns, itemWidth, itemHeight: Math.ceil(itemWidth * 179 / 128) + CARD_METADATA_HEIGHT };
   }, [desktopColumns]);
-  const { containerRef, totalHeight, visibleItems, columns, itemWidth, itemHeight } = useVirtualList({
+  const { containerRef, totalHeight, visibleItems, columns, itemWidth, itemHeight, measured } = useVirtualList({
     itemCount: cards.length,
     itemHeight: CARD_HEIGHT,
     rowWidth: CARD_WIDTH,
     columns: 1,
     gap: CARD_GAP,
-    overscan: 3,
+    overscan: 1,
     getGridMetrics,
   });
 
@@ -378,7 +382,14 @@ function CatalogGrid({
 
   return (
     <div ref={containerRef} data-catalog-columns={columns} className="min-h-0 flex-1 overscroll-contain overflow-y-auto overflow-x-hidden px-3 pb-4 pt-3 @[640px]:px-4">
-      {cards.length === 0 ? (
+      {onRetry && (
+        <div role="status" className="mb-3 flex items-center gap-3 text-sm text-red-300">
+          <span>卡牌数据加载失败</span>
+          <button type="button" onClick={onRetry} className="rounded-lg bg-gray-800 px-3 py-2 font-bold text-white hover:bg-gray-700">重新加载</button>
+        </div>
+      )}
+      {cards.length === 0 && loading && <p role="status" className="p-4 text-sm text-gray-400">正在加载卡牌图鉴…</p>}
+      {cards.length === 0 && !loading && !onRetry && (
         <div className="flex h-52 flex-col items-center justify-center gap-2">
           <p className="text-sm text-gray-500">没有找到符合条件的卡牌</p>
           <button
@@ -389,7 +400,8 @@ function CatalogGrid({
             清除筛选条件
           </button>
         </div>
-      ) : (
+      )}
+      {cards.length > 0 && (
         <div className="relative" style={{ height: totalHeight }}>
           {visibleItems.map(({ index, row, col }) => {
             const card = cards[index];
@@ -406,7 +418,13 @@ function CatalogGrid({
                   height: itemHeight,
                 }}
               >
-                <CatalogCard card={card} onClick={() => onSelect(card)} />
+                <CatalogCard
+                  card={card}
+                  imageWidth={Math.max(1, Math.round(itemWidth - 2))}
+                  loadImage={measured}
+                  prioritize={row === 0}
+                  onClick={() => onSelect(card)}
+                />
               </div>
             );
           })}
@@ -505,13 +523,24 @@ function leaderLife(card: CardData) {
   return card.cost > 0 ? card.cost : 5;
 }
 
-function CatalogCard({ card, onClick }: { card: CardData; onClick: () => void }) {
+function CatalogCard({ card, imageWidth, loadImage, prioritize, onClick }: {
+  card: CardData;
+  imageWidth: number;
+  loadImage: boolean;
+  prioritize: boolean;
+  onClick: () => void;
+}) {
   const rawSprite = card.sprites[card.sprites.length - 1] ?? card.sprite ?? card.image ?? CARD_BACK_SRC;
   const [imageSrc, setImageSrc] = useState(thumbSrc(rawSprite));
   const [imageUnavailable, setImageUnavailable] = useState(false);
+  const [catalogSourceFailed, setCatalogSourceFailed] = useState(false);
+  const catalogSources = catalogSourceFailed ? undefined : catalogImageSrcSet(rawSprite);
   const imageRef = useRef<HTMLImageElement>(null);
   const loadTimeoutRef = useRef<number | null>(null);
-  useSlowImageFallback(imageRef, imageSrc, setImageSrc, !imageUnavailable);
+  useSlowImageFallback(imageRef, imageSrc, (directSource) => {
+    setCatalogSourceFailed(true);
+    setImageSrc(directSource);
+  }, loadImage && !imageUnavailable);
 
   const clearLoadTimeout = useCallback(() => {
     if (loadTimeoutRef.current !== null) window.clearTimeout(loadTimeoutRef.current);
@@ -521,10 +550,17 @@ function CatalogCard({ card, onClick }: { card: CardData; onClick: () => void })
   useEffect(() => {
     setImageSrc(thumbSrc(rawSprite));
     setImageUnavailable(false);
+    setCatalogSourceFailed(false);
   }, [rawSprite]);
 
   const handleImageFailure = useCallback(() => {
     clearLoadTimeout();
+    if (catalogSources) {
+      setCatalogSourceFailed(true);
+      // AVIF 请求失败时从同卡的 WebP 缩略图开始回退。若浏览器本来就在用 WebP，则直接尝试下一项。
+      const image = imageRef.current;
+      if (image && image.currentSrc !== image.src) return;
+    }
     const nextSrc = nextCardImageSrc(imageSrc, rawSprite, card.image, "thumb");
     // 回退链包含派生图、异画默认图及原图；应走完整条有限候选链后才显示不可用。
     if (nextSrc === imageSrc || nextSrc.includes(CARD_BACK_SRC)) {
@@ -532,14 +568,14 @@ function CatalogCard({ card, onClick }: { card: CardData; onClick: () => void })
       return;
     }
     setImageSrc(nextSrc);
-  }, [card.image, clearLoadTimeout, imageSrc, rawSprite]);
+  }, [card.image, catalogSources, clearLoadTimeout, imageSrc, rawSprite]);
 
   useEffect(() => {
     clearLoadTimeout();
-    if (imageUnavailable || (imageRef.current?.complete && imageRef.current.naturalWidth > 0)) return;
+    if (!loadImage || imageUnavailable || (imageRef.current?.complete && imageRef.current.naturalWidth > 0)) return;
     loadTimeoutRef.current = window.setTimeout(handleImageFailure, CARD_IMAGE_TIMEOUT_MS);
     return clearLoadTimeout;
-  }, [clearLoadTimeout, handleImageFailure, imageSrc, imageUnavailable]);
+  }, [clearLoadTimeout, handleImageFailure, imageSrc, imageUnavailable, loadImage]);
 
   return (
     <button
@@ -549,22 +585,25 @@ function CatalogCard({ card, onClick }: { card: CardData; onClick: () => void })
       aria-label={`查看 ${card.name}（${card.number}）详情`}
     >
       <span className="relative block aspect-[128/179] w-full shrink-0 overflow-hidden border-b border-gray-700 bg-gray-900 shadow-lg shadow-black/20 transition-all group-hover:border-orange-400 group-hover:shadow-orange-950/40">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {imageUnavailable ? (
+        {loadImage && (imageUnavailable ? (
           <span className="grid h-full place-items-center px-2 text-center text-[10px] text-gray-600">图片暂不可用</span>
         ) : (
-          <img
-            ref={imageRef}
-            src={imageSrc}
-            alt={card.name}
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            onLoad={clearLoadTimeout}
-            onError={handleImageFailure}
-            className="h-full w-full object-cover"
-          />
-        )}
+          <picture className="block h-full w-full">
+            {catalogSources && <source type="image/avif" srcSet={catalogSources} sizes={`${imageWidth}px`} />}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              ref={imageRef}
+              src={imageSrc}
+              alt={card.name}
+              fetchPriority={prioritize ? "high" : undefined}
+              decoding="async"
+              draggable={false}
+              onLoad={clearLoadTimeout}
+              onError={handleImageFailure}
+              className="h-full w-full object-cover"
+            />
+          </picture>
+        ))}
         {card.type === "Leader" && (
           <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
             {leaderLife(card)}
