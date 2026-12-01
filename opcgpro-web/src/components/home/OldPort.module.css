@@ -15,6 +15,7 @@
   --port-red-pressed: #803420;
   --port-title: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, Georgia, serif;
   --port-wood: url("/home-preview/old-port-timber.webp");
+  --port-metal-rim: url("/home-preview/old-port-metal-rim.webp");
   --port-motion: 140ms;
 }
 
@@ -33,23 +34,47 @@
   scrollbar-color: var(--port-seam) var(--port-base);
 }
 
+.content {
+  display: grid;
+  gap: 1.45rem;
+  width: min(100%, 117rem);
+  margin-inline: auto;
+  padding: 0.5rem 0.75rem 1.75rem;
+}
+
 @container (min-width: 820px) {
   .landing {
+    --port-hero-height: clamp(23rem, 26.2cqw, 27rem);
     background-image:
-      linear-gradient(180deg, rgb(12 18 16 / 5%) 15rem, rgb(15 22 19 / 36%) 28rem, #151b18 52rem),
-      url("/home-preview/old-port-harbor.webp");
-    background-position: center top, center clamp(-13rem, -13vw, -6rem);
-    background-size: 100% 52rem, max(100%, 75rem) auto;
+      linear-gradient(180deg, transparent 72%, #151b18 100%),
+      url("/home-preview/old-port-harbor-v2.webp");
+    background-position: center top;
+    background-size: 100% calc(var(--port-hero-height) + 3.5rem);
+  }
+
+  .content {
+    gap: clamp(1.1rem, 1.3cqw, 1.6rem);
+    padding-inline: clamp(1.5rem, 4.4cqw, 5rem);
   }
 }
 
 .header {
+  position: relative;
   border-color: var(--port-seam);
   background:
-    linear-gradient(180deg, rgb(0 0 0 / 40%), rgb(0 0 0 / 66%)),
+    linear-gradient(180deg, #12151ab8, #090b0be6),
     var(--port-wood) center 46% / 56rem auto,
     var(--port-base);
-  box-shadow: inset 0 -1px #bd8d4d42, 0 4px 18px #0007;
+  box-shadow: inset 0 -2px #31251a, inset 0 1px #d9ad7440, 0 4px 14px #0009;
+}
+
+@container (min-width: 1200px) {
+  .headerInner {
+    max-width: 117rem;
+    padding-left: clamp(1.5rem, 4.4cqw, 5rem);
+  }
+
+  .headerInner .control { font-size: 0.98rem; }
 }
 
 .brand {
@@ -69,6 +94,7 @@
 
 .control {
   --plate-cut: 6px;
+  --port-rim-width: 9px;
   --plate-edge: var(--port-edge);
   --plate-fill: var(--port-iron);
   --plate-ink: var(--port-bone);
@@ -106,8 +132,10 @@
   inset: 1px;
   background:
     var(--plate-detail),
-    linear-gradient(180deg, #fff2d721, transparent 43%, #0808065c),
+    linear-gradient(170deg, #ffdfa434, transparent 38%, #08080670),
     var(--plate-fill);
+  border: 1px solid transparent;
+  border-image: var(--port-metal-rim) 54 / var(--port-rim-width) stretch;
   box-shadow: inset 0 1px #fff2d745, inset 0 -2px #100a0750;
 }
 
@@ -142,6 +170,7 @@
 .primary {
   --plate-fill: var(--port-red);
   --plate-edge: #dfa36b;
+  --port-rim-width: 10px;
   --plate-ink: #fff2d7;
 }
 
@@ -176,6 +205,7 @@
 
 .chip {
   --plate-cut: 5px;
+  --port-rim-width: 7px;
   --plate-detail:
     radial-gradient(circle at 5px center, #100e0dd9 0 1.5px, #edbc7566 1.7px, transparent 2.4px),
     radial-gradient(circle at calc(100% - 5px) center, #100e0dd9 0 1.5px, #edbc7566 1.7px, transparent 2.4px);
@@ -196,37 +226,34 @@
 }
 
 .heroCopy {
-  position: relative;
   margin-bottom: 0.25rem;
-  border: 1px solid var(--port-seam);
-  background:
-    radial-gradient(circle at 8px 8px, #ad8a5a 0 1px, #13110d 2.5px, transparent 3.5px),
-    radial-gradient(circle at calc(100% - 8px) 8px, #ad8a5a 0 1px, #13110d 2.5px, transparent 3.5px),
-    radial-gradient(circle at 8px calc(100% - 8px), #ad8a5a 0 1px, #13110d 2.5px, transparent 3.5px),
-    radial-gradient(circle at calc(100% - 8px) calc(100% - 8px), #ad8a5a 0 1px, #13110d 2.5px, transparent 3.5px),
-    linear-gradient(115deg, #1a1611a0, #11120e9c),
-    var(--port-wood) center / 51rem auto,
-    var(--port-panel);
-  box-shadow: inset 0 0 0 3px #24201aa6, inset 0 0 0 4px #995e3944, 0 10px 25px #070807a0;
+  padding: 1.5rem 1.15rem;
+  filter: drop-shadow(0 5px 5px #080502a6);
 }
 
-.heroCopy::before, .heroCopy::after {
+.heroCopy::before {
   position: absolute;
+  inset: 0;
   z-index: -1;
-  width: 1.8rem;
-  height: 1.8rem;
-  pointer-events: none;
-  background: linear-gradient(130deg, #ae895a, #435048 36%, #263a34 71%, #896749);
-  clip-path: polygon(0 0, 100% 0, 84% 24%, 24% 24%, 24% 84%, 0 100%);
   content: "";
+  clip-path: polygon(4.3% 1.7%, 95.6% 1.7%, 99.1% 9%, 99.1% 91%, 95.5% 98%, 4.3% 98%, 0.8% 91%, 0.8% 9%);
+  background: url("/home-preview/old-port-notice-board.webp") center / 100% 100% no-repeat, var(--port-panel);
 }
-
-.heroCopy::before { top: 0; left: 0; }
-.heroCopy::after { bottom: 0; right: 0; transform: rotate(180deg); }
 
 @container (min-width: 820px) {
-  .heroCopy { margin-block: 1.2rem; }
+  .hero { min-height: var(--port-hero-height); }
+
+  .heroCopy {
+    margin-block: 0.8rem 1rem;
+    padding: clamp(1.75rem, 2.45cqw, 2.95rem) clamp(1.75rem, 4.55cqw, 5.3rem);
+  }
+
+  .heroCopy .control { font-size: 1rem; }
+  .heroCopy .chip { font-size: 1rem; }
+  .heroDescription { font-size: clamp(0.98rem, 1.23cqw, 1.35rem); }
 }
+
+.heroDescription { color: #f1e1bf; text-shadow: 0 1px 3px #090706; }
 
 .heroTitle, .heading, .theme :global([data-modal-dialog]) > h2 {
   color: var(--port-bone);
@@ -251,6 +278,20 @@
 }
 
 
+.searchForm { align-items: stretch; }
+
+.searchBox {
+  background: linear-gradient(180deg, #090807, #1d1913 65%, #100e0c);
+  border: 1px solid transparent;
+  border-image: var(--port-metal-rim) 54 / 10px stretch;
+  box-shadow: inset 0 4px 9px #000b;
+}
+
+@container (min-width: 820px) {
+  .searchBox input { height: 3.25rem; }
+  .searchForm button[type="submit"] { min-width: 6rem; font-size: 1.18rem; }
+}
+
 .searchBox input {
   background: transparent;
   color: inherit;
@@ -266,6 +307,29 @@
   background: radial-gradient(ellipse at 52% 87%, #08090760, transparent 52%);
 }
 
+@container (min-width: 820px) {
+  .heroArt { background: none; }
+
+  .heroArt::before {
+    position: absolute;
+    left: 52%;
+    bottom: clamp(1.85rem, 2.8cqw, 3.25rem);
+    width: min(74%, 36rem);
+    height: 2.3rem;
+    translate: -50%;
+    background: radial-gradient(ellipse, #090605c7, transparent 70%);
+    filter: blur(4px);
+    content: "";
+  }
+
+  .heroCard {
+    top: auto;
+    bottom: clamp(2rem, 3.15cqw, 3.8rem);
+    width: clamp(8rem, 12.5cqw, 12.7rem);
+    box-shadow: 0 12px 15px #030403ad, 0 3px 6px #100805e8;
+  }
+}
+
 .cardEdge {
   border-color: #947c575e;
   background-color: var(--port-inset);
@@ -277,11 +341,11 @@
   border: 1px solid var(--port-seam);
   border-radius: 2px;
   background:
-    linear-gradient(145deg, #171713c0, #100f0dce),
+    linear-gradient(155deg, #19171170, #100f0da4),
     var(--port-wood) center / 40rem auto,
     var(--port-panel);
   color: var(--port-bone);
-  box-shadow: inset 0 1px #c18a5530, 0 2px 5px #0004;
+  box-shadow: inset 0 0 0 3px #12100eb3, inset 0 0 0 4px #b9986349, 0 3px 6px #0007;
 }
 
 .panel:is(button, a):hover {
@@ -290,9 +354,27 @@
 }
 
 .shelf {
-  border-top: 1px solid #815d3c;
-  background: linear-gradient(180deg, #34251d90 0, #1a17136b 0.65rem, #11161396 0.75rem);
-  box-shadow: 0 -2px 0 #17110d, inset 0 1px #cc955237;
+  position: relative;
+  border: 1px solid #78573b;
+  border-top-width: 0;
+  background:
+    linear-gradient(180deg, #15130fa6, #131411e8),
+    var(--port-wood) center / 52rem auto, var(--port-panel);
+  box-shadow: inset 0 0 0 3px #0e0c0980, 0 4px 12px #0007;
+}
+
+.shelf::before {
+  position: absolute;
+  inset: 0 -1px auto;
+  height: 0.66rem;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, #e0b78688, transparent 38%, #08070a 100%),
+    var(--port-wood) center 34% / 51rem auto, var(--port-panel);
+  border: 1px solid #785636;
+  border-bottom-color: #18120c;
+  box-shadow: 0 3px 3px #0008;
+  content: "";
 }
 
 .headingRow { position: relative; }
@@ -304,17 +386,23 @@
   font-weight: 900;
 }
 
+.shelf .heading { margin-inline: 0.35rem; }
+
 .heading::before {
   position: absolute;
-  inset: -0.13em -0.42em;
+  inset: -0.15em -0.56em;
   z-index: -1;
   content: "";
-  clip-path: polygon(0 12%, 4% 1%, 95% 0, 100% 17%, 98% 95%, 2% 100%);
+  clip-path: polygon(0 15%, 5% 7%, 14% 10%, 19% 0, 93% 8%, 100% 18%, 96% 35%, 100% 48%, 97% 69%, 100% 86%, 93% 97%, 13% 95%, 6% 100%, 0 86%, 3% 64%, 0 53%, 4% 40%);
   background:
-    linear-gradient(180deg, #2b1d11a3, #100e0ce8),
-    var(--port-wood) center / 22rem auto,
+    linear-gradient(180deg, #c1996555, #160e08b0 95%),
+    var(--port-wood) center / 16rem auto,
     var(--port-panel);
-  box-shadow: inset 0 0 0 1px var(--port-seam), inset 0 0 0 2px #ba8c5b24;
+  box-shadow: inset 0 0 0 1px #b48757aa, inset 0 0 0 3px #1e150f80;
+}
+
+@container (min-width: 1200px) {
+  .shelf .heading { font-size: clamp(1.95rem, 2.4cqw, 2.5rem); }
 }
 
 .accent { color: #e6bf81; }

@@ -95,15 +95,15 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
 
   return (
     <div data-home-landing className={styles.landing + " h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain"}>
-      <div className="mx-auto max-w-[96rem] space-y-7 px-3 pt-2 pb-7 @[640px]:px-6 @[1100px]:space-y-9 @[1100px]:px-8">
-        <section data-home-section="hero" aria-labelledby="grandumi-home-title" className={styles.hero + " relative isolate grid @[820px]:min-h-[24rem] @[820px]:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]"}>
-          <div data-home-hero-copy className={styles.heroCopy + " order-2 z-20 min-w-0 p-4 @[640px]:px-7 @[820px]:order-1 @[820px]:self-center @[820px]:py-7 @[1100px]:px-9"}>
-            <h1 id="grandumi-home-title" className={styles.heroTitle + " text-[clamp(1.65rem,3.8cqw,3.5rem)] leading-[1.12] font-black tracking-tight"}>查卡、组卡，上桌对战</h1>
-            <p className="mt-2 text-sm leading-5 @[820px]:text-base">查卡效与异画，组出你的卡组，试试下一场怎么打。</p>
+      <div className={styles.content}>
+        <section data-home-section="hero" aria-labelledby="grandumi-home-title" className={styles.hero + " relative isolate grid @[820px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"}>
+          <div data-home-hero-copy className={styles.heroCopy + " relative order-2 z-20 min-w-0 @[820px]:order-1 @[820px]:self-center"}>
+            <h1 id="grandumi-home-title" className={styles.heroTitle + " text-[clamp(1.65rem,3.25cqw,4rem)] leading-[1.12] font-black tracking-tight"}>查卡、组卡，上桌对战</h1>
+            <p className={styles.heroDescription + " mt-2 text-sm leading-normal"}>查卡效与异画，组出你的卡组，试试下一场怎么打。</p>
             <div className={styles.heroCount + " mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold @[820px]:mt-3"} data-home-card-count>
               <span>{homeCatalog.cardCount.toLocaleString("zh-CN")} 张卡牌</span><span>{homeCatalog.setCount} 个卡集</span>
             </div>
-            <form role="search" className="mt-3 flex max-w-xl items-center gap-2 @[820px]:mt-5" onSubmit={(event) => {
+            <form role="search" className={styles.searchForm + " mt-3 flex max-w-2xl gap-2 @[820px]:mt-5"} onSubmit={(event) => {
               event.preventDefault();
               const query = String(new FormData(event.currentTarget).get("query") ?? "").trim();
               onNavigate({ view: "catalog", catalog: { query } });
@@ -114,7 +114,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
               </label>
               <button type="submit" className={PRIMARY + " min-h-12"}>搜索</button>
             </form>
-            <div aria-label="按颜色搜卡" className="mt-2 grid max-w-[24rem] grid-cols-6 gap-1.5">
+            <div aria-label="按颜色搜卡" className="mt-2 grid max-w-[29rem] grid-cols-6 gap-1.5 @[900px]:gap-2">
               {HOME_COLORS.map((color) => <button key={color} type="button" data-card-color={color} className={COLOR_CHIP + " text-sm"} aria-label={"查看" + color + "色卡牌"} onClick={() => onNavigate({ view: "catalog", catalog: { color } })}>{color}</button>)}
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -124,14 +124,14 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
           </div>
           <div data-home-hero-art className={styles.heroArt + " relative order-1 isolate h-[10.5rem] min-w-0 overflow-hidden @[640px]:h-[13.75rem] @[820px]:order-2 @[820px]:h-auto"}>
             {homeCatalog.hero.map((card, index) => (
-              <button key={card.number} type="button" aria-label={card.name + " " + card.number + " 详情"} title={card.name} onClick={() => showCard(card.number)} className={"absolute top-5 left-1/2 block w-[6.1rem] overflow-hidden rounded-lg border-2 shadow-xl shadow-black/70 transition-[filter] hover:brightness-110 @[640px]:top-7 @[640px]:w-[7.4rem] @[820px]:top-[16%] @[820px]:w-[clamp(7.7rem,11cqw,10.8rem)] " + FAN_STYLE[index] + " " + styles.cardEdge + " " + FOCUS}>
+              <button key={card.number} type="button" aria-label={card.name + " " + card.number + " 详情"} title={card.name} onClick={() => showCard(card.number)} className={"absolute top-5 left-1/2 block w-[6.1rem] overflow-hidden rounded-lg border-2 shadow-xl shadow-black/70 transition-[filter] hover:brightness-110 @[640px]:top-7 @[640px]:w-[7.4rem] " + styles.heroCard + " " + FAN_STYLE[index] + " " + styles.cardEdge + " " + FOCUS}>
                 <HomeCardImage card={card} large eager className="aspect-[128/179] w-full object-cover" />
               </button>
             ))}
           </div>
         </section>
 
-        <section data-home-section="explore" aria-labelledby="home-explore-title" className={styles.shelf + " px-2 pt-3 pb-2 @[820px]:px-3"}>
+        <section data-home-section="explore" aria-labelledby="home-explore-title" className={styles.shelf + " px-3 pt-3 pb-3 @[820px]:px-4"}>
           <SectionHeading id="home-explore-title" title="探索卡库" action={<button type="button" aria-label="浏览卡牌图鉴" onClick={browse} className={ACTION}>打开图鉴 <span aria-hidden="true">↗</span></button>} />
           <div className="grid grid-cols-2 gap-2 @[820px]:grid-cols-4 @[820px]:gap-3">
             <article className={PANEL + " p-2.5 @[640px]:p-3"}>
@@ -157,7 +157,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
           </div>
         </section>
 
-        <section data-home-section="recent" aria-labelledby="home-recent-title" className={styles.shelf + " px-2 pt-3 pb-2 @[820px]:px-3"}>
+        <section data-home-section="recent" aria-labelledby="home-recent-title" className={styles.shelf + " px-3 pt-3 pb-3 @[820px]:px-4"}>
           <SectionHeading id="home-recent-title" title="最近收录" action={<button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { sets: batch.sets } })} className={ACTION}>查看该批次全部卡牌 <span aria-hidden="true">↗</span></button>} />
           <div role="group" aria-label="切换收录批次" className="mb-3 flex flex-wrap gap-1.5">
             {homeCatalog.batches.map((option, index) => <button key={option.id} type="button" aria-pressed={batchIndex === index} onClick={() => setBatchIndex(index)} className={ACTION}><span aria-hidden="true" className={styles.selectionMark} />{option.name}</button>)}
