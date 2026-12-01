@@ -117,7 +117,6 @@ public static class LatencyDiagnostics
         private readonly long[] _buckets = new long[BucketUpperBounds.Length];
         private readonly long[] _summaryBuckets = new long[BucketUpperBounds.Length];
         private long _count;
-        private long _summaryCount;
         private long _maxMicrounits;
         private long _summaryMaxMicrounits;
         private int _slowSamplesRemaining = 3;
@@ -127,12 +126,11 @@ public static class LatencyDiagnostics
         public void Record(double value)
         {
             var safeValue = double.IsFinite(value) ? Math.Max(0, value) : 0;
-            var bucket = Array.FindIndex(BucketUpperBounds, upper => safeValue <= upper);
-            if (bucket < 0) bucket = BucketUpperBounds.Length - 1;
+            var bucket = Array.BinarySearch(BucketUpperBounds, safeValue);
+            if (bucket < 0) bucket = ~bucket;
             Interlocked.Increment(ref _buckets[bucket]);
             Interlocked.Increment(ref _summaryBuckets[bucket]);
             Interlocked.Increment(ref _count);
-            Interlocked.Increment(ref _summaryCount);
 
             var microunits = (long)Math.Min(long.MaxValue, safeValue * 1_000);
             UpdateMax(ref _maxMicrounits, microunits);
@@ -160,7 +158,6 @@ public static class LatencyDiagnostics
                 total += counts[i];
             }
 
-            Interlocked.Exchange(ref _summaryCount, 0);
             var max = Interlocked.Exchange(ref _summaryMaxMicrounits, 0) / 1_000d;
             Interlocked.Exchange(ref _slowSamplesRemaining, 3);
             return total == 0

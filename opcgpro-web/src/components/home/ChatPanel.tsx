@@ -131,7 +131,7 @@ export default function ChatPanel({ showHeader = true }: { showHeader?: boolean 
                 <span className={msg.Name === playerName ? "text-orange-400" : "text-blue-400"}>
                   {msg.Name ? <PlayerName name={msg.Name} /> : "系统"}
                 </span>
-                <span className="ml-1 text-gray-300">{msg.Msg}</span>
+                <span data-no-i18n={msg.Name ? true : undefined} className="ml-1 text-gray-300">{msg.Msg}</span>
               </div>
             ))}
             <div ref={bottomRef} />

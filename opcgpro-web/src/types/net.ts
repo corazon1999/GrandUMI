@@ -99,6 +99,7 @@ export interface MsgPing extends MsgBase {
 export interface MsgLogin extends MsgBase {
   proto: "MsgLogin";
   account: string;
+  errorCode?: string;
   intent?: "signIn" | "register" | "setUpPassword";
   password?: string;
   authToken?: string;

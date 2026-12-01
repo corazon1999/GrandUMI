@@ -536,6 +536,10 @@ public static partial class WebSocketBridge
         LatencyDiagnostics.RecordMetric($"客户端握手:{endpointHost}", Number(msg, "handshakeMs"), "ms");
         var rtt = Number(msg, "rttMs");
         if (rtt > 0) LatencyDiagnostics.RecordMetric($"客户端RTT:{endpointHost}", rtt, "ms");
+        var actions = Number(msg, "actionSampleCount");
+        var actionP95 = Number(msg, "actionWindowP95Ms");
+        if (actions is > 0 and <= 120 && actionP95 > 0)
+            LatencyDiagnostics.RecordMetric($"客户端动作窗口P95:{endpointHost}", actionP95, "ms");
         LatencyDiagnostics.RecordMetric($"客户端线路失败:{endpointHost}", Number(msg, "endpointFailureCount"), "次");
         LatencyDiagnostics.RecordMetric("客户端重连累计", Number(msg, "reconnectCount"), "次");
     }
@@ -556,6 +560,7 @@ public static partial class WebSocketBridge
                 needsPasswordSetup = false,
                 needsQqBinding = false,
                 authChallenge = false,
+                errorCode = "loginLimited",
                 logStr = "登录尝试过于频繁，请稍后再试。",
             });
             return;
@@ -574,7 +579,7 @@ public static partial class WebSocketBridge
                 ? _accountAuthenticationStore.ResolveSignInAccount(requestedAccount, scope)
                 : requestedAccount;
             var authentication = signInAccount is null
-                ? new AccountAuthenticationResult(false, requestedAccount, null, true, false, false, "账号或密码错误。")
+                ? new AccountAuthenticationResult(false, requestedAccount, null, true, false, false, "账号或密码错误。", "invalidCredentials")
                 : _accountAuthenticationStore.Authenticate(
                     signInAccount,
                     Str(msg, "password"),
@@ -592,6 +597,7 @@ public static partial class WebSocketBridge
                     needsPasswordSetup = authentication.NeedsPasswordSetup,
                     needsQqBinding = false,
                     authChallenge = authentication.IsChallenge,
+                    errorCode = authentication.ErrorCode,
                     logStr = authentication.Message,
                 });
                 return;
@@ -794,7 +800,7 @@ public static partial class WebSocketBridge
         }
         catch (Exception ex)
         {
-            Send(s.SessionId, new { proto = "MsgLogin", account = requestedAccount, name = "", result = false, logStr = "玩家数据库暂时不可用" });
+            Send(s.SessionId, new { proto = "MsgLogin", account = requestedAccount, name = "", result = false, errorCode = "databaseBusy", logStr = "玩家数据库暂时不可用" });
             LogErr($"登录数据库异常 {requestedAccount}: {ex.Message}");
         }
     }

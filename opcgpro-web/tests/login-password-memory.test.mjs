@@ -18,7 +18,7 @@ test("密码框提供可访问的显示隐藏按钮", async () => {
   const source = await readSource("../src/components/home/LoginPanel.tsx");
 
   assert.match(source, /type=\{showPassword \? "text" : "password"\}/);
-  assert.match(source, /aria-label=\{showPassword \? "隐藏密码" : "显示密码"\}/);
+  assert.match(source, /aria-label=\{label\(showPassword \? "hidePassword" : "showPassword"\)\}/);
   assert.match(source, /aria-pressed=\{showPassword\}/);
   assert.match(source, /onClick=\{\(\) => setShowPassword\(\(visible\) => !visible\)\}/);
 });

@@ -197,6 +197,7 @@ interface NetStore {
   championLeaderNumbers: string[];
   equippedChampionLeaderNumber: string | null;
   // 错误提示
+  authErrorCode?: string;
   error: string | null;
   // 匹配
   matchState: MatchState;
@@ -274,7 +275,7 @@ interface NetStore {
   setPlayerName: (name: string) => void;
   setProfile: (name: string, avatar: string, cardBackId?: string, canChangeDisplayName?: boolean) => void;
   setChampionTitles: (leaderNumbers: string[], equippedLeaderNumber: string | null) => void;
-  setError: (msg: string | null) => void;
+  setError: (msg: string | null, authErrorCode?: string) => void;
   setMatchState: (s: MatchState) => void;
   setMatchQueueKind: (kind: MatchQueueKind) => void;
   setSelectedDeck: (deck: SelectedDeck | null) => void;
@@ -368,6 +369,7 @@ const initialState = {
   championLeaderNumbers: [] as string[],
   equippedChampionLeaderNumber: null as string | null,
   error: null as string | null,
+  authErrorCode: undefined as string | undefined,
   matchState: "idle" as MatchState,
   matchQueueKind: "casualStandard" as const,
   selectedDeck: null as SelectedDeck | null,
@@ -495,7 +497,7 @@ export const useNetStore = create<NetStore>((set) => ({
     equippedChampionLeaderNumber,
   }),
 
-  setError: (msg) => set({ error: msg }),
+  setError: (msg, authErrorCode) => set({ error: msg, authErrorCode }),
 
   setMatchState: (s) => set({ matchState: s }),
   setMatchQueueKind: (matchQueueKind) => set({ matchQueueKind }),

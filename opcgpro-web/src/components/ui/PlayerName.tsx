@@ -27,7 +27,7 @@ export default function PlayerName({ name, seasonTitle, fallbackSeasonTitle, cla
     ? cached ? cached.equippedSeasonTitle : fallbackSeasonTitle
     : seasonTitle;
   return <span data-player-nameplate={name} data-nameplate-align={align} className={`${styles.identity} ${className}`}>
-    <span data-player-name-text className={styles.name}>{name}{tournamentContact && <TournamentQq {...tournamentContact} />}</span>
+    <span data-player-name-text className={styles.name}><span data-no-i18n>{name}</span>{tournamentContact && <TournamentQq {...tournamentContact} />}</span>
     <EquippedSeasonTitleBadge identity={{ equippedSeasonTitle: title ?? null }} compact />
   </span>;
 }

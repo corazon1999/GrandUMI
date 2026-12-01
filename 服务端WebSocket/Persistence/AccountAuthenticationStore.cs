@@ -13,7 +13,8 @@ public sealed record AccountAuthenticationResult(
     bool NeedsPassword,
     bool NeedsPasswordSetup,
     bool IsChallenge,
-    string Message);
+    string Message,
+    string? ErrorCode = null);
 
 public sealed record PasswordChangeResult(bool Success, string? AuthToken, string Message);
 public sealed record AdminPasswordResetResult(string Account, string TemporaryPassword);
@@ -85,15 +86,15 @@ public sealed partial class AccountAuthenticationStore
                 if (identity is null)
                 {
                     if (intent is AccountAuthenticationIntent.SignIn or AccountAuthenticationIntent.SetUpPassword)
-                        return Failure(normalizedAccount, setup: false, "账号或密码错误。");
+                        return Failure(normalizedAccount, setup: false, "账号或密码错误。", "invalidCredentials");
                     if (!allowUnverifiedAccountClaim && (AdministratorPolicy.IsAuthorized(normalizedAccount)
                         || NormalizeInternationalEmail(normalizedAccount) is not null))
-                        return Failure(normalizedAccount, setup: false, "该账号名不可用，请换一个账号名。");
+                        return Failure(normalizedAccount, setup: false, "该账号名不可用，请换一个账号名。", "unavailableName");
                     if (string.IsNullOrEmpty(password))
                         return Challenge(normalizedAccount, setup: true, "这是新账号，请设置登录密码。");
                     var validationError = ValidatePassword(password);
                     if (validationError is not null)
-                        return Failure(normalizedAccount, setup: true, validationError);
+                        return Failure(normalizedAccount, setup: true, validationError, "passwordLength");
                     var passwordHash = _passwordHasher.HashPassword(normalizedAccount, password);
 
                     using var transaction = connection.BeginTransaction(deferred: false);
@@ -109,18 +110,18 @@ public sealed partial class AccountAuthenticationStore
 
                 var canonicalAccount = identity.Value.Account;
                 if (intent == AccountAuthenticationIntent.Register)
-                    return Failure(canonicalAccount, setup: false, "该账号已存在，请登录。");
+                    return Failure(canonicalAccount, setup: false, "该账号已存在，请登录。", "exists");
 
                 if (identity.Value.PasswordHash is null)
                 {
                     // 开放准入环境不能仅凭用户名为存量账号设密。
                     if (!allowUnverifiedAccountClaim)
-                        return Failure(canonicalAccount, setup: false, "该账号需要先由管理员核实身份并重置密码。");
+                        return Failure(canonicalAccount, setup: false, "该账号需要先由管理员核实身份并重置密码。", "verifyIdentity");
                     if (intent == AccountAuthenticationIntent.SignIn || string.IsNullOrEmpty(password))
                         return Challenge(canonicalAccount, setup: true, "该账号需要先设置登录密码。");
                     var validationError = ValidatePassword(password);
                     if (validationError is not null)
-                        return Failure(canonicalAccount, setup: true, validationError);
+                        return Failure(canonicalAccount, setup: true, validationError, "passwordLength");
                     var passwordHash = _passwordHasher.HashPassword(canonicalAccount, password);
 
                     using var transaction = connection.BeginTransaction(deferred: false);
@@ -135,7 +136,7 @@ public sealed partial class AccountAuthenticationStore
                 }
 
                 if (intent == AccountAuthenticationIntent.SetUpPassword)
-                    return Failure(canonicalAccount, setup: false, "该账号已设置密码，请登录。");
+                    return Failure(canonicalAccount, setup: false, "该账号已设置密码，请登录。", "alreadySet");
 
                 if (!string.IsNullOrWhiteSpace(authToken)
                     && ValidateSession(connection, transaction: null, accountKey, authToken))
@@ -157,7 +158,7 @@ public sealed partial class AccountAuthenticationStore
                 var verification = _passwordHasher.VerifyHashedPassword(
                     canonicalAccount, identity.Value.PasswordHash, password);
                 if (verification == PasswordVerificationResult.Failed)
-                    return Failure(canonicalAccount, setup: false, "账号或密码错误。");
+                    return Failure(canonicalAccount, setup: false, "账号或密码错误。", "invalidCredentials");
                 var rehashed = verification == PasswordVerificationResult.SuccessRehashNeeded
                     ? _passwordHasher.HashPassword(canonicalAccount, password)
                     : null;
@@ -178,7 +179,7 @@ public sealed partial class AccountAuthenticationStore
                 }
             }
 
-            return Failure(normalizedAccount, setup: false, "账号认证资料正在变更，请稍后重试。");
+            return Failure(normalizedAccount, setup: false, "账号认证资料正在变更，请稍后重试。", "accountChanging");
         }
     }
 
@@ -544,8 +545,8 @@ public sealed partial class AccountAuthenticationStore
     private static AccountAuthenticationResult Challenge(string account, bool setup, string message)
         => new(false, account, null, true, setup, true, message);
 
-    private static AccountAuthenticationResult Failure(string account, bool setup, string message)
-        => new(false, account, null, true, setup, false, message);
+    private static AccountAuthenticationResult Failure(string account, bool setup, string message, string? errorCode = null)
+        => new(false, account, null, true, setup, false, message, errorCode);
 
     private readonly record struct SharedCredential(
         string Account,

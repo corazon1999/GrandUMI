@@ -15,7 +15,8 @@ test("反馈客户端只发送版本、连接和视口白名单，不再上传�
   assert.match(overlay, /buildClientFeedbackEvidence/);
   assert.match(overlay, /clientEvidence/);
   assert.doesNotMatch(overlay, /useGameStore|gameStore|clientInfo|userAgent|location\.href|netState\.account|playerName/);
-  assert.match(builder, /NEXT_PUBLIC_GRANDUMI_COMMIT/);
+  assert.match(await read("../src/lib/clientBuild.ts"), /process\.env\.NEXT_PUBLIC_GRANDUMI_COMMIT/);
+  assert.match(builder, /commit: CLIENT_BUILD_COMMIT/);
   assert.match(builder, /CLIENT_VERSION/);
   assert.match(builder, /connectionGeneration/);
   assert.match(builder, /disconnectCategory: classifyDisconnectReason/);

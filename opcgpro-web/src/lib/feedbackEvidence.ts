@@ -1,7 +1,9 @@
 import { CLIENT_VERSION, type NetworkDiagnostics } from "@/net/NetManager";
 import type { ClientFeedbackEvidenceV1, FeedbackDisconnectCategory } from "@/types/net";
 
-export const CLIENT_BUILD_COMMIT = process.env.NEXT_PUBLIC_GRANDUMI_COMMIT?.trim() || "unknown";
+import { CLIENT_BUILD_COMMIT } from "./clientBuild";
+
+export { CLIENT_BUILD_COMMIT };
 
 function finiteOrNull(value: number | null): number | null {
   return value !== null && Number.isFinite(value) ? Math.max(0, Math.round(value)) : null;

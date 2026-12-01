@@ -135,3 +135,21 @@ test("连接层隔离各线路前台 RTT，保持健康对局并优先避让熔�
   assert.deepEqual(new EndpointPreferences(f.storage, f.clock).rank(endpoints), endpoints);
   manager.disconnect();
 });
+
+test("显式同级入口只在双方三次新鲜测量且改善明显时换序", () => {
+  const f = fixture();
+  for (let i = 0; i < 2; i++) {
+    f.preferences.recordRtt(direct, 250);
+    f.preferences.recordRtt(proxy, 90);
+  }
+  assert.deepEqual(f.preferences.rankPeers(endpoints), endpoints);
+  f.preferences.recordRtt(direct, 245);
+  f.preferences.recordRtt(proxy, 92);
+  assert.deepEqual(new EndpointPreferences(f.storage, f.clock).rankPeers(endpoints), [proxy, direct]);
+  assert.deepEqual(f.preferences.rank(endpoints), endpoints);
+  f.preferences.recordRtt(proxy, 230);
+  assert.deepEqual(f.preferences.rankPeers(endpoints), endpoints);
+  f.advance(301_000);
+  f.preferences.recordRtt(proxy, 80);
+  assert.deepEqual(f.preferences.rankPeers(endpoints), endpoints);
+});

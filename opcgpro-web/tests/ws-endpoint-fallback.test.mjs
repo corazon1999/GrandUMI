@@ -10,7 +10,11 @@ test("新正式主域、直连域和切换前旧域均优先香港直连，新�
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const moduleUrl = `data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`;
+  const preferences = ts.transpileModule(await readSource("../src/net/endpointPreference.ts"), {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const asModule = code => "data:text/javascript;base64," + Buffer.from(code).toString("base64");
+  const moduleUrl = asModule(compiled.replace('"./endpointPreference"', JSON.stringify(asModule(preferences))));
   const { buildWebSocketEndpoints } = await import(moduleUrl);
 
   assert.deepEqual(

@@ -176,7 +176,12 @@ async function main() {
   if (closedUnexpectedly > 0) process.exitCode = 1;
 }
 
-main().catch((error) => {
+const run = process.argv.includes("--active-local")
+  ? import("./active-room-soak.mjs").then(({ runActiveRooms }) => runActiveRooms({
+    wsUrl: WS_URL, metricsUrl: METRICS_URL, deck, players: CLIENTS, duration: DURATION_SECONDS, runId: RUN_ID,
+  }))
+  : main();
+run.catch((error) => {
   console.error(`活跃对局压测失败：${error.message}`);
   for (const client of clients) {
     client.stopping = true;

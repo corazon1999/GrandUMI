@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { getCard, loadAllCards } from "@/data/CardLoader";
+import { getCard, loadCardSet } from "@/data/CardLoader";
 
 /** 取角色名的最后一段：波特卡斯·D·艾斯 → 艾斯，多弗朗明哥保持完整。 */
 export function leaderChampionName(leaderNumber: string): string {
@@ -21,12 +21,13 @@ export function LeaderChampionBadge({
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
+    if (!leaderNumber || getCard(leaderNumber)) return;
     let active = true;
-    void loadAllCards().then(() => {
+    void loadCardSet(leaderNumber.split("-")[0]).then(() => {
       if (active) setRevision((value) => value + 1);
     }).catch(() => undefined);
     return () => { active = false; };
-  }, []);
+  }, [leaderNumber]);
 
   const title = useMemo(() => {
     void revision;

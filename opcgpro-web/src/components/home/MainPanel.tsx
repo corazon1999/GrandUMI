@@ -1,5 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import type { HomeUpdates } from "@/data/changelog";
+
 import PlayerName from "@/components/ui/PlayerName";
 
 import { useState, useRef, useEffect } from "react";
@@ -10,10 +13,6 @@ import PlayerListPanel from "./PlayerListPanel";
 import FriendsPanel from "./FriendsPanel";
 import InviteNotifyOverlay from "./InviteNotifyOverlay";
 import FriendlyRoomPanel from "./FriendlyRoomPanel";
-import LeaderLeaderboardPanel from "./LeaderLeaderboardPanel";
-import HistoryPanel from "./HistoryPanel";
-import CardCatalogPanel from "./CardCatalogPanel";
-import ChangelogModal from "./ChangelogModal";
 import HomeLanding from "./HomeLanding";
 import styles from "./OldPort.module.css";
 import { useHomeLocation, type HomeView } from "./homeLocation";
@@ -21,7 +20,6 @@ import { SiteHeader, SiteNavigation, type PrimaryActions, type PrimaryPage } fro
 import ChatPanel from "./ChatPanel";
 import { useNetStore } from "@/store/netStore";
 import { HomeRequest } from "@/net/HomeProtocol";
-import { LATEST_CHANGELOG } from "@/data/changelog";
 import { getAllCachedCards, loadCardSet } from "@/data/CardLoader";
 import { DEFAULT_SEARCH_SETS } from "@/data/cardSets";
 import type { CardData } from "@/types/card";
@@ -30,10 +28,15 @@ import { advanceImageFallback, thumbSrc } from "@/lib/sprite";
 import { useVirtualList } from "@/hooks/useVirtualList";
 import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import { useLayoutSettings } from "./LayoutSettingsProvider";
-import ProfilePanel from "./ProfilePanel";
 import MaintenanceControlPanel from "./MaintenanceControlPanel";
-import AdminPanel from "./AdminPanel";
-import TournamentPanel from "./TournamentPanel";
+
+const AdminPanel = dynamic(() => import("./AdminPanel"));
+const TournamentPanel = dynamic(() => import("./TournamentPanel"));
+const HistoryPanel = dynamic(() => import("./HistoryPanel"));
+const ProfilePanel = dynamic(() => import("./ProfilePanel"));
+const CardCatalogPanel = dynamic(() => import("./CardCatalogPanel"));
+const LeaderLeaderboardPanel = dynamic(() => import("./LeaderLeaderboardPanel"));
+const ChangelogModal = dynamic(() => import("./ChangelogModal"));
 
 type AvatarVariant = "sidebar" | "header" | "profile";
 
@@ -303,12 +306,13 @@ function changelogSeenKey(account: string): string {
   return `grandumi_changelog_seen_${encodeURIComponent(account)}`;
 }
 
-export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => void }) {
+export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback: () => void; updates: HomeUpdates }) {
   const destination = useHomeLocation("lobby");
   const { view } = destination;
   const setView = (next: HomeView) => destination.open({ view: next });
   const [showPlayerList, setShowPlayerList] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
+  const latestUpdateId = updates[0]?.id;
   const [changelogId, setChangelogId] = useState<string | null>(null);
   const showChangelog = changelogId !== null;
   const [showChat, setShowChat] = useState(false);
@@ -332,20 +336,20 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
 
   // 每个账号在当前浏览器首次进入新版本时自动展示更新日志。
   useEffect(() => {
-    if (!account || !LATEST_CHANGELOG) return;
+    if (!account || !latestUpdateId) return;
     try {
       const seenId = localStorage.getItem(changelogSeenKey(account));
-      if (seenId !== LATEST_CHANGELOG.id) setChangelogId("");
+      if (seenId !== latestUpdateId) setChangelogId("");
     } catch {
       // 浏览器禁用本地存储时仍展示日志，但不阻断主页使用。
       setChangelogId("");
     }
-  }, [account]);
+  }, [account, latestUpdateId]);
 
   const closeChangelog = () => {
-    if (account && LATEST_CHANGELOG) {
+    if (account && latestUpdateId) {
       try {
-        localStorage.setItem(changelogSeenKey(account), LATEST_CHANGELOG.id);
+        localStorage.setItem(changelogSeenKey(account), latestUpdateId);
       } catch {
         // 本地存储不可用时只关闭本次弹窗。
       }
@@ -360,7 +364,7 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
         <div className="h-full">
           <FriendlyRoomPanel />
           <InviteNotifyOverlay />
-          <ChangelogModal open={showChangelog} entryId={changelogId ?? undefined} onClose={closeChangelog} />
+          {showChangelog && <ChangelogModal open={showChangelog} entryId={changelogId ?? undefined} onClose={closeChangelog} />}
         </div>
       </LayoutPreviewFrame>
     );
@@ -420,6 +424,7 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
           <div className="relative min-h-0 flex-1 overflow-hidden">
             {view === "home" && (
               <HomeLanding
+                updates={updates}
                 playLabel="前往对战大厅"
                 onNavigate={destination.open}
                 onOpenChangelog={(id) => setChangelogId(id ?? "")}
@@ -470,7 +475,7 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
           </div>
         </Modal>
         <InviteNotifyOverlay />
-        <ChangelogModal open={showChangelog} entryId={changelogId ?? undefined} onClose={closeChangelog} />
+        {showChangelog && <ChangelogModal open={showChangelog} entryId={changelogId ?? undefined} onClose={closeChangelog} />}
       </div>
     </LayoutPreviewFrame>
   );

@@ -82,6 +82,8 @@ class NetManagerClass {
   private rttSamples: number[] = [];
   private endpointRttSamples: number[] = [];
   private actionLatencySamples: number[] = [];
+  private unsentActionSamples: number[] = [];
+  private lastDiagnosticsAt = 0;
   private parseMaxMs = 0;
   private handlerMaxMs = 0;
   private maxMessageQueueDepth = 0;
@@ -127,6 +129,7 @@ class NetManagerClass {
 
   recordActionLatency(elapsedMs: number) {
     pushBounded(this.actionLatencySamples, elapsedMs);
+    pushBounded(this.unsentActionSamples, elapsedMs);
   }
 
   /** 新对局开始时丢弃上一局的增量快照基线，等待服务端首份完整状态。 */
@@ -312,7 +315,8 @@ class NetManagerClass {
             pushBounded(this.endpointRttSamples, rtt);
             this.endpointPreferences.recordRtt(this.url, percentile(this.endpointRttSamples.slice(-5), 0.5) ?? rtt);
           }
-          if (this.rttReportedGeneration !== this.socketGeneration) {
+          if (this.rttReportedGeneration !== this.socketGeneration
+            || (this.unsentActionSamples.length > 0 && now() - this.lastDiagnosticsAt >= 60_000)) {
             this.rttReportedGeneration = this.socketGeneration;
             this.reportNetworkDiagnostics();
           }
@@ -587,9 +591,11 @@ class NetManagerClass {
 
   private reportNetworkDiagnostics() {
     const diagnostics = this.getDiagnostics();
-    this.send({
+    const sent = this.send({
       proto: "MsgNetworkDiagnostics",
       endpointHost: diagnostics.endpointHost,
+      actionWindowP95Ms: percentile(this.unsentActionSamples, 0.95),
+      actionSampleCount: this.unsentActionSamples.length,
       handshakeMs: diagnostics.handshakeMs,
       rttMs: diagnostics.rttMs,
       rttP95Ms: diagnostics.rttP95Ms,
@@ -597,6 +603,10 @@ class NetManagerClass {
       endpointFailureCount: diagnostics.endpointFailureCount,
       lastDisconnectReason: diagnostics.lastDisconnectReason?.slice(0, 120) ?? null,
     } as MsgBase);
+    if (sent) {
+      this.lastDiagnosticsAt = now();
+      this.unsentActionSamples = [];
+    }
   }
 
   private stopHeartbeat() {
@@ -670,6 +680,8 @@ class NetManagerClass {
     this.pendingPings.clear();
     this.pingSequence = 0;
     this.endpointRttSamples = [];
+    this.unsentActionSamples = [];
+    this.lastDiagnosticsAt = 0;
   }
 }
 

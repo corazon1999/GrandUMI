@@ -4,6 +4,7 @@ interface EndpointObservation {
   succeededAt: number;
   rttMs: number | null;
   measuredAt: number;
+  samples?: number;
 }
 
 type PreferenceStorage = Pick<Storage, "getItem" | "setItem">;
@@ -33,19 +34,38 @@ export class EndpointPreferences {
   recordSuccess(url: string) {
     const previous = this.observations.get(url);
     this.save({ url, succeededAt: this.clock(), rttMs: previous?.rttMs ?? null,
-      measuredAt: previous?.measuredAt ?? 0 });
+      samples: previous?.samples, measuredAt: previous?.measuredAt ?? 0 });
   }
 
   recordRtt(url: string, rttMs: number) {
     if (!validRtt(rttMs)) return;
-    this.save({ url, succeededAt: this.observations.get(url)?.succeededAt ?? 0,
-      rttMs, measuredAt: this.clock() });
+    const previous = this.observations.get(url);
+    const measuredAt = this.clock();
+    const fresh = previous && measuredAt >= previous.measuredAt && measuredAt - previous.measuredAt < 300_000;
+    const samples = fresh && Number.isInteger(previous.samples) ? previous.samples! : 0;
+    this.save({ url, succeededAt: previous?.succeededAt ?? 0, rttMs, measuredAt, samples: Math.min(3, samples + 1) });
   }
 
   rank(endpoints: string[]): string[] {
-    // 主备顺序由运行时线路清单决定。RTT 只用于诊断记录，不能因为 CDN
-    // 某一时段更快就把故障备用线路提升为主线路。
+    // 输入已经按运行时清单中的同级入口排序，此处保留主备边界。
     return [...endpoints];
+  }
+
+  /** 只用于清单显式声明为同级的连续主入口。保留配置顺序作为小幅波动时的首选。 */
+  rankPeers(endpoints: string[]): string[] {
+    if (endpoints.length < 2) return endpoints;
+    const now = this.clock();
+    const times: number[] = [];
+    for (const url of endpoints) {
+      const sample = this.observations.get(url);
+      if (!sample || sample.samples !== 3 || sample.rttMs === null
+        || now < sample.measuredAt || now - sample.measuredAt >= 300_000) return endpoints;
+      times.push(sample.rttMs);
+    }
+    const fastest = Math.min(...times);
+    if (times[0] - fastest < Math.max(30, times[0] * 0.15)) return endpoints;
+    const winner = endpoints[times.indexOf(fastest)];
+    return [winner, ...endpoints.filter(url => url !== winner)];
   }
 
   private save(entry: EndpointObservation) {

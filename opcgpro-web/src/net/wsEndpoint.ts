@@ -1,3 +1,5 @@
+import { EndpointPreferences } from "./endpointPreference";
+
 const LOCAL_WS_URL = "ws://localhost:8080/ws";
 const PRIMARY_HOST = "ygo.grand-umi.com";
 const LEGACY_HOST = "grand-umi.com";
@@ -9,7 +11,7 @@ const RUNTIME_CACHE_TTL_MS = 10 * 60 * 1000;
 interface RuntimeEndpointConfig {
   version?: number;
   hosts?: string[];
-  endpoints?: Array<string | { url?: string; enabled?: boolean }>;
+  endpoints?: Array<string | { url?: string; enabled?: boolean; priority?: number; backup?: boolean }>;
 }
 
 interface CachedRuntimeConfig {
@@ -64,7 +66,11 @@ export async function refreshWebSocketEndpoints(): Promise<string[]> {
     const config = await response.json() as RuntimeEndpointConfig;
     const endpoints = resolveRuntimeConfig(config, defaults);
     if (endpoints.length === 0) throw new Error("线路清单为空");
-    localStorage.setItem(RUNTIME_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), config }));
+    try {
+      localStorage.setItem(RUNTIME_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), config }));
+    } catch {
+      // 当前连接仍可使用已获取的线路清单。
+    }
     return endpoints;
   } catch (error) {
     console.info("[NetManager] 运行时线路清单不可用，继续使用本地配置", error);
@@ -96,11 +102,23 @@ function resolveRuntimeConfig(config: RuntimeEndpointConfig, defaults: string[])
       && !config.hosts.includes("*")
       && !config.hosts.includes(window.location.hostname)) return defaults;
 
-  const endpoints = config.endpoints.flatMap((item) => {
-    if (typeof item === "string") return [item];
-    return item.enabled === false || !item.url ? [] : [item.url];
-  }).filter(isSafeWebSocketUrl);
-  return endpoints.length > 0 ? uniqueEndpoints(endpoints) : defaults;
+  const ordered: string[] = [];
+  let peers: string[] = [];
+  let priority: number | undefined;
+  const quality = new EndpointPreferences();
+  const flush = () => { ordered.push(...quality.rankPeers(peers)); peers = []; };
+  for (const item of config.endpoints) {
+    const url = typeof item === "string" ? item : item?.url;
+    if (!url || !isSafeWebSocketUrl(url) || (typeof item === "object" && item.enabled === false)) continue;
+    const next = typeof item === "object" && !item.backup && Number.isSafeInteger(item.priority)
+      ? item.priority : undefined;
+    if (next !== priority || next === undefined) flush();
+    priority = next;
+    if (next === undefined) ordered.push(url);
+    else peers.push(url);
+  }
+  flush();
+  return ordered.length ? uniqueEndpoints(ordered) : defaults;
 }
 
 function isSafeWebSocketUrl(raw: string): boolean {

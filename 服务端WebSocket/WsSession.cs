@@ -153,7 +153,8 @@ public class WsSession
             if (!string.Equals(coalesceKey, GameStateCoalesceKey, StringComparison.Ordinal))
                 _coalesced.Remove(GameStateCoalesceKey);
 
-            if (_outbound.Count >= MaxOutboundMessages && !TryEvictBestEffort(priority))
+            var full = _outbound.Count >= MaxOutboundMessages;
+            if (full && !TryEvictBestEffort(priority))
             {
                 Interlocked.Increment(ref _droppedOutboundCount);
                 LatencyDiagnostics.RecordMetric("WebSocket 丢弃消息", 1, "条");
@@ -165,7 +166,8 @@ public class WsSession
             var node = _outbound.AddLast(message);
             if (coalesceKey is not null) _coalesced[coalesceKey] = node;
             UpdateMaxOutboundDepth(_outbound.Count);
-            _outboundSignal.Release();
+            // 满队列替换沿用被淘汰消息的唤醒次数。
+            if (!full) _outboundSignal.Release();
             return true;
         }
     }

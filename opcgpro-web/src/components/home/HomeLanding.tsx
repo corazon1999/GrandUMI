@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { CHANGELOG } from "@/data/changelog";
+import type { HomeUpdates } from "@/data/changelog";
+import { CLIENT_BUILD_COMMIT } from "@/lib/clientBuild";
 import homeCatalog from "@/data/homeCatalog.generated.json";
 import HomeCardImage, { type HomeCardPreview } from "./HomeCardImage";
 import HomeMarketPreview from "./HomeMarketPreview";
@@ -18,6 +19,7 @@ const PANEL = "min-w-0 " + styles.panel;
 const COLOR_CHIP = "min-h-11 font-bold " + styles.control + " " + styles.chip;
 
 interface HomeLandingProps {
+  updates: HomeUpdates;
   playLabel: string;
   onNavigate: (next: HomeLocation) => void;
   onOpenChangelog: (id?: string) => void;
@@ -84,7 +86,7 @@ const FAN_STYLE = [
   "z-10 translate-x-[33%] translate-y-2 rotate-12 @[820px]:translate-y-3",
 ];
 
-export default function HomeLanding({ playLabel, onNavigate, onOpenChangelog, onOpenFeedback }: HomeLandingProps) {
+export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChangelog, onOpenFeedback }: HomeLandingProps) {
   const [batchIndex, setBatchIndex] = useState(0);
   const batch = homeCatalog.batches[batchIndex];
   const browse = () => onNavigate({ view: "catalog" });
@@ -245,12 +247,13 @@ export default function HomeLanding({ playLabel, onNavigate, onOpenChangelog, on
           <section aria-labelledby="grandumi-home-update">
             <SectionHeading id="grandumi-home-update" title="最近更新" action={<button type="button" onClick={() => onOpenChangelog()} className={ACTION}>全部更新日志 <span aria-hidden="true">↗</span></button>} />
             <div className="grid gap-2 @[930px]:grid-cols-3 @[930px]:gap-3">
-              {CHANGELOG.slice(0, 3).map((entry, index) => (
+              {updates.map((entry, index) => (
                 <article key={entry.id} className={PANEL + " flex flex-col p-3 @[640px]:p-4"}>
+                  {index === 0 && <span data-no-i18n className={styles.statAccent + " mb-1 select-all font-mono text-xs"}>v{entry.version}{CLIENT_BUILD_COMMIT !== "unknown" && `+${CLIENT_BUILD_COMMIT.slice(0, 8)}`}</span>}
                   <time dateTime={entry.date} className={styles.statAccent + " text-xs"}>{entry.date}</time>
                   <h3 className="mt-1 font-black">{entry.title}</h3>
                   <ul className="mt-2 flex-1 list-disc space-y-1 pl-4 text-xs leading-5 opacity-90">
-                    {entry.sections.map((section) => section.items[0]).filter(Boolean).slice(0, 2).map((item) => <li key={item} className="line-clamp-2">{item}</li>)}
+                    {entry.items.map((item) => <li key={item} className="line-clamp-2">{item}</li>)}
                   </ul>
                   <button type="button" onClick={() => onOpenChangelog(entry.id)} aria-label={index === 0 ? "查看版本详情" : "查看" + entry.title} className={ACTION + " mt-3 self-start"}>查看更新 <span aria-hidden="true">→</span></button>
                 </article>

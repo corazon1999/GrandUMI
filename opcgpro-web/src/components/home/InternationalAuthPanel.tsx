@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLanguage } from "@/i18n/LanguageProvider";
+import { authText, authErrorText, type AuthMessageKey } from "@/i18n/authMessages";
 import { eventBus } from "@/net/eventBus";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { NetManager } from "@/net/NetManager";
@@ -40,7 +42,10 @@ export default function InternationalAuthPanel({
 }) {
   const [busy, setBusy] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  const { locale, t } = useLanguage();
+  const label = (key: AuthMessageKey) => authText(key, locale);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState<string>();
   const [session, setSession] = useState<InternationalSession | null>(null);
   const googleExchange = useRef<Promise<InternationalSession | null> | null>(null);
   const loginSent = useRef(false);
@@ -69,6 +74,7 @@ export default function InternationalAuthPanel({
       const login = message as MsgLogin;
       if (!login.result) {
         setSession(null);
+        setErrorCode(login.errorCode);
         setError(login.logStr ?? "账号登录失败，请重试。");
       }
     };
@@ -84,9 +90,11 @@ export default function InternationalAuthPanel({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
+    setErrorCode(undefined);
     const fields = new FormData(event.currentTarget);
     const password = String(fields.get("password") ?? "");
     if (view === "verifyEmail" && password !== fields.get("confirmation")) {
+      setErrorCode("passwordMismatch");
       setError("两次输入的密码不一致。");
       return;
     }
@@ -120,7 +128,7 @@ export default function InternationalAuthPanel({
   return (
     <div data-international-auth className="space-y-4">
       {view === "googleFailed" && <p role="alert" className="text-sm leading-6 text-red-200">Google 登录失败。请检查账号和当前注册地区后重试。</p>}
-      {error && <p role="alert" className="rounded-xl border border-red-800 bg-red-950/45 px-3 py-2 text-sm leading-6 text-red-200">{error}</p>}
+      {error && <p role="alert" className="rounded-xl border border-red-800 bg-red-950/45 px-3 py-2 text-sm leading-6 text-red-200" data-no-i18n>{authErrorText(errorCode, locale, t(error))}</p>}
       {session || (view === "google" && !error) ? (
         <div className="space-y-2" aria-live="polite">
           <p className="text-sm leading-6 text-slate-200">正在登录 GrandUMI…</p>
@@ -142,21 +150,21 @@ export default function InternationalAuthPanel({
           ) : (
             <>
               <div className="space-y-1.5">
-                <label htmlFor="international-account" className="block text-sm font-semibold text-slate-200">玩家账号</label>
+                <label htmlFor="international-account" className="block text-sm font-semibold text-slate-200" data-no-i18n>{label("account")}</label>
                 <input id="international-account" name="account" className={INPUT_CLASS} required autoComplete="username" autoCapitalize="none" maxLength={32} />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="international-password" className="block text-sm font-semibold text-slate-200">密码</label>
+                <label htmlFor="international-password" className="block text-sm font-semibold text-slate-200" data-no-i18n>{label("password")}</label>
                 <input id="international-password" name="password" type="password" className={INPUT_CLASS} required autoComplete="new-password" minLength={8} maxLength={128} />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="international-confirmation" className="block text-sm font-semibold text-slate-200">确认密码</label>
+                <label htmlFor="international-confirmation" className="block text-sm font-semibold text-slate-200" data-no-i18n>{label("confirmPassword")}</label>
                 <input id="international-confirmation" name="confirmation" type="password" className={INPUT_CLASS} required autoComplete="new-password" minLength={8} maxLength={128} />
               </div>
             </>
           )}
           <button type="submit" className={SUBMIT_CLASS} disabled={busy}>
-            {busy ? "处理中…" : view === "email" ? "发送验证邮件" : "创建账号"}
+            {busy ? "处理中…" : view === "email" ? "发送验证邮件" : label("register")}
           </button>
         </form>
       )}

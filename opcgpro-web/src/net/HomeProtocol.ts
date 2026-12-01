@@ -1,3 +1,4 @@
+import { authErrorText } from "@/i18n/authMessages";
 import { preloadDeckCards } from "@/data/CardLoader";
 import { registerTournamentProtocols, clearTournamentClock } from "./TournamentClient";
 /**
@@ -308,15 +309,6 @@ export function registerHomeProtocols() {
 
   eventBus.on("message", (msg: MsgBase) => {
     switch (msg.proto) {
-      // 赛事响应由请求客户端按 requestId 分发，时钟由赛事时钟仓库处理。
-      case "MsgTournament":
-      case "MsgTournamentClock":
-        break;
-      case "MsgTournamentNotice": {
-        const notice = msg as MsgBase & { logStr?: string };
-        if (notice.logStr) showMessage(notice.logStr, "info");
-        break;
-      }
       case "MsgRateLimited": {
         const limited = msg as MsgRateLimited;
         const seconds = Math.max(1, Math.ceil((limited.retryAfterMs || 0) / 1_000));
@@ -682,8 +674,11 @@ function handleLogin(msg: MsgLogin) {
     if (msg.authChallenge) {
       store.setError(null);
     } else {
-      store.setError(msg.logStr ?? "账号或密码错误");
-      if (msg.logStr) showMessage(msg.logStr, "error");
+      store.setError(msg.logStr ?? "账号或密码错误", msg.errorCode);
+      if (msg.logStr) {
+        const locale = typeof document === "undefined" ? "zh-CN" : document.documentElement.lang;
+        showMessage(authErrorText(msg.errorCode, locale, msg.logStr), "error");
+      }
     }
   }
 }

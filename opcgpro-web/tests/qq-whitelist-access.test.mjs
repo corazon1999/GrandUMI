@@ -63,7 +63,8 @@ test("登录协议仅在服务端要求时展示 QQ 绑定和 bootstrap 初始�
   assert.match(login, /type AuthStep.*"qq".*"bootstrap"/);
   assert.match(login, /login\.needsQqBinding/);
   assert.match(login, /login\.needsQqWhitelistInitialization && login\.canInitializeQqWhitelist/);
-  assert.match(login, /一经绑定，玩家不能自行修改或解绑/);
+  assert.match(login, /label\("qqInfo"\)/);
+  assert.match(await readSource("../src/i18n/authMessages.ts"), /一经绑定，玩家不能自行修改或解绑/);
   assert.match(login, /inputMode="numeric"/);
   assert.match(login, /HomeRequest\.login\([\s\S]*normalizedQq,[\s\S]*qqAuthToken/);
   assert.match(login, /<QqWhitelistImportPanel bootstrap/);

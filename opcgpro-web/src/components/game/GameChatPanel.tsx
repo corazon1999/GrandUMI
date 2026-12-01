@@ -32,6 +32,7 @@ const PRESETS = [
 const COOLDOWN_MS = 1300;
 
 interface GameChatItem {
+  code?: string | null;
   id: number;
   text: string;
   fromName: string;
@@ -41,6 +42,7 @@ interface GameChatItem {
 }
 
 interface ChatToast {
+  code?: string | null;
   text: string;
   fromName: string;
   fromRole: "player" | "spectator";
@@ -171,6 +173,7 @@ export default function GameChatPanel({
 
   useEffect(() => {
     const handler = (message: {
+      code?: string | null;
       text: string;
       fromAccount?: string;
       fromName: string;
@@ -187,6 +190,7 @@ export default function GameChatPanel({
       if (mutedRef.current && !isSelf) return;
       const item: GameChatItem = {
         id: ++idRef.current,
+        code: message.code,
         text: message.text,
         fromName: message.fromName,
         isSelf,
@@ -198,6 +202,7 @@ export default function GameChatPanel({
         if (!context.channels.includes(channel)) return;
         setGameUnread((count) => count + 1);
         showToast({
+          code: item.code,
           text: item.text,
           fromName: item.fromName,
           fromRole: item.fromRole,
@@ -386,7 +391,7 @@ export default function GameChatPanel({
           >
             <span className="font-bold text-amber-300"><PlayerName name={toast.fromName} />：</span>
             {tournament && <span className="mr-1 text-sky-200">[{gameChatChannelLabel(toast.channel)}]</span>}
-            {toast.text}
+            <span data-no-i18n>{toast.code ? t(toast.text) : toast.text}</span>
           </div>
         )}
 
@@ -467,7 +472,7 @@ export default function GameChatPanel({
                     <PlayerName name={message.fromName} />
                     {message.fromRole === "spectator" ? "(观战)" : ""}：
                   </span>
-                  <span className="text-slate-100">{t(message.text)}</span>
+                  <span data-no-i18n className="text-slate-100">{message.code ? t(message.text) : message.text}</span>
                 </div>
               ))}
             </div>

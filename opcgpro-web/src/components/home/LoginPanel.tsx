@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useLanguage } from "@/i18n/LanguageProvider";
+import { authText, authErrorText, type AuthMessageKey } from "@/i18n/authMessages";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { useNetStore } from "@/store/netStore";
 import { NetManager } from "@/net/NetManager";
@@ -52,6 +54,9 @@ export default function LoginPanel({
   const passwordInput = useRef<HTMLInputElement>(null);
   const qqInput = useRef<HTMLInputElement>(null);
   const connState = useNetStore((s) => s.connState);
+  const { locale, t } = useLanguage();
+  const label = (key: AuthMessageKey) => authText(key, locale);
+  const errorCode = useNetStore((s) => s.authErrorCode);
   const error = useNetStore((s) => s.error);
   const canLogin = connState === "connected";
   const canRetry = ["failed", "disconnected", "reconnecting"].includes(connState);
@@ -126,7 +131,7 @@ export default function LoginPanel({
     const store = useNetStore.getState();
     store.setError(null);
     if (confirmNewPassword && password !== confirmPassword) {
-      store.setError("两次输入的密码不一致。");
+      store.setError("两次输入的密码不一致。", "passwordMismatch");
       return;
     }
 
@@ -165,13 +170,6 @@ export default function LoginPanel({
     onChangeMode("signIn");
   };
 
-  const caption = {
-    signIn: "登录",
-    register: "创建账号",
-    setUpPassword: "设置密码",
-    qq: "绑定 QQ 并登录",
-  };
-
   return (
     <div ref={panel} data-login-panel className="pb-1">
       {authStep === "bootstrap" ? (
@@ -180,14 +178,14 @@ export default function LoginPanel({
             当前会话只能导入首份 QQ 白名单。导入完成后，你也必须绑定名单内 QQ 才能进入大厅或对局。
           </p>
           <QqWhitelistImportPanel bootstrap onImported={() => setAuthStep("qq")} />
-          <button type="button" onClick={resetToSignIn} className="min-h-11 w-full text-sm text-orange-300">返回登录</button>
+          <button type="button" onClick={resetToSignIn} className="min-h-11 w-full text-sm text-orange-300">{label("back")}</button>
         </div>
       ) : (
-        <form onSubmit={handleLogin} className="space-y-4" aria-busy={pending}>
+        <form data-no-i18n onSubmit={handleLogin} className="space-y-4" aria-busy={pending}>
           {authStep === "qq" ? (
             <div className="space-y-3">
-              <p className="break-words text-sm text-slate-300">已验证登录账号 <strong className="text-white">{account}</strong></p>
-              <label htmlFor="login-qq" className="block text-sm font-semibold text-slate-200">绑定 QQ</label>
+              <p className="break-words text-sm text-slate-300">{label("verifiedAccount")} <strong data-no-i18n className="text-white">{account}</strong></p>
+              <label htmlFor="login-qq" className="block text-sm font-semibold text-slate-200">{label("bindQq")}</label>
               <input
                 ref={qqInput}
                 id="login-qq"
@@ -200,13 +198,13 @@ export default function LoginPanel({
                 maxLength={12}
                 required
               />
-              <p className="text-sm leading-6 text-slate-400">QQ 必须位于当前群白名单；一经绑定，玩家不能自行修改或解绑。</p>
+              <p className="text-sm leading-6 text-slate-400">{label("qqInfo")}</p>
             </div>
           ) : (
             <>
               <div className="space-y-1.5">
                 <label htmlFor="login-account" className="block text-sm font-semibold text-slate-200">
-                  {authStep === "signIn" ? "账号或邮箱" : "玩家账号"}
+                  {label(authStep === "signIn" ? "accountOrEmail" : "account")}
                 </label>
                 <input
                   id="login-account"
@@ -223,7 +221,7 @@ export default function LoginPanel({
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="login-password" className="block text-sm font-semibold text-slate-200">密码</label>
+                <label htmlFor="login-password" className="block text-sm font-semibold text-slate-200">{label("password")}</label>
                 <div className="relative">
                   <input
                     ref={passwordInput}
@@ -241,7 +239,7 @@ export default function LoginPanel({
                   <button
                     type="button"
                     onClick={() => setShowPassword((visible) => !visible)}
-                    aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                    aria-label={label(showPassword ? "hidePassword" : "showPassword")}
                     aria-pressed={showPassword}
                     className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
                   >
@@ -255,7 +253,7 @@ export default function LoginPanel({
               </div>
               {confirmNewPassword && (
                 <div className="space-y-1.5">
-                  <label htmlFor="login-password-confirm" className="block text-sm font-semibold text-slate-200">确认密码</label>
+                  <label htmlFor="login-password-confirm" className="block text-sm font-semibold text-slate-200">{label("confirmPassword")}</label>
                   <input
                     id="login-password-confirm"
                     name="password-confirmation"
@@ -268,14 +266,14 @@ export default function LoginPanel({
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     required
                   />
-                  <p className="text-xs leading-5 text-slate-400">密码长度需为 8–128 个字符。</p>
+                  <p className="text-xs leading-5 text-slate-400">{label("passwordLength")}</p>
                 </div>
               )}
             </>
           )}
           {error && (
             <p role="alert" className="rounded-xl border border-red-800 bg-red-950/45 px-3 py-2 text-sm leading-5 text-red-200">
-              {error}
+              {authErrorText(errorCode, locale, t(error))}
             </p>
           )}
           <button
@@ -283,7 +281,7 @@ export default function LoginPanel({
             disabled={!canLogin || pending}
             className="h-12 w-full rounded-xl bg-orange-400 font-bold text-slate-950 transition-colors hover:bg-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400"
           >
-            {pending ? "正在验证..." : caption[authStep]}
+            {label(pending ? "verifying" : authStep)}
           </button>
         </form>
       )}
@@ -300,14 +298,14 @@ export default function LoginPanel({
       {authStep === "signIn" ? (
         <>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-slate-800">
-            <button type="button" disabled={pending} onClick={() => setShowRecovery((open) => !open)} aria-expanded={showRecovery} className="min-h-11 rounded-lg px-2 text-sm text-slate-300 hover:text-white">忘记密码？</button>
-            <button type="button" disabled={pending} onClick={() => onChangeMode("register")} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-orange-300 hover:bg-slate-800">创建账号</button>
+            <button type="button" disabled={pending} onClick={() => setShowRecovery((open) => !open)} aria-expanded={showRecovery} className="min-h-11 rounded-lg px-2 text-sm text-slate-300 hover:text-white">{label("forgot")}</button>
+            <button type="button" disabled={pending} onClick={() => onChangeMode("register")} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-orange-300 hover:bg-slate-800">{label("register")}</button>
           </div>
-          {showRecovery && <p className="px-2 text-sm text-slate-400">请联系管理员重置密码。</p>}
+          {showRecovery && <p className="px-2 text-sm text-slate-400">{label("recovery")}</p>}
         </>
       ) : authStep !== "bootstrap" && (
         <button type="button" disabled={pending} onClick={resetToSignIn} className="mt-2 min-h-11 w-full rounded-lg text-sm font-semibold text-orange-300 hover:bg-slate-800">
-          返回登录
+          {label("back")}
         </button>
       )}
       {(authStep === "signIn" || authStep === "register") && !pending && internationalActions}

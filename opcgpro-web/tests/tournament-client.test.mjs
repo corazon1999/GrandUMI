@@ -14,6 +14,7 @@ function fixture() {
   };
   const module = { exports: {} };
   const dependencies = {
+    "@/components/ui/MessageBox": { showMessage() {} },
     "zustand": { create: initial => { let state = initial(); return { setState: values => { state = { ...state, ...values }; }, getState: () => state }; } },
     "./eventBus": { eventBus: bus },
     "./NetManager": { NetManager: { send: message => { sent.push(message); return connected; } } },
@@ -34,7 +35,7 @@ test("赛事并发只读请求按编号接收响应且不串场", async () => {
   f.bus.emit("message", { proto: "MsgTournament", requestId: f.sent[1].requestId, result: true, marker: "乙" });
   f.bus.emit("message", { proto: "MsgTournament", requestId: f.sent[0].requestId, result: true, marker: "甲" });
   assert.equal((await first).marker, "甲"); assert.equal((await second).marker, "乙");
-  assert.equal(f.handlers.get("message").size, 0); assert.equal(f.timers.size, 0);
+  assert.equal(f.handlers.get("message").size, 1); assert.equal(f.timers.size, 0);
 });
 
 test("赛事写请求保留版本和确认令牌，拒绝与超时均释放监听", async () => {
@@ -46,7 +47,7 @@ test("赛事写请求保留版本和确认令牌，拒绝与超时均释放监�
   const timeout = f.api.requestTournament("list");
   [...f.timers.values()][0]();
   await assert.rejects(timeout, /请求超时/);
-  assert.equal(f.handlers.get("message").size, 0); assert.equal(f.timers.size, 0);
+  assert.equal(f.handlers.get("message").size, 1); assert.equal(f.timers.size, 0);
 });
 
 test("未连接不遗留请求，重复注册不重复监听且账号替换清除赛事时钟", async () => {
@@ -72,4 +73,18 @@ test("签到只提交明确的二次确认标记，牌桌QQ随赛事时钟同步
   assert.equal(f.api.useTournamentClock.getState().clock.contacts[0].qq, "123456789");
   f.bus.emit("sessionReplaced", {});
   assert.equal(f.api.useTournamentClock.getState().clock, null);
+});
+
+test("断线立即释放并发请求，旧回包无法完成新请求", async () => {
+  const f = fixture();
+  const first = f.api.requestTournament("detail");
+  const second = f.api.requestTournament("list");
+  f.bus.emit("close");
+  await Promise.all([first, second].map(promise => assert.rejects(promise, /连接已中断/)));
+  assert.equal(f.timers.size, 0);
+  const fresh = f.api.requestTournament("detail");
+  f.bus.emit("message", { proto: "MsgTournament", result: true, requestId: f.sent[0].requestId });
+  assert.equal(f.timers.size, 1);
+  f.bus.emit("message", { proto: "MsgTournament", result: true, requestId: f.sent[2].requestId });
+  await fresh;
 });

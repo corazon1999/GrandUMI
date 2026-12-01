@@ -100,7 +100,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
                 || account === "google-fixture" && message.authToken === "fixture-google-token") {
                 reply = { proto: "MsgLogin", result: true, account, name: "兼容性验证玩家", decks: [] };
               } else {
-                reply = { proto: "MsgLogin", result: false, account, needsPassword: true, logStr: "账号或密码错误。" };
+                reply = { proto: "MsgLogin", result: false, account, needsPassword: true, errorCode: "invalidCredentials", logStr: "旧服务端登录错误" };
               }
             }
             if (reply) setTimeout(() => {
@@ -313,6 +313,19 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT,
           `login-${browser.browserType().name()}-${viewport.width}-${javaScriptEnabled ? "lobby" : "ssr"}.png`),
       });
+      if (javaScriptEnabled && viewport.width >= 1024) {
+        for (const [language, accountLabel, reason] of [
+          ["en", "Account or email", "Incorrect account or password."],
+          ["ja", "アカウントまたはメールアドレス", "アカウントまたはパスワードが正しくありません。"],
+        ]) {
+          await page.evaluate(value => localStorage.setItem("grandumi_language", value), language);
+          await page.goto(new URL("/home?view=lobby", baseUrl).href);
+          await panel.getByLabel(accountLabel, { exact: true }).fill("locale-fixture");
+          await panel.locator("#login-password").fill("invalid-password");
+          await panel.locator("#login-password").press("Enter");
+          await panel.getByRole("alert").filter({ hasText: reason }).waitFor();
+        }
+      }
     } finally {
       await context.close();
     }

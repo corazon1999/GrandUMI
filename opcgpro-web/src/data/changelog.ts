@@ -2486,3 +2486,13 @@ export const CHANGELOG: ChangelogEntry[] = [
 ];
 
 export const LATEST_CHANGELOG = CHANGELOG[0];
+
+/** 首页只序列化三个摘要，完整历史在玩家打开详情时加载。 */
+export function getHomeUpdates() {
+  return CHANGELOG.slice(0, 3).map(({ id, version, date, title, sections }) => ({
+    id, version, date, title,
+    items: sections.map(section => section.items[0]).filter(Boolean).slice(0, 2),
+  }));
+}
+
+export type HomeUpdates = ReturnType<typeof getHomeUpdates>;
