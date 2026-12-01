@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useNetStore } from "@/store/netStore";
-import FriendlyRoomPanel from "./FriendlyRoomPanel";
+import MainPanel from "./MainPanel";
 import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import LobbyPanel from "./LobbyPanel";
 
@@ -68,10 +68,16 @@ export default function FriendlyHexLayoutVerification({ view }: { view: "lobby" 
     setReady(true);
   }, [view]);
 
+  if (view === "room") {
+    return <div data-friendly-hex-layout-verification={view} className="h-full min-h-0 overflow-hidden">
+      {ready && <MainPanel onOpenFeedback={() => undefined} updates={[]} />}
+    </div>;
+  }
+
   return (
     <LayoutPreviewFrame mode="desktop">
       <div data-friendly-hex-layout-verification={view} className="h-full min-h-0 overflow-hidden bg-gray-950">
-        {ready && (view === "room" ? <FriendlyRoomPanel /> : <LobbyPanel onGoToDeck={() => undefined} />)}
+        {ready && <LobbyPanel onGoToDeck={() => undefined} />}
       </div>
     </LayoutPreviewFrame>
   );

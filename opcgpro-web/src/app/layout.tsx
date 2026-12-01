@@ -5,6 +5,7 @@ import LayoutSettingsProvider from "@/components/home/LayoutSettingsProvider";
 import LanguageProvider from "@/i18n/LanguageProvider";
 import VisualEffectsProvider from "@/components/VisualEffectsProvider";
 import "./globals.css";
+import styles from "@/components/home/OldPort.module.css";
 
 export const metadata: Metadata = {
   title: "GrandUMI",
@@ -21,7 +22,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   colorScheme: "dark",
-  themeColor: "#030712",
+  themeColor: "#151b18",
 };
 
 export default function RootLayout({
@@ -31,7 +32,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN" className="h-full" data-visual-effects="off" suppressHydrationWarning>
-      <body className="min-h-full bg-gray-950 text-white antialiased">
+      <body className={styles.theme + " min-h-full antialiased"}>
         <LanguageProvider>
           <VisualEffectsProvider>
             <AudioProvider>

@@ -1,5 +1,6 @@
 "use client";
 
+import port from "./OldPort.module.css";
 import PlayerName from "@/components/ui/PlayerName";
 import { RANK_AFFILIATION_NAMES } from "@/lib/rankAffiliation";
 
@@ -221,8 +222,8 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
     <div data-lobby-workspace className="mx-auto flex h-full w-full max-w-[92rem] min-w-0">
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 @[640px]:px-6 @[640px]:py-5 @[1024px]:flex @[1024px]:flex-col @[1024px]:items-center @[1024px]:px-8 @[1024px]:py-8">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 @[640px]:gap-4 @[1024px]:gap-5">
-          <header className="rounded-2xl border border-orange-300/20 bg-linear-to-br from-slate-900 to-orange-950/40 px-4 py-4 @[1024px]:p-6">
-            <h1 className="text-2xl font-black tracking-tight text-white @[1024px]:text-4xl">开始对战</h1>
+          <header className={port.paper + " px-4 py-4 @[1024px]:p-6"}>
+            <h1 className={port.heading + " text-2xl tracking-tight @[1024px]:text-4xl"}>开始对战</h1>
             <p className="mt-1 text-sm text-gray-500 [@media(max-height:800px)]:hidden">选择模式，准备好后即可进入牌桌。</p>
           </header>
 

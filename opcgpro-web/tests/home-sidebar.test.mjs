@@ -5,16 +5,17 @@ import test from "node:test";
 const read = (file) => readFile(new URL("../src/components/home/" + file + ".tsx", import.meta.url), "utf8");
 const [shared, guest, signedIn] = await Promise.all(["SiteNavigation", "GuestHome", "MainPanel"].map(read));
 
-test("访客和登录后共用五项主导航，桌面在顶部，窄屏在底部", () => {
-  assert.match(shared, /grid-cols-5[^"]*@\[1200px\]:hidden/);
-  assert.match(shared, /hidden min-w-0[^"]*@\[1200px\]:flex/);
+test("访客和登录后共用常驻的五项主导航", () => {
+  assert.match(shared, /data-site-navigation="header"/);
+  assert.match(shared, /sticky top-0/);
+  assert.match(shared, /row-start-2[^"]*grid-cols-5/);
   assert.match(shared, /aria-current=\{current\}/);
   for (const label of ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战"]) {
     assert.ok(shared.includes('label: "' + label + '"'), "缺少入口 " + label);
   }
   for (const page of [guest, signedIn]) {
     assert.match(page, /<SiteHeader active=/);
-    assert.match(page, /<SiteNavigation[^\n]*placement="bottom"/);
+    assert.match(page, /deck: \(\) => destination\.open\(\{ view: "builder" \}\)/);
   }
 });
 

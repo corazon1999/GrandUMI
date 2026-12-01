@@ -10,6 +10,8 @@ import type { CardData } from "@/types/card";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import { downloadGeneratedDeckImage, generateDeckImage } from "@/lib/deckImageExport";
 import CardHoverPreview, { type HoverInfo } from "./CardHoverPreview";
+import port from "@/components/home/OldPort.module.css";
+import SimulatePanel from "./SimulatePanel";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
 
 const HOVER_DELAY = 180;
@@ -486,7 +488,10 @@ export default function DeckInfoPanel({ initialName }: { initialName?: string } 
 
         {/* 费用曲线 */}
         <div className="px-3 pb-2">
-          <CostCurve entries={entries} />
+          <details className={port.paper + " p-2"}>
+            <summary className="cursor-pointer px-2 py-2 text-sm font-bold">构筑统计与费用</summary>
+            <CostCurve entries={entries} />
+          </details>
         </div>
 
         {/* 张数统计 */}
@@ -515,7 +520,7 @@ export default function DeckInfoPanel({ initialName }: { initialName?: string } 
             <span className="text-[10px] text-gray-500">卡组构成</span>
             <span className="text-[10px] text-gray-600">{entries.length} 种主卡</span>
           </div>
-          <div className="grid grid-cols-5 gap-1.5" data-deck-card-grid>
+          <div className="grid grid-cols-3 gap-2 @[1024px]:grid-cols-4 @[1280px]:grid-cols-5" data-deck-card-grid>
             {leader ? (
               <DeckCardGridItem
                 card={leader}
@@ -549,10 +554,11 @@ export default function DeckInfoPanel({ initialName }: { initialName?: string } 
                 badge={`× ${entry.count}`}
                 badgeClassName="border-sky-300/80 bg-sky-950/90 text-white"
                 title="点击减少一张，长按查看详情"
-                actionLabel={`增加一张 ${entry.card.name}`}
+                actionLabel={`增加一张 ${entry.card.name} ${entry.card.number}`}
                 actionSymbol="+"
                 onClick={() => removeCard(entry.card.number)}
                 onAction={() => addCard(entry.card)}
+                onRemove={() => removeCard(entry.card.number)}
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
                 onLongPress={(card) => {
@@ -566,6 +572,12 @@ export default function DeckInfoPanel({ initialName }: { initialName?: string } 
             <p className="py-3 text-center text-xs text-gray-700">从搜索结果点击卡牌添加</p>
           )}
         </div>
+        {leader && entries.length > 0 && (
+          <details className={port.paper + " mx-3 mb-3"}>
+            <summary className="cursor-pointer px-3 py-2 text-sm font-bold">同页试抽</summary>
+            <SimulatePanel key={entries.map(({ card, count }) => card.number + ":" + count).join(",")} />
+          </details>
+        )}
       </div>
 
       {/* 悬停大图预览 */}
@@ -581,7 +593,7 @@ export default function DeckInfoPanel({ initialName }: { initialName?: string } 
           onClick={handleImageExport}
           disabled={!leader || entries.length === 0 || imageExportState === "exporting"}
           title="把当前异画、卡牌数量和卡号导出为一张 PNG 图片"
-          className={`min-h-11 w-full rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
+          className={`${port.control} min-h-11 w-full rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
             leader && entries.length > 0 && imageExportState !== "exporting"
               ? imageExportState === "error"
                 ? "border-red-500/60 bg-red-500/10 text-red-300"
@@ -598,7 +610,7 @@ export default function DeckInfoPanel({ initialName }: { initialName?: string } 
         <button
           onClick={handleSave}
           disabled={!isValid()}
-          className={`min-h-11 w-full rounded-xl px-3 py-2.5 text-sm font-bold transition-all ${
+          className={`${port.control} ${port.primary} min-h-11 w-full rounded-xl px-3 py-2.5 text-sm font-bold transition-all ${
             saveState === "saved"
               ? "bg-green-600 text-white"
               : saveState === "error"
@@ -717,6 +729,7 @@ function DeckCardGridItem({
   actionSymbol,
   onClick,
   onAction,
+  onRemove,
   onMouseEnter,
   onMouseLeave,
   onLongPress,
@@ -729,6 +742,7 @@ function DeckCardGridItem({
   actionSymbol: "+" | "✕";
   onClick: () => void;
   onAction: () => void;
+  onRemove?: () => void;
   onMouseEnter: (card: CardData, rect: DOMRect, currentSprite: string) => void;
   onMouseLeave: () => void;
   onLongPress: (card: CardData) => void;
@@ -779,7 +793,7 @@ function DeckCardGridItem({
 
   return (
     <div
-      className="group relative aspect-[5/7] min-w-0"
+      className="group min-w-0"
       onPointerEnter={(e) => {
         if (e.pointerType === "mouse") {
           onMouseEnter(card, e.currentTarget.getBoundingClientRect(), sprite);
@@ -793,7 +807,7 @@ function DeckCardGridItem({
     >
       <button
         type="button"
-        className="relative h-full w-full overflow-hidden rounded-lg border border-gray-700 bg-gray-900 shadow-sm outline-none transition duration-150 hover:-translate-y-0.5 hover:border-gray-400 hover:shadow-lg focus-visible:border-orange-400 focus-visible:ring-2 focus-visible:ring-orange-400/70"
+        className="relative block aspect-[5/7] w-full overflow-hidden rounded-lg border border-gray-700 bg-gray-900 shadow-sm outline-none transition duration-150 hover:-translate-y-0.5 hover:border-gray-400 hover:shadow-lg focus-visible:border-orange-400 focus-visible:ring-2 focus-visible:ring-orange-400/70"
         onClick={handleClick}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -819,20 +833,12 @@ function DeckCardGridItem({
         </span>
       </button>
 
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onAction();
-        }}
-        className="pointer-events-none absolute right-0 top-0 z-10 grid h-11 w-11 place-items-center opacity-0 outline-none transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
-        aria-label={actionLabel}
-        title={actionLabel}
-      >
-        <span className={`grid h-6 w-6 place-items-center rounded-full border border-white/70 bg-gray-950/90 text-sm font-black leading-none shadow-lg ${actionSymbol === "+" ? "text-emerald-300" : "text-red-300"}`}>
-          {actionSymbol}
-        </span>
-      </button>
+      <div className="mt-1 flex gap-1">
+        {onRemove && <button type="button" aria-label={"减少一张 " + card.name + " " + card.number} title={"减少一张 " + card.name + " " + card.number} onClick={onRemove}
+          className={port.control + " min-h-11 min-w-0 flex-1 font-black"}>−</button>}
+        <button type="button" aria-label={actionLabel} title={actionLabel} onClick={onAction}
+          className={port.control + " min-h-11 min-w-0 flex-1 font-black"}>{actionSymbol}</button>
+      </div>
     </div>
   );
 }

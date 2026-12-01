@@ -57,14 +57,11 @@ export default function FriendlyRoomPanel() {
   const deckEntries = Object.entries(decks);
 
   return (
-    <main
-      className="flex h-full flex-col items-center gap-5 overflow-y-auto bg-gray-950 px-4 py-5 @[640px]:justify-center @[640px]:p-8"
-      style={{
-        paddingTop: "calc(1.25rem + env(safe-area-inset-top))",
-        paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))",
-      }}
+    <section
+      aria-labelledby="friendly-room-title"
+      className="flex h-full flex-col items-center gap-5 overflow-y-auto px-4 py-5 @[640px]:p-8"
     >
-      <h1 className="text-center text-xl font-bold text-white @[640px]:text-2xl">
+      <h1 id="friendly-room-title" className="text-center text-xl font-bold text-white @[640px]:text-2xl">
         {room.origin === "roomCode" ? "房间码友谊战" : "友谊战房间"}
       </h1>
 
@@ -181,7 +178,7 @@ export default function FriendlyRoomPanel() {
           退出房间
         </button>
       </div>
-    </main>
+    </section>
   );
 }
 

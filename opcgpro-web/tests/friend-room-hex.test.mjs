@@ -72,14 +72,17 @@ test("好友房海克斯使用独立权威开关并可通过日志重放恢复",
 });
 
 test("好友房海克斯布局夹具默认隔离连接且对局界面按权威海克斯状态展示", async () => {
-  const [fixture, route, board] = await Promise.all([
+  const [fixture, route, board, shell] = await Promise.all([
     readSource("../src/components/home/FriendlyHexLayoutVerification.tsx"),
     readSource("../src/app/layout-verification/friendly-hex/page.tsx"),
     readSource("../src/components/game/GameBoard.tsx"),
+    readSource("../src/components/home/MainPanel.tsx"),
   ]);
 
   assert.match(fixture, /connState: "disconnected"/);
   assert.match(fixture, /hexMode: true/);
+  assert.match(fixture, /<MainPanel /);
+  assert.match(shell, /<SiteHeader[\s\S]*view === "lobby" && \(friendlyRoomId[\s\S]*<FriendlyRoomPanel/);
   assert.match(route, /process\.env\.GRANDUMI_LAYOUT_VERIFICATION !== "1"/);
   assert.match(board, /const showHexSlots = matchKind === "Hex" \|\| hexState\?\.enabled === true/);
 });

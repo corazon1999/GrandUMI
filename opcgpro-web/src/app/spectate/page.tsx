@@ -1,5 +1,7 @@
 "use client";
 
+import { SiteHeader, publicSiteActions } from "@/components/home/SiteNavigation";
+import styles from "@/components/home/OldPort.module.css";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -22,9 +24,11 @@ export default function SpectatePage() {
   };
 
   return (
-    <div className="flex items-center justify-center h-screen bg-gray-950">
-      <div className="bg-gray-800 rounded-xl p-8 w-96 shadow-2xl">
-        <h1 className="text-white text-2xl font-bold mb-6 text-center">观战</h1>
+    <div className={styles.sitePanel + " @container flex h-[100dvh] flex-col"}>
+      <SiteHeader actions={publicSiteActions} />
+      <main className="flex min-h-0 flex-1 items-center justify-center p-4">
+      <div className={styles.paper + " w-full max-w-sm p-7 shadow-2xl"}>
+        <h1 className={styles.heading + " mb-6 text-center text-2xl"}>观战</h1>
         <input
           className="w-full bg-gray-700 text-white rounded-lg px-4 py-2 mb-4 outline-none"
           placeholder="输入房间 ID"
@@ -37,17 +41,18 @@ export default function SpectatePage() {
           onClick={handleSpectate}
           disabled={isJoining}
           aria-busy={isJoining}
-          className="w-full bg-purple-600 hover:bg-purple-500 disabled:bg-purple-950 disabled:text-purple-300 disabled:cursor-wait text-white font-bold py-2 rounded-lg transition-colors"
+          className={styles.control + " " + styles.primary + " min-h-11 w-full font-bold"}
         >
           {isJoining ? "正在进入…" : "开始观战"}
         </button>
         <button
           onClick={() => router.push("/home")}
-          className="w-full mt-2 bg-gray-700 text-gray-300 py-2 rounded-lg transition-colors hover:text-white"
+          className={styles.control + " mt-2 min-h-11 w-full"}
         >
           返回大厅
         </button>
       </div>
+      </main>
     </div>
   );
 }

@@ -32,10 +32,9 @@ test("组牌页手机详情使用紧凑卡图且保留桌面尺寸", async () =>
   assert.match(cardInfo, /: "w-full max-w-\[22rem\]"/);
 });
 
-test("竖屏手机选定领航后退出领航模式", async () => {
+test("成功选定领航后清除搜索并退出领航模式", async () => {
   const source = await readSource("../src/components/deck-editor/SearchResultPanel.tsx");
-
-  assert.match(source, /setLeader\(card\);[\s\S]*?window\.matchMedia\("\(max-width: 767px\) and \(orientation: portrait\)"\)\.matches[\s\S]*?setFilterType\(""\);/);
+  assert.match(source, /setLeader\(card\);[\s\S]*?leader\?\.number === card.number[\s\S]*?setSearchQuery\(""\);[\s\S]*?setFilterType\(""\);/);
 });
 
 test("卡组条目手机轻点只减卡，长按才打开详情", async () => {

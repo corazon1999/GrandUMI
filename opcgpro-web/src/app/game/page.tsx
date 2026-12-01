@@ -1,5 +1,7 @@
 "use client";
 
+import styles from "@/components/home/OldPort.module.css";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -102,7 +104,7 @@ export default function GamePage() {
   };
 
   return (
-    <TournamentGameContacts><div className="relative h-full w-full overflow-hidden bg-[#07111f] text-white select-none">
+    <TournamentGameContacts><div className={styles.boardRoot + " relative h-full w-full overflow-hidden text-white select-none"}>
       {!isObserver && !isPlayback && <ReconnectOverlay />}
       {!isObserver && !isPlayback && <OpponentDisconnectBanner />}
       {!isObserver && !isPlayback && (

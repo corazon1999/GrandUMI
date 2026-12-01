@@ -1,5 +1,6 @@
 "use client";
 
+import port from "./OldPort.module.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomeCatalogFilters } from "./homeLocation";
 import type { CardData } from "@/types/card";
@@ -152,8 +153,8 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   };
 
   return (
-    <section className="mx-auto flex h-full w-full max-w-[92rem] min-w-0 flex-col bg-gray-950 @[1024px]:px-5">
-      <header className="relative z-10 shrink-0 border-b border-gray-800 bg-gray-950 px-3 py-3 @[640px]:px-4 @[1024px]:rounded-b-xl @[1024px]:border-x @[1024px]:bg-gray-900/75 @[1024px]:py-4">
+    <section className={port.sitePanel + " mx-auto flex h-full w-full max-w-[92rem] min-w-0 flex-col @[1024px]:px-5"}>
+      <header className={port.paper + " relative z-10 shrink-0 px-3 py-3 @[640px]:px-4 @[1024px]:py-4"}>
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-black tracking-tight text-white @[1024px]:text-4xl">卡牌图鉴</h1>

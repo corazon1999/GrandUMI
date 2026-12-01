@@ -1,8 +1,10 @@
+import styles from "@/components/home/OldPort.module.css";
+
 export default function LoadingPage() {
   return (
-    <div className="flex h-screen items-center justify-center bg-gray-950">
+    <div className={styles.sitePanel + " flex h-[100dvh] items-center justify-center"}>
       <div className="text-center">
-        <h1 className="text-4xl font-bold text-white mb-4">GrandUMI</h1>
+        <h1 className={styles.heading + " mb-4 text-4xl"}>GrandUMI</h1>
         <div className="w-48 h-1 bg-gray-800 rounded-full overflow-hidden mx-auto">
           <div className="h-full bg-orange-500 rounded-full animate-pulse w-2/3" />
         </div>

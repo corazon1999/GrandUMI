@@ -8,7 +8,7 @@ import { CLIENT_BUILD_COMMIT } from "@/lib/clientBuild";
 import homeCatalog from "@/data/homeCatalog.generated.json";
 import HomeCardImage, { type HomeCardPreview } from "./HomeCardImage";
 import HomeMarketPreview from "./HomeMarketPreview";
-import { HOME_COLORS, type HomeLocation } from "./homeLocation";
+import { builderHref, HOME_COLORS, type HomeLocation } from "./homeLocation";
 import styles from "./OldPort.module.css";
 
 const FOCUS = styles.focus;
@@ -118,7 +118,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
               {HOME_COLORS.map((color) => <button key={color} type="button" data-card-color={color} className={COLOR_CHIP + " text-sm"} aria-label={"查看" + color + "色卡牌"} onClick={() => onNavigate({ view: "catalog", catalog: { color } })}>{color}</button>)}
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link href="/deck-editor" className={ACTION}>构建卡组 <span aria-hidden="true">↗</span></Link>
+              <Link href={builderHref()} className={ACTION}>构建卡组 <span aria-hidden="true">↗</span></Link>
               <button type="button" onClick={play} className={ACTION}>{playLabel} <span aria-hidden="true">→</span></button>
             </div>
           </div>
@@ -150,7 +150,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
               <span className={styles.inset + " relative z-10 px-2 py-1"}>按领航 <span aria-hidden="true">→</span></span>
               <HomeCardImage card={homeCatalog.hero[0]} className="pointer-events-none absolute -top-2 right-4 h-32 w-[5.5rem] rotate-12 rounded-md border border-white/20 object-cover opacity-65" />
             </button>
-            <Link href="/deck-editor" className={PANEL + " relative flex min-h-[6.8rem] items-end overflow-hidden p-2.5 text-left font-bold @[640px]:p-3 " + FOCUS}>
+            <Link href={builderHref()} className={PANEL + " relative flex min-h-[6.8rem] items-end overflow-hidden p-2.5 text-left font-bold @[640px]:p-3 " + FOCUS}>
               <Image alt="" src="/home-preview/deck-editor.jpg" width={640} height={400} sizes="(max-width: 700px) 45vw, 300px" className="absolute inset-0 h-full w-full object-cover object-top opacity-50" />
               <span className={styles.inset + " relative z-10 px-2 py-1"}>构建卡组 <span aria-hidden="true">→</span></span>
             </Link>
@@ -180,7 +180,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
                   <span className={styles.statAccent + " text-xs font-bold"}>{approach}</span>
                   <h3 className="mt-1 text-sm font-black">{card.name}</h3>
                   <p className="my-2 flex-1 text-xs leading-5 opacity-90">{description}</p>
-                  <Link href={"/deck-editor?new=1&leader=" + card.number} aria-label={"使用" + card.name + "组卡"} className={CONTROL + " w-full px-1 text-xs"}>以此为领航组卡</Link>
+                  <Link href={builderHref({ fresh: true, leader: card.number })} aria-label={"使用" + card.name + "组卡"} className={CONTROL + " w-full px-1 text-xs"}>以此为领航组卡</Link>
                 </div>
               </article>
             ))}
@@ -213,7 +213,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
                   </div>
                   <FeeCurve curve={template.curve} />
                 </div>
-                <Link href={"/deck-editor?new=1&template=" + template.id} aria-label={"用" + template.title + "开始组卡"} className={PRIMARY + " w-full"}>用这套开始组卡 <span aria-hidden="true">→</span></Link>
+                <Link href={builderHref({ fresh: true, template: template.id })} aria-label={"用" + template.title + "开始组卡"} className={PRIMARY + " w-full"}>用这套开始组卡 <span aria-hidden="true">→</span></Link>
               </article>
             ))}
           </div>
@@ -238,7 +238,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
           <div className={PANEL + " mt-3 flex flex-wrap items-center gap-2 p-3 @[640px]:p-4"}>
             <h3 className="mr-1 font-black">第一次玩？</h3>
             <button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { leaders: true } })} className={ACTION}>选领航</button>
-            <Link href="/deck-editor" className={ACTION}>组一副牌</Link>
+            <Link href={builderHref()} className={ACTION}>组一副牌</Link>
             <button type="button" onClick={() => onNavigate({ view: "lobby", battleMode: "bot" })} className={ACTION}>开一局 AI 练习</button>
           </div>
         </section>
@@ -264,7 +264,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
             <p className="font-black">准备好下一场了吗？</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={browse} className={ACTION}>打开图鉴</button>
-              <Link href="/deck-editor" className={ACTION}>构建卡组</Link>
+              <Link href={builderHref()} className={ACTION}>构建卡组</Link>
               <button type="button" onClick={play} className={PRIMARY}>进入对战</button>
             </div>
           </div>

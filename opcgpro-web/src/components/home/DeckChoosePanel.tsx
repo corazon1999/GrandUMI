@@ -1,5 +1,6 @@
 "use client";
 
+import port from "./OldPort.module.css";
 import { useEffect, useState } from "react";
 import {
   loadAllDecks,
@@ -13,6 +14,7 @@ import {
 import { useNetStore } from "@/store/netStore";
 import { HomeRequest } from "@/net/HomeProtocol";
 import Link from "next/link";
+import { builderHref } from "./homeLocation";
 import Modal from "@/components/ui/Modal";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import DeckPlazaPanel from "./DeckPlazaPanel";
@@ -118,16 +120,16 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck }: { onDeckSelected: () => 
   return (
     <div className="flex h-full flex-col gap-3 p-3 @[640px]:p-4">
       <div className="flex flex-col gap-3 @[640px]:flex-row @[640px]:items-center @[640px]:justify-between">
-        <h2 className="text-white font-bold text-lg">我的卡组</h2>
+        <h2 className={port.heading + " text-lg"}>我的卡组</h2>
         <div className="grid grid-cols-2 gap-2 @[640px]:flex @[640px]:items-center">
           <Link
-            href="/deck-editor?new=1"
+            href={builderHref({ fresh: true })}
             className="flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white transition-colors hover:bg-emerald-500"
           >
             + 新建卡组
           </Link>
           <Link
-            href="/deck-editor"
+            href={builderHref()}
             className="flex min-h-11 items-center justify-center rounded-lg bg-orange-500 px-4 text-sm font-bold text-white transition-colors hover:bg-orange-400"
           >
             编辑卡组

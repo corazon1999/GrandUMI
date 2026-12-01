@@ -4,45 +4,24 @@ import test from "node:test";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("卡组编辑器使用动态视口高度", async () => {
-  const source = await readSource("../src/app/deck-editor/page.tsx");
-  const dynamicViewportContainers = source.match(/height: "100dvh"/g) ?? [];
-
-  assert.equal(dynamicViewportContainers.length, 3, "加载、错误和编辑状态均应以内联动态视口高度覆盖 h-screen 回退");
-  assert.doesNotMatch(source, /h-screen h-\[100dvh\]/, "不得依赖 Tailwind 工具类生成顺序覆盖静态视口高度");
+test("构筑继承动态站内视口，并与顶栏共用安全区", async () => {
+  const [workspace, frame, guest] = await Promise.all([
+    readSource("../src/components/deck-editor/DeckEditorWorkspace.tsx"),
+    readSource("../src/components/home/LayoutPreviewFrame.tsx"),
+    readSource("../src/components/home/GuestHome.tsx"),
+  ]);
+  assert.match(workspace, /relative flex h-full min-h-0 flex-col overflow-hidden/);
+  assert.match(frame, /h-\[100dvh\]/);
+  assert.match(guest, /--layout-safe-bottom/);
 });
 
-test("卡组操作面板避开手机底部安全区", async () => {
-  const source = await readSource("../src/app/deck-editor/page.tsx");
-  const panel = source.match(/data-deck-editor-panel[\s\S]*?className=\{`([^`]+)`\}/);
-
-  assert.ok(panel, "应标记卡组操作面板");
-  assert.match(panel[1], /pb-\[env\(safe-area-inset-bottom\)\]/);
-});
-
-test("手机端将牌池、卡组与筛选拆分为独立视图", async () => {
-  const source = await readSource("../src/app/deck-editor/page.tsx");
-
-  assert.match(source, /data-deck-mobile-nav/);
-  assert.match(source, />\s*牌池\s*<\/button>/);
-  assert.match(source, />\s*卡组\s*<\/button>/);
-  assert.match(source, /data-deck-search-panel/);
-  assert.match(source, /data-deck-card-pool/);
-  assert.match(source, /mobileFiltersOpen \? "absolute inset-0 z-40 flex" : "hidden"/);
-});
-
-test("桌面把筛选和牌池放在同一主栏，右侧独立展示卡组", async () => {
-  const source = await readSource("../src/app/deck-editor/page.tsx");
-  const searchPanel = source.match(/data-deck-search-panel[\s\S]*?className=\{`([^`]+)`\}/);
-  const cardPool = source.match(/data-deck-card-pool[\s\S]*?className=\{`([^`]+)`\}/);
-  const deckPanel = source.match(/data-deck-editor-panel[\s\S]*?className=\{`([^`]+)`\}/);
-
-  assert.ok(searchPanel);
-  assert.ok(cardPool);
-  assert.ok(deckPanel);
-  assert.match(searchPanel[1], /md:static md:flex md:w-\[10\.5rem\]/);
-  assert.match(cardPool[1], /md:block/);
-  assert.match(deckPanel[1], /md:block md:w-\[20rem\].*lg:w-96/);
+test("牌池、卡组和可折叠筛选共用同一构筑工作区", async () => {
+  const source = await readSource("../src/components/deck-editor/DeckEditorWorkspace.tsx");
+  for (const marker of ["data-deck-workspace", "data-deck-mobile-nav", "data-deck-search-panel", "data-deck-card-pool", "data-deck-editor-panel"]) {
+    assert.ok(source.includes(marker));
+  }
+  assert.match(source, /aria-controls="deck-mobile-filters"/);
+  assert.match(source, /mobilePanel === "deck"/);
 });
 
 test("手机端底部主要操作按钮满足最小触控尺寸", async () => {

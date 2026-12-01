@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useDeckStore } from "@/store/deckStore";
 import CardItem from "@/components/ui/CardItem";
+import port from "@/components/home/OldPort.module.css";
 import type { CardData } from "@/types/card";
 
 export default function SimulatePanel() {
@@ -14,7 +15,11 @@ export default function SimulatePanel() {
     const deck: CardData[] = entries.flatMap((e) =>
       Array(e.count).fill(e.card)
     );
-    const shuffled = [...deck].sort(() => Math.random() - 0.5);
+    const shuffled = [...deck];
+    for (let index = shuffled.length - 1; index > 0; index--) {
+      const pick = Math.floor(Math.random() * (index + 1));
+      [shuffled[index], shuffled[pick]] = [shuffled[pick], shuffled[index]];
+    }
     setHand(shuffled.slice(0, 5));
     setDrawPile(shuffled.slice(5));
   };
@@ -37,20 +42,20 @@ export default function SimulatePanel() {
       <div className="flex gap-2">
         <button
           onClick={initSimulate}
-          className="flex-1 py-2 text-xs text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors font-bold"
+          className={port.control + " " + port.primary + " min-h-11 flex-1 text-xs font-bold"}
         >
           开始模拟
         </button>
         <button
           onClick={draw}
           disabled={drawPile.length === 0}
-          className="flex-1 py-2 text-xs text-white bg-gray-700 hover:bg-gray-600 disabled:opacity-50 rounded-lg transition-colors"
+          className={port.control + " min-h-11 flex-1 text-xs"}
         >
           抽一张
         </button>
         <button
           onClick={reset}
-          className="py-2 px-3 text-xs text-red-400 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
+          className={port.control + " min-h-11 px-3 text-xs"}
         >
           重置
         </button>

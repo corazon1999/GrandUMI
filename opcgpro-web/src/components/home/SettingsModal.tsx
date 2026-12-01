@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./OldPort.module.css";
 import Modal from "@/components/ui/Modal";
 import { useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
 import { useAudio } from "@/hooks/useAudio";
@@ -98,7 +99,7 @@ export default function SettingsModal({
     >
       <div
         data-settings-layout={compactLandscape ? "landscape-compact" : "stacked"}
-        className={compactLandscape ? "grid grid-cols-2 items-start gap-3" : ""}
+        className={styles.settings + (compactLandscape ? " grid grid-cols-2 items-start gap-3" : "")}
       >
       <section
         className={compactLandscape ? `${compactSectionClass} order-4` : compactSectionClass}

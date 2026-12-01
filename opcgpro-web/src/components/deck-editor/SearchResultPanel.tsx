@@ -4,13 +4,14 @@ import { useMemo, useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import NextImage from "next/image";
 import { getAllCachedCards } from "@/data/CardLoader";
-import { useDeckStore, FORMAT_RULES, UNLIMITED_COPY_CARDS } from "@/store/deckStore";
+import { useDeckStore, FORMAT_RULES, UNLIMITED_COPY_CARDS, isCardAllowedByLeaderRule } from "@/store/deckStore";
 import type { CardData } from "@/types/card";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
 import CardHoverPreview, { type HoverInfo, RARITY_STYLES } from "./CardHoverPreview";
 import { CARD_BACK_SRC, displaySrc, nextCardImageSrc, thumbSrc } from "@/lib/sprite";
 import { useVirtualList } from "@/hooks/useVirtualList";
 import { compareCatalogCards, filterAndSortCards } from "@/lib/cardSearch";
+import port from "@/components/home/OldPort.module.css";
 import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
 
 const HOVER_DELAY  = 180;   // 悬停多少毫秒后显示（避免划过时闪烁）
@@ -36,7 +37,7 @@ function preloadSprite(src: string) {
 
 // ── 主组件 ────────────────────────────────────────────────────────────────
 export default function SearchResultPanel() {
-  const { format, leader, searchQuery, filterColors, filterType, filterProperty, filterRarity, filterCost, filterSets, filterShowSub1, filterHasTrigger, gridColumns, addCard, setLeader, setFilterType, getCount, notice, clearNotice } =
+  const { format, leader, searchQuery, setSearchQuery, filterColors, filterType, filterProperty, filterRarity, filterCost, filterSets, filterShowSub1, filterHasTrigger, gridColumns, addCard, setLeader, setFilterType, getCount, notice, clearNotice } =
     useDeckStore();
   const [modal, setModal]     = useState<CardData | null>(null);   // 右键弹窗
   const [hover, setHover]     = useState<HoverInfo | null>(null);  // 悬停预览
@@ -51,17 +52,19 @@ export default function SearchResultPanel() {
     return () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); };
   }, [notice, clearNotice]);
 
-  const isLeaderMode = filterType === "Leader";
+  const isLeaderMode = !leader || filterType === "Leader";
 
   const results = useMemo(() => {
     const rule = FORMAT_RULES[format];
     const whitelist = isLeaderMode ? rule.leaderSetWhitelist : rule.mainSetWhitelist;
+    const cards = getAllCachedCards();
+    const eligible = leader && !isLeaderMode ? cards.filter(card => isCardAllowedByLeaderRule(leader, card).ok) : cards;
     return filterAndSortCards(
-      getAllCachedCards(),
+      eligible,
       {
         searchQuery,
         filterColors,
-        filterType,
+        filterType: isLeaderMode ? "Leader" : filterType,
         filterProperty,
         filterRarity,
         filterCost,
@@ -71,7 +74,7 @@ export default function SearchResultPanel() {
       },
       {
         allowedSets: whitelist,
-        leaderColor: leader?.color,
+        leaderColor: isLeaderMode ? undefined : leader?.color,
         sortComparator: filterSets.length === 1 ? compareCatalogCards : undefined,
       },
     );
@@ -98,8 +101,8 @@ export default function SearchResultPanel() {
     }
 
     setLeader(card);
-    // 竖屏手机选定领航后直接回到普通牌池，免去手动切换的一步。
-    if (window.matchMedia("(max-width: 767px) and (orientation: portrait)").matches) {
+    if (useDeckStore.getState().leader?.number === card.number) {
+      setSearchQuery("");
       setFilterType("");
     }
   };
@@ -123,10 +126,10 @@ export default function SearchResultPanel() {
   return (
     <div className="flex flex-col h-full">
       {/* 工具栏 */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-800 shrink-0">
-        <p className="text-gray-500 text-xs">
-          {isLeaderMode ? "选择领航卡" : "搜索结果"} · 共 {results.length} 张
-        </p>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-gray-700 px-3 py-2">
+        <input type="search" aria-label="搜索构筑牌池" placeholder="搜索牌名、卡号、卡效" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} className="min-h-11 min-w-0 flex-1 px-3 text-sm" />
+        {leader && <button type="button" aria-pressed={isLeaderMode} className={port.control + " min-h-11 px-3 text-xs"} onClick={() => { setSearchQuery(""); setFilterType(isLeaderMode ? "" : "Leader"); }}>{isLeaderMode ? "返回主卡牌池" : "更换领航"}</button>}
+        <p className={port.muted + " shrink-0 text-xs"}>{isLeaderMode ? "选择领航卡" : "可选主卡"} · {results.length} 张</p>
       </div>
 
       {/* 颜色不符提示 */}
@@ -356,6 +359,15 @@ function CardGridItem({
                 : "border-gray-700 hover:border-gray-400 hover:scale-105 cursor-pointer"
           }`}
         style={{ WebkitTouchCallout: "none" }}
+        role="button"
+        tabIndex={isFull ? -1 : 0}
+        aria-label={(isLeaderMode ? "选择领航 " : "加入卡组 ") + card.name + " " + card.number}
+        aria-disabled={isFull || undefined}
+        onKeyDown={(event) => {
+          if (isFull || event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+          event.preventDefault();
+          onClick();
+        }}
         onClick={isFull ? undefined : handleClick}
         onContextMenu={handleContextMenu}
         onPointerDown={handlePointerDown}

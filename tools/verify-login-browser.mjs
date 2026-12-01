@@ -127,14 +127,14 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const signIn = guest.getByRole("button", { name: "登录", exact: true });
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
       const guestNav = guest.getByRole("navigation", { name: "访客导航" });
-      assert.equal(await guestNav.getAttribute("data-site-navigation"), viewport.width >= 1200 ? "header" : "bottom");
+      assert.equal(await guestNav.getAttribute("data-site-navigation"), "header");
       const [heroArt, heroCopy] = await Promise.all([
         guest.locator("[data-home-hero-art]").boundingBox(),
         guest.locator("[data-home-hero-copy]").boundingBox(),
       ]);
       assert.ok(heroArt && heroCopy && (viewport.width >= 820 ? heroArt.x > heroCopy.x : heroArt.y < heroCopy.y), "主页卡图与搜索位置错误。");
       const homeTab = guestNav.getByRole("button", { name: "主页", exact: true });
-      const deckLink = guestNav.getByRole("link", { name: "构建卡组" });
+      const deckLink = guestNav.getByRole("button", { name: "构建卡组" });
       const statsButton = guestNav.getByRole("button", { name: "数据统计" });
       async function assertVisibleTouchTarget(control) {
         await control.click({ trial: true });
@@ -179,14 +179,17 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
           assert.ok(response.ok(), `登录脚本下载失败：${src}`);
           assertSafari16Syntax(await response.text(), src);
         }
+        const header = guest.locator("[data-site-header]");
+        await header.evaluate(node => { node.dataset.navigationFixture = "same-shell"; });
         await deckLink.click();
-        await page.waitForURL("**/deck-editor");
+        await page.waitForURL(url => url.pathname === "/home" && url.searchParams.get("view") === "builder");
+        assert.equal(await header.getAttribute("data-navigation-fixture"), "same-shell", "构筑必须复用站内导航和根会话");
         const mobileDeckEditor = viewport.width < 768;
         const editor = page.locator("[data-deck-editor-panel]");
-        await page.locator(mobileDeckEditor ? "[data-deck-mobile-nav]" : "[data-deck-desktop-header]").waitFor({ state: "visible" });
-        assert.equal(await page.locator(mobileDeckEditor ? "[data-deck-desktop-header]" : "[data-deck-mobile-nav]").isVisible(), false);
+        await page.locator("[data-deck-workspace]").waitFor({ state: "visible" });
+        assert.equal(await page.locator("[data-deck-mobile-nav]").isVisible(), mobileDeckEditor);
         if (mobileDeckEditor) {
-          const deckTab = page.getByRole("button", { name: "卡组", exact: true });
+          const deckTab = page.locator("[data-deck-mobile-nav]").getByRole("button", { name: /^卡组/ });
           await assertVisibleTouchTarget(deckTab);
           await deckTab.click();
         }
@@ -211,12 +214,11 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         for (const proto of ["MsgLogin", "MsgRankSnapshot", "MsgSaveDeck"]) assert.ok(!sent.includes(proto));
 
         await page.reload();
-        if (mobileDeckEditor) await page.getByRole("button", { name: "卡组", exact: true }).click();
+        if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("button", { name: /^卡组/ }).click();
         await editor.getByText("50/50", { exact: true }).waitFor();
         assert.equal(await deckName.inputValue(), "访客测试卡组");
         assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("grandumi_decks_remembered-guest-fixture"))["账号卡组"]));
-        const backLink = page.locator(mobileDeckEditor ? "[data-deck-mobile-back]" : "[data-deck-editor-back-link]");
-        await backLink.click();
+        await homeTab.click();
         await guest.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
         const landing = guest.locator("[data-home-landing]");
         const search = landing.getByRole("searchbox", { name: "搜索卡名、卡号或关键词" });

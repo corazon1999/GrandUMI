@@ -1,4 +1,4 @@
-:is(.theme, :global(body):has(.theme)) {
+.theme {
   --port-base: #151b18;
   --port-panel: #292823;
   --port-inset: #111613;
@@ -441,7 +441,7 @@
   background-color: var(--port-red-hover);
 }
 
-:global(body):has(.theme) :global([data-layout-settings-trigger]) {
+.theme :global([data-layout-settings-trigger]) {
   border-color: var(--port-edge);
   border-radius: 3px;
   background: linear-gradient(165deg, #3e372c, var(--port-iron) 75%);
@@ -449,7 +449,7 @@
   clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
 }
 
-:global(body):has(.theme) :global([data-layout-settings-trigger]):focus-visible {
+.theme :global([data-layout-settings-trigger]):focus-visible {
   outline: 2px solid var(--port-gilt);
   outline-offset: -4px;
 }
@@ -485,7 +485,7 @@
 }
 
 .theme :global([data-modal-dialog]) :is(button[aria-label="关闭弹窗"], button[aria-pressed]),
-:global(body):has(.theme) :global([data-layout-settings-dialog]) :is(button[aria-label="关闭弹窗"], button[aria-pressed], button[role="switch"]) {
+.theme :global([data-layout-settings-dialog]) :is(button[aria-label="关闭弹窗"], button[aria-pressed], button[role="switch"]) {
   border: 1px solid var(--port-edge);
   border-radius: 2px;
   background: var(--port-iron);
@@ -493,24 +493,168 @@
 }
 
 .theme :global([data-modal-dialog]) button[aria-pressed="true"],
-:global(body):has(.theme) :global([data-layout-settings-dialog]) :is(button[aria-pressed="true"], button[aria-checked="true"]) {
+.theme :global([data-layout-settings-dialog]) :is(button[aria-pressed="true"], button[aria-checked="true"]) {
   border-color: var(--port-selected-edge);
   background: var(--port-selected);
 }
 
-:global(body):has(.theme) :global([data-layout-settings-dialog] [data-modal-dialog]) {
+.theme :global([data-layout-settings-dialog] [data-modal-dialog]) {
   border-color: var(--port-edge);
   border-radius: 4px;
   background: linear-gradient(145deg, #24211a, #171b15);
   box-shadow: inset 0 0 0 3px #bf8e5127, 0 10px 36px #000c;
 }
 
-:global(body):has(.theme) :global([data-layout-settings-dialog] [data-modal-dialog]) > h2 {
+.theme :global([data-layout-settings-dialog] [data-modal-dialog]) > h2 {
   color: var(--port-bone);
   font-family: var(--port-title);
 }
 
-:global(body):has(.theme) :global([data-layout-settings-dialog] [data-modal-dialog]) :is(button, input, a):focus-visible {
+.theme :global([data-layout-settings-dialog] [data-modal-dialog]) :is(button, input, a):focus-visible {
+  outline: 2px solid var(--port-gilt);
+  outline-offset: 2px;
+}
+
+/* 外壳、工作区和牌桌使用同一组材质，常驻导航独立于内容滚动。 */
+.theme {
+  --color-gray-950: #151913;
+  --color-gray-900: #211f18;
+  --color-gray-800: #302b21;
+  --color-gray-700: #584a37;
+  --color-gray-600: #9c8b70;
+  --color-gray-500: #ad9e84;
+  --color-gray-400: #c5b490;
+  --color-gray-300: #dfd0af;
+  --color-slate-950: #151913;
+  --color-slate-900: #211f18;
+  --color-slate-800: #302b21;
+  --color-slate-700: #584a37;
+  --color-slate-600: #9c8b70;
+  --color-slate-500: #ad9e84;
+  --color-slate-400: #c5b490;
+  --color-slate-300: #dfd0af;
+}
+
+.workbench {
+  background-color: var(--port-base);
+  color: var(--port-bone);
+}
+
+.header {
+  position: sticky;
+  top: 0;
+}
+
+.headerInner :global(nav) > :is(button, a) { text-overflow: ellipsis; }
+
+.sitePanel {
+  background-color: var(--port-base);
+  background-image: linear-gradient(160deg, #15191388, #151913de),
+    url("/home-preview/old-port-workspace.webp");
+  background-size: cover;
+  background-position: center;
+}
+
+.paper {
+  border: 1px solid var(--port-seam);
+  background: linear-gradient(140deg, #17150fc2, #141713ed),
+    var(--port-wood) left top / 46rem auto, var(--port-panel);
+  box-shadow: inset 0 0 0 3px #1b160dc0, 0 2px 6px #0006;
+  color: var(--port-bone);
+}
+
+.editor { composes: sitePanel; }
+.editorBar { padding-inline: clamp(0.75rem,3vw,2.25rem); }
+
+.editorGrid {
+  width: min(100%, 104rem);
+  margin-inline: auto;
+  padding: 0 0.65rem 0.65rem;
+}
+
+.editorGrid > div { gap: 0.45rem; }
+
+.editor :is(input[type="text"], input:not([type]), input[type="search"], select, textarea),
+.sitePanel :is(input[type="text"], input:not([type]), input[type="search"], select, textarea) {
+  border: 1px solid var(--port-edge);
+  border-radius: 2px;
+  background-color: var(--port-inset);
+  color: var(--port-bone);
+}
+
+.editor :is(input, select, textarea):focus-visible,
+.sitePanel :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--port-gilt);
+  outline-offset: 1px;
+}
+
+.editor :global([data-deck-toolbar-actions]) button {
+  border: 1px solid var(--port-seam);
+  border-radius: 2px;
+  background: linear-gradient(160deg, #353126, #1e211a);
+  color: var(--port-bone);
+}
+
+.editor :global([data-deck-toolbar-actions]) button:hover {
+  border-color: var(--port-gilt);
+}
+
+.settings {
+  color: var(--port-bone);
+}
+
+.settings section[aria-labelledby] {
+  margin-bottom: 0.8rem;
+  border: 1px solid var(--port-seam);
+  border-radius: 3px;
+  padding: 0.8rem;
+  background: linear-gradient(150deg,#2320178e,#181910ec),
+    var(--port-wood) center / 39rem auto, var(--port-panel);
+  box-shadow: inset 0 0 0 2px #b8905444;
+}
+
+.settings h3, .sitePanel > header h1, .sitePanel > header h2 {
+  font-family: var(--port-title);
+  color: var(--port-bone);
+  text-shadow: 0 2px 2px #090806;
+}
+
+.settings :is(button[aria-pressed], button[role="switch"]) {
+  border-image: var(--port-metal-rim) 54 / 8px stretch;
+}
+
+.settings input[type="range"] { accent-color: var(--port-gilt); }
+
+.settings :is(button, input):disabled {
+  cursor: not-allowed;
+  filter: saturate(0.36);
+}
+
+.theme :global([data-layout-settings-trigger]) {
+  border-image: var(--port-metal-rim) 54 / 8px stretch;
+}
+
+.boardSurface {
+  background: #19241e url("/home-preview/old-port-duel-table.webp") center / cover no-repeat;
+}
+
+.boardRoot { background-color: #101913; }
+
+.sitePanel :is(button[aria-pressed], [role="tab"]):not(.control),
+.editor :global([data-deck-toolbar-actions]) button {
+  border: 1px solid var(--port-seam);
+  border-image: var(--port-metal-rim) 54 / 7px stretch;
+  border-radius: 2px;
+  background: linear-gradient(170deg, #5b483226, transparent), var(--port-iron);
+  color: var(--port-bone);
+}
+
+.sitePanel :is(button[aria-pressed="true"], [role="tab"][aria-selected="true"]):not(.control) {
+  background-color: var(--port-selected);
+  color: #fff2d7;
+}
+
+.sitePanel :is(button[aria-pressed], [role="tab"]):not(.control):focus-visible {
   outline: 2px solid var(--port-gilt);
   outline-offset: 2px;
 }

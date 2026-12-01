@@ -1,5 +1,6 @@
 "use client";
 
+import port from "./OldPort.module.css";
 import PlayerName from "@/components/ui/PlayerName";
 
 import { useEffect, useState, useCallback, useRef, type ChangeEvent } from "react";
@@ -160,7 +161,7 @@ export default function HistoryPanel() {
     <div className="flex h-full flex-col p-3 @[640px]:p-6">
       <div className="mb-3 flex flex-wrap items-start gap-3 @[640px]:mb-4">
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-bold text-white">对局记录</h2>
+          <h2 className={port.heading + " text-xl"}>对局记录</h2>
           <div className="mt-2 inline-flex rounded-lg border border-gray-700 bg-gray-950 p-1" role="tablist" aria-label="记录来源">
             <button type="button" role="tab" aria-selected="true" className="min-h-11 rounded-md bg-orange-500 px-4 text-sm font-bold text-white">本机</button>
             <button type="button" role="tab" aria-selected="false" onClick={() => setSource("cloud")} className="min-h-11 rounded-md px-4 text-sm text-gray-400">云端</button>

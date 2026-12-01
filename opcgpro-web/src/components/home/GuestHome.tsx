@@ -7,22 +7,20 @@ import { useEffect, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import HomeLanding from "./HomeLanding";
 import { useHomeLocation, type HomeLocation } from "./homeLocation";
-import { SiteHeader, SiteNavigation, type PrimaryActions } from "./SiteNavigation";
+import { SiteHeader, type PrimaryActions } from "./SiteNavigation";
 import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import { useLayoutSettings } from "./LayoutSettingsProvider";
 import styles from "./OldPort.module.css";
 import type { LoginMode } from "./LoginPanel";
 import type { InternationalAuthView } from "./InternationalAuthPanel";
 
+const DeckEditorWorkspace = dynamic(() => import("@/components/deck-editor/DeckEditorWorkspace"));
 const CardCatalogPanel = dynamic(() => import("./CardCatalogPanel"));
 const LeaderLeaderboardPanel = dynamic(() => import("./LeaderLeaderboardPanel"));
 const ChangelogModal = dynamic(() => import("./ChangelogModal"));
 const LoginPanel = dynamic(() => import("./LoginPanel"));
 const InternationalAuthPanel = dynamic(() => import("./InternationalAuthPanel"));
 
-const BUTTON_STYLE = "min-h-11 min-w-11 items-center justify-center rounded-xl text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-300";
-const TEXT_BUTTON = `${BUTTON_STYLE} inline-flex px-3`;
-const PRIMARY_BUTTON = "inline-flex min-h-11 items-center justify-center rounded-xl bg-orange-400 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300";
 
 const PORT_BUTTON = styles.control + " inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm font-bold";
 
@@ -37,9 +35,7 @@ const AUTH_TITLE: Record<LoginMode | InternationalAuthView, string> = {
 
 export default function GuestHome({ updates }: { updates: HomeUpdates }) {
   const destination = useHomeLocation("home");
-  const view = destination.view === "catalog" || destination.view === "stats" ? destination.view : "home";
-  const oldPort = view === "home";
-  const guestButton = oldPort ? PORT_BUTTON : TEXT_BUTTON;
+  const view = destination.view === "catalog" || destination.view === "stats" || destination.view === "builder" ? destination.view : "home";
   const needsLogin = destination.view === "lobby" || destination.view === "tournaments";
   const [loginMode, setLoginMode] = useState<LoginMode | InternationalAuthView | null>(null);
   const [emailToken, setEmailToken] = useState("");
@@ -108,7 +104,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
   const navigation: PrimaryActions = {
     home: () => destination.open({ view: "home" }),
     catalog: () => destination.open({ view: "catalog" }),
-    deck: "/deck-editor",
+    deck: () => destination.open({ view: "builder" }),
     stats: () => destination.open({ view: "stats" }),
     lobby: () => openDestination({ view: "lobby" }),
   };
@@ -116,23 +112,23 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
   const internationalActions = (authAvailability.email || authAvailability.google) && (
     <div className="mt-3 grid gap-2 border-t border-slate-800 pt-3">
       {authAvailability.email && (
-        <button type="button" onClick={() => setLoginMode("email")} className={oldPort ? PORT_BUTTON : `${TEXT_BUTTON} border border-slate-600`}>邮箱注册</button>
+        <button type="button" onClick={() => setLoginMode("email")} className={PORT_BUTTON}>邮箱注册</button>
       )}
       {authAvailability.google && (
-        <a href="/backend/auth/google/start" className={oldPort ? PORT_BUTTON : `${TEXT_BUTTON} border border-slate-600`}>使用 Google 登录</a>
+        <a href="/backend/auth/google/start" className={PORT_BUTTON}>使用 Google 登录</a>
       )}
     </div>
   );
 
   return (
     <LayoutPreviewFrame mode={mode}>
-      <div data-guest-home className={"flex h-full min-w-0 flex-col [padding-bottom:var(--layout-safe-bottom,0px)] [padding-left:var(--layout-safe-left,0px)] [padding-right:var(--layout-safe-right,0px)] [padding-top:var(--layout-safe-top,0px)] " + (oldPort ? styles.theme : "bg-slate-950 text-slate-100")}>
-        <SiteHeader active={view} actions={navigation} guest oldPort={oldPort}>
-          <button type="button" onClick={() => setLoginMode("signIn")} className={guestButton}>登录</button>
-          <button type="button" onClick={() => setLoginMode("register")} className={oldPort ? PORT_BUTTON + " " + styles.primary : PRIMARY_BUTTON}>注册</button>
+      <div data-guest-home className={"flex h-full min-w-0 flex-col [padding-bottom:var(--layout-safe-bottom,0px)] [padding-left:var(--layout-safe-left,0px)] [padding-right:var(--layout-safe-right,0px)] [padding-top:max(var(--layout-safe-top,0px),var(--global-announcement-height,0px))] " + styles.workbench}>
+        <SiteHeader active={view === "builder" ? "deck" : view} actions={navigation} guest>
+          <button type="button" onClick={() => setLoginMode("signIn")} className={PORT_BUTTON}>登录</button>
+          <button type="button" onClick={() => setLoginMode("register")} className={PORT_BUTTON + " " + styles.primary}>注册</button>
         </SiteHeader>
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <main className={"min-h-0 min-w-0 flex-1 overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
           {view === "home" && (
             <HomeLanding
               updates={updates}
@@ -142,10 +138,10 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
               onOpenFeedback={() => setLoginMode("signIn")}
             />
           )}
+          {view === "builder" && <DeckEditorWorkspace draft={destination.builder} />}
           {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
           {view === "stats" && <LeaderLeaderboardPanel key={destination.leader ?? (destination.matchups ? "matrix" : "ranking")} publicStats initialLeader={destination.leader} initialMatchups={destination.matchups} />}
         </main>
-        <SiteNavigation active={view} actions={navigation} placement="bottom" guest oldPort={oldPort} />
         <Modal
           open={loginMode !== null}
           onClose={() => { setLoginMode(null); setEmailToken(""); if (needsLogin) destination.open({ view: "home" }, true); }}

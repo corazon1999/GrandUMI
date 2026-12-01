@@ -1,5 +1,6 @@
 "use client";
 
+import port from "./OldPort.module.css";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { useNetStore } from "@/store/netStore";
 import { loadAllDecks, subscribeDecksUpdated } from "@/data/DeckMapper";
@@ -136,10 +137,10 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
     return true;
   });
 
-  return <section aria-label="赛事系统" className="h-full min-w-0 overflow-y-auto overscroll-contain bg-slate-950 text-slate-100" style={{ paddingBottom: "max(24px, var(--layout-safe-bottom, 0px))" }}>
+  return <section aria-label="赛事系统" className={port.sitePanel + " h-full min-w-0 overflow-y-auto overscroll-contain"} style={{ paddingBottom: "max(24px, var(--layout-safe-bottom, 0px))" }}>
     <div className="mx-auto max-w-6xl space-y-5 p-3 sm:p-6">
       <header className="tournament-panel-header flex flex-wrap items-center justify-between gap-3">
-        <div><p className="text-xs font-semibold tracking-widest text-amber-400">GrandUMI 社区赛事</p><h1 className="mt-1 text-2xl font-black">{detail?.name || "赛事大厅"}</h1></div>
+        <div><p className="text-xs font-semibold tracking-widest text-amber-400">GrandUMI 社区赛事</p><h1 className={port.heading + " mt-1 text-2xl"}>{detail?.name || "赛事大厅"}</h1></div>
         {selected ? <button className={BUTTON} onClick={() => choose(null)}>返回赛事大厅</button> : <button className={PRIMARY} disabled={busy || !connected && !previewMode} onClick={() => { setEditing(false); setFormOpen(true); }}>申请举办赛事</button>}
       </header>
       {feedback && <p role="status" className={`rounded-xl border p-3 text-sm ${feedback.error ? "border-red-800 bg-red-950/40 text-red-200" : "border-emerald-800 bg-emerald-950/30 text-emerald-200"}`}>{feedback.text}</p>}

@@ -39,6 +39,11 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const section = name => landing.locator('[data-home-section="' + name + '"]');
     const nav = page.getByRole("navigation", { name: "访客导航" });
     await landing.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
+    const siteHeader = page.locator("[data-site-header]");
+    const headerTop = (await siteHeader.boundingBox()).y;
+    await landing.evaluate(element => { element.scrollTop = 480; });
+    assert.equal((await siteHeader.boundingBox()).y, headerTop, "滚动首页时主导航需要始终留在顶部");
+    await landing.evaluate(element => { element.scrollTop = 0; });
     assert.deepEqual(await landing.locator("[data-home-section]").evaluateAll(nodes => nodes.map(node => node.dataset.homeSection)), sections);
     assert.equal(await section("recent").locator("img").count(), 7);
     assert.equal(await section("leaders").locator("article").count(), 6);
@@ -112,9 +117,17 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await log.waitFor({ state: "hidden" });
 
     await section("decks").getByRole("link", { name: "用绿色米霍克开始组卡", exact: true }).click();
-    await page.waitForURL(url => url.searchParams.get("template") === "green-mihawk");
+    await page.waitForURL(url => url.pathname === "/home" && url.searchParams.get("view") === "builder" && url.searchParams.get("template") === "green-mihawk");
     await page.getByText("50/50", { exact: true }).waitFor();
     assert.equal(await page.getByPlaceholder("卡组名称").inputValue(), "绿色米霍克");
+    const builder = page.locator("[data-deck-workspace]");
+    const minus = builder.getByRole("button", { name: /^减少一张/ }).first();
+    const plusLabel = (await minus.getAttribute("aria-label")).replace("减少一张", "增加一张");
+    await minus.click();
+    await builder.getByText("49/50", { exact: true }).waitFor();
+    await builder.getByRole("button", { name: plusLabel, exact: true }).click();
+    await builder.getByText("50/50", { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, "/home");
     assert.ok(await page.getByRole("button", { name: "保存到此浏览器", exact: true }).isVisible());
     assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_guest_decks")), null, "预览模板不能自行覆盖或保存卡组");
     await page.goBack();

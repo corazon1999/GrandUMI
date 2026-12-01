@@ -16,7 +16,7 @@ import FriendlyRoomPanel from "./FriendlyRoomPanel";
 import HomeLanding from "./HomeLanding";
 import styles from "./OldPort.module.css";
 import { useHomeLocation, type HomeView } from "./homeLocation";
-import { SiteHeader, SiteNavigation, type PrimaryActions, type PrimaryPage } from "./SiteNavigation";
+import { SiteHeader, type PrimaryActions, type PrimaryPage } from "./SiteNavigation";
 import ChatPanel from "./ChatPanel";
 import { useNetStore } from "@/store/netStore";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -34,6 +34,7 @@ const AdminPanel = dynamic(() => import("./AdminPanel"));
 const TournamentPanel = dynamic(() => import("./TournamentPanel"));
 const HistoryPanel = dynamic(() => import("./HistoryPanel"));
 const ProfilePanel = dynamic(() => import("./ProfilePanel"));
+const DeckEditorWorkspace = dynamic(() => import("@/components/deck-editor/DeckEditorWorkspace"));
 const CardCatalogPanel = dynamic(() => import("./CardCatalogPanel"));
 const LeaderLeaderboardPanel = dynamic(() => import("./LeaderLeaderboardPanel"));
 const ChangelogModal = dynamic(() => import("./ChangelogModal"));
@@ -308,7 +309,7 @@ function changelogSeenKey(account: string): string {
 
 export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback: () => void; updates: HomeUpdates }) {
   const destination = useHomeLocation("lobby");
-  const { view } = destination;
+  const { view, open } = destination;
   const setView = (next: HomeView) => destination.open({ view: next });
   const [showPlayerList, setShowPlayerList] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
@@ -318,7 +319,8 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
   const [showChat, setShowChat] = useState(false);
   const [showUtilities, setShowUtilities] = useState(false);
   const { mode: layoutMode, openSettings } = useLayoutSettings();
-  const friendlyRoom = useNetStore((s) => s.friendlyRoom);
+  const friendlyRoomId = useNetStore((s) => s.friendlyRoom?.roomId);
+  const lastFriendlyRoomId = useRef<string | undefined>(undefined);
   const account = useNetStore((s) => s.account);
   const onlineCount = useNetStore((s) => s.onlineCount);
   const connState = useNetStore((s) => s.connState);
@@ -333,6 +335,13 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
   useEffect(() => {
     if (connState === "connected") HomeRequest.requestMaintenanceState();
   }, [connState]);
+
+  // 仅在进入新房间时打开大厅，玩家切换站内页签时保留房间。
+  useEffect(() => {
+    const joinedRoom = friendlyRoomId && friendlyRoomId !== lastFriendlyRoomId.current;
+    lastFriendlyRoomId.current = friendlyRoomId;
+    if (joinedRoom && view !== "lobby") open({ view: "lobby", battleMode: "friend" }, true);
+  }, [friendlyRoomId, open, view]);
 
   // 每个账号在当前浏览器首次进入新版本时自动展示更新日志。
   useEffect(() => {
@@ -357,28 +366,15 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
     setChangelogId(null);
   };
 
-  // 进入友谊战房间后，大厅整体切换为房间界面
-  if (friendlyRoom) {
-    return (
-      <LayoutPreviewFrame mode={layoutMode}>
-        <div className="h-full">
-          <FriendlyRoomPanel />
-          <InviteNotifyOverlay />
-          {showChangelog && <ChangelogModal open={showChangelog} entryId={changelogId ?? undefined} onClose={closeChangelog} />}
-        </div>
-      </LayoutPreviewFrame>
-    );
-  }
-
   const leaderboardActive = view === "leaderboard" || view === "stats";
-  const oldPort = view === "home";
   const activePrimaryPage: PrimaryPage | undefined = leaderboardActive
     ? "stats"
-    : view === "home" || view === "catalog" || view === "deck" || view === "lobby" ? view : undefined;
+    : view === "builder" ? "deck"
+      : view === "home" || view === "catalog" || view === "deck" || view === "lobby" ? view : undefined;
   const navigation: PrimaryActions = {
     home: () => setView("home"),
     catalog: () => setView("catalog"),
-    deck: "/deck-editor",
+    deck: () => destination.open({ view: "builder" }),
     stats: () => setView("stats"),
     lobby: () => setView("lobby"),
   };
@@ -398,19 +394,19 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
   return (
     <LayoutPreviewFrame mode={layoutMode}>
       <div
-        className={"flex h-full flex-col overflow-hidden " + (oldPort ? styles.theme : "bg-gray-950")}
+        className={"flex h-full flex-col overflow-hidden " + styles.workbench}
         style={{
-          paddingTop: "var(--layout-safe-top, 0px)",
+          paddingTop: "max(var(--layout-safe-top, 0px), var(--global-announcement-height, 0px))",
           paddingLeft: "var(--layout-safe-left, 0px)",
           paddingRight: "var(--layout-safe-right, 0px)",
           paddingBottom: "var(--layout-safe-bottom, 0px)",
         }}
       >
-        <SiteHeader active={activePrimaryPage} actions={navigation} oldPort={oldPort}>
-          <button type="button" onClick={() => setShowPlayerList(true)} aria-label={"查看 " + onlineCount + " 名在线玩家"} className={"hidden min-h-11 shrink-0 items-center gap-2 px-3 text-sm font-bold @[1200px]:flex " + (oldPort ? styles.control : "rounded-lg text-emerald-300 hover:bg-slate-800")}>
+        <SiteHeader active={activePrimaryPage} actions={navigation}>
+          <button type="button" onClick={() => setShowPlayerList(true)} aria-label={"查看 " + onlineCount + " 名在线玩家"} className={"hidden min-h-11 shrink-0 items-center gap-2 px-3 text-sm font-bold @[1200px]:flex " + styles.control}>
             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />{onlineCount} 人在线
           </button>
-          <button type="button" onClick={() => setShowUtilities(true)} aria-label="账户与更多功能" aria-expanded={showUtilities} className={"relative flex min-h-11 min-w-11 items-center justify-center gap-2 @[1200px]:px-3 " + (oldPort ? styles.control : "rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-orange-300")}>
+          <button type="button" onClick={() => setShowUtilities(true)} aria-label="账户与更多功能" aria-expanded={showUtilities} className={"relative flex min-h-11 min-w-11 items-center justify-center gap-2 @[1200px]:px-3 " + styles.control}>
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
               <circle cx="12" cy="8" r="3.5" /><path d="M5 20v-1a7 7 0 0 1 14 0v1" />
             </svg>
@@ -419,7 +415,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
           </button>
         </SiteHeader>
 
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <main className={"flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
           {(maintenance.canManage || maintenance.enabled) && <MaintenanceControlPanel />}
           <div className="relative min-h-0 flex-1 overflow-hidden">
             {view === "home" && (
@@ -431,7 +427,10 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
                 onOpenFeedback={onOpenFeedback}
               />
             )}
-            {view === "lobby" && <LobbyPanel key={destination.battleMode} initialMode={destination.battleMode} onGoToDeck={() => setView("deck")} />}
+            {view === "lobby" && (friendlyRoomId
+              ? <FriendlyRoomPanel />
+              : <LobbyPanel key={destination.battleMode} initialMode={destination.battleMode} onGoToDeck={() => setView("deck")} />)}
+            {view === "builder" && <DeckEditorWorkspace draft={destination.builder} />}
             {view === "deck" && <DeckChoosePanel onDeckSelected={() => setView("lobby")} />}
             {view === "tournaments" && <TournamentPanel />}
             {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
@@ -457,7 +456,6 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
           </div>
         </main>
 
-        <SiteNavigation active={activePrimaryPage} actions={navigation} placement="bottom" oldPort={oldPort} />
 
         <Modal open={showUtilities} onClose={() => setShowUtilities(false)} title="账户与更多功能" mobileSheet maxWidthClass="max-w-sm">
           <p role="status" className="mb-3 text-sm text-slate-400">{connectionLabel}</p>

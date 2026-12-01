@@ -4,24 +4,18 @@ import test from "node:test";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("页面顶部为全局设置按钮预留空间，卡组工具栏可占满栏目", async () => {
-  const page = await readSource("../src/app/deck-editor/page.tsx");
-  const info = await readSource("../src/components/deck-editor/DeckInfoPanel.tsx");
-  assert.match(page, /data-deck-desktop-header[^\n]+pr-16/);
-  assert.match(page, /--layout-safe-right/);
+test("全站顶栏预留设置空间，构筑工作区继承公告偏移", async () => {
+  const [header, guest, main, info] = await Promise.all([
+    readSource("../src/components/home/SiteNavigation.tsx"),
+    readSource("../src/components/home/GuestHome.tsx"),
+    readSource("../src/components/home/MainPanel.tsx"),
+    readSource("../src/components/deck-editor/DeckInfoPanel.tsx"),
+  ]);
+  assert.match(header, /data-site-header/);
+  assert.match(header, /pr-16/);
+  assert.match(guest, /--global-announcement-height/);
+  assert.match(main, /--global-announcement-height/);
   assert.match(info, /data-deck-toolbar-heading[\s\S]*?className="[^"]*min-h-11/);
-  assert.doesNotMatch(info, /\bpr-16\b/);
-});
-
-test("系统广播出现时卡组编辑器为公告和手机安全区预留顶部空间", async () => {
-  const page = await readSource("../src/app/deck-editor/page.tsx");
-
-  assert.match(page, /data-deck-editor-page/);
-  assert.match(page, /box-border/);
-  assert.match(page, /--layout-safe-top/);
-  assert.match(page, /--global-announcement-height/);
-  assert.match(page, /paddingTop: "max\(/);
-  assert.match(page, /height: "100dvh"/);
 });
 
 test("卡组操作按钮使用独立五列布局", async () => {

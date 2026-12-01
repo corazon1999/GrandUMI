@@ -1,4 +1,5 @@
 "use client";
+import port from "./OldPort.module.css";
 import { isHunterAffiliation } from "@/lib/rankAffiliation";
 import HunterDefeatCount from "@/components/ui/HunterDefeatCount";
 import { AffiliationBadge } from "@/components/ui/HunterIdentity";
@@ -232,7 +233,7 @@ export default function ProfilePanel({
     <section className="h-full overflow-y-auto px-4 py-5 @[720px]:px-6 @[720px]:py-6">
       <header className="mb-4 flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-white @[720px]:text-2xl">个人详情</h1>
+          <h1 className={port.heading + " text-xl @[720px]:text-2xl"}>个人详情</h1>
           <p className="mt-1 text-sm text-gray-500">战绩、常用领航与个性化设置</p>
         </div>
         <span className="hidden items-center gap-2 text-xs text-green-400 @[640px]:flex">

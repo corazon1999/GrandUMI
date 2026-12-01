@@ -53,9 +53,8 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await acknowledge.waitFor({ state: "hidden" });
   const header = page.locator("[data-site-header]");
   const mobile = viewport.width < 1200;
-  const navPlacement = mobile ? "bottom" : "header";
-  const nav = page.getByRole("navigation", { name: "主要导航", exact: true });
-  assert.equal(await nav.getAttribute("data-site-navigation"), navPlacement);
+  const nav = header.getByRole("navigation", { name: "主要导航", exact: true });
+  assert.equal(await nav.getAttribute("data-site-navigation"), "header");
   const utilitiesButton = header.getByRole("button", { name: "账户与更多功能" });
   await utilitiesButton.click();
   const utilities = page.getByRole("dialog", { name: "账户与更多功能" });
@@ -86,7 +85,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   const mainBox = await page.getByRole("main").boundingBox();
   assert.ok(catalogBox && mainBox && catalogBox.width >= 44 && catalogBox.height >= 44
     && catalogBox.x >= 0 && catalogBox.y >= 0 && catalogBox.x + catalogBox.width <= viewport.width
-    && (mobile ? catalogBox.y >= mainBox.y + mainBox.height - 1 : catalogBox.y + catalogBox.height <= mainBox.y),
+    && catalogBox.y + catalogBox.height <= mainBox.y + 1,
   "卡牌图鉴入口的位置或触控范围不正确。");
   const settings = page.getByRole("button", { name: "打开设置", exact: true });
   for (const control of [settings, utilitiesButton]) {
@@ -168,6 +167,24 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await nav.getByRole("button", { name: "对战", exact: true }).click();
   await lobby.waitFor();
   assert.equal(await catalog.getAttribute("aria-current"), null);
+
+  // 等候房与站内页面共用顶栏，浏览其他页签不会退出当前房间。
+  await page.goto(`${baseUrl}/layout-verification/friendly-hex?view=room`, { waitUntil: "domcontentloaded" });
+  const room = page.getByRole("heading", { name: "房间码友谊战", exact: true });
+  const roomCode = page.getByText("HEX903", { exact: true });
+  const battle = nav.getByRole("button", { name: "对战", exact: true });
+  await room.waitFor();
+  await roomCode.waitFor();
+  assert.equal(await battle.getAttribute("aria-current"), "page");
+  const roomHeader = await header.elementHandle();
+  assert.ok(roomHeader, "友谊战等候房没有站内顶栏。");
+  await nav.getByRole("button", { name: "主页", exact: true }).click();
+  await landing.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
+  await battle.click();
+  await roomCode.waitFor();
+  assert.ok(await roomHeader.evaluate(element => element === document.querySelector("[data-site-header]")));
+  await roomHeader.dispose();
+
   assert.deepEqual(errors, []);
   console.log(`站点导航、经典卡背、图鉴密度和卡牌详情验证通过：${viewport.width}×${viewport.height}`);
 }

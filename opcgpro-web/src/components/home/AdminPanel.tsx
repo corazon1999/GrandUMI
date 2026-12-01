@@ -1,5 +1,6 @@
 "use client";
 
+import port from "./OldPort.module.css";
 import PlayerName from "@/components/ui/PlayerName";
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -620,7 +621,7 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
   };
 
   return (
-    <section className="h-full overflow-y-auto bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.08),transparent_34%)]" data-testid="admin-panel">
+    <section className={port.sitePanel + " h-full overflow-y-auto"} data-testid="admin-panel">
       <div className="mx-auto w-full max-w-6xl px-4 py-5 pb-[max(1.25rem,var(--layout-safe-bottom,env(safe-area-inset-bottom)))] @[720px]:px-6 @[720px]:py-7">
         <header className="flex flex-col gap-4 @[640px]:flex-row @[640px]:items-end @[640px]:justify-between">
           <div className="min-w-0">
@@ -628,7 +629,7 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
               <p className="text-xs font-black tracking-[0.2em] text-amber-400">GRANDUMI · ADMIN CONSOLE</p>
               <span className="rounded-full border border-amber-800/70 bg-amber-950/40 px-2 py-0.5 text-[11px] font-bold text-amber-200">管理员</span>
             </div>
-            <h1 className="mt-2 text-2xl font-black tracking-tight text-white @[640px]:text-3xl">管理中心</h1>
+            <h1 className={port.heading + " mt-2 text-2xl @[640px]:text-3xl"}>管理中心</h1>
             <p className="mt-2 text-sm leading-6 text-gray-400">
               <PlayerName name={playerName || account} /> · 集中查看服务状态、处理内容审核与发布全服通知。
             </p>

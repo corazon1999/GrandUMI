@@ -1,5 +1,6 @@
 "use client";
 
+import port from "./OldPort.module.css";
 import PlayerName from "@/components/ui/PlayerName";
 import { isHunterAffiliation } from "@/lib/rankAffiliation";
 import { AffiliationBadge } from "@/components/ui/HunterIdentity";
@@ -569,9 +570,9 @@ export default function LeaderLeaderboardPanel({
       data-testid="leaderboard-page-scroll"
       className={`mx-auto h-full w-full max-w-[92rem] min-h-0 p-3 [-webkit-overflow-scrolling:touch] @[640px]:flex @[640px]:flex-col @[640px]:overflow-hidden @[640px]:p-6 ${matrixViewActive ? "flex flex-col overflow-hidden" : "touch-pan-y overflow-y-auto overscroll-contain"}`}
     >
-      <header className="mb-3 grid shrink-0 gap-3">
+      <header className={port.paper + " mb-3 grid shrink-0 gap-3 p-3"}>
         <div>
-          <h2 className="text-2xl font-black tracking-tight text-white @[1024px]:text-4xl">{publicStats || initialTab === "leader" ? "数据统计" : "排行榜"}</h2>
+          <h2 className={port.heading + " text-2xl tracking-tight @[1024px]:text-4xl"}>{publicStats || initialTab === "leader" ? "数据统计" : "排行榜"}</h2>
           <p className="mt-1 text-sm leading-5 text-gray-500 @[640px]:text-xs">
             {rankingTab === "leader"
               ? "统计全部真人对局；第 7 回合及以前或因掉线结束的对局不计入数据 · 支持排行榜与对阵一图流"

@@ -1,5 +1,7 @@
 "use client";
 
+import styles from "@/components/home/OldPort.module.css";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import GameBoard from "@/components/game/GameBoard";
@@ -129,7 +131,7 @@ export default function ReplayPage() {
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#07111f] text-white select-none">
+    <div className={styles.boardRoot + " relative h-full w-full overflow-hidden text-white select-none"}>
       {/* 顶部返回与标识 */}
       <button
         onClick={() => router.push("/home")}

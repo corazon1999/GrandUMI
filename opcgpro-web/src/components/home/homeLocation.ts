@@ -1,10 +1,11 @@
 "use client";
 
+import { useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 
 export const HOME_COLORS = ["红", "绿", "蓝", "紫", "黑", "黄"] as const;
 export type HomeColor = typeof HOME_COLORS[number];
-export type HomeView = "home" | "catalog" | "stats" | "lobby" | "tournaments" | "deck" | "leaderboard" | "profile" | "history" | "admin";
+export type HomeView = "home" | "catalog" | "stats" | "lobby" | "tournaments" | "deck" | "leaderboard" | "profile" | "history" | "admin" | "builder";
 export type HomeBattleMode = "match" | "friend" | "bot";
 
 export interface HomeCatalogFilters {
@@ -15,16 +16,31 @@ export interface HomeCatalogFilters {
   card?: string;
 }
 
+export interface DeckDraft {
+  fresh?: boolean;
+  leader?: string;
+  template?: string;
+}
+
+export function builderHref(draft: DeckDraft = {}) {
+  const search = new URLSearchParams({ view: "builder" });
+  if (draft.fresh) search.set("new", "1");
+  if (draft.leader) search.set("leader", draft.leader);
+  if (draft.template) search.set("template", draft.template);
+  return "/home?" + search;
+}
+
 export interface HomeLocation {
   view: HomeView;
   catalog?: HomeCatalogFilters;
   leader?: string;
   matchups?: boolean;
   battleMode?: HomeBattleMode;
+  builder?: DeckDraft;
 }
 
-const VIEWS: readonly HomeView[] = ["home", "catalog", "stats", "lobby", "tournaments", "deck", "leaderboard", "profile", "history", "admin"];
-const QUERY_KEYS = ["view", "q", "set", "color", "type", "card", "leader", "matchups", "mode"];
+const VIEWS: readonly HomeView[] = ["home", "catalog", "stats", "lobby", "tournaments", "deck", "leaderboard", "profile", "history", "admin", "builder"];
+const QUERY_KEYS = ["view", "q", "set", "color", "type", "card", "leader", "matchups", "mode", "new", "template"];
 const CARD_NUMBER = /^[A-Z0-9]{1,8}-\d{3}$/;
 const SET_NAME = /^(?:OP|ST|EB|PRB)\d{2}$|^P$/;
 
@@ -45,7 +61,7 @@ export function useHomeLocation(defaultView: "home" | "lobby") {
     card: CARD_NUMBER.test(selectedCard) ? selectedCard : undefined,
   };
 
-  function open(next: HomeLocation, replace = false) {
+  const open = useCallback((next: HomeLocation, replace = false) => {
     const url = new URL(window.location.href);
     for (const key of QUERY_KEYS) url.searchParams.delete(key);
     if (next.view !== "home" || defaultView !== "home") url.searchParams.set("view", next.view);
@@ -60,16 +76,26 @@ export function useHomeLocation(defaultView: "home" | "lobby") {
       if (next.leader) url.searchParams.set("leader", next.leader);
       if (next.matchups) url.searchParams.set("matchups", "1");
     }
+    if (next.view === "builder" && next.builder) {
+      if (next.builder.fresh) url.searchParams.set("new", "1");
+      if (next.builder.leader) url.searchParams.set("leader", next.builder.leader);
+      if (next.builder.template) url.searchParams.set("template", next.builder.template);
+    }
     if (next.view === "lobby" && next.battleMode) url.searchParams.set("mode", next.battleMode);
     if (url.href !== window.location.href) {
       if (replace) window.history.replaceState(null, "", url);
       else window.history.pushState(null, "", url);
     }
-  }
+  }, [defaultView]);
 
   const battleMode: HomeBattleMode = view === "lobby" && (mode === "friend" || mode === "bot") ? mode : "match";
   return {
     view, catalog, open,
+    builder: view === "builder" ? {
+      fresh: params.get("new") === "1",
+      leader: params.get("leader") ?? undefined,
+      template: params.get("template") ?? undefined,
+    } : undefined,
     leader: view === "stats" && CARD_NUMBER.test(leader) ? leader : undefined,
     matchups: view === "stats" && params.get("matchups") === "1",
     battleMode,

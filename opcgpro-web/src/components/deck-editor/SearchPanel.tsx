@@ -1,5 +1,6 @@
 "use client";
 
+import port from "@/components/home/OldPort.module.css";
 import { useState } from "react";
 import { useDeckStore } from "@/store/deckStore";
 import {
@@ -34,7 +35,7 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
   const [showSettings, setShowSettings] = useState(false);
   const [setGroupExpanded, setSetGroupExpanded] = useState<number | null>(null);
 
-  const isLeaderMode        = filterType === "Leader";
+  const isLeaderMode        = !leader || filterType === "Leader";
   const hasFilter           = !!(searchQuery || filterColors.length > 0 || filterType || filterProperty || filterRarity || filterCost !== null || filterSets.length > 0 || filterShowSub1 || filterHasTrigger);
 
   // 已选领航且非领航模式时，颜色筛选收缩为领航拥有的颜色（双色剩 2、单色剩 1）；否则显示全部 6 色
@@ -54,7 +55,7 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-gray-800 px-3 py-1 text-xs font-bold text-gray-300 transition-colors hover:bg-gray-700 hover:text-white md:hidden"
+            className={port.control + " min-h-11 px-3 text-xs font-bold"}
           >
             完成
           </button>
@@ -74,6 +75,8 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
 
           {/* 领航卡切换 */}
           <button
+            aria-pressed={isLeaderMode}
+            disabled={!leader}
             onClick={() => setFilterType(isLeaderMode ? "" : "Leader")}
             className={`w-full py-1.5 rounded-lg text-xs font-bold transition-colors border ${
               isLeaderMode
