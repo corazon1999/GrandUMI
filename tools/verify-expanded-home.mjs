@@ -38,7 +38,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const landing = page.locator("[data-home-landing]");
     const section = name => landing.locator('[data-home-section="' + name + '"]');
     const nav = page.getByRole("navigation", { name: "访客导航" });
-    await landing.getByRole("heading", { name: "查卡、组卡，上桌对战" }).waitFor();
+    await landing.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
     assert.deepEqual(await landing.locator("[data-home-section]").evaluateAll(nodes => nodes.map(node => node.dataset.homeSection)), sections);
     assert.equal(await section("recent").locator("img").count(), 7);
     assert.equal(await section("leaders").locator("article").count(), 6);

@@ -122,7 +122,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
       const guest = page.locator("[data-guest-home]");
       const panel = page.locator("[data-login-panel]");
-      await guest.getByRole("heading", { name: "查卡、组卡，上桌对战" }).waitFor({ state: "visible" });
+      await guest.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor({ state: "visible" });
       assert.equal(await panel.count(), 0, "访客首屏不应打开登录面板。");
       const signIn = guest.getByRole("button", { name: "登录", exact: true });
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
@@ -217,7 +217,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("grandumi_decks_remembered-guest-fixture"))["账号卡组"]));
         const backLink = page.locator(mobileDeckEditor ? "[data-deck-mobile-back]" : "[data-deck-editor-back-link]");
         await backLink.click();
-        await guest.getByRole("heading", { name: "查卡、组卡，上桌对战" }).waitFor();
+        await guest.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
         const landing = guest.locator("[data-home-landing]");
         const search = landing.getByRole("searchbox", { name: "搜索卡名、卡号或关键词" });
         const searchButton = landing.getByRole("button", { name: "搜索", exact: true });

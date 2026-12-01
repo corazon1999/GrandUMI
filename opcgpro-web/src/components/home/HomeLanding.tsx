@@ -98,7 +98,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
       <div className={styles.content}>
         <section data-home-section="hero" aria-labelledby="grandumi-home-title" className={styles.hero + " relative isolate grid @[820px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"}>
           <div data-home-hero-copy className={styles.heroCopy + " relative order-2 z-20 min-w-0 @[820px]:order-1 @[820px]:self-center"}>
-            <h1 id="grandumi-home-title" className={styles.heroTitle + " text-[clamp(1.65rem,3.25cqw,4rem)] leading-[1.12] font-black tracking-tight"}>查卡、组卡，上桌对战</h1>
+            <h1 id="grandumi-home-title" className={styles.heroTitle + " text-[clamp(1.65rem,3.25cqw,4rem)] leading-[1.12] font-black tracking-tight"}>卡查，构筑，对战</h1>
             <p className={styles.heroDescription + " mt-2 text-sm leading-normal"}>查卡效与异画，组出你的卡组，试试下一场怎么打。</p>
             <div className={styles.heroCount + " mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold @[820px]:mt-3"} data-home-card-count>
               <span>{homeCatalog.cardCount.toLocaleString("zh-CN")} 张卡牌</span><span>{homeCatalog.setCount} 个卡集</span>
