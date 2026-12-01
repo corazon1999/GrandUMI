@@ -73,9 +73,9 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   assert.ok(homeBox && homeBox.width >= 44 && homeBox.height >= 44, "主页入口触控范围不足。");
   await home.click();
   const landing = page.locator("[data-home-landing]");
-  await landing.getByRole("heading", { name: "在线卡牌对战" }).waitFor();
+  await landing.getByRole("heading", { name: "查卡、组卡，上桌对战" }).waitFor();
   assert.equal(await home.getAttribute("aria-current"), "page");
-  await landing.getByRole("button", { name: "查看数据统计", exact: true }).click();
+  await landing.getByRole("button", { name: /查看完整数据/ }).click();
   await page.getByRole("button", { name: "Leader榜", exact: true, pressed: true }).waitFor();
   await home.click();
   await landing.getByRole("button", { name: "前往对战大厅", exact: true }).click();

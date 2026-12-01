@@ -19,6 +19,7 @@ import { verifyLobbyEffects } from "./verify-lobby-effects.mjs";
 import { verifyAudioIdle } from "./verify-audio-idle.mjs";
 import { verifyTournaments } from "./verify-tournaments.mjs";
 import { verifyDonDeckVisibility } from "./verify-don-deck-visibility.mjs";
+import { verifyExpandedHome } from "./verify-expanded-home.mjs";
 import { verifyLoginBrowser } from "./verify-login-browser.mjs";
 import { verifyCardSortActions } from "./verify-card-sort-actions.mjs";
 import { verifyStandardRanked } from "./verify-standard-ranked.mjs";
@@ -420,6 +421,9 @@ try {
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   for (const viewport of [{ width: 1440, height: 900 }, { width: 810, height: 1080 }, { width: 390, height: 844 }, { width: 360, height: 780 }]) {
     await verifyLoginBrowser(browser, baseUrl, viewport);
+  }
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }, { width: 360, height: 780 }, { width: 390, height: 844 }, { width: 430, height: 932 }]) {
+    await verifyExpandedHome(browser, baseUrl, viewport);
   }
   for (const viewport of [{ width: 1746, height: 818 }, { width: 390, height: 844 }, { width: 360, height: 780 }]) {
     const context = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });

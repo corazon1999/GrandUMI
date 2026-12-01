@@ -347,9 +347,13 @@ function SortableHeader({
 export default function LeaderLeaderboardPanel({
   publicStats = false,
   initialTab = "ranked",
+  initialLeader,
+  initialMatchups = false,
 }: {
   publicStats?: boolean;
   initialTab?: "leader" | "ranked";
+  initialLeader?: string;
+  initialMatchups?: boolean;
 }) {
   const { locale } = useLanguage();
   const connState = useNetStore((s) => s.connState);
@@ -364,13 +368,13 @@ export default function LeaderLeaderboardPanel({
   const [period, setPeriod] = useState<LeaderboardPeriod>("7d");
   const [filterTier, setFilterTier] = useState<LeaderFilterTier>(DEFAULT_LEADER_FILTER_TIER);
   const [filterTierRestored, setFilterTierRestored] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialLeader ?? "");
   const [cardRevision, setCardRevision] = useState(0);
   const [selectedLeader, setSelectedLeader] = useState<string | null>(null);
   const [selectedTab, setRankingTab] = useState(initialTab);
   const rankingTab = publicStats ? "leader" : selectedTab;
   const [rankedMode, setRankedMode] = useState<RankedMode>("standard");
-  const [viewMode, setViewMode] = useState<"ranking" | "matrix">("ranking");
+  const [viewMode, setViewMode] = useState<"ranking" | "matrix">(initialMatchups ? "matrix" : "ranking");
   const [matrixExportState, setMatrixExportState] = useState<"idle" | "exporting" | "error" | "success">("idle");
   const [matrixExportError, setMatrixExportError] = useState<string | null>(null);
   const matrixExportSequence = useRef(0);
@@ -404,14 +408,14 @@ export default function LeaderLeaderboardPanel({
 
   useEffect(() => {
     const restored = readLeaderFilterTier(getLeaderFilterTierStorage());
-    setFilterTier(restored);
+    setFilterTier(initialLeader ? "all" : restored);
     setFilterTierRestored(true);
-  }, []);
+  }, [initialLeader]);
 
-  useEffect(() => {
-    if (!filterTierRestored) return;
+  const chooseFilterTier = (filterTier: LeaderFilterTier) => {
+    setFilterTier(filterTier);
     writeLeaderFilterTier(getLeaderFilterTierStorage(), filterTier);
-  }, [filterTier, filterTierRestored]);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -625,7 +629,7 @@ export default function LeaderLeaderboardPanel({
                     type="button"
                     title={option.title}
                     aria-pressed={filterTier === option.value}
-                    onClick={() => setFilterTier(option.value)}
+                    onClick={() => chooseFilterTier(option.value)}
                     className={`min-h-11 whitespace-nowrap rounded-md px-2 text-[11px] font-bold transition-colors @[900px]:px-2.5 ${
                       filterTier === option.value
                         ? "bg-amber-500/20 text-amber-200 ring-1 ring-inset ring-amber-400/60"

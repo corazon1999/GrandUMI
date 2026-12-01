@@ -10,11 +10,11 @@
     "ios_saf 16.0"
   ],
   "scripts": {
-    "predev": "node scripts/build-card-bundle.mjs",
+    "predev": "node scripts/build-card-bundle.mjs && node scripts/build-home-catalog.mjs",
     "dev": "next dev -H 0.0.0.0",
-    "prebuild": "node scripts/build-card-bundle.mjs",
+    "prebuild": "node scripts/build-card-bundle.mjs && node scripts/build-home-catalog.mjs",
     "build": "next build",
-    "build:cards": "node scripts/build-card-bundle.mjs",
+    "build:cards": "node scripts/build-card-bundle.mjs && node scripts/build-home-catalog.mjs",
     "check:audio": "node scripts/check-audio-assets.mjs",
     "test:zone-transitions": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/card-zone-transitions.test.mjs",
     "test:replay-hands": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/replay-hands.test.mjs",

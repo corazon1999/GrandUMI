@@ -8,6 +8,7 @@ import {
 
 interface Props {
   open: boolean;
+  entryId?: string;
   onClose: () => void;
 }
 
@@ -17,7 +18,9 @@ const CATEGORY_STYLE: Record<ChangelogCategory, string> = {
   优化: "border-sky-500/40 bg-sky-500/10 text-sky-300",
 };
 
-export default function ChangelogModal({ open, onClose }: Props) {
+export default function ChangelogModal({ open, onClose, entryId }: Props) {
+  const selectedEntry = CHANGELOG.find((entry) => entry.id === entryId);
+  const entries = selectedEntry ? [selectedEntry] : CHANGELOG;
   return (
     <Modal
       open={open}
@@ -27,7 +30,7 @@ export default function ChangelogModal({ open, onClose }: Props) {
       mobileSheet
     >
       <div className="max-h-[65cqh] space-y-6 overflow-y-auto pr-2">
-        {CHANGELOG.map((entry, index) => (
+        {entries.map((entry, index) => (
           <section
             key={entry.id}
             className={
@@ -40,7 +43,7 @@ export default function ChangelogModal({ open, onClose }: Props) {
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold text-white">{entry.title}</h3>
-                  {index === 0 && (
+                  {entry.id === CHANGELOG[0]?.id && (
                     <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold text-white">
                       最新
                     </span>

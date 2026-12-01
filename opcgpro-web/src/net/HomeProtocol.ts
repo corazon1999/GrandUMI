@@ -171,6 +171,7 @@ let chatDecorationExchangeRequestTimer: {
 } | null = null;
 let leaderStatsRequestSequence = 0;
 let pendingLeaderLeaderboardRequestId: string | null = null;
+let pendingHomeLeaderboard: { id: string; response: Promise<MsgLeaderLeaderboard | null>; finish: (value: MsgLeaderLeaderboard | null) => void } | null = null;
 let pendingLeaderMatchupMatrixRequestId: string | null = null;
 const pendingLeaderMatchupRequestIds = new Map<string, string>();
 let pendingLegacyImport: { account: string; selectedDeckName: string | null } | null = null;
@@ -1333,6 +1334,10 @@ function handlePlayerSafety(msg: MsgPlayerSafety) {
 
 /** MsgLeaderLeaderboard — 服务端 Leader 聚合榜单。 */
 function handleLeaderLeaderboard(msg: MsgLeaderLeaderboard) {
+  if (pendingHomeLeaderboard?.id && msg.requestId === pendingHomeLeaderboard.id) {
+    pendingHomeLeaderboard.finish(msg);
+    return;
+  }
   if (!msg.requestId || msg.requestId !== pendingLeaderLeaderboardRequestId) return;
   msg.filterTier = normalizeLeaderFilterTier(msg.filterTier);
   pendingLeaderLeaderboardRequestId = null;
@@ -2170,6 +2175,23 @@ export const HomeRequest = {
       description,
       requestId: nextOperationsRequestId("player-report"),
     } as MsgPlayerSafety);
+  },
+
+  requestHomeLeaderboard(): Promise<MsgLeaderLeaderboard | null> {
+    if (pendingHomeLeaderboard) return pendingHomeLeaderboard.response;
+    const id = nextLeaderStatsRequestId("home-leaderboard");
+    let resolveResponse!: (value: MsgLeaderLeaderboard | null) => void;
+    const response = new Promise<MsgLeaderLeaderboard | null>((resolve) => { resolveResponse = resolve; });
+    const finish = (value: MsgLeaderLeaderboard | null) => {
+      if (pendingHomeLeaderboard?.id !== id) return;
+      clearTimeout(timeout);
+      pendingHomeLeaderboard = null;
+      resolveResponse(value);
+    };
+    const timeout = setTimeout(() => finish(null), 7000);
+    pendingHomeLeaderboard = { id, response, finish };
+    if (!NetManager.send({ proto: "MsgLeaderLeaderboard", period: "7d", filterTier: "all", requestId: id } as MsgLeaderLeaderboard)) finish(null);
+    return response;
   },
 
   requestLeaderLeaderboard(period: LeaderboardPeriod, filterTier: LeaderFilterTier = "500") {

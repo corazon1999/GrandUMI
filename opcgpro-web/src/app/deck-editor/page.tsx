@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { loadAllCards, loadCardSet } from "@/data/CardLoader";
-import { getSelectedDeckName, loadDeck } from "@/data/DeckMapper";
+import { getCard, loadAllCards, loadCardSet } from "@/data/CardLoader";
+import { getSelectedDeckName, loadDeck, nextDeckName } from "@/data/DeckMapper";
+import { HOME_DECK_TEMPLATES } from "@/data/homeEditorial.mjs";
 import { DEFAULT_SEARCH_SETS, ALL_SET_NAMES } from "@/data/cardSets";
 import { useDeckStore } from "@/store/deckStore";
+import type { CardData } from "@/types/card";
 import { useNetStore } from "@/store/netStore";
 import SearchPanel from "@/components/deck-editor/SearchPanel";
 import SearchResultPanel from "@/components/deck-editor/SearchResultPanel";
@@ -26,10 +28,14 @@ function DeckEditor() {
   const [loaded, setLoaded]       = useState(0);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>("cards");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [draftError, setDraftError] = useState("");
   const total = DEFAULT_SEARCH_SETS.length;
 
   useEffect(() => {
     let cancelled = false;
+    const previousFormat = useDeckStore.getState().format;
+    let temporaryFormat = false;
     // 从 localStorage 恢复列数设置
     const saved = parseInt(localStorage.getItem(GRID_COLS_KEY) ?? "", 10);
     if (!isNaN(saved)) useDeckStore.getState().setGridColumns(saved);
@@ -53,13 +59,31 @@ function DeckEditor() {
           await Promise.all(remaining.map((s) => loadCardSet(s).catch(() => {})));
         }
         if (cancelled) return;
-        // 新建模式跳过已选卡组，切换账号时从当前存储重新载入。
-        const isNew = new URLSearchParams(window.location.search).get("new") === "1";
+        const params = new URLSearchParams(window.location.search);
+        const templateId = params.get("template");
+        const template = HOME_DECK_TEMPLATES.find(({ id }) => id === templateId);
+        const requestedLeader = params.get("leader");
+        const requestedDraft = templateId !== null || requestedLeader !== null;
+        const isNew = requestedDraft || params.get("new") === "1";
         const selectedDeck = isNew ? null : getSelectedDeckName();
         const deck = selectedDeck ? loadDeck(selectedDeck) : null;
         const store = useDeckStore.getState();
         store.clearDeck();
-        if (deck) {
+        if (requestedDraft) {
+          const leader = getCard(template?.leader ?? requestedLeader ?? "");
+          const cards = template?.entries.flatMap(([number, count]) => Array.from({ length: count }, () => getCard(number))) ?? [];
+          if (leader?.type !== "Leader" || (templateId !== null && (!template || cards.length !== 50 || cards.some((card) => !card)))) {
+            setDraftError("这份首页组卡内容暂时无法载入，可以从空白卡组开始。");
+          } else {
+            // 首页模板使用通用格式，只改变当前草稿。已有保存和默认格式偏好不变。
+            temporaryFormat = previousFormat !== "Unrestricted";
+            useDeckStore.setState({ format: "Unrestricted" });
+            store.setLeader(leader);
+            (cards as CardData[]).forEach((card) => store.addCard(card));
+            setDraftName(nextDeckName(template?.title ?? leader.name));
+            setMobilePanel(template ? "deck" : "cards");
+          }
+        } else if (deck) {
           store.setLeader(deck.leader);
           deck.cards.forEach((card) => store.addCard(card));
         }
@@ -69,7 +93,10 @@ function DeckEditor() {
       }
     }
     void load();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (temporaryFormat && useDeckStore.getState().format === "Unrestricted") useDeckStore.setState({ format: previousFormat });
+    };
   }, []);
 
   if (loadState === "loading") {
@@ -160,6 +187,7 @@ function DeckEditor() {
         <h1 className="text-xl font-black text-white">构建卡组</h1>
       </header>
 
+      {draftError && <p role="status" className="shrink-0 border-b border-amber-500/25 bg-amber-950/40 px-4 py-2 text-sm text-amber-200">{draftError}</p>}
       <div data-deck-workspace className="relative flex min-h-0 min-w-0 flex-1 flex-col md:flex-row md:gap-2 md:p-2 xl:mx-auto xl:w-full xl:max-w-[102rem]">
         <div className="contents md:flex md:min-w-0 md:flex-1 md:overflow-hidden md:rounded-xl md:border md:border-slate-800 md:bg-slate-950">
           {/* 卡池与筛选共用一栏。手机端的筛选按需覆盖卡池。 */}
@@ -184,7 +212,7 @@ function DeckEditor() {
           data-deck-editor-panel
           className={`${mobilePanel === "deck" ? "block" : "hidden"} min-h-0 min-w-0 flex-1 overflow-hidden border-gray-800 pb-[env(safe-area-inset-bottom)] md:block md:w-[20rem] md:flex-none md:rounded-xl md:border md:bg-slate-950 lg:w-96`}
         >
-          <DeckInfoPanel />
+          <DeckInfoPanel initialName={draftName || undefined} />
         </aside>
       </div>
     </div>

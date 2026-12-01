@@ -15,6 +15,7 @@ import HistoryPanel from "./HistoryPanel";
 import CardCatalogPanel from "./CardCatalogPanel";
 import ChangelogModal from "./ChangelogModal";
 import HomeLanding from "./HomeLanding";
+import { useHomeLocation, type HomeView } from "./homeLocation";
 import { SiteHeader, SiteNavigation, type PrimaryActions, type PrimaryPage } from "./SiteNavigation";
 import ChatPanel from "./ChatPanel";
 import { useNetStore } from "@/store/netStore";
@@ -33,7 +34,6 @@ import MaintenanceControlPanel from "./MaintenanceControlPanel";
 import AdminPanel from "./AdminPanel";
 import TournamentPanel from "./TournamentPanel";
 
-type View = "home" | "lobby" | "deck" | "catalog" | "stats" | "leaderboard" | "admin" | "history" | "profile" | "tournaments";
 type AvatarVariant = "sidebar" | "header" | "profile";
 
 // 从缓存中找一个名为"路飞"的领航卡作为默认头像
@@ -303,11 +303,13 @@ function changelogSeenKey(account: string): string {
 }
 
 export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => void }) {
-  const [view, setView] = useState<View>("lobby");
-  const [catalogQuery, setCatalogQuery] = useState("");
+  const destination = useHomeLocation("lobby");
+  const { view } = destination;
+  const setView = (next: HomeView) => destination.open({ view: next });
   const [showPlayerList, setShowPlayerList] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
-  const [showChangelog, setShowChangelog] = useState(false);
+  const [changelogId, setChangelogId] = useState<string | null>(null);
+  const showChangelog = changelogId !== null;
   const [showChat, setShowChat] = useState(false);
   const [showUtilities, setShowUtilities] = useState(false);
   const { mode: layoutMode, openSettings } = useLayoutSettings();
@@ -332,10 +334,10 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
     if (!account || !LATEST_CHANGELOG) return;
     try {
       const seenId = localStorage.getItem(changelogSeenKey(account));
-      if (seenId !== LATEST_CHANGELOG.id) setShowChangelog(true);
+      if (seenId !== LATEST_CHANGELOG.id) setChangelogId("");
     } catch {
       // 浏览器禁用本地存储时仍展示日志，但不阻断主页使用。
-      setShowChangelog(true);
+      setChangelogId("");
     }
   }, [account]);
 
@@ -347,7 +349,7 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
         // 本地存储不可用时只关闭本次弹窗。
       }
     }
-    setShowChangelog(false);
+    setChangelogId(null);
   };
 
   // 进入友谊战房间后，大厅整体切换为房间界面
@@ -357,23 +359,19 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
         <div className="h-full">
           <FriendlyRoomPanel />
           <InviteNotifyOverlay />
-          <ChangelogModal open={showChangelog} onClose={closeChangelog} />
+          <ChangelogModal open={showChangelog} entryId={changelogId ?? undefined} onClose={closeChangelog} />
         </div>
       </LayoutPreviewFrame>
     );
   }
 
-  const openCatalog = (query = "") => {
-    setCatalogQuery(query);
-    setView("catalog");
-  };
   const leaderboardActive = view === "leaderboard" || view === "stats";
   const activePrimaryPage: PrimaryPage | undefined = leaderboardActive
     ? "stats"
     : view === "home" || view === "catalog" || view === "deck" || view === "lobby" ? view : undefined;
   const navigation: PrimaryActions = {
     home: () => setView("home"),
-    catalog: () => openCatalog(),
+    catalog: () => setView("catalog"),
     deck: "/deck-editor",
     stats: () => setView("stats"),
     lobby: () => setView("lobby"),
@@ -387,7 +385,7 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
     { label: incomingFriendCount ? "好友 · " + incomingFriendCount + " 条新申请" : "好友", run: () => setShowFriends(true) },
     { label: "聊天", run: () => setShowChat(true) },
     { label: "在线玩家 · " + onlineCount + " 人", run: () => setShowPlayerList(true) },
-    { label: "更新日志", run: () => setShowChangelog(true) },
+    { label: "更新日志", run: () => setChangelogId("") },
     ...(maintenance.canManage ? [{ label: "管理中心", run: () => setView("admin") }] : []),
   ];
 
@@ -421,17 +419,16 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
             {view === "home" && (
               <HomeLanding
                 playLabel="前往对战大厅"
-                onPlay={() => setView("lobby")}
-                onOpenCatalog={openCatalog}
-                onOpenStats={() => setView("stats")}
-                onOpenChangelog={() => setShowChangelog(true)}
+                onNavigate={destination.open}
+                onOpenChangelog={(id) => setChangelogId(id ?? "")}
+                onOpenFeedback={onOpenFeedback}
               />
             )}
-            {view === "lobby" && <LobbyPanel onGoToDeck={() => setView("deck")} />}
+            {view === "lobby" && <LobbyPanel key={destination.battleMode} initialMode={destination.battleMode} onGoToDeck={() => setView("deck")} />}
             {view === "deck" && <DeckChoosePanel onDeckSelected={() => setView("lobby")} />}
             {view === "tournaments" && <TournamentPanel />}
-            {view === "catalog" && <CardCatalogPanel key={catalogQuery} initialQuery={catalogQuery} />}
-            {leaderboardActive && <LeaderLeaderboardPanel key={view} initialTab={view === "stats" ? "leader" : "ranked"} />}
+            {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
+            {leaderboardActive && <LeaderLeaderboardPanel key={[view, destination.leader, destination.matchups].join("-")} initialTab={view === "stats" ? "leader" : "ranked"} initialLeader={destination.leader} initialMatchups={destination.matchups} />}
             {view === "admin" && (
               <AdminPanel
                 onOpenPlayers={() => setShowPlayerList(true)}
@@ -445,7 +442,7 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
                 profileEditor={<PlayerAvatar variant="profile" />}
                 onOpenPlayers={() => setShowPlayerList(true)}
                 onOpenHistory={() => setView("history")}
-                onOpenChangelog={() => setShowChangelog(true)}
+                onOpenChangelog={() => setChangelogId("")}
                 onOpenSettings={openSettings}
                 onOpenFeedback={onOpenFeedback}
               />
@@ -471,7 +468,7 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
           </div>
         </Modal>
         <InviteNotifyOverlay />
-        <ChangelogModal open={showChangelog} onClose={closeChangelog} />
+        <ChangelogModal open={showChangelog} entryId={changelogId ?? undefined} onClose={closeChangelog} />
       </div>
     </LayoutPreviewFrame>
   );

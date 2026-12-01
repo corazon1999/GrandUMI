@@ -116,7 +116,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       await page.goto(baseUrl, { waitUntil: "load" });
       const guest = page.locator("[data-guest-home]");
       const panel = page.locator("[data-login-panel]");
-      await guest.getByRole("heading", { name: "在线卡牌对战" }).waitFor({ state: "visible" });
+      await guest.getByRole("heading", { name: "查卡、组卡，上桌对战" }).waitFor({ state: "visible" });
       assert.equal(await panel.count(), 0, "访客首屏不应打开登录面板。");
       const signIn = guest.getByRole("button", { name: "登录", exact: true });
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
@@ -211,7 +211,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("grandumi_decks_remembered-guest-fixture"))["账号卡组"]));
         const backLink = page.locator(mobileDeckEditor ? "[data-deck-mobile-back]" : "[data-deck-editor-back-link]");
         await backLink.click();
-        await guest.getByRole("heading", { name: "在线卡牌对战" }).waitFor();
+        await guest.getByRole("heading", { name: "查卡、组卡，上桌对战" }).waitFor();
         const landing = guest.locator("[data-home-landing]");
         const search = landing.getByRole("searchbox", { name: "搜索卡名、卡号或关键词" });
         const searchButton = landing.getByRole("button", { name: "搜索", exact: true });
@@ -224,11 +224,14 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(await catalogSearch.inputValue(), "ST38-001");
         await guest.locator("main").getByRole("button", { name: /ST38-001.*详情/ }).waitFor();
         await homeTab.click();
-        const featured = landing.getByRole("button", { name: /OP18-060/ });
+        const featured = landing.locator("[data-home-hero-art]").getByRole("button", { name: /OP18-060/ });
         await assertVisibleTouchTarget(featured);
         await featured.click();
         assert.equal(await catalogSearch.inputValue(), "OP18-060");
-        await guest.locator("main").getByRole("button", { name: /OP18-060.*详情/ }).waitFor();
+        const cardDetail = guest.getByRole("dialog", { name: "军子宫", exact: true });
+        await cardDetail.waitFor();
+        await cardDetail.getByRole("button", { name: "关闭弹窗" }).click();
+        await cardDetail.waitFor({ state: "hidden" });
         await homeTab.click();
         const updateButton = landing.getByRole("button", { name: "查看版本详情", exact: true });
         await assertVisibleTouchTarget(updateButton);

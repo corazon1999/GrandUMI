@@ -5,6 +5,7 @@ import Modal from "@/components/ui/Modal";
 import CardCatalogPanel from "./CardCatalogPanel";
 import ChangelogModal from "./ChangelogModal";
 import HomeLanding from "./HomeLanding";
+import { useHomeLocation, type HomeLocation } from "./homeLocation";
 import { SiteHeader, SiteNavigation, type PrimaryActions } from "./SiteNavigation";
 import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import { useLayoutSettings } from "./LayoutSettingsProvider";
@@ -26,19 +27,25 @@ const AUTH_TITLE: Record<LoginMode | InternationalAuthView, string> = {
 };
 
 export default function GuestHome() {
-  const [view, setView] = useState<"home" | "catalog" | "stats">("home");
-  const [catalogQuery, setCatalogQuery] = useState("");
+  const destination = useHomeLocation("home");
+  const view = destination.view === "catalog" || destination.view === "stats" ? destination.view : "home";
+  const needsLogin = destination.view === "lobby" || destination.view === "tournaments";
   const [loginMode, setLoginMode] = useState<LoginMode | InternationalAuthView | null>(null);
   const [emailToken, setEmailToken] = useState("");
   const [authAvailability, setAuthAvailability] = useState({ email: false, google: false });
-  const [showChangelog, setShowChangelog] = useState(false);
+  const [changelogId, setChangelogId] = useState<string | null>(null);
+  const showChangelog = changelogId !== null;
   const { mode, suppressSettingsTrigger } = useLayoutSettings();
   const modalOpen = loginMode !== null || showChangelog;
 
-  const openCatalog = (query = "") => {
-    setCatalogQuery(query);
-    setView("catalog");
+  const openDestination = (next: HomeLocation) => {
+    destination.open(next);
+    if (next.view === "lobby" || next.view === "tournaments") setLoginMode("signIn");
   };
+
+  useEffect(() => {
+    if (needsLogin) setLoginMode((current) => current ?? "signIn");
+  }, [needsLogin]);
 
   useEffect(() => {
     if (modalOpen) return suppressSettingsTrigger();
@@ -88,11 +95,11 @@ export default function GuestHome() {
   }, []);
 
   const navigation: PrimaryActions = {
-    home: () => setView("home"),
-    catalog: () => openCatalog(),
+    home: () => destination.open({ view: "home" }),
+    catalog: () => destination.open({ view: "catalog" }),
     deck: "/deck-editor",
-    stats: () => setView("stats"),
-    lobby: () => setLoginMode("signIn"),
+    stats: () => destination.open({ view: "stats" }),
+    lobby: () => openDestination({ view: "lobby" }),
   };
 
   const internationalActions = (authAvailability.email || authAvailability.google) && (
@@ -118,19 +125,18 @@ export default function GuestHome() {
           {view === "home" && (
             <HomeLanding
               playLabel="登录开始对战"
-              onPlay={() => setLoginMode("signIn")}
-              onOpenCatalog={openCatalog}
-              onOpenStats={() => setView("stats")}
-              onOpenChangelog={() => setShowChangelog(true)}
+              onNavigate={openDestination}
+              onOpenChangelog={(id) => setChangelogId(id ?? "")}
+              onOpenFeedback={() => setLoginMode("signIn")}
             />
           )}
-          {view === "catalog" && <CardCatalogPanel key={catalogQuery} initialQuery={catalogQuery} />}
-          {view === "stats" && <LeaderLeaderboardPanel publicStats />}
+          {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
+          {view === "stats" && <LeaderLeaderboardPanel key={destination.leader ?? (destination.matchups ? "matrix" : "ranking")} publicStats initialLeader={destination.leader} initialMatchups={destination.matchups} />}
         </main>
         <SiteNavigation active={view} actions={navigation} placement="bottom" guest />
         <Modal
           open={loginMode !== null}
-          onClose={() => { setLoginMode(null); setEmailToken(""); }}
+          onClose={() => { setLoginMode(null); setEmailToken(""); if (needsLogin) destination.open({ view: "home" }, true); }}
           title={loginMode ? AUTH_TITLE[loginMode] : undefined}
           maxWidthClass="max-w-md"
         >
@@ -138,7 +144,7 @@ export default function GuestHome() {
             ? <LoginPanel key={loginMode} mode={loginMode} onChangeMode={setLoginMode} internationalActions={internationalActions} />
             : loginMode && <InternationalAuthPanel key={loginMode} view={loginMode} emailToken={emailToken} onBack={() => { setEmailToken(""); setLoginMode("signIn"); }} />}
         </Modal>
-        <ChangelogModal open={showChangelog} onClose={() => setShowChangelog(false)} />
+        <ChangelogModal open={showChangelog} entryId={changelogId ?? undefined} onClose={() => setChangelogId(null)} />
       </div>
     </LayoutPreviewFrame>
   );

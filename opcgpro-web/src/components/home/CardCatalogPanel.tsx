@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { HomeCatalogFilters } from "./homeLocation";
 import type { CardData } from "@/types/card";
 import { getAllCachedCards, loadAllCards } from "@/data/CardLoader";
 import { useVirtualList } from "@/hooks/useVirtualList";
@@ -34,16 +35,16 @@ const CARD_IMAGE_TIMEOUT_MS = 15_000;
 
 type LoadState = "loading" | "done" | "error";
 
-export default function CardCatalogPanel({ initialQuery = "" }: { initialQuery?: string }) {
+export default function CardCatalogPanel({ initialQuery = "", initialFilters }: { initialQuery?: string; initialFilters?: HomeCatalogFilters }) {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [cards, setCards] = useState<CardData[]>([]);
   const [selectedCard, setSelectedCard] = useState<CardData | null>(null);
 
-  const [query, setQuery] = useState(initialQuery);
+  const [query, setQuery] = useState(initialFilters?.query ?? initialQuery);
   const [desktopColumns, setDesktopColumns] = useState(7);
-  const [filterSets, setFilterSets] = useState<string[]>([]);
-  const [filterColor, setFilterColor] = useState("");
-  const [filterType, setFilterType] = useState("");
+  const [filterSets, setFilterSets] = useState<string[]>(initialFilters?.sets ?? []);
+  const [filterColor, setFilterColor] = useState<string>(initialFilters?.color ?? "");
+  const [filterType, setFilterType] = useState(initialFilters?.leaders ? "Leader" : "");
   const [filterProperty, setFilterProperty] = useState("");
   const [filterRarity, setFilterRarity] = useState("");
   const [filterCost, setFilterCost] = useState<number | null>(null);
@@ -53,12 +54,14 @@ export default function CardCatalogPanel({ initialQuery = "" }: { initialQuery?:
     setLoadState("loading");
     try {
       await loadAllCards();
-      setCards(getAllCachedCards().slice());
+      const loaded = getAllCachedCards().slice();
+      setCards(loaded);
+      if (initialFilters?.card) setSelectedCard(loaded.find((card) => card.number === initialFilters.card) ?? null);
       setLoadState("done");
     } catch {
       setLoadState("error");
     }
-  }, []);
+  }, [initialFilters?.card]);
 
   useEffect(() => {
     void loadCards();

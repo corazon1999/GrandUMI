@@ -27,11 +27,11 @@ interface DeckImagePreview {
   height: number;
 }
 
-export default function DeckInfoPanel() {
+export default function DeckInfoPanel({ initialName }: { initialName?: string } = {}) {
   const loggedIn = useNetStore((s) => s.loggedIn);
   const { leader, entries, totalCards, isValid, removeCard, addCard, clearDeck, setLeader, getMainSize, notice, clearNotice } =
     useDeckStore();
-  const [deckName, setDeckName]     = useState("我的卡组");
+  const [deckName, setDeckName]     = useState(initialName ?? "我的卡组");
   const [saveState, setSaveState]   = useState<SaveState>("idle");
   const [showLoad, setShowLoad]     = useState(false);
   const [savedDecks, setSavedDecks] = useState<Record<string, SavedDeck>>({});
@@ -66,8 +66,9 @@ export default function DeckInfoPanel() {
     return subscribeDecksUpdated(refresh);
   }, []);
 
-  // 初始化卡组名称：新建模式 → "新卡组"；否则带入当前已选卡组名
+  // 首页草稿使用预先查重的名称，普通新建和已保存卡组沿用各自的命名方式。
   useEffect(() => {
+    if (initialName) return;
     const isNew = new URLSearchParams(window.location.search).get("new") === "1";
     if (isNew) {
       setDeckName(nextDeckName());
@@ -75,7 +76,7 @@ export default function DeckInfoPanel() {
       const sel = getSelectedDeckName();
       if (sel) setDeckName(sel);
     }
-  }, []);
+  }, [initialName]);
 
   // 卡组条目变化时，若悬停的卡牌已不在卡组中则清除预览
   useEffect(() => {

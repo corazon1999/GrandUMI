@@ -72,7 +72,7 @@ function countMainCards(deckStr: string): number {
   return total;
 }
 
-export default function LobbyPanel({ onGoToDeck }: { onGoToDeck: () => void }) {
+export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGoToDeck: () => void; initialMode?: "match" | "friend" | "bot" }) {
   const matchState    = useNetStore((s) => s.matchState);
   const selectedDeck  = useNetStore((s) => s.selectedDeck);
   const opponentName  = useNetStore((s) => s.opponentName);
@@ -86,7 +86,7 @@ export default function LobbyPanel({ onGoToDeck }: { onGoToDeck: () => void }) {
   const maintenance   = useNetStore((s) => s.maintenance);
 
   const [roomMode, setRoomMode] = useState<"none" | "create" | "join">("none");
-  const [playMode, setPlayMode] = useState<"match" | "friend" | "bot">("match");
+  const [playMode, setPlayMode] = useState<"match" | "friend" | "bot">(initialMode);
   const [joinInput, setJoinInput] = useState("");
   const [copied, setCopied] = useState(false);
   const [friendHexMode, setFriendHexMode] = useState(false);

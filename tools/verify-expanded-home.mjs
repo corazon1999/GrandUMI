@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+
+const sections = ["hero", "explore", "recent", "leaders", "market", "decks", "play", "updates"];
+
+/** 在发布构建中验证真实路由、页面密度和匿名组卡。 */
+export async function verifyExpandedHome(browser, baseUrl, viewport) {
+  const mobile = viewport.width < 640;
+  const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile });
+  try {
+    await context.route("**/backend/auth/status", route => route.fulfill({ json: {} }));
+    const page = await context.newPage();
+    const errors = [];
+    const requests = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const sample = (leaderNumber, games, winRate, usageRate, insufficientSample = false) => ({
+      leaderNumber, rank: null, games, winRate, usageRate, wins: Math.round(games * winRate),
+      losses: games - Math.round(games * winRate), firstGames: 0, firstWinRate: null, secondGames: 0, secondWinRate: null,
+      insufficientSample,
+    });
+    const leaders = [sample("OP14-020", 162, 0.58, 0.14), sample("ST38-001", 195, 0.51, 0.19), sample("OP17-099", 44, 0.75, 0.15, true)];
+    await page.routeWebSocket("**/ws", socket => socket.onMessage(data => {
+      const msg = JSON.parse(String(data));
+      requests.push(msg);
+      if (msg.proto === "MsgSecret") socket.send(JSON.stringify({ ...msg, result: true }));
+      if (msg.proto === "MsgPing") socket.send(JSON.stringify(msg));
+      if (msg.proto === "MsgLogin") socket.send(JSON.stringify({ proto: "MsgLogin", account: msg.account, name: "首页验证", result: true, decks: [], authToken: "fixture" }));
+      if (msg.proto === "MsgLeaderLeaderboard") {
+        socket.send(JSON.stringify({
+          ...msg, result: true, items: leaders, minimumGames: 100, totalMatches: 882,
+          generatedAtUtc: "2026-11-30T08:00:00Z",
+        }));
+      }
+      if (msg.proto === "MsgLeaderMatchupMatrix") socket.send(JSON.stringify({
+        ...msg, result: true, rows: [{ leaderNumber: leaders[0].leaderNumber, items: leaders }],
+      }));
+    }));
+    await page.goto(baseUrl + "/home", { waitUntil: "load" });
+    const landing = page.locator("[data-home-landing]");
+    const section = name => landing.locator('[data-home-section="' + name + '"]');
+    const nav = page.getByRole("navigation", { name: "访客导航" });
+    await landing.getByRole("heading", { name: "查卡、组卡，上桌对战" }).waitFor();
+    assert.deepEqual(await landing.locator("[data-home-section]").evaluateAll(nodes => nodes.map(node => node.dataset.homeSection)), sections);
+    assert.equal(await section("recent").locator("img").count(), 7);
+    assert.equal(await section("leaders").locator("article").count(), 6);
+    assert.equal(await section("decks").locator("article").count(), 3);
+    assert.equal(await section("play").locator("figure img").count(), 1);
+    assert.equal(await section("updates").locator("article").count(), 3);
+    const first = (await section("recent").locator("img").first().boundingBox());
+    const second = (await section("recent").locator("img").nth(1).boundingBox());
+    assert.ok(first && second && second.x > first.x && Math.abs(first.y - second.y) <= 1);
+    assert.equal(await landing.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+    const hero = section("hero");
+    for (const control of [
+      hero.getByRole("searchbox"),
+      hero.getByRole("button", { name: "搜索", exact: true }),
+      hero.getByRole("link", { name: /构建卡组/ }),
+      hero.getByRole("button", { name: /登录开始对战/ }),
+      nav.getByRole("button", { name: "对战", exact: true }),
+    ]) {
+      const box = await control.boundingBox();
+      assert.ok(box && box.height >= 44 && box.width >= 44 && box.x >= -1 && box.y >= 0 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1,
+        "首页首屏操作越界 " + JSON.stringify(box));
+    }
+    assert.equal(await section("recent").locator("img").first().evaluate(node => node.complete && node.naturalWidth > 0) || viewport.height < 900 || mobile, true, "桌面首屏未载入最新卡图");
+    assert.ok(!requests.some(request => request.proto === "MsgLeaderLeaderboard"), "环境卡片进屏前应延迟取数");
+
+    await hero.getByRole("button", { name: "查看蓝色卡牌" }).click();
+    await page.waitForURL(url => url.searchParams.get("color") === "蓝");
+    await page.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
+    assert.equal(await page.locator("main").getByText("重置筛选", { exact: true }).count(), 1);
+    await page.goBack();
+    await landing.getByRole("heading", { name: "探索卡库" }).waitFor();
+    await section("explore").getByRole("button", { name: "ST37", exact: true }).click();
+    await page.waitForURL(url => url.searchParams.get("set") === "ST37");
+    await page.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
+    await nav.getByRole("button", { name: "主页", exact: true }).click();
+    await section("recent").getByRole("button", { name: "ST37 / ST38 预组" }).click();
+    assert.equal(await section("recent").getByRole("button", { name: /ST38-003.*详情/ }).count(), 1);
+    await section("recent").getByRole("button", { name: /ST38-003.*详情/ }).click();
+    const card = page.getByRole("dialog");
+    await card.getByRole("heading", { name: "Miss.全周日", exact: true }).waitFor();
+    await card.getByRole("button", { name: "关闭弹窗" }).click();
+    await card.waitFor({ state: "hidden" });
+    await nav.getByRole("button", { name: "主页", exact: true }).click();
+
+    await section("market").scrollIntoViewIfNeeded();
+    await section("market").getByText("882", { exact: true }).waitFor();
+    assert.ok(requests.some(request => request.proto === "MsgLeaderLeaderboard" && request.filterTier === "all"), "首页使用率应包含低场次领航");
+    assert.equal(await section("market").getByText("75.0%", { exact: true }).count(), 0, "胜率榜应排除样本不足领航");
+    await section("market").getByRole("button", { name: /米霍克/ }).first().click();
+    await page.waitForURL(url => url.searchParams.get("leader") === "OP14-020");
+    await page.getByRole("heading", { name: "数据统计" }).waitFor();
+    assert.equal(await page.getByPlaceholder("搜索 Leader 名称或卡号").inputValue(), "OP14-020");
+    await nav.getByRole("button", { name: "主页", exact: true }).click();
+    const secondUpdate = section("updates").locator("article").nth(1);
+    const updateTitle = await secondUpdate.getByRole("heading").innerText();
+    await secondUpdate.getByRole("button").click();
+    const log = page.getByRole("dialog", { name: "更新日志", exact: true });
+    await log.getByRole("heading", { name: updateTitle, exact: true }).waitFor();
+    assert.equal(await log.locator("section").count(), 1);
+    await log.getByRole("button", { name:"我知道了" }).click();
+    await log.waitFor({ state: "hidden" });
+
+    await section("decks").getByRole("link", { name: "用绿色米霍克开始组卡", exact: true }).click();
+    await page.waitForURL(url => url.searchParams.get("template") === "green-mihawk");
+    await page.getByText("50/50", { exact: true }).waitFor();
+    assert.equal(await page.getByPlaceholder("卡组名称").inputValue(), "绿色米霍克");
+    assert.ok(await page.getByRole("button", { name: "保存到此浏览器", exact: true }).isVisible());
+    assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_guest_decks")), null, "预览模板不能自行覆盖或保存卡组");
+    await page.goBack();
+    await section("play").getByRole("button", { name: /AI 练习.*用自己的卡组/ }).click();
+    await page.waitForURL(url => url.searchParams.get("mode") === "bot");
+    const login = page.getByRole("dialog", { name: "登录 GrandUMI" });
+    await login.waitFor();
+    if (viewport.width === 1440 || viewport.width === 390) {
+      await login.getByLabel("账号或邮箱", { exact: true }).fill("expanded-home-preview");
+      await login.getByLabel("密码", { exact: true }).fill("test-preview-password");
+      await login.getByRole("button", { name: "登录", exact: true }).click();
+      await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "AI", exact: true }).getAttribute("aria-pressed"), "true", "登录后应延续首页选择的玩法");
+    }
+    assert.deepEqual(errors, []);
+    console.log("完整首页区块、筛选直达、统计缩略、更新详情、推荐卡组和玩法入口通过 " + viewport.width + "×" + viewport.height);
+  } finally {
+    await context.close();
+  }
+}
