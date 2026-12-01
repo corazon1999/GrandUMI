@@ -50,8 +50,9 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     assert.ok(first && second && second.x > first.x && Math.abs(first.y - second.y) <= 1);
     assert.equal(await landing.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
     const backdrop = await landing.evaluate(el => getComputedStyle(el).backgroundImage);
-    assert.match(backdrop, /old-port-harbor\.webp/, "首页应加载旧港场景");
-    const response = await context.request.get(baseUrl + "/home-preview/old-port-harbor.webp");
+    const harbor = viewport.width >= 820 ? "old-port-harbor-v2.webp" : "old-port-harbor.webp";
+    assert.ok(backdrop.includes(harbor), "首页应按视口加载相应的旧港场景");
+    const response = await context.request.get(baseUrl + "/home-preview/" + harbor);
     assert.ok(response.ok(), "旧港场景应可用于浏览器渲染");
     const navigationColors = await nav.getByRole("button", { name: "主页", exact: true }).evaluate(el => ({
       active: getComputedStyle(el, "::after").backgroundColor,

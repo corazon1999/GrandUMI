@@ -28,6 +28,12 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const emailToken = "A".repeat(43);
       let emailSent = false;
       let googleExchanges = 0;
+      // 登录夹具只依赖站内资源，禁用脚本时也不会等待第三方卡图 CDN。
+      const fixtureOrigin = new URL(baseUrl).origin;
+      await context.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        return url.origin === fixtureOrigin ? route.fallback() : route.abort();
+      });
       await context.route("**/backend/auth/**", async (route) => {
         const endpoint = new URL(route.request().url()).pathname;
         if (endpoint.endsWith("/status")) {

@@ -77,7 +77,7 @@ export function SiteHeader({ active, actions, guest = false, oldPort = false, ch
 }) {
   return (
     <header data-site-header className={"z-20 shrink-0 border-b border-slate-800 bg-slate-950 " + (oldPort ? styles.header : "")}>
-      <div className="mx-auto flex min-h-16 max-w-[92rem] items-center gap-2 pl-3 pr-16 @[1200px]:gap-5 @[1200px]:pl-6">
+      <div className={"mx-auto flex min-h-16 max-w-[92rem] items-center gap-2 pl-3 pr-16 @[1200px]:gap-5 @[1200px]:pl-6 " + (oldPort ? styles.headerInner : "")}>
         <button type="button" onClick={actions.home} aria-label="返回首页" className={"flex min-h-11 shrink-0 items-center gap-2 font-black tracking-tight " + (oldPort ? styles.control + " " + styles.brand : "rounded-lg text-white focus-visible:outline-2 focus-visible:outline-orange-300")}>
           <span aria-hidden="true" className={"grid h-8 w-8 place-items-center text-sm " + (oldPort ? styles.brandMark : "rounded-[9px] bg-orange-400 text-slate-950")}>G</span>
           <span className="text-left leading-tight">
