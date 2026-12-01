@@ -15,9 +15,8 @@ test("管理员控制台集中展示服务状态和管理能力", () => {
   assert.match(admin, /服务连接/);
   assert.match(admin, /在线玩家/);
   assert.match(admin, /进行中房间/);
-  assert.match(admin, /待审核卡背/);
+  assert.doesNotMatch(admin, /待审核卡背|onOpenCardBackReview/);
   assert.match(admin, /<RulesetControlPanel \/>/);
-  assert.match(admin, /onOpenCardBackReview/);
   assert.match(admin, /onOpenPlayers/);
 });
 
@@ -134,9 +133,7 @@ test("管理员先搜索并选中玩家再执行改名或密码重置", () => {
 });
 
 test("管理入口只对服务端授权账号显示且无权限状态可安全返回", () => {
-  assert.match(main, /maintenance\.canManage && \(/);
-  assert.match(main, /label="管理中心"/);
-  assert.match(main, /view: "admin", label: "管理"/);
+  assert.match(main, /maintenance\.canManage \? \[\{ label: "管理中心"/);
   assert.match(admin, /if \(!maintenance\.canManage\)/);
   assert.match(admin, /data-testid="admin-panel-denied"/);
   assert.match(admin, /onReturnToLobby/);
@@ -151,5 +148,4 @@ test("手机竖屏布局保持单列操作区和至少44px触控尺寸", () => {
   assert.match(admin, /min-h-11/);
   assert.match(admin, /min-h-14/);
   assert.match(admin, /overflow-x-auto/);
-  assert.match(main, /repeat\(\$\{mobileNavItems\.length\}, minmax\(44px, 1fr\)\)/);
 });

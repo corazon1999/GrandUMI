@@ -48,7 +48,6 @@ export default function AdminPanelLayoutVerification() {
       <main data-admin-panel-layout-verification className="h-full min-h-0 overflow-hidden bg-gray-950">
         <AdminPanel
           layoutVerification
-          onOpenCardBackReview={() => undefined}
           onOpenPlayers={() => undefined}
           onReturnToLobby={() => undefined}
         />

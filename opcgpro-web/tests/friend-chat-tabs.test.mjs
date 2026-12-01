@@ -95,7 +95,7 @@ test("大厅聊天面板提供大厅与好友分页并支持实时私聊", async
   assert.match(panel, /friendConversationOpen/);
   assert.match(panel, /<FriendChatView/);
   assert.match(mainPanel, /title="聊天"/);
-  assert.match(mainPanel, /aria-label="打开聊天"/);
+  assert.match(mainPanel, /label: "聊天", run: \(\) => setShowChat\(true\)/);
   assert.match(mainPanel, /max-w-3xl/);
   assert.match(friendChatView, /aria-label="好友会话列表"/);
   assert.match(friendChatView, /placeholder="搜索好友"/);

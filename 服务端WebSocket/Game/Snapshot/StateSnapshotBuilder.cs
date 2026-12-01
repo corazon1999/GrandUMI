@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GrandUMI.Game.Stats;
 using GrandUMI.Game.Hex;
+using GrandUMI.Persistence;
 
 namespace GrandUMI.Game.Snapshot;
 
@@ -354,7 +355,6 @@ public static class StateSnapshotBuilder
 
         return new PlayerBoardComputed(
             p.VisibleName,
-            p.CardBackId,
             p.Hand.Count,
             fieldCards,
             p.StageCard?.Info.Number,
@@ -416,7 +416,7 @@ public static class StateSnapshotBuilder
                     placementRequired = rank.PlacementRequired,
                 }
                 : null,
-            cardBackId = board.CardBackId,
+            cardBackId = PlayerDataStore.DefaultCardBackId,
             spriteMap = p.SpriteMap,
             handCardIds = asSelf || revealHand
                 ? p.Hand.Select(c => c.Id.ToString()).ToArray()
@@ -483,7 +483,6 @@ public static class StateSnapshotBuilder
 
     private sealed record PlayerBoardComputed(
         string Name,
-        string CardBackId,
         int HandCount,
         object[] FieldCards,
         string? StageNumber,

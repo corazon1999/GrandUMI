@@ -13,6 +13,7 @@ interface Props {
   maxWidthClass?: string;
   /** 移动端使用底部抽屉，lg 及以上仍保持居中弹窗。 */
   mobileSheet?: boolean;
+  desktopDrawer?: boolean;
   /** 覆盖遮罩层级；默认保持既有 z-50，仅特殊全局浮层按需提高。 */
   layerClassName?: string;
 }
@@ -24,6 +25,7 @@ export default function Modal({
   children,
   maxWidthClass = "max-w-2xl",
   mobileSheet = false,
+  desktopDrawer = false,
   layerClassName = "z-50",
 }: Props) {
   const titleId = useId();
@@ -33,8 +35,10 @@ export default function Modal({
   const rotateQuarterTurn = useLayoutQuarterTurn();
   const useMobileSheet = mobileSheet && !rotateQuarterTurn;
   const largeSheetClasses = containerResponsive
-    ? "@[1024px]:items-center @[1024px]:justify-center @[1024px]:p-4"
-    : "lg:items-center lg:justify-center lg:p-4";
+        ? desktopDrawer
+      ? "@[1024px]:items-center @[1024px]:justify-end @[1024px]:p-4"
+      : "@[1024px]:items-center @[1024px]:justify-center @[1024px]:p-4"
+    : desktopDrawer ? "lg:items-center lg:justify-end lg:p-4" : "lg:items-center lg:justify-center lg:p-4";
   const largeDialogClasses = containerResponsive
     ? "@[1024px]:w-[calc(100cqw-2rem)] @[1024px]:rounded-xl @[1024px]:border-b @[1024px]:p-6"
     : "lg:w-[calc(100vw-2rem)] lg:rounded-xl lg:border-b lg:p-6";
@@ -132,7 +136,7 @@ export default function Modal({
               useMobileSheet
                 ? `w-full rounded-t-2xl border-b-0 p-4 pb-[calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] ${largeDialogClasses}`
                 : `${dialogWidthClass} rounded-xl p-4 ${mediumDialogPadding}`
-            } ${maxWidthClass}`}
+            } ${maxWidthClass} ${desktopDrawer && useMobileSheet ? (containerResponsive ? "@[1024px]:h-full" : "lg:h-full") : ""}`}
             initial={{ scale: 0.9, y: 20 }}
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.9, y: 20 }}

@@ -351,18 +351,7 @@ app.MapGet("/metrics", () => Results.Text(
 if (qqWhitelistSyncOptions is not null)
     QqWhitelistSyncHttpEndpoint.Map(app, qqAccessStore, qqWhitelistSyncOptions);
 
-app.MapGet("/card-back-images/{id:long}", (long id, HttpContext context) =>
-{
-    var image = playerDataStore.GetCardBackImage(id);
-    if (image is not null)
-    {
-        context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
-        context.Response.Headers.XContentTypeOptions = "nosniff";
-    }
-    return image is null
-        ? Results.NotFound()
-        : Results.File(image.Data, image.MimeType, lastModified: null, entityTag: null, enableRangeProcessing: false);
-});
+app.MapGet("/card-back-images/{id:long}", () => Results.NotFound());
 
 app.Map("/ws", async context =>
 {

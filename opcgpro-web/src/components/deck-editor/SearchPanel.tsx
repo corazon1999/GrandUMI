@@ -91,7 +91,7 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
               <div className="flex flex-wrap gap-1">
                 {DECK_TYPES.map((t) => (
                   <button key={t} onClick={() => setFilterType(t)}
-                    className={`px-2 py-0.5 rounded text-[10px] transition-colors ${
+                    className={`min-h-10 min-w-10 px-2 rounded text-xs md:min-h-7 md:min-w-0 md:text-[10px] transition-colors ${
                       filterType === t
                         ? "bg-orange-500 text-white"
                         : "bg-gray-800 text-gray-400 hover:text-white"
@@ -109,7 +109,7 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
             <div className="flex flex-wrap gap-1">
               {showAllColorBtn && (
                 <button onClick={clearFilterColors}
-                  className={`px-2 py-0.5 rounded text-[10px] transition-colors ${
+                  className={`min-h-10 min-w-10 px-2 rounded text-xs md:min-h-7 md:min-w-0 md:text-[10px] transition-colors ${
                     filterColors.length === 0
                       ? "bg-orange-500 text-white"
                       : "bg-gray-800 text-gray-400 hover:text-white"
@@ -122,7 +122,7 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
                 const isActive  = filterColors.includes(name);
                 return (
                   <button key={name} onClick={() => toggleFilterColor(name)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all ${
+                    className={`min-h-10 min-w-10 px-2 rounded text-xs md:min-h-7 md:min-w-0 md:text-[10px] font-bold transition-all ${
                       isActive
                         ? `${styles.bg} text-white scale-105`
                         : `bg-gray-800 ${styles.text} hover:scale-105`
@@ -140,7 +140,7 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
             <div className="flex flex-wrap gap-1">
               {PROPERTIES.map((p) => (
                 <button key={p} onClick={() => setFilterProperty(p)}
-                  className={`px-2 py-0.5 rounded text-[10px] transition-colors ${
+                  className={`min-h-10 min-w-10 px-2 rounded text-xs md:min-h-7 md:min-w-0 md:text-[10px] transition-colors ${
                     filterProperty === p
                       ? "bg-orange-500 text-white"
                       : "bg-gray-800 text-gray-400 hover:text-white"
@@ -157,7 +157,7 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
               <label className="text-gray-500 text-[10px]">费用</label>
               <div className="flex flex-wrap gap-1">
                 <button onClick={() => setFilterCost(null)}
-                  className={`px-2 py-0.5 rounded text-[10px] transition-colors ${
+                  className={`min-h-10 min-w-10 px-2 rounded text-xs md:min-h-7 md:min-w-0 md:text-[10px] transition-colors ${
                     filterCost === null
                       ? "bg-orange-500 text-white"
                       : "bg-gray-800 text-gray-400 hover:text-white"
@@ -166,7 +166,7 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
                 </button>
                 {COSTS.map((c) => (
                   <button key={c} onClick={() => setFilterCost(c)}
-                    className={`w-6 py-0.5 rounded text-[10px] transition-colors ${
+                    className={`min-h-10 w-10 rounded text-xs md:min-h-7 md:w-7 md:text-[10px] transition-colors ${
                       filterCost === c
                         ? "bg-orange-500 text-white"
                         : "bg-gray-800 text-gray-400 hover:text-white"
@@ -187,7 +187,7 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
                   setFilterRarity(r);
                   if (r === "L") setFilterType("Leader");
                 }}
-                  className={`px-2 py-0.5 rounded text-[10px] transition-colors ${
+                  className={`min-h-10 min-w-10 px-2 rounded text-xs md:min-h-7 md:min-w-0 md:text-[10px] transition-colors ${
                     filterRarity === r
                       ? "bg-orange-500 text-white"
                       : "bg-gray-800 text-gray-400 hover:text-white"

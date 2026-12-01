@@ -103,7 +103,7 @@ function DeckEditor() {
   return (
     <div
       data-deck-editor-page
-      className="relative box-border flex h-screen flex-col overflow-hidden bg-gray-950 transition-[padding] duration-200 md:flex-row"
+      className="relative box-border flex h-screen flex-col overflow-hidden bg-gray-950 transition-[padding] duration-200"
       style={{
         height: "100dvh",
         paddingTop: "max(var(--layout-safe-top, env(safe-area-inset-top)), var(--global-announcement-height, 0px))",
@@ -112,7 +112,7 @@ function DeckEditor() {
       {/* 手机竖屏主导航：牌池与卡组各自占满可用宽度，避免三栏互相挤压。 */}
       <nav
         data-deck-mobile-nav
-        className="grid h-12 shrink-0 grid-cols-[auto_auto_1fr_1fr] border-b border-gray-800 bg-gray-950 [padding-right:calc(var(--layout-safe-right,env(safe-area-inset-right))+3.875rem)] md:hidden"
+        className="grid min-h-16 shrink-0 grid-cols-[auto_auto_1fr_1fr] border-b border-gray-800 bg-gray-950 [padding-right:calc(var(--layout-safe-right,env(safe-area-inset-right))+3.875rem)] md:hidden"
         aria-label="卡组编辑视图"
       >
         <Link
@@ -155,29 +155,38 @@ function DeckEditor() {
         </button>
       </nav>
 
-      {/* 桌面保持左侧筛选栏；手机端按需覆盖展开。 */}
-      <aside
-        id="deck-mobile-filters"
-        data-deck-search-panel
-        className={`${mobileFiltersOpen ? "absolute inset-x-0 bottom-0 top-12 z-40 flex" : "hidden"} w-full shrink-0 border-r border-gray-800 bg-gray-950 md:static md:flex md:w-48`}
-      >
-        <div className="min-h-0 min-w-0 flex-1">
-          <SearchPanel onClose={() => setMobileFiltersOpen(false)} />
-        </div>
-      </aside>
+      <header data-deck-desktop-header className="hidden min-h-16 shrink-0 items-center gap-4 border-b border-slate-800 bg-slate-950 px-5 pr-16 md:flex">
+        <Link href="/home" data-deck-editor-back-link aria-label="返回大厅" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-bold text-slate-300 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-300">← 返回</Link>
+        <h1 className="text-xl font-black text-white">构建卡组</h1>
+      </header>
 
-      <main
-        data-deck-card-pool
-        className={`${mobilePanel === "cards" ? "block" : "hidden"} min-h-0 min-w-0 flex-1 overflow-hidden pb-[env(safe-area-inset-bottom)] md:block md:pb-0`}
-      >
-        <SearchResultPanel />
-      </main>
-      <aside
-        data-deck-editor-panel
-        className={`${mobilePanel === "deck" ? "block" : "hidden"} min-h-0 min-w-0 flex-1 overflow-hidden border-gray-800 pb-[env(safe-area-inset-bottom)] md:block md:w-96 md:flex-none md:border-l`}
-      >
-        <DeckInfoPanel />
-      </aside>
+      <div data-deck-workspace className="relative flex min-h-0 min-w-0 flex-1 flex-col md:flex-row md:gap-2 md:p-2 xl:mx-auto xl:w-full xl:max-w-[102rem]">
+        <div className="contents md:flex md:min-w-0 md:flex-1 md:overflow-hidden md:rounded-xl md:border md:border-slate-800 md:bg-slate-950">
+          {/* 卡池与筛选共用一栏。手机端的筛选按需覆盖卡池。 */}
+          <aside
+            id="deck-mobile-filters"
+            data-deck-search-panel
+            className={`${mobileFiltersOpen ? "absolute inset-0 z-40 flex" : "hidden"} w-full shrink-0 border-r border-gray-800 bg-gray-950 md:static md:flex md:w-[10.5rem] xl:w-48`}
+          >
+            <div className="min-h-0 min-w-0 flex-1">
+              <SearchPanel onClose={() => setMobileFiltersOpen(false)} />
+            </div>
+          </aside>
+
+          <main
+            data-deck-card-pool
+            className={`${mobilePanel === "cards" ? "block" : "hidden"} min-h-0 min-w-0 flex-1 overflow-hidden pb-[env(safe-area-inset-bottom)] md:block md:pb-0`}
+          >
+            <SearchResultPanel />
+          </main>
+        </div>
+        <aside
+          data-deck-editor-panel
+          className={`${mobilePanel === "deck" ? "block" : "hidden"} min-h-0 min-w-0 flex-1 overflow-hidden border-gray-800 pb-[env(safe-area-inset-bottom)] md:block md:w-[20rem] md:flex-none md:rounded-xl md:border md:bg-slate-950 lg:w-96`}
+        >
+          <DeckInfoPanel />
+        </aside>
+      </div>
     </div>
   );
 }

@@ -55,12 +55,9 @@ test("排序按钮兼顾手机竖屏触控尺寸、状态说明与中英日翻�
   assert.match(i18n, /"欢迎度：高 → 低": "人気度：高い → 低い"/);
 });
 
-test("卡背图片只在接近可视区时加载", () => {
-  assert.match(source, /<CardBack cardBackId=\{item\.id\} decorative lazy \/>/);
-  assert.match(cardBack, /new IntersectionObserver/);
-  assert.match(cardBack, /rootMargin: "500px 0px"/);
-  assert.match(cardBack, /loading=\{lazy \? "lazy" : "eager"\}/);
-  assert.match(cardBack, /decoding="async"/);
+test("历史卡背组件共用经典卡背渲染", () => {
+  assert.match(cardBack, /data-card-back="classic"/);
+  assert.doesNotMatch(cardBack, /IntersectionObserver|<img/);
 });
 
 test("点赞回包只更新对应卡背而不覆盖整个广场", () => {

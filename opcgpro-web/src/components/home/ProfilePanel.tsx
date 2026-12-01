@@ -9,7 +9,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import CardBack from "@/components/ui/CardBack";
 import { LeaderChampionBadge } from "@/components/ui/LeaderChampionBadge";
 import { getCard, loadCardSet } from "@/data/CardLoader";
-import { CARD_BACK_OPTIONS, cardBackName, normalizeCardBackId, type CardBackId } from "@/lib/cardBacks";
 import { advanceImageFallback, thumbSrc } from "@/lib/sprite";
 import { formatRankBounty } from "@/lib/rankBounty";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -71,13 +70,13 @@ function LeaderPortrait({ item, featured = false }: { item: PlayerLeaderStatsIte
   );
 }
 
-function CardBackPreview({ cardBackId }: { cardBackId: CardBackId }) {
+function CardBackPreview() {
   return (
     <div className="relative h-44 overflow-hidden rounded-2xl border border-gray-700 bg-[radial-gradient(circle_at_50%_120%,rgba(249,115,22,0.2),transparent_55%),linear-gradient(145deg,#111827,#030712)]">
       <div className="absolute inset-5 rounded-full border border-dashed border-gray-700/70" />
       <div className="absolute right-6 top-6 h-24 w-[4.25rem] rounded-lg shadow-2xl">
         <div className="absolute inset-0 translate-x-1.5 -translate-y-1.5 rounded-lg border border-gray-500 bg-gray-950" />
-        <CardBack cardBackId={cardBackId} className="relative" />
+        <CardBack className="relative" />
       </div>
       <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-end">
         {[-10, -3, 3, 10].map((rotate, index) => (
@@ -86,7 +85,7 @@ function CardBackPreview({ cardBackId }: { cardBackId: CardBackId }) {
             className={`h-20 w-14 rounded-md shadow-xl ${index > 0 ? "-ml-4" : ""}`}
             style={{ transform: `rotate(${rotate}deg) translateY(${Math.abs(rotate) / 2}px)` }}
           >
-            <CardBack cardBackId={cardBackId} decorative />
+            <CardBack decorative />
           </div>
         ))}
       </div>
@@ -112,7 +111,6 @@ export default function ProfilePanel({
   onOpenFeedback: () => void;
 }) {
   const account = useNetStore((state) => state.account);
-  const cloudCardBackId = useNetStore((state) => state.cardBackId);
   const stats = useNetStore((state) => state.playerProfileStats);
   const rankProfile = useNetStore((state) => state.rankProfile);
   const onlineCount = useNetStore((state) => state.onlineCount);
@@ -121,8 +119,6 @@ export default function ProfilePanel({
   const leaderChampionQuery = useNetStore((state) => state.leaderChampionQuery);
   const [period, setPeriod] = useState<LeaderboardPeriod>("30d");
   const [selectedLeaderNumber, setSelectedLeaderNumber] = useState("");
-  const [selectedCardBackId, setSelectedCardBackId] = useState<CardBackId>(() => normalizeCardBackId(cloudCardBackId));
-  const [savingCardBack, setSavingCardBack] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -161,12 +157,6 @@ export default function ProfilePanel({
   }, [topLeaders]);
 
   useEffect(() => {
-    const normalized = normalizeCardBackId(cloudCardBackId);
-    setSelectedCardBackId(normalized);
-    setSavingCardBack(false);
-  }, [cloudCardBackId]);
-
-  useEffect(() => {
     setSavingChampionTitle(null);
   }, [equippedChampionLeaderNumber, championLeaderNumbers]);
 
@@ -196,12 +186,6 @@ export default function ProfilePanel({
   const selectedLeaderCard = selectedLeader ? getCard(selectedLeader.leaderNumber) : undefined;
   const selectedLeaderName = selectedLeaderCard?.name ?? selectedLeader?.leaderNumber ?? "暂无数据";
   const dataReady = stats?.result === true && stats.period === period;
-
-  const saveCardBack = () => {
-    if (selectedCardBackId === normalizeCardBackId(cloudCardBackId)) return;
-    setSavingCardBack(true);
-    if (!HomeRequest.updateCardBack(selectedCardBackId)) setSavingCardBack(false);
-  };
 
   const equipChampionTitle = (leaderNumber: string) => {
     if (leaderNumber === equippedChampionLeaderNumber) return;
@@ -551,36 +535,9 @@ export default function ProfilePanel({
 
         <div className="grid content-start gap-3">
           <article className="rounded-2xl border border-gray-800 bg-gray-900 p-4 @[720px]:p-5">
-            <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-white">卡背设置</h3><p className="mt-1 text-xs text-gray-500">应用于手牌、主卡组和生命区</p></div><span className="rounded-full border border-gray-700 px-2 py-1 text-[10px] text-gray-500">云端同步</span></div>
-            <div className="mt-4"><CardBackPreview cardBackId={selectedCardBackId} /></div>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {CARD_BACK_OPTIONS.map((option) => {
-                const active = selectedCardBackId === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setSelectedCardBackId(option.id)}
-                    className={`flex min-h-16 items-center gap-2 rounded-xl border p-2 text-left transition-colors ${active ? "border-orange-500 bg-orange-500/10" : "border-gray-800 bg-gray-950/50 hover:border-gray-600"}`}
-                  >
-                    <span className="h-12 w-9 shrink-0 rounded"><CardBack cardBackId={option.id} decorative /></span>
-                    <span className="min-w-0"><span className="block text-xs font-bold text-gray-200">{option.name}</span><span className="mt-1 block truncate text-[10px] text-gray-600">{option.description}</span></span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <p className="text-xs text-gray-500">当前：{cardBackName(cloudCardBackId)}</p>
-              <button
-                type="button"
-                onClick={saveCardBack}
-                disabled={savingCardBack || selectedCardBackId === normalizeCardBackId(cloudCardBackId)}
-                className="min-h-11 rounded-xl bg-orange-500 px-4 text-sm font-bold text-white transition-colors hover:bg-orange-400 disabled:cursor-default disabled:bg-gray-700 disabled:text-gray-500"
-              >
-                {savingCardBack ? "保存中…" : selectedCardBackId === normalizeCardBackId(cloudCardBackId) ? "已保存" : "保存卡背"}
-              </button>
-            </div>
+            <h3 className="font-bold text-white">经典卡背</h3>
+            <p className="mt-1 text-xs text-gray-400">手牌、主卡组和生命区统一使用默认卡背。</p>
+            <div className="mt-4"><CardBackPreview /></div>
           </article>
 
           <article className="rounded-2xl border border-gray-800 bg-gray-900 p-4 @[720px]:p-5">

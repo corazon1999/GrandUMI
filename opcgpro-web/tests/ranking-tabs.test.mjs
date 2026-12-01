@@ -13,10 +13,11 @@ test("排行榜页面在同一位置切换 Leader 榜和排位榜", async () => 
     readSource("../../服务端WebSocket/Game/Ranked/RankedStore.cs"),
   ]);
 
-  assert.match(panel, /<h2[^>]*>\{publicStats \? "数据统计" : "排行榜"\}<\/h2>/);
+  assert.match(panel, /<h2[^>]*>\{publicStats \|\| initialTab === "leader" \? "数据统计" : "排行榜"\}<\/h2>/);
   assert.match(panel, /setRankingTab\("leader"\)/);
   assert.match(panel, /setRankingTab\("ranked"\)/);
-  assert.match(panel, /useState<"leader" \| "ranked">\("ranked"\)/);
+  assert.match(panel, /initialTab = "ranked"/);
+  assert.match(panel, /useState\(initialTab\)/);
   assert.ok(panel.indexOf('setRankingTab("ranked")') < panel.indexOf('setRankingTab("leader")'), "排位榜页签应位于 Leader 榜左侧");
   assert.match(panel, />\s*Leader榜\s*</);
   assert.match(panel, />\s*排位榜\s*</);
@@ -30,22 +31,26 @@ test("排行榜页面在同一位置切换 Leader 榜和排位榜", async () => 
   assert.match(panel, /formatRankBounty\(item\.rankPoints\)/);
   assert.match(types, /favoriteLeader\?: string \| null/);
   assert.match(rankedStore, /GetFavoriteLeaders/);
-  assert.match(sidebar, /SidebarButton label="排行榜" icon="leaderboard"/);
+  assert.match(sidebar, /label: "排行榜", run: \(\) => setView\("leaderboard"\)/);
 });
 
-test("聊天装饰交易所使用赛季峰值独立莓果额度并提供两个独立自动触发位置", async () => {
-  const [panel, protocol, store, rankedStore, bridge, layoutFixture, exchangeLib] = await Promise.all([
-    readSource("../src/components/home/MainPanel.tsx"),
+test("聊天装饰交易所已从正常入口关闭，历史装饰数据保留", async () => {
+  const [panel, protocol, store, rankedStore, bridge, layoutFixture, exchangeLib, home, room] = await Promise.all([
+    readSource("../src/components/game/ChatDecorationExchangeVerification.tsx"),
     readSource("../src/net/HomeProtocol.ts"),
     readSource("../src/store/netStore.ts"),
     readSource("../../服务端WebSocket/Game/Ranked/RankedStore.cs"),
     readSource("../../服务端WebSocket/WebSocketBridge.cs"),
     readSource("../src/components/game/ChatDecorationLayoutVerification.tsx"),
     readSource("../src/lib/chatDecorationExchange.mjs"),
+    readSource("../src/components/home/MainPanel.tsx"),
+    readSource("../../服务端WebSocket/Game/GameRoomManager.cs"),
   ]);
 
   assert.match(panel, /data-chat-decoration-exchange/);
-  assert.match(panel, /SidebarButton label="聊天装饰交易所" icon="exchange"/);
+  assert.doesNotMatch(home, /ChatDecorationExchangePanel|聊天装饰交易所/);
+  assert.equal((room.match(/ConfigureDefaultCinematics\(entry\);/g) ?? []).length, 2);
+  assert.doesNotMatch(room, /ConfigureChatDecorationCinematics|ReadChatDecorationJournalLoadout/);
   assert.match(panel, /data-chat-decoration-equip-actions/);
   assert.match(panel, /data-chat-decoration-equip-slot=\{option\.slot\}/);
   assert.match(panel, /min-h-14 w-full rounded-lg/);
@@ -77,10 +82,7 @@ test("聊天装饰交易所使用赛季峰值独立莓果额度并提供两个�
   assert.match(protocol, /item\.equippedSlots\.every/);
   assert.match(protocol, /typeof item\.availableForPurchase === "boolean"/);
   assert.match(protocol, /equippedSlots\.size !== equippedSlotCount/);
-  assert.ok(
-    (protocol.match(/HomeRequest\.requestChatDecorationExchangeSnapshot\(\);/g)?.length ?? 0) >= 2,
-    "登录恢复和玩家资料更新都必须重取权威装配快照",
-  );
+  assert.doesNotMatch(protocol, /HomeRequest\.requestChatDecorationExchangeSnapshot\(\);/);
   assert.match(store, /pendingRequestId: string \| null/);
   assert.match(store, /state\.chatDecorationExchange\.lastRequestId !== requestId/);
   assert.match(store, /walletMode: "season_peak_bounty"/);
@@ -106,13 +108,9 @@ test("聊天装饰交易所使用赛季峰值独立莓果额度并提供两个�
   assert.match(rankedStore, /definition\.AvailableForPurchase \|\| owned\.Contains/);
   assert.match(rankedStore, /\.Where\(item => item\.Owned\)\s*\.Concat\(visibleItems\.Where\(item => !item\.Owned\)\)/);
   assert.doesNotMatch(rankedStore, /definition\.Slot/);
-  assert.match(bridge, /RankedStore\.Default\.PurchaseChatDecoration/);
-  assert.match(bridge, /RankedStore\.Default\.EquipChatDecoration/);
-  assert.match(bridge, /equippedSlots = item\.EquippedSlots/);
-  assert.match(bridge, /availableForPurchase = item\.AvailableForPurchase/);
-  assert.match(bridge, /Long\(msg, "expectedPriceBerries", long\.MinValue\)/);
-  assert.doesNotMatch(bridge, /balanceRankPoints =|priceRankPoints =/);
-  assert.match(bridge, /局内手动发送聊天语录已停用/);
+  assert.match(bridge, /case "MsgChatDecorationExchange":[\s\S]{0,335}result = false, logStr = "聊天装饰交易所已关闭。"/);
+  assert.doesNotMatch(bridge, /RankedStore\.Default\.(?:Purchase|Equip)ChatDecoration/);
+  assert.match(bridge, /logStr = "聊天装饰已关闭。"/);
   assert.match(layoutFixture, /exchange-before/);
   assert.match(layoutFixture, /exchange-after/);
   assert.doesNotMatch(layoutFixture, /balanceRankPoints|priceRankPoints/);

@@ -344,7 +344,13 @@ function SortableHeader({
   );
 }
 
-export default function LeaderLeaderboardPanel({ publicStats = false }: { publicStats?: boolean }) {
+export default function LeaderLeaderboardPanel({
+  publicStats = false,
+  initialTab = "ranked",
+}: {
+  publicStats?: boolean;
+  initialTab?: "leader" | "ranked";
+}) {
   const { locale } = useLanguage();
   const connState = useNetStore((s) => s.connState);
   const statsConnectionReady = !publicStats || connState === "connected";
@@ -361,7 +367,7 @@ export default function LeaderLeaderboardPanel({ publicStats = false }: { public
   const [search, setSearch] = useState("");
   const [cardRevision, setCardRevision] = useState(0);
   const [selectedLeader, setSelectedLeader] = useState<string | null>(null);
-  const [selectedTab, setRankingTab] = useState<"leader" | "ranked">("ranked");
+  const [selectedTab, setRankingTab] = useState(initialTab);
   const rankingTab = publicStats ? "leader" : selectedTab;
   const [rankedMode, setRankedMode] = useState<RankedMode>("standard");
   const [viewMode, setViewMode] = useState<"ranking" | "matrix">("ranking");
@@ -557,18 +563,18 @@ export default function LeaderLeaderboardPanel({ publicStats = false }: { public
   return (
     <section
       data-testid="leaderboard-page-scroll"
-      className={`h-full min-h-0 p-3 [-webkit-overflow-scrolling:touch] @[640px]:flex @[640px]:flex-col @[640px]:overflow-hidden @[640px]:p-6 ${matrixViewActive ? "flex flex-col overflow-hidden" : "touch-pan-y overflow-y-auto overscroll-contain"}`}
+      className={`mx-auto h-full w-full max-w-[92rem] min-h-0 p-3 [-webkit-overflow-scrolling:touch] @[640px]:flex @[640px]:flex-col @[640px]:overflow-hidden @[640px]:p-6 ${matrixViewActive ? "flex flex-col overflow-hidden" : "touch-pan-y overflow-y-auto overscroll-contain"}`}
     >
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <header className="mb-3 grid shrink-0 gap-3">
         <div>
-          <h2 className="text-xl font-bold text-white">{publicStats ? "数据统计" : "排行榜"}</h2>
+          <h2 className="text-2xl font-black tracking-tight text-white @[1024px]:text-4xl">{publicStats || initialTab === "leader" ? "数据统计" : "排行榜"}</h2>
           <p className="mt-1 text-sm leading-5 text-gray-500 @[640px]:text-xs">
             {rankingTab === "leader"
               ? "统计全部真人对局；第 7 回合及以前或因掉线结束的对局不计入数据 · 支持排行榜与对阵一图流"
               : "展示本赛季四海猎人排名，按累计击败数量与隐藏实力排序。"}
           </p>
         </div>
-        <div className="flex w-full flex-col gap-2 @[640px]:w-auto @[640px]:items-end">
+        <div className="flex w-full flex-col gap-2 @[1200px]:flex-row @[1200px]:flex-wrap @[1200px]:items-center">
           {!publicStats && <div className="grid w-full grid-cols-2 rounded-lg border border-gray-800 bg-gray-950 p-1 @[640px]:w-auto">
             <button
               type="button"
@@ -608,7 +614,7 @@ export default function LeaderLeaderboardPanel({ publicStats = false }: { public
             </div>
           )}
           {rankingTab === "leader" && (
-            <div className="flex w-full flex-col gap-2 @[900px]:w-auto @[900px]:flex-row @[900px]:items-center">
+            <div aria-label="数据统计筛选" className="flex w-full flex-col gap-2 rounded-xl border border-slate-800 bg-slate-900/65 p-2 @[900px]:w-auto @[900px]:flex-row @[900px]:items-start">
               <div
                 className="grid w-full grid-cols-3 rounded-lg border border-gray-800 bg-gray-950 p-1 @[900px]:w-auto @[900px]:grid-cols-6"
                 aria-label="Leader 榜场次筛选"

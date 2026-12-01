@@ -115,7 +115,7 @@ test("导出控件在手机竖屏换行且保留 44px 触控目标", async () =>
     panel.indexOf("</header>"),
   );
 
-  assert.match(controls, /flex w-full flex-col gap-2 @\[900px\]:w-auto @\[900px\]:flex-row/);
+  assert.match(controls, /flex w-full flex-col gap-2[^"]* @\[900px\]:w-auto @\[900px\]:flex-row/);
   assert.match(controls, /导出一图流[\s\S]*?<\/button>/);
   assert.match(controls, /min-h-11 w-full whitespace-nowrap/);
   assert.ok(controls.indexOf("FILTER_TIERS.map") < controls.indexOf("handleMatrixExport"));

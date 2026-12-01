@@ -22,7 +22,7 @@ import OperationsWorkbench from "./OperationsWorkbench";
 
 type AdminPanelProps = {
   onOpenTournaments?: () => void;
-  onOpenCardBackReview: () => void;
+
   onOpenPlayers: () => void;
   onReturnToLobby: () => void;
   layoutVerification?: boolean;
@@ -364,12 +364,11 @@ function shortCommit(commit?: string | null) {
   return commit ? commit.slice(0, 12) : "—";
 }
 
-export default function AdminPanel({ onOpenCardBackReview, onOpenPlayers, onReturnToLobby, onOpenTournaments, layoutVerification = false }: AdminPanelProps) {
+export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTournaments, layoutVerification = false }: AdminPanelProps) {
   const account = useNetStore((state) => state.account);
   const playerName = useNetStore((state) => state.playerName);
   const connState = useNetStore((state) => state.connState);
   const maintenance = useNetStore((state) => state.maintenance);
-  const reviewQueue = useNetStore((state) => state.cardBackReviewQueue);
   const adminOperations = useNetStore((state) => state.adminOperations);
   const adminHexCatalog = useNetStore((state) => state.adminHexCatalog);
   const operationsWorkbench = useNetStore((state) => state.operationsWorkbench);
@@ -392,7 +391,6 @@ export default function AdminPanel({ onOpenCardBackReview, onOpenPlayers, onRetu
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const connected = connState === "connected";
-  const pendingReviews = reviewQueue?.length;
   const authoritativeOnlineCount = adminOperations.onlineCount ?? "—";
   const todayPeak = adminOperations.peaks7.at(-1)?.peak ?? "—";
   const todayDailyActive = adminOperations.dailyActive7.at(-1)?.count ?? "—";
@@ -424,7 +422,6 @@ export default function AdminPanel({ onOpenCardBackReview, onOpenPlayers, onRetu
     if (!connected || !maintenance.canManage) return;
     HomeRequest.requestMaintenanceState();
     HomeRequest.requestRulesetState();
-    HomeRequest.requestCardBackReviewQueue();
     HomeRequest.requestAdminOperations();
     HomeRequest.requestQqWhitelistStatus();
     setLastRefreshAt(new Date());
@@ -468,7 +465,6 @@ export default function AdminPanel({ onOpenCardBackReview, onOpenPlayers, onRetu
     }
     HomeRequest.requestMaintenanceState();
     HomeRequest.requestRulesetState();
-    HomeRequest.requestCardBackReviewQueue();
     HomeRequest.requestAdminOperations();
     HomeRequest.requestQqWhitelistStatus();
     setLastRefreshAt(new Date());
@@ -693,12 +689,6 @@ export default function AdminPanel({ onOpenCardBackReview, onOpenPlayers, onRetu
             tone="violet"
           />
           <StatusCard
-            label="待审核卡背"
-            value={pendingReviews ?? "—"}
-            detail={pendingReviews === undefined ? "正在读取审核队列" : pendingReviews > 0 ? "有内容等待处理" : "审核队列已清空"}
-            tone={pendingReviews ? "amber" : "emerald"}
-          />
-          <StatusCard
             label="磁盘可用空间"
             value={storage ? formatBytes(storage.availableBytes) : "—"}
             detail={usedStoragePercent === null ? "等待低频采样" : `已用 ${usedStoragePercent.toFixed(1)}% · ${storage?.refreshIntervalHours ?? 3} 小时缓存`}
@@ -898,17 +888,6 @@ export default function AdminPanel({ onOpenCardBackReview, onOpenPlayers, onRetu
             <p className="text-xs font-bold tracking-[0.16em] text-gray-500">快捷入口</p>
             <h2 className="mt-1 text-lg font-black text-white">内容与玩家</h2>
             <div className="mt-4 grid gap-3">
-              <button
-                type="button"
-                onClick={onOpenCardBackReview}
-                className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-gray-800 bg-gray-950 px-4 text-left hover:border-amber-700 hover:bg-amber-950/20"
-              >
-                <span>
-                  <span className="block text-sm font-black text-white">卡背审核</span>
-                  <span className="mt-0.5 block text-xs text-gray-500">处理待公开的玩家投稿</span>
-                </span>
-                <span className="rounded-full bg-amber-500 px-2.5 py-1 text-xs font-black text-gray-950">{pendingReviews ?? "—"}</span>
-              </button>
               <button
                 type="button"
                 onClick={onOpenPlayers}

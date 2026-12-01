@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import Link from "next/link";
 import { AnimatePresence } from "framer-motion";
 import { useDeckStore, type DeckEntry } from "@/store/deckStore";
 import { useNetStore } from "@/store/netStore";
@@ -230,24 +229,15 @@ export default function DeckInfoPanel() {
       <div className="border-b border-gray-800 shrink-0">
         <div
           data-deck-toolbar-heading
-          className="flex min-h-11 items-center px-3 pr-16"
+          className="flex min-h-11 items-center px-3"
         >
           <div className="flex items-center gap-2">
-            <Link
-              href="/home"
-              data-deck-editor-back-link
-              className="flex min-h-11 min-w-11 items-center justify-center rounded px-2 text-xs text-gray-400 transition-colors hover:bg-gray-800 hover:text-white"
-              title="返回大厅"
-              aria-label="返回大厅"
-            >
-              ← 返回
-            </Link>
             <span className="text-white font-bold text-sm">卡组</span>
           </div>
         </div>
         <div
           data-deck-toolbar-actions
-          className="grid grid-cols-5 gap-1 px-3 pb-2 pr-16"
+          className="grid grid-cols-5 gap-1 px-3 pb-2"
         >
           <button
             onClick={handleNew}

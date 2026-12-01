@@ -121,6 +121,13 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const signIn = guest.getByRole("button", { name: "登录", exact: true });
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
       const guestNav = guest.getByRole("navigation", { name: "访客导航" });
+      assert.equal(await guestNav.getAttribute("data-site-navigation"), viewport.width >= 1200 ? "header" : "bottom");
+      const [heroArt, heroCopy] = await Promise.all([
+        guest.locator("[data-home-hero-art]").boundingBox(),
+        guest.locator("[data-home-hero-copy]").boundingBox(),
+      ]);
+      assert.ok(heroArt && heroCopy && (viewport.width >= 820 ? heroArt.x > heroCopy.x : heroArt.y < heroCopy.y), "主页卡图与搜索位置错误。");
+      const homeTab = guestNav.getByRole("button", { name: "主页", exact: true });
       const deckLink = guestNav.getByRole("link", { name: "构建卡组" });
       const statsButton = guestNav.getByRole("button", { name: "数据统计" });
       async function assertVisibleTouchTarget(control) {
@@ -131,8 +138,12 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         `首页或登录控件超出视口或不足 44×44：${JSON.stringify(box)}`);
       }
       for (const control of [signIn, signUp, guest.getByRole("button", { name: "浏览卡牌图鉴", exact: true }),
-        guestNav.getByRole("button", { name: "卡牌图鉴" }), deckLink, statsButton]) {
+        homeTab, guestNav.getByRole("button", { name: "卡牌图鉴" }), deckLink, statsButton, guestNav.getByRole("button", { name: "对战", exact: true })]) {
         await assertVisibleTouchTarget(control);
+      }
+      assert.equal(await homeTab.getAttribute("aria-current"), "page");
+      if (viewport.width < 820) {
+        assert.equal(await guestNav.getByRole("button", { name: "更新日志" }).count(), 0, "窄屏导航应保持一排。");
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "首页横向溢出。");
       if (javaScriptEnabled) {
@@ -166,6 +177,8 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await page.waitForURL("**/deck-editor");
         const mobileDeckEditor = viewport.width < 768;
         const editor = page.locator("[data-deck-editor-panel]");
+        await page.locator(mobileDeckEditor ? "[data-deck-mobile-nav]" : "[data-deck-desktop-header]").waitFor({ state: "visible" });
+        assert.equal(await page.locator(mobileDeckEditor ? "[data-deck-desktop-header]" : "[data-deck-mobile-nav]").isVisible(), false);
         if (mobileDeckEditor) {
           const deckTab = page.getByRole("button", { name: "卡组", exact: true });
           await assertVisibleTouchTarget(deckTab);
@@ -199,6 +212,28 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const backLink = page.locator(mobileDeckEditor ? "[data-deck-mobile-back]" : "[data-deck-editor-back-link]");
         await backLink.click();
         await guest.getByRole("heading", { name: "在线卡牌对战" }).waitFor();
+        const landing = guest.locator("[data-home-landing]");
+        const search = landing.getByRole("searchbox", { name: "搜索卡名、卡号或关键词" });
+        const searchButton = landing.getByRole("button", { name: "搜索", exact: true });
+        await assertVisibleTouchTarget(search);
+        await assertVisibleTouchTarget(searchButton);
+        await search.fill(" ST38-001 ");
+        await searchButton.click();
+        const catalogSearch = guest.locator('main input[type="search"]:visible');
+        await guest.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
+        assert.equal(await catalogSearch.inputValue(), "ST38-001");
+        await guest.locator("main").getByRole("button", { name: /ST38-001.*详情/ }).waitFor();
+        await homeTab.click();
+        const featured = landing.getByRole("button", { name: /OP18-060/ });
+        await assertVisibleTouchTarget(featured);
+        await featured.click();
+        assert.equal(await catalogSearch.inputValue(), "OP18-060");
+        await guest.locator("main").getByRole("button", { name: /OP18-060.*详情/ }).waitFor();
+        await homeTab.click();
+        const updateButton = landing.getByRole("button", { name: "查看版本详情", exact: true });
+        await assertVisibleTouchTarget(updateButton);
+        await updateButton.click();
+        await page.getByRole("dialog", { name: "更新日志", exact: true }).getByRole("button", { name: "我知道了" }).click();
         await signUp.click();
         await page.getByRole("dialog", { name: "创建 GrandUMI 账号" }).waitFor();
         await page.keyboard.press("Escape");

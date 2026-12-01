@@ -31,6 +31,8 @@ public class ChatDecorationCinematicTests
             $"cinematic-managed-b-{suffix}",
             deck,
             p0First: true,
+            p0CardBackId: "marine",
+            p1CardBackId: "custom-7",
             matchKind: MatchKind.Casual,
             broadcastInitialState: false);
         var snapshots = new ConcurrentQueue<JsonElement>();
@@ -52,6 +54,10 @@ public class ChatDecorationCinematicTests
             Assert.Equal(2, terminals.Length);
             var terminal = terminals[0];
             Assert.Equal("Surrender", terminal.GetProperty("lastAction").GetString());
+            Assert.Equal("classic", terminal.GetProperty("my").GetProperty("cardBackId").GetString());
+            Assert.Equal("classic", terminal.GetProperty("opponent").GetProperty("cardBackId").GetString());
+            Assert.Empty(terminal.GetProperty("cinematic").GetProperty("openingEvents").EnumerateArray());
+            Assert.Equal(JsonValueKind.Null, terminal.GetProperty("cinematic").GetProperty("terminal").GetProperty("victory").ValueKind);
             Assert.Equal(
                 $"{room.RoomId}:terminal",
                 terminal.GetProperty("cinematic").GetProperty("terminal").GetProperty("eventId").GetString());

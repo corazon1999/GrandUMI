@@ -33,10 +33,7 @@ test("高清卡图或异画缺失时会回退缩略图与同卡默认画面", ()
   assert.match(sprite, /return `\$\{query\}&r=\$\{revision\}\$\{hash\}`/);
 });
 
-test("自定义卡背超时后仅重试直连入口并回退内置卡背", () => {
-  assert.match(cardBack, /const CUSTOM_CARD_BACK_TIMEOUT_MS = 6_000/);
-  assert.match(cardBack, /assetSrc\(customImagePath\)/);
-  assert.match(cardBack, /directAssetSrc\(customImage\)/);
-  assert.match(cardBack, /setCustomImageFailed\(true\)/);
-  assert.match(cardBack, /if \(customImage && !customImageFailed\)/);
+test("经典卡背渲染无需请求自定义图片", () => {
+  assert.match(cardBack, /data-card-back="classic"/);
+  assert.doesNotMatch(cardBack, /<img|assetSrc|cardBackImageSrc/);
 });

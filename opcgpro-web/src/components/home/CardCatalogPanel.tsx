@@ -27,17 +27,20 @@ const COLOR_OPTIONS = ["红", "绿", "蓝", "紫", "黑", "黄"];
 
 const CARD_WIDTH = 118;
 const CARD_HEIGHT = 198;
+const CARD_METADATA_HEIGHT = 42;
+const DENSITY_OPTIONS = [5, 6, 7, 8] as const;
 const CARD_GAP = 12;
 const CARD_IMAGE_TIMEOUT_MS = 15_000;
 
 type LoadState = "loading" | "done" | "error";
 
-export default function CardCatalogPanel() {
+export default function CardCatalogPanel({ initialQuery = "" }: { initialQuery?: string }) {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [cards, setCards] = useState<CardData[]>([]);
   const [selectedCard, setSelectedCard] = useState<CardData | null>(null);
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
+  const [desktopColumns, setDesktopColumns] = useState(7);
   const [filterSets, setFilterSets] = useState<string[]>([]);
   const [filterColor, setFilterColor] = useState("");
   const [filterType, setFilterType] = useState("");
@@ -146,11 +149,11 @@ export default function CardCatalogPanel() {
   }
 
   return (
-    <section className="flex h-full min-w-0 flex-col bg-gray-950">
-      <header className="shrink-0 border-b border-gray-800 bg-gray-900/70 px-3 py-3 @[640px]:px-4">
+    <section className="mx-auto flex h-full w-full max-w-[92rem] min-w-0 flex-col bg-gray-950 @[1024px]:px-5">
+      <header className="relative z-10 shrink-0 border-b border-gray-800 bg-gray-950 px-3 py-3 @[640px]:px-4 @[1024px]:rounded-b-xl @[1024px]:border-x @[1024px]:bg-gray-900/75 @[1024px]:py-4">
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
-            <h1 className="text-lg font-bold text-white">卡牌图鉴</h1>
+            <h1 className="text-2xl font-black tracking-tight text-white @[1024px]:text-4xl">卡牌图鉴</h1>
             <p className="mt-0.5 text-xs text-gray-500">
               共 {cards.length} 张卡牌，当前显示 {filteredCards.length} 张
             </p>
@@ -166,7 +169,7 @@ export default function CardCatalogPanel() {
           )}
         </div>
 
-        <div className="space-y-2 @[1024px]:hidden">
+        <div className="max-h-[48cqh] space-y-2 overflow-y-auto @[1024px]:hidden">
           <label>
             <span className="sr-only">搜索卡名、卡号或关键词</span>
             <input
@@ -212,7 +215,7 @@ export default function CardCatalogPanel() {
           </details>
         </div>
 
-        <div className="hidden gap-2 @[1024px]:grid @[1024px]:grid-cols-[minmax(220px,2fr)_repeat(6,minmax(96px,1fr))]">
+        <div className="hidden gap-2 @[1024px]:grid @[1024px]:grid-cols-[minmax(180px,2.3fr)_repeat(6,minmax(80px,1fr))_minmax(75px,0.85fr)]">
           <label>
             <span className="sr-only">搜索卡名、卡号或关键词</span>
             <input
@@ -280,6 +283,12 @@ export default function CardCatalogPanel() {
               </option>
             ))}
           </FilterSelect>
+          <label>
+            <span className="sr-only">每行卡牌数量</span>
+            <select aria-label="每行卡牌数量" value={desktopColumns} onChange={(event) => setDesktopColumns(Number(event.target.value))} className="h-9 w-full rounded-lg border border-gray-700 bg-gray-800 px-2 text-xs text-slate-200 outline-none focus:border-orange-500">
+              {DENSITY_OPTIONS.map((columns) => <option key={columns} value={columns}>{columns} 列</option>)}
+            </select>
+          </label>
         </div>
 
         <div className="mt-2 hidden flex-wrap items-center gap-2 @[1024px]:flex">
@@ -303,6 +312,7 @@ export default function CardCatalogPanel() {
 
       <CatalogGrid
         cards={filteredCards}
+        desktopColumns={desktopColumns}
         onSelect={setSelectedCard}
         onReset={resetFilters}
         resetSignal={[
@@ -336,27 +346,35 @@ function CatalogGrid({
   onSelect,
   onReset,
   resetSignal,
+  desktopColumns,
 }: {
   cards: CardData[];
+  desktopColumns: number;
   onSelect: (card: CardData) => void;
   onReset: () => void;
   resetSignal: string;
 }) {
-  const { containerRef, totalHeight, visibleItems } = useVirtualList({
+  const getGridMetrics = useCallback((width: number) => {
+    const columns = width >= 930 ? desktopColumns : width >= 700 ? 5 : width >= 560 ? 4 : width >= 450 ? 3 : 2;
+    const itemWidth = Math.max(1, (width - (columns - 1) * CARD_GAP) / columns);
+    return { columns, itemWidth, itemHeight: Math.ceil(itemWidth * 179 / 128) + CARD_METADATA_HEIGHT };
+  }, [desktopColumns]);
+  const { containerRef, totalHeight, visibleItems, columns, itemWidth, itemHeight } = useVirtualList({
     itemCount: cards.length,
     itemHeight: CARD_HEIGHT,
     rowWidth: CARD_WIDTH,
     columns: 1,
     gap: CARD_GAP,
     overscan: 3,
+    getGridMetrics,
   });
 
   useEffect(() => {
     containerRef.current?.scrollTo({ top: 0 });
-  }, [resetSignal, containerRef]);
+  }, [resetSignal, desktopColumns, containerRef]);
 
   return (
-    <div ref={containerRef} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-3">
+    <div ref={containerRef} data-catalog-columns={columns} className="min-h-0 flex-1 overscroll-contain overflow-y-auto overflow-x-hidden px-3 pb-4 pt-3 @[640px]:px-4">
       {cards.length === 0 ? (
         <div className="flex h-52 flex-col items-center justify-center gap-2">
           <p className="text-sm text-gray-500">没有找到符合条件的卡牌</p>
@@ -379,10 +397,10 @@ function CatalogGrid({
                 key={card.number}
                 className="absolute"
                 style={{
-                  left: col * (CARD_WIDTH + CARD_GAP),
-                  top: row * (CARD_HEIGHT + CARD_GAP),
-                  width: CARD_WIDTH,
-                  height: CARD_HEIGHT,
+                  left: col * (itemWidth + CARD_GAP),
+                  top: row * (itemHeight + CARD_GAP),
+                  width: itemWidth,
+                  height: itemHeight,
                 }}
               >
                 <CatalogCard card={card} onClick={() => onSelect(card)} />
@@ -524,10 +542,10 @@ function CatalogCard({ card, onClick }: { card: CardData; onClick: () => void })
     <button
       type="button"
       onClick={onClick}
-      className="group flex h-full w-full flex-col text-left"
+      className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900 text-left focus-visible:outline-2 focus-visible:outline-orange-300"
       aria-label={`查看 ${card.name}（${card.number}）详情`}
     >
-      <span className="relative block h-[164px] w-full overflow-hidden rounded-lg border border-gray-700 bg-gray-900 shadow-lg shadow-black/20 transition-all group-hover:-translate-y-0.5 group-hover:border-orange-400 group-hover:shadow-orange-950/40">
+      <span className="relative block aspect-[128/179] w-full shrink-0 overflow-hidden border-b border-gray-700 bg-gray-900 shadow-lg shadow-black/20 transition-all group-hover:border-orange-400 group-hover:shadow-orange-950/40">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {imageUnavailable ? (
           <span className="grid h-full place-items-center px-2 text-center text-[10px] text-gray-600">图片暂不可用</span>
@@ -568,10 +586,10 @@ function CatalogCard({ card, onClick }: { card: CardData; onClick: () => void })
           </span>
         )}
       </span>
-      <span className="mt-1 block w-full truncate text-xs font-medium text-gray-300 transition-colors group-hover:text-white">
+      <span className="mt-1 block w-full truncate px-2 text-xs font-bold text-gray-200 transition-colors group-hover:text-white">
         {card.name}
       </span>
-      <span className="block text-xs text-gray-600">{card.number}</span>
+      <span className="block px-2 text-xs text-gray-400">{card.number}</span>
     </button>
   );
 }

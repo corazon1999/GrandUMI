@@ -386,13 +386,21 @@ public static partial class WebSocketBridge
             case "MsgSelectDeck":  OnSelectDeck(session, msg);   break;
             case "MsgUpdateProfile": OnUpdateProfile(session, msg); break;
             case "MsgUpdateChampionTitle": OnUpdateChampionTitle(session, msg); break;
-            case "MsgUpdateCardBack": OnUpdateCardBack(session, msg); break;
-            case "MsgCardBackGallery": OnCardBackGallery(session, msg); break;
-            case "MsgUploadCardBack": OnUploadCardBack(session, msg); break;
-            case "MsgLikeCardBack": OnLikeCardBack(session, msg); break;
-            case "MsgDeleteCardBack": OnDeleteCardBack(session, msg); break;
-            case "MsgCardBackReviewQueue": OnCardBackReviewQueue(session); break;
-            case "MsgReviewCardBack": OnReviewCardBack(session, msg); break;
+            case "MsgUpdateCardBack":
+                Send(session.SessionId, new { proto = "MsgPlayerData", result = false, logStr = "当前统一使用默认卡背。" });
+                break;
+            case "MsgCardBackGallery":
+            case "MsgUploadCardBack":
+            case "MsgDeleteCardBack":
+                Send(session.SessionId, new { proto = "MsgCardBackGallery", result = false, logStr = "卡背广场已关闭。", cursor = Str(msg, "cursor"), sortOrder = Str(msg, "sortOrder") });
+                break;
+            case "MsgLikeCardBack":
+                Send(session.SessionId, new { proto = "MsgLikeCardBack", result = false, logStr = "卡背广场已关闭。" });
+                break;
+            case "MsgCardBackReviewQueue":
+            case "MsgReviewCardBack":
+                Send(session.SessionId, new { proto = "MsgCardBackReviewQueue", result = false, canReview = false, logStr = "卡背广场已关闭。" });
+                break;
             case "MsgImportDecks": OnImportDecks(session, msg);  break;
             case "MsgDeckPlazaList": OnDeckPlazaList(session, msg); break;
             case "MsgPublishDeckPlaza": OnPublishDeckPlaza(session, msg); break;
@@ -404,7 +412,9 @@ public static partial class WebSocketBridge
             case "MsgSelectRankFaction": OnSelectRankFaction(session, msg); break;
             case "MsgEquipSeasonTitle": OnEquipSeasonTitle(session, msg); break;
             case "MsgPublicPlayerIdentities": OnPublicPlayerIdentities(session, msg); break;
-            case "MsgChatDecorationExchange": OnChatDecorationExchange(session, msg); break;
+            case "MsgChatDecorationExchange":
+                Send(session.SessionId, new { proto = "MsgChatDecorationExchange", action = (Str(msg, "action") ?? "snapshot").Trim().ToLowerInvariant(), requestId = Str(msg, "requestId"), result = false, logStr = "聊天装饰交易所已关闭。" });
+                break;
             case "MsgEnterBotMatch": OnEnterBotMatch(session, msg); break;
             case "MsgCancelMatch": OnCancelMatch(session, msg);  break;
             case "MsgCreateRoom":  OnCreateRoom(session, msg);   break;
@@ -683,7 +693,7 @@ public static partial class WebSocketBridge
             }
 
             s.PlayerName = playerData.DisplayName;
-            s.CardBackId = playerData.CardBackId;
+            s.CardBackId = PlayerDataStore.DefaultCardBackId;
             if (restrictedGameRecovery) s.MarkQqAccessRevoked();
             else s.ClearQqAccessRevoked();
             if (!TryBindAccountSession(
@@ -713,7 +723,7 @@ public static partial class WebSocketBridge
                 account = playerData.Account,
                 name = playerData.DisplayName,
                 avatar = playerData.Avatar,
-                cardBackId = playerData.CardBackId,
+                cardBackId = PlayerDataStore.DefaultCardBackId,
                 canChangeDisplayName = playerData.CanChangeDisplayName,
                 selectedDeckName = playerData.SelectedDeckName,
                 championLeaderNumbers,
@@ -741,7 +751,7 @@ public static partial class WebSocketBridge
             if (!IsCurrentAccountSession(s)) return;
 
             // 登录后尝试断线重连：如该账号还有未结束的对局，自动恢复。
-            if (GameRoomManager.TryReclaim(s.SessionId, playerData.Account, playerData.CardBackId))
+            if (GameRoomManager.TryReclaim(s.SessionId, playerData.Account, s.CardBackId))
             {
                 Log($"断线重连成功 {playerData.Account}");
                 if (restrictedGameRecovery) ScheduleQqRevokedSessionClose(s);
@@ -1039,197 +1049,6 @@ public static partial class WebSocketBridge
             SendPlayerData(s, snapshot, $"已装备“最强{leaderNumber}”称号");
         }
         catch (Exception ex) { SendPlayerDataError(s, ex, "装备最强称号失败"); }
-    }
-
-    private static void OnUpdateCardBack(WsSession s, Dictionary<string, JsonElement> msg)
-    {
-        if (!TryRequirePlayer(s)) return;
-        try
-        {
-            var result = _playerDataStore.UpdateCardBack(s.Account!, Str(msg, "cardBackId") ?? "");
-            s.CardBackId = result.Snapshot.CardBackId;
-            SendPlayerData(s, result.Snapshot, "卡背已保存并点亮了红心");
-            if (result.GalleryItem is not null) SendCardBackLikeUpdate(s, result.GalleryItem);
-        }
-        catch (Exception ex) { SendPlayerDataError(s, ex, "保存卡背失败"); }
-    }
-
-    private static void OnCardBackGallery(WsSession s, Dictionary<string, JsonElement> msg)
-    {
-        if (!TryRequirePlayer(s)) return;
-        var cursor = Str(msg, "cursor");
-        var sortOrder = Str(msg, "sortOrder");
-        try
-        {
-            var page = _playerDataStore.GetCardBackGalleryPage(
-                s.Account!,
-                cursor,
-                Int(msg, "pageSize", PlayerDataStore.DefaultCardBackGalleryPageSize),
-                sortOrder);
-            SendCardBackGalleryPage(s, page, cursor);
-        }
-        catch (Exception ex)
-        {
-            SendCardBackGalleryError(s, ex, "读取卡背广场失败", cursor, sortOrder);
-        }
-    }
-
-    private static void OnUploadCardBack(WsSession s, Dictionary<string, JsonElement> msg)
-    {
-        if (!TryRequirePlayer(s)) return;
-        var sortOrder = Str(msg, "sortOrder");
-        try
-        {
-            _playerDataStore.UploadCardBack(
-                s.Account!,
-                Str(msg, "name") ?? "",
-                Str(msg, "mimeType") ?? "",
-                Str(msg, "imageBase64") ?? "");
-            SendCardBackGalleryPage(
-                s,
-                _playerDataStore.GetCardBackGalleryPage(s.Account!, sortOrder: sortOrder),
-                requestCursor: null,
-                logStr: "卡背已提交审核，通过后将在广场展示");
-        }
-        catch (Exception ex) { SendCardBackGalleryError(s, ex, "上传卡背失败", sortOrder: sortOrder); }
-    }
-
-    private static void OnLikeCardBack(WsSession s, Dictionary<string, JsonElement> msg)
-    {
-        if (!TryRequirePlayer(s)) return;
-        try
-        {
-            var item = _playerDataStore.ToggleCardBackLike(s.Account!, Str(msg, "cardBackId") ?? "");
-            SendCardBackLikeUpdate(s, item);
-        }
-        catch (Exception ex) { SendCardBackLikeError(s, ex); }
-    }
-
-    private static void OnDeleteCardBack(WsSession s, Dictionary<string, JsonElement> msg)
-    {
-        if (!TryRequirePlayer(s)) return;
-        var cardBackId = Str(msg, "cardBackId") ?? "";
-        var sortOrder = Str(msg, "sortOrder");
-        var administrator = AdministratorPolicy.IsAuthorized(s.Account);
-        var auditCorrelation = "";
-        try
-        {
-            if (administrator)
-            {
-                auditCorrelation = RequirePrivilegedAuditIntent(
-                    s.Account!, "card_back_delete", cardBackId, Str(msg, "requestId"),
-                    new { cardBackId });
-            }
-            var result = _playerDataStore.DeleteCardBack(
-                s.Account!,
-                cardBackId,
-                canManagePublishedCardBacks: administrator);
-            if (administrator)
-            {
-                CompletePrivilegedAudit(
-                    s.Account!, "card_back_delete", cardBackId, auditCorrelation, "success",
-                    new { result.DeletedCardBackId });
-            }
-            s.CardBackId = result.Snapshot.CardBackId;
-            SendPlayerData(s, result.Snapshot, "卡背已删除并从广场下架");
-            SendCardBackGalleryPage(
-                s,
-                _playerDataStore.GetCardBackGalleryPage(s.Account!, sortOrder: sortOrder),
-                requestCursor: null);
-
-            foreach (var session in Sessions.Values.Where(IsCurrentAccountSession))
-            {
-                if (session.SessionId == s.SessionId || session.Account is null) continue;
-                try
-                {
-                    if (session.CardBackId == result.DeletedCardBackId)
-                    {
-                        var snapshot = _playerDataStore.GetPlayerData(session.Account);
-                        session.CardBackId = snapshot.CardBackId;
-                        SendPlayerData(session, snapshot, "正在使用的卡背已下架，已恢复为经典卡背");
-                    }
-                    SendCardBackGalleryPage(
-                        session,
-                        _playerDataStore.GetCardBackGalleryPage(session.Account),
-                        requestCursor: null);
-                }
-                catch (Exception ex) { LogErr($"同步卡背删除结果 {session.Account}: {ex.Message}"); }
-            }
-        }
-        catch (Exception ex)
-        {
-            if (administrator)
-            {
-                CompletePrivilegedAudit(
-                    s.Account!, "card_back_delete", cardBackId, auditCorrelation, "failed",
-                    new { error = ex.Message });
-            }
-            SendCardBackGalleryError(s, ex, "删除卡背失败", sortOrder: sortOrder);
-        }
-    }
-
-    private static void OnCardBackReviewQueue(WsSession s)
-    {
-        if (!TryRequirePlayer(s)) return;
-        if (!AdministratorPolicy.IsAuthorized(s.Account))
-        {
-            Send(s.SessionId, new
-            {
-                proto = "MsgCardBackReviewQueue",
-                result = false,
-                canReview = false,
-                logStr = "没有审核卡背的权限",
-            });
-            return;
-        }
-
-        try { SendCardBackReviewQueue(s, _playerDataStore.GetPendingCardBackReviews()); }
-        catch (Exception ex) { SendCardBackReviewError(s, ex, "读取卡背审核队列失败"); }
-    }
-
-    private static void OnReviewCardBack(WsSession s, Dictionary<string, JsonElement> msg)
-    {
-        if (!TryRequirePlayer(s)) return;
-        if (!AdministratorPolicy.IsAuthorized(s.Account))
-        {
-            Send(s.SessionId, new
-            {
-                proto = "MsgCardBackReviewQueue",
-                result = false,
-                canReview = false,
-                logStr = "没有审核卡背的权限",
-            });
-            return;
-        }
-
-        var cardBackId = Str(msg, "cardBackId") ?? "";
-        var approved = Bool(msg, "approved");
-        var auditCorrelation = "";
-        try
-        {
-            auditCorrelation = RequirePrivilegedAuditIntent(
-                s.Account!, "card_back_review", cardBackId, Str(msg, "requestId"),
-                new { approved });
-            _playerDataStore.ReviewCardBack(
-                s.Account!,
-                cardBackId,
-                approved,
-                Str(msg, "reason"));
-            CompletePrivilegedAudit(
-                s.Account!, "card_back_review", cardBackId, auditCorrelation, "success",
-                new { approved });
-            SendCardBackReviewQueue(
-                s,
-                _playerDataStore.GetPendingCardBackReviews(),
-                approved ? "卡背已审核通过" : "卡背已标记为未通过");
-        }
-        catch (Exception ex)
-        {
-            CompletePrivilegedAudit(
-                s.Account!, "card_back_review", cardBackId, auditCorrelation, "failed",
-                new { approved, error = ex.Message });
-            SendCardBackReviewError(s, ex, "审核卡背失败");
-        }
     }
 
     private static void OnImportDecks(WsSession s, Dictionary<string, JsonElement> msg)
@@ -2189,145 +2008,6 @@ public static partial class WebSocketBridge
             Reject("称号设置暂时不可用，请刷新个人资料后重试。");
         }
     }
-
-    private static void OnChatDecorationExchange(
-        WsSession session,
-        IReadOnlyDictionary<string, JsonElement> msg)
-    {
-        var action = (Str(msg, "action") ?? "snapshot").Trim().ToLowerInvariant();
-        var requestId = Str(msg, "requestId");
-        if (!session.IsLoggedIn || session.Account is null || !IsCurrentAccountSession(session))
-        {
-            Send(session.SessionId, new
-            {
-                proto = "MsgChatDecorationExchange",
-                action,
-                requestId,
-                result = false,
-                logStr = "请先登录后再使用聊天装饰交易所。",
-            });
-            return;
-        }
-        if (!session.TryConsumeRateLimit("chat-decoration-exchange", capacity: 10, refillPerSecond: 2))
-        {
-            Send(session.SessionId, new
-            {
-                proto = "MsgChatDecorationExchange",
-                action,
-                requestId,
-                result = false,
-                logStr = "交易所操作过于频繁，请稍后重试。",
-            });
-            return;
-        }
-
-        try
-        {
-            ChatDecorationMutationResult? mutation = null;
-            ChatDecorationExchangeSnapshot snapshot;
-            switch (action)
-            {
-                case "snapshot":
-                    snapshot = RankedStore.Default.GetChatDecorationExchangeSnapshot(
-                        session.Account,
-                        session.PlayerName);
-                    break;
-                case "purchase":
-                    mutation = RankedStore.Default.PurchaseChatDecoration(
-                        session.Account,
-                        session.PlayerName,
-                        Str(msg, "decorationId") ?? string.Empty,
-                        requestId ?? string.Empty,
-                        Long(msg, "expectedPriceBerries", long.MinValue));
-                    snapshot = mutation.Snapshot;
-                    break;
-                case "equip":
-                    mutation = RankedStore.Default.EquipChatDecoration(
-                        session.Account,
-                        session.PlayerName,
-                        Str(msg, "decorationId") ?? string.Empty,
-                        Str(msg, "slot") ?? string.Empty,
-                        requestId ?? string.Empty);
-                    snapshot = mutation.Snapshot;
-                    break;
-                default:
-                    throw new ChatDecorationValidationException("不支持的交易所操作。");
-            }
-
-            SendChatDecorationExchangeSnapshot(session, action, requestId, snapshot, mutation);
-        }
-        catch (ChatDecorationValidationException ex)
-        {
-            Send(session.SessionId, new
-            {
-                proto = "MsgChatDecorationExchange",
-                action,
-                requestId,
-                result = false,
-                logStr = ex.Message,
-            });
-        }
-        catch (Exception ex)
-        {
-            LogErr($"聊天装饰交易失败 {session.Account}: {ex.Message}");
-            Send(session.SessionId, new
-            {
-                proto = "MsgChatDecorationExchange",
-                action,
-                requestId,
-                result = false,
-                logStr = "聊天装饰交易暂时不可用，未确认的操作不会扣除语录额度。",
-            });
-        }
-    }
-
-    private static void SendChatDecorationExchangeSnapshot(
-        WsSession session,
-        string action,
-        string? requestId,
-        ChatDecorationExchangeSnapshot snapshot,
-        ChatDecorationMutationResult? mutation)
-    {
-        var logStr = mutation?.Outcome switch
-        {
-            "purchased" => "购买成功，聊天装饰已永久拥有。",
-            "already_owned" => "你已拥有该聊天装饰，本次未扣除额度。",
-            "insufficient_funds" => "本赛季语录额度不足，本次未扣除贝里。",
-            "equipped" => "聊天语录已设置到所选自动触发位置。",
-            "already_equipped" => "该聊天语录已在所选自动触发位置。",
-            _ => null,
-        };
-        Send(session.SessionId, new
-        {
-            proto = "MsgChatDecorationExchange",
-            action,
-            requestId,
-            result = mutation?.Succeeded ?? true,
-            outcome = mutation?.Outcome,
-            replayed = mutation?.Replayed ?? false,
-            logStr,
-            walletMode = RankedStore.ChatDecorationWalletMode,
-            walletRule = RankedStore.Default.IsHunterSeason
-                ? "余额沿用 S1 标准排位历史最高赏金，已消费金额与已购装饰保持原样；S2 猎人人头不计入交易所额度。"
-                : "额度来自本赛季标准排位历史最高悬赏金；仅刷新纪录时补发新增差额，购买不影响排位，狂野排位不计入。",
-            seasonId = snapshot.SeasonId,
-            balanceBerries = snapshot.BalanceBerries,
-            items = snapshot.Items.Select(item => new
-            {
-                id = item.Definition.Id,
-                name = item.Definition.Name,
-                text = item.Definition.Text,
-                rarity = item.Definition.Rarity,
-                styleToken = item.Definition.StyleToken,
-                priceBerries = item.Definition.PriceBerries,
-                owned = item.Owned,
-                availableForPurchase = item.AvailableForPurchase,
-                equippedSlots = item.EquippedSlots,
-            }).ToArray(),
-        });
-    }
-
-    // ── 房间码对战 ────────────────────────────────────────────────────────
 
     private static readonly char[] RoomCodeChars =
         "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".ToCharArray(); // 排除容易混淆的 0O1I
@@ -6347,7 +6027,7 @@ public static partial class WebSocketBridge
         {
             proto = "MsgChatDecorationSend",
             result = false,
-            logStr = "局内手动发送聊天语录已停用；开场台词与胜利宣言会由服务器自动触发。",
+            logStr = "聊天装饰已关闭。",
         });
     }
 
@@ -6533,7 +6213,7 @@ public static partial class WebSocketBridge
             account = snapshot.Account,
             displayName = snapshot.DisplayName,
             avatar = snapshot.Avatar,
-            cardBackId = snapshot.CardBackId,
+            cardBackId = PlayerDataStore.DefaultCardBackId,
             canChangeDisplayName = snapshot.CanChangeDisplayName,
             selectedDeckName = snapshot.SelectedDeckName,
             championLeaderNumbers,
@@ -6701,117 +6381,6 @@ public static partial class WebSocketBridge
         if (exception is not PlayerDataValidationException)
             LogErr($"{fallback} {session.Account}: {exception.Message}");
         Send(session.SessionId, new { proto, result = false, logStr = message });
-    }
-
-    private static void SendCardBackGalleryPage(
-        WsSession session,
-        CardBackGalleryPage page,
-        string? requestCursor,
-        string? logStr = null)
-    {
-        Send(session.SessionId, new
-        {
-            proto = "MsgCardBackGallery",
-            result = true,
-            logStr,
-            cursor = requestCursor,
-            items = page.Items.Select(ToCardBackGalleryPayload).ToArray(),
-            ownedItems = page.OwnedItems.Select(ToCardBackGalleryPayload).ToArray(),
-            pageSize = page.PageSize,
-            total = page.Total,
-            hasMore = page.HasMore,
-            nextCursor = page.NextCursor,
-            sortOrder = page.SortOrder,
-        });
-    }
-
-    private static object ToCardBackGalleryPayload(CardBackGalleryItem item) => new
-    {
-        id = item.Id,
-        name = item.Name,
-        authorName = item.AuthorName,
-        imageUrl = item.ImageUrl,
-        likes = item.Likes,
-        liked = item.Liked,
-        owned = item.Owned,
-        publiclyListed = item.PubliclyListed,
-        createdAt = item.CreatedAt,
-        reviewStatus = item.ReviewStatus,
-        reviewReason = item.ReviewReason,
-    };
-
-    private static void SendCardBackLikeUpdate(WsSession session, CardBackGalleryItem item)
-    {
-        Send(session.SessionId, new
-        {
-            proto = "MsgLikeCardBack",
-            result = true,
-            item = ToCardBackGalleryPayload(item),
-        });
-    }
-
-    private static void SendCardBackLikeError(WsSession session, Exception exception)
-    {
-        var message = exception is PlayerDataValidationException ? exception.Message : "更新红心失败";
-        if (exception is not PlayerDataValidationException)
-            LogErr($"更新红心失败 {session.Account}: {exception.Message}");
-        Send(session.SessionId, new { proto = "MsgLikeCardBack", result = false, logStr = message });
-    }
-
-    private static void SendCardBackGalleryError(
-        WsSession session,
-        Exception exception,
-        string fallback,
-        string? requestCursor = null,
-        string? sortOrder = null)
-    {
-        var message = exception is PlayerDataValidationException ? exception.Message : fallback;
-        if (exception is not PlayerDataValidationException)
-            LogErr($"{fallback} {session.Account}: {exception.Message}");
-        Send(session.SessionId, new
-        {
-            proto = "MsgCardBackGallery",
-            result = false,
-            logStr = message,
-            cursor = requestCursor,
-            sortOrder,
-        });
-    }
-
-    private static void SendCardBackReviewQueue(
-        WsSession session,
-        IReadOnlyList<CardBackReviewItem> items,
-        string? logStr = null)
-    {
-        Send(session.SessionId, new
-        {
-            proto = "MsgCardBackReviewQueue",
-            result = true,
-            canReview = true,
-            logStr,
-            items = items.Select(item => new
-            {
-                id = item.Id,
-                name = item.Name,
-                authorName = item.AuthorName,
-                imageUrl = item.ImageUrl,
-                createdAt = item.CreatedAt,
-            }).ToArray(),
-        });
-    }
-
-    private static void SendCardBackReviewError(WsSession session, Exception exception, string fallback)
-    {
-        var message = exception is PlayerDataValidationException ? exception.Message : fallback;
-        if (exception is not PlayerDataValidationException)
-            LogErr($"{fallback} {session.Account}: {exception.Message}");
-        Send(session.SessionId, new
-        {
-            proto = "MsgCardBackReviewQueue",
-            result = false,
-            canReview = true,
-            logStr = message,
-        });
     }
 
     private static void SendDeckPlazaPage(WsSession session, DeckPlazaPage page)

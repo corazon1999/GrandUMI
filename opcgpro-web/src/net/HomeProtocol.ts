@@ -659,8 +659,6 @@ function handleLogin(msg: MsgLogin) {
       localStorage.setItem("grandumi_account", account);
     }
     saveAuthToken(account, msg.authToken);
-    // 对局页刷新恢复时可能不会再次收到玩家资料，登录成功后也必须重取持久装配。
-    HomeRequest.requestChatDecorationExchangeSnapshot();
     if (legacyDecks.length > 0) {
       pendingLegacyImport = { account, selectedDeckName: legacySelectedDeck };
       if (!HomeRequest.importDecks(legacyDecks)) pendingLegacyImport = null;
@@ -782,7 +780,6 @@ function handlePlayerData(msg: MsgPlayerData) {
   }
 
   if (msg.logStr) showMessage(msg.logStr, "info");
-  HomeRequest.requestChatDecorationExchangeSnapshot();
 }
 
 /**

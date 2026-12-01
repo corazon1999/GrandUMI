@@ -399,7 +399,7 @@ public static partial class GameRoomManager
         engine.State.OperationClockRemainingMs[0] = OperationTimeLimitMs;
         engine.State.OperationClockRemainingMs[1] = OperationTimeLimitMs;
         ResetOperationTurnClock(engine.State);
-        ConfigureChatDecorationCinematics(entry);
+        ConfigureDefaultCinematics(entry);
         engine.BeforeSnapshot = () => SyncOperationClock(entry);
         engine.OnOpeningSequenceReady = () =>
         {
@@ -503,7 +503,6 @@ public static partial class GameRoomManager
                 vsBot,
                 matchKind = matchKind.ToString(),
                 createdAtUtc = DateTime.UtcNow,
-                chatDecorations = entry.ChatDecorationCinematics.ExportForJournal(),
             });
             engine.OnPersistActionWithSource = (pi, act, data, requestId, source, feedbackContext) =>
                 PersistAcceptedAction(entry, pi, act, data, requestId, source, feedbackContext);
@@ -3497,7 +3496,6 @@ public static partial class GameRoomManager
         var openingSetupAfterFirstPlayerChoice =
             h.TryGetProperty("openingSetupAfterFirstPlayerChoice", out var deferredSetup)
             && deferredSetup.GetBoolean();
-        var restoredChatDecorationLoadout = ReadChatDecorationJournalLoadout(h);
 
         if (vsBot) { TryDelete(file); return false; } // 范围=仅 PvP
 
@@ -3762,7 +3760,6 @@ public static partial class GameRoomManager
             engine.State.OperationClockActivePlayer = -1;
             engine.State.OperationClockPaused = true;
         }
-        ConfigureChatDecorationCinematics(entry, restoredChatDecorationLoadout);
         if (matchKind == MatchKind.Tournament)
         {
             var remaining = Tournaments.TournamentRuntime.Store?.ReadDisconnectGrace(roomId) ?? [120_000, 120_000];
@@ -3775,6 +3772,7 @@ public static partial class GameRoomManager
         entry.DisconnectStartedAt[0] = restoredDisconnectStartedAt;
         entry.DisconnectStartedAt[1] = restoredDisconnectStartedAt;
         engine.State.OperationClockPaused = engine.State.OperationClockEnabled;
+        ConfigureDefaultCinematics(entry);
         engine.BeforeSnapshot = () => SyncOperationClock(entry);
         var recoverySnapshot = ValidateRecoverySnapshot(entry);
         AlignRecoveredTick(entry, recoverySnapshot, pendingCloudReplay);

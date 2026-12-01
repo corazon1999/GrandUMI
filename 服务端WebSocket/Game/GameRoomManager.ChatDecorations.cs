@@ -145,9 +145,9 @@ public static partial class GameRoomManager
         }
     }
 
-    private static void ConfigureChatDecorationCinematics(RoomEntry room, string?[,]? restoredIds = null)
+    private static void ConfigureDefaultCinematics(RoomEntry room)
     {
-        room.ChatDecorationCinematics.Initialize(room.PlayerAccounts, restoredIds);
+        // 保留对局结算演出，开场台词和胜利宣言统一使用空装配。
         room.Engine.CinematicSnapshotProvider = perspective =>
             room.ChatDecorationCinematics.BuildSnapshot(room, perspective);
     }

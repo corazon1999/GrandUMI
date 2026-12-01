@@ -4,17 +4,13 @@ import test from "node:test";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("卡组编辑器工具栏为全局设置按钮预留右侧空间", async () => {
-  const source = await readSource("../src/components/deck-editor/DeckInfoPanel.tsx");
-  const heading = source.match(/data-deck-toolbar-heading[\s\S]*?className="([^"]+)"/);
-  const actions = source.match(/data-deck-toolbar-actions[\s\S]*?className="([^"]+)"/);
-
-  assert.ok(heading, "应标记卡组工具栏标题区");
-  assert.ok(actions, "应标记卡组工具栏操作区");
-  assert.match(heading[1], /\bpr-16\b/);
-  assert.match(actions[1], /\bpr-16\b/);
-  assert.match(heading[1], /\bmin-h-11\b/);
-  assert.match(source, /min-h-11 min-w-11/);
+test("页面顶部为全局设置按钮预留空间，卡组工具栏可占满栏目", async () => {
+  const page = await readSource("../src/app/deck-editor/page.tsx");
+  const info = await readSource("../src/components/deck-editor/DeckInfoPanel.tsx");
+  assert.match(page, /data-deck-desktop-header[^\n]+pr-16/);
+  assert.match(page, /--layout-safe-right/);
+  assert.match(info, /data-deck-toolbar-heading[\s\S]*?className="[^"]*min-h-11/);
+  assert.doesNotMatch(info, /\bpr-16\b/);
 });
 
 test("系统广播出现时卡组编辑器为公告和手机安全区预留顶部空间", async () => {

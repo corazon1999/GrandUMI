@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
-import { translateText } from "../src/i18n/core.mjs";
 import { resolveVisibleCardBackId } from "../src/lib/cardBackVisibility.mjs";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
@@ -25,7 +24,7 @@ test("屏蔽偏好以默认关闭的兼容字段统一持久化", async () => {
   assert.match(store, /localStorage\.setItem\(KEY, JSON\.stringify\(/);
 });
 
-test("统一 CardBack 入口只替换背面分支，正面与非牌桌预览保持原资源", async () => {
+test("所有背面牌统一显示经典卡背，正面牌继续展示卡图", async () => {
   const [cardBacks, cardBack, cardItem] = await Promise.all([
     readSource("../src/lib/cardBacks.ts"),
     readSource("../src/components/ui/CardBack.tsx"),
@@ -33,9 +32,8 @@ test("统一 CardBack 入口只替换背面分支，正面与非牌桌预览保�
   ]);
 
   assert.match(cardBacks, /export const DEFAULT_CARD_BACK_ID = "classic"/);
-  assert.match(cardBack, /useSettingsStore\(\(state\) => state\.hideOpponentCardBack\)/);
-  assert.match(cardBack, /resolveVisibleCardBackId\([\s\S]*?DEFAULT_CARD_BACK_ID/);
-  assert.match(cardBack, /const id = normalizeCardBackId\(visibleCardBackId\)/);
+  assert.match(cardBack, /data-card-back="classic"/);
+  assert.doesNotMatch(cardBack, /useSettingsStore|resolveVisibleCardBackId|normalizeCardBackId/);
   assert.match(cardItem, /\{showFaceDown \? \(\s*<CardBack cardBackId=\{cardBackId\} side=\{cardBackSide\} \/>/);
   assert.match(cardItem, /\) : \(\s*<>\s*\{!imageFailed \? \(\s*<NextImage/);
 });
@@ -80,17 +78,7 @@ test("观战和回放继续沿用服务端按主视角归一化的 my/opponent �
   assert.match(replayPage, /<GameBoard isObserver=\{false\} isPlayback \/>/);
 });
 
-test("设置弹窗在手机竖屏和旋转牌桌中提供至少 44px 的可持久化开关", async () => {
+test("统一使用经典卡背后设置面板移除对手卡背开关", async () => {
   const settings = await readSource("../src/components/home/SettingsModal.tsx");
-
-  assert.match(settings, /data-opponent-card-back-setting/);
-  assert.match(settings, /role="switch"\s*aria-checked=\{hideOpponentCardBack\}/);
-  assert.match(settings, /setHideOpponentCardBack\(!hideOpponentCardBack\)/);
-  assert.match(settings, /min-h-12 min-w-12/);
-  assert.match(settings, /flex flex-col items-stretch[\s\S]*?@\[420px\]:flex-row/);
-  assert.match(settings, /敌方手牌、牌库、生命区等背面牌统一显示为经典卡背/);
-  assert.equal(translateText("屏蔽对手卡背", "en"), "Hide opponent card backs");
-  assert.equal(translateText("屏蔽对手卡背", "ja"), "相手のカード裏面を非表示");
-  assert.equal(translateText("屏蔽开启", "en"), "Hiding on");
-  assert.equal(translateText("屏蔽关闭", "ja"), "非表示オフ");
+  assert.doesNotMatch(settings, /data-opponent-card-back-setting|hideOpponentCardBack/);
 });

@@ -4,7 +4,7 @@ import test from "node:test";
 
 test("移动端页头使用项目研究标题", async () => {
   const source = await readFile(
-    new URL("../src/components/home/MainPanel.tsx", import.meta.url),
+    new URL("../src/components/home/SiteNavigation.tsx", import.meta.url),
     "utf8",
   );
 

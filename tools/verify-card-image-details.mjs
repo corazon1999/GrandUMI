@@ -51,33 +51,76 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await acknowledge.waitFor({ state: "visible" });
   await acknowledge.click();
   await acknowledge.waitFor({ state: "hidden" });
-  const header = page.getByRole("banner");
-  const catalog = header.getByRole("navigation", { name: "顶部导航" })
-    .getByRole("button", { name: "卡牌图鉴", exact: true });
+  const header = page.locator("[data-site-header]");
+  const mobile = viewport.width < 1200;
+  const navPlacement = mobile ? "bottom" : "header";
+  const nav = page.getByRole("navigation", { name: "主要导航", exact: true });
+  assert.equal(await nav.getAttribute("data-site-navigation"), navPlacement);
+  const utilitiesButton = header.getByRole("button", { name: "账户与更多功能" });
+  await utilitiesButton.click();
+  const utilities = page.getByRole("dialog", { name: "账户与更多功能" });
+  for (const name of ["个人中心", "赛事", "排行榜", "对局记录", "好友", "聊天", "更新日志"]) {
+    await utilities.getByRole("button", { name, exact: true }).waitFor();
+  }
+  assert.doesNotMatch(await utilities.innerText(), /交易所|卡背广场/);
+  await utilities.getByRole("button", { name: "个人中心", exact: true }).click();
+  await utilities.waitFor({ state: "hidden" });
+  await page.getByRole("heading", { name: "经典卡背", exact: true }).waitFor();
+  assert.equal(await page.locator("main img[src*=card-back-images]").count(), 0);
+  const home = nav.getByRole("button", { name: "主页", exact: true });
+  await home.click({ trial: true });
+  const homeBox = await home.boundingBox();
+  assert.ok(homeBox && homeBox.width >= 44 && homeBox.height >= 44, "主页入口触控范围不足。");
+  await home.click();
+  const landing = page.locator("[data-home-landing]");
+  await landing.getByRole("heading", { name: "在线卡牌对战" }).waitFor();
+  assert.equal(await home.getAttribute("aria-current"), "page");
+  await landing.getByRole("button", { name: "查看数据统计", exact: true }).click();
+  await page.getByRole("button", { name: "Leader榜", exact: true, pressed: true }).waitFor();
+  await home.click();
+  await landing.getByRole("button", { name: "前往对战大厅", exact: true }).click();
+  await lobby.waitFor();
+  const catalog = nav.getByRole("button", { name: "卡牌图鉴", exact: true });
   await catalog.click({ trial: true });
   const catalogBox = await catalog.boundingBox();
   const mainBox = await page.getByRole("main").boundingBox();
   assert.ok(catalogBox && mainBox && catalogBox.width >= 44 && catalogBox.height >= 44
     && catalogBox.x >= 0 && catalogBox.y >= 0 && catalogBox.x + catalogBox.width <= viewport.width
-    && catalogBox.y + catalogBox.height <= mainBox.y,
-  `顶部卡牌图鉴入口越界或触控范围不足：${JSON.stringify(catalogBox)}`);
-
-  const mobile = viewport.width < 1024;
-  const adjacent = [page.getByRole("button", { name: "打开设置", exact: true })];
-  if (mobile) {
-    adjacent.push(...["打开聊天", "打开好友中心", "更换头像"].map(name =>
-      header.getByRole("button", { name, exact: true })));
-  }
-  for (const control of adjacent) {
+    && (mobile ? catalogBox.y >= mainBox.y + mainBox.height - 1 : catalogBox.y + catalogBox.height <= mainBox.y),
+  "卡牌图鉴入口的位置或触控范围不正确。");
+  const settings = page.getByRole("button", { name: "打开设置", exact: true });
+  for (const control of [settings, utilitiesButton]) {
     await control.click({ trial: true });
     const box = await control.boundingBox();
     assert.ok(box && (catalogBox.x + catalogBox.width <= box.x || box.x + box.width <= catalogBox.x
       || catalogBox.y + catalogBox.height <= box.y || box.y + box.height <= catalogBox.y),
-    "顶部卡牌图鉴入口与其他控件重叠。");
+    "卡牌图鉴入口与其他控件重叠。");
   }
+  await settings.click();
+  const settingsPanel = page.getByRole("dialog", { name: "设置", exact: true });
+  await settingsPanel.waitFor();
+  await page.waitForFunction(isMobile => {
+    const panel = [...document.querySelectorAll("[data-modal-dialog]")].find(dialog => dialog.querySelector("[data-settings-layout]"));
+    if (!panel) return false;
+    const box = panel.getBoundingClientRect();
+    return isMobile ? box.bottom >= innerHeight - 2 : box.right >= innerWidth - 25 && box.x > innerWidth / 2;
+  }, mobile);
+  await settingsPanel.getByRole("button", { name: "关闭弹窗" }).click();
+  await settingsPanel.waitFor({ state: "hidden" });
   await catalog.click();
   await page.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
   assert.equal(await catalog.getAttribute("aria-current"), "page");
+  await page.locator(`[data-catalog-columns="${mobile ? 2 : 7}"]`).waitFor();
+  if (!mobile) {
+    for (const width of [1280, 1920]) {
+      await page.setViewportSize({ width, height: viewport.height });
+      await page.locator("[data-catalog-columns=\"7\"]").waitFor();
+      assert.equal(await nav.getAttribute("data-site-navigation"), "header");
+    }
+    await page.setViewportSize(viewport);
+    await page.getByLabel("每行卡牌数量").selectOption("6");
+    await page.locator('[data-catalog-columns="6"]').waitFor();
+  }
   await page.locator('input[type="search"]:visible').fill("OP12-102");
   const card = page.getByRole("button", { name: "查看 白星（OP12-102）详情", exact: true });
   await card.waitFor();
@@ -121,10 +164,9 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
     await page.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `qq-karoo-image-${viewport.width}.png`) });
   await karooDialog.getByRole("button", { name: "关闭弹窗", exact: true }).click();
   await karooDialog.waitFor({ state: "hidden" });
-  const otherNav = page.getByRole("navigation", { name: mobile ? "主要导航" : "桌面主要导航", exact: true });
-  await otherNav.getByRole("button", { name: mobile ? "对战" : "大厅", exact: true }).click();
+  await nav.getByRole("button", { name: "对战", exact: true }).click();
   await lobby.waitFor();
   assert.equal(await catalog.getAttribute("aria-current"), null);
   assert.deepEqual(errors, []);
-  console.log(`顶部卡牌图鉴入口、卡图回退和卡牌详情验证通过：${viewport.width}×${viewport.height}`);
+  console.log(`站点导航、经典卡背、图鉴密度和卡牌详情验证通过：${viewport.width}×${viewport.height}`);
 }

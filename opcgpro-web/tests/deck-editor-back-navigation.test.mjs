@@ -55,9 +55,9 @@ function assertClientHomeLink(source, fileName, dataAttribute) {
 }
 
 test("桌面返回大厅保持根布局会话，不重建登录首屏", async () => {
-  const source = await readSource("src/components/deck-editor/DeckInfoPanel.tsx");
+  const source = await readSource("src/app/deck-editor/page.tsx");
 
-  assertClientHomeLink(source, "DeckInfoPanel.tsx", "data-deck-editor-back-link");
+  assertClientHomeLink(source, "page.tsx", "data-deck-editor-back-link");
 });
 
 test("手机竖屏主导航共用客户端会话返回，且触控区域不小于 44px", async () => {

@@ -28,10 +28,10 @@ test("手机端将牌池、卡组与筛选拆分为独立视图", async () => {
   assert.match(source, />\s*卡组\s*<\/button>/);
   assert.match(source, /data-deck-search-panel/);
   assert.match(source, /data-deck-card-pool/);
-  assert.match(source, /mobileFiltersOpen \? "absolute inset-x-0 bottom-0 top-12 z-40 flex" : "hidden"/);
+  assert.match(source, /mobileFiltersOpen \? "absolute inset-0 z-40 flex" : "hidden"/);
 });
 
-test("桌面端仍保持筛选、牌池、卡组三栏布局", async () => {
+test("桌面把筛选和牌池放在同一主栏，右侧独立展示卡组", async () => {
   const source = await readSource("../src/app/deck-editor/page.tsx");
   const searchPanel = source.match(/data-deck-search-panel[\s\S]*?className=\{`([^`]+)`\}/);
   const cardPool = source.match(/data-deck-card-pool[\s\S]*?className=\{`([^`]+)`\}/);
@@ -40,9 +40,9 @@ test("桌面端仍保持筛选、牌池、卡组三栏布局", async () => {
   assert.ok(searchPanel);
   assert.ok(cardPool);
   assert.ok(deckPanel);
-  assert.match(searchPanel[1], /md:static md:flex md:w-48/);
+  assert.match(searchPanel[1], /md:static md:flex md:w-\[10\.5rem\]/);
   assert.match(cardPool[1], /md:block/);
-  assert.match(deckPanel[1], /md:block md:w-96/);
+  assert.match(deckPanel[1], /md:block md:w-\[20rem\].*lg:w-96/);
 });
 
 test("手机端底部主要操作按钮满足最小触控尺寸", async () => {

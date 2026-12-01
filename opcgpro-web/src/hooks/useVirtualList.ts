@@ -9,6 +9,7 @@ interface VirtualListOptions {
   columns: number;
   gap: number;
   overscan?: number;
+  getGridMetrics?: (width: number) => { columns: number; itemWidth: number; itemHeight: number };
 }
 
 interface VirtualListResult {
@@ -16,6 +17,9 @@ interface VirtualListResult {
   totalHeight: number;
   startIndex: number;
   endIndex: number;
+  columns: number;
+  itemWidth: number;
+  itemHeight: number;
   visibleItems: { index: number; row: number; col: number }[];
 }
 
@@ -27,23 +31,25 @@ export function useVirtualList({
   itemCount,
   itemHeight,
   rowWidth,
-  columns,
   gap,
   overscan = 2,
+  getGridMetrics,
 }: VirtualListOptions): VirtualListResult {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
-  const [containerWidth, setContainerWidth] = useState(rowWidth);
+  const [containerSize, setContainerSize] = useState({ width: rowWidth, height: 600 });
 
   // 根据容器宽度动态计算列数
-  const effectiveColumns = Math.max(1, Math.floor((containerWidth + gap) / (rowWidth + gap)));
+  const metrics = getGridMetrics?.(containerSize.width);
+  const effectiveColumns = metrics?.columns ?? Math.max(1, Math.floor((containerSize.width + gap) / (rowWidth + gap)));
+  const effectiveHeight = metrics?.itemHeight ?? itemHeight;
   const rowCount = Math.ceil(itemCount / effectiveColumns);
-  const cellHeight = itemHeight + gap;
+  const cellHeight = effectiveHeight + gap;
   const totalHeight = rowCount * cellHeight + gap;
 
   // 计算可视行范围
   const startRow = Math.max(0, Math.floor(scrollTop / cellHeight) - overscan);
-  const visibleRows = Math.ceil((containerRef.current?.clientHeight ?? 600) / cellHeight) + overscan * 2;
+  const visibleRows = Math.ceil(containerSize.height / cellHeight) + overscan * 2;
   const endRow = Math.min(rowCount, startRow + visibleRows);
 
   const startIndex = startRow * effectiveColumns;
@@ -70,7 +76,8 @@ export function useVirtualList({
 
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setContainerWidth(entry.contentRect.width);
+        const { width, height } = entry.contentRect;
+        setContainerSize({ width, height });
       }
     });
     ro.observe(el);
@@ -84,6 +91,9 @@ export function useVirtualList({
   return {
     containerRef,
     totalHeight,
+    columns: effectiveColumns,
+    itemWidth: metrics?.itemWidth ?? rowWidth,
+    itemHeight: effectiveHeight,
     startIndex,
     endIndex,
     visibleItems,

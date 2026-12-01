@@ -32,7 +32,7 @@ test("管理员面板按四类完整且唯一归档现有功能", () => {
   assert.match(overview, /daily-active-panel/);
   assert.match(overview, /daily-match-panel/);
   assert.match(content, /全服滚动公告/);
-  assert.match(content, /卡背审核/);
+  assert.match(content, /在线玩家/);
   assert.match(content, /<QqWhitelistImportPanel previewOnly=\{layoutVerification\} \/>/);
   assert.match(operations, /<OperationsWorkbench previewState=/);
   assert.match(operations, /服务器磁盘空间/);

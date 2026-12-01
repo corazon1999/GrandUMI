@@ -6,7 +6,7 @@ import GameOverOverlay from "@/components/game/GameOverOverlay";
 import {
   GameCinematicController,
 } from "@/components/game/GameCinematicLayer";
-import { ChatDecorationExchangePanel } from "@/components/home/MainPanel";
+import { ChatDecorationExchangePanel } from "./ChatDecorationExchangeVerification";
 import LayoutPreviewFrame from "@/components/home/LayoutPreviewFrame";
 import { useGameStore } from "@/store/gameStore";
 import { useNetStore, type ChatDecorationItem } from "@/store/netStore";
