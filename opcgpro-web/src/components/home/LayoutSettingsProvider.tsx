@@ -108,7 +108,7 @@ export default function LayoutSettingsProvider({ children }: { children: ReactNo
           </svg>
         </button>
       )}
-      <div className="pointer-events-auto contents">
+      <div className="pointer-events-auto contents" data-layout-settings-dialog>
         <SettingsModal
           open={settingsOpen}
           mode={mode}

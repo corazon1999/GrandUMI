@@ -49,6 +49,15 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const second = (await section("recent").locator("img").nth(1).boundingBox());
     assert.ok(first && second && second.x > first.x && Math.abs(first.y - second.y) <= 1);
     assert.equal(await landing.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+    const backdrop = await landing.evaluate(el => getComputedStyle(el).backgroundImage);
+    assert.match(backdrop, /old-port-harbor\.webp/, "首页应加载旧港场景");
+    const response = await context.request.get(baseUrl + "/home-preview/old-port-harbor.webp");
+    assert.ok(response.ok(), "旧港场景应可用于浏览器渲染");
+    const navigationColors = await nav.getByRole("button", { name: "主页", exact: true }).evaluate(el => ({
+      active: getComputedStyle(el, "::after").backgroundColor,
+      inactive: getComputedStyle(el.nextElementSibling, "::after").backgroundColor,
+    }));
+    assert.notEqual(navigationColors.active, navigationColors.inactive, "旧港当前导航需要可辨别的选中状态");
     const hero = section("hero");
     for (const control of [
       hero.getByRole("searchbox"),

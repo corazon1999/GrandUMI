@@ -15,6 +15,7 @@ import HistoryPanel from "./HistoryPanel";
 import CardCatalogPanel from "./CardCatalogPanel";
 import ChangelogModal from "./ChangelogModal";
 import HomeLanding from "./HomeLanding";
+import styles from "./OldPort.module.css";
 import { useHomeLocation, type HomeView } from "./homeLocation";
 import { SiteHeader, SiteNavigation, type PrimaryActions, type PrimaryPage } from "./SiteNavigation";
 import ChatPanel from "./ChatPanel";
@@ -366,6 +367,7 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
   }
 
   const leaderboardActive = view === "leaderboard" || view === "stats";
+  const oldPort = view === "home";
   const activePrimaryPage: PrimaryPage | undefined = leaderboardActive
     ? "stats"
     : view === "home" || view === "catalog" || view === "deck" || view === "lobby" ? view : undefined;
@@ -392,7 +394,7 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
   return (
     <LayoutPreviewFrame mode={layoutMode}>
       <div
-        className="flex h-full flex-col overflow-hidden bg-gray-950"
+        className={"flex h-full flex-col overflow-hidden " + (oldPort ? styles.theme : "bg-gray-950")}
         style={{
           paddingTop: "var(--layout-safe-top, 0px)",
           paddingLeft: "var(--layout-safe-left, 0px)",
@@ -400,11 +402,11 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
           paddingBottom: "var(--layout-safe-bottom, 0px)",
         }}
       >
-        <SiteHeader active={activePrimaryPage} actions={navigation}>
-          <button type="button" onClick={() => setShowPlayerList(true)} aria-label={"查看 " + onlineCount + " 名在线玩家"} className="hidden min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-bold text-emerald-300 hover:bg-slate-800 @[1200px]:flex">
+        <SiteHeader active={activePrimaryPage} actions={navigation} oldPort={oldPort}>
+          <button type="button" onClick={() => setShowPlayerList(true)} aria-label={"查看 " + onlineCount + " 名在线玩家"} className={"hidden min-h-11 shrink-0 items-center gap-2 px-3 text-sm font-bold @[1200px]:flex " + (oldPort ? styles.control : "rounded-lg text-emerald-300 hover:bg-slate-800")}>
             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />{onlineCount} 人在线
           </button>
-          <button type="button" onClick={() => setShowUtilities(true)} aria-label="账户与更多功能" aria-expanded={showUtilities} className="relative flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-orange-300 @[1200px]:px-3">
+          <button type="button" onClick={() => setShowUtilities(true)} aria-label="账户与更多功能" aria-expanded={showUtilities} className={"relative flex min-h-11 min-w-11 items-center justify-center gap-2 @[1200px]:px-3 " + (oldPort ? styles.control : "rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-orange-300")}>
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
               <circle cx="12" cy="8" r="3.5" /><path d="M5 20v-1a7 7 0 0 1 14 0v1" />
             </svg>
@@ -450,7 +452,7 @@ export default function MainPanel({ onOpenFeedback }: { onOpenFeedback: () => vo
           </div>
         </main>
 
-        <SiteNavigation active={activePrimaryPage} actions={navigation} placement="bottom" />
+        <SiteNavigation active={activePrimaryPage} actions={navigation} placement="bottom" oldPort={oldPort} />
 
         <Modal open={showUtilities} onClose={() => setShowUtilities(false)} title="账户与更多功能" mobileSheet maxWidthClass="max-w-sm">
           <p role="status" className="mb-3 text-sm text-slate-400">{connectionLabel}</p>

@@ -6,6 +6,9 @@ import { useNetStore } from "@/store/netStore";
 import type { LeaderLeaderboardItem, MsgLeaderLeaderboard } from "@/types/net";
 import HomeCardImage, { type HomeCardPreview } from "./HomeCardImage";
 import type { HomeLocation } from "./homeLocation";
+import styles from "./OldPort.module.css";
+
+const ACTION = styles.control + " inline-flex min-h-11 items-center gap-2 px-3 text-sm font-bold";
 
 const CACHE_MS = 2 * 60_000;
 let lastGood: { savedAt: number; data: MsgLeaderLeaderboard } | null = null;
@@ -18,21 +21,21 @@ function RankedList({ label, items, leaders, byWin = false, onOpen }: {
   onOpen: (number: string) => void;
 }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-950/55 p-3 @[640px]:p-4">
-      <h3 className="mb-2 text-sm font-bold text-slate-100">{label}</h3>
+    <div className={styles.inset + " p-3 @[640px]:p-4"}>
+      <h3 className="mb-2 text-sm font-bold">{label}</h3>
       {items.length ? (
-        <ol className="divide-y divide-slate-800">
+        <ol className="divide-y divide-[var(--port-seam)]">
           {items.map((item) => {
             const card = leaders[item.leaderNumber];
             return (
               <li key={item.leaderNumber}>
-                <button type="button" onClick={() => onOpen(item.leaderNumber)} className="flex min-h-12 w-full min-w-0 items-center gap-2 rounded-lg py-1.5 text-left hover:bg-slate-800/65 focus-visible:outline-2 focus-visible:outline-orange-300">
+                <button type="button" onClick={() => onOpen(item.leaderNumber)} className={styles.focus + " flex min-h-12 w-full min-w-0 items-center gap-2 py-1.5 text-left hover:bg-[#b98b4b16]"}>
                   {card && <HomeCardImage card={card} className="h-9 w-7 shrink-0 rounded object-cover object-top" />}
                   <span className="min-w-0 flex-1">
-                    <strong className="block truncate text-sm text-slate-200">{card?.name ?? item.leaderNumber}</strong>
-                    <span className="block text-xs text-slate-400">{item.games.toLocaleString("zh-CN")} 场</span>
+                    <strong className="block truncate text-sm">{card?.name ?? item.leaderNumber}</strong>
+                    <span className={styles.muted + " block text-xs"}>{item.games.toLocaleString("zh-CN")} 场</span>
                   </span>
-                  <span className={byWin ? "text-sm font-bold text-orange-200" : "text-sm font-bold text-teal-200"}>
+                  <span className={(byWin ? styles.accent : styles.statAccent) + " text-sm font-bold tabular-nums"}>
                     {((byWin ? item.winRate : item.usageRate) * 100).toFixed(1)}%
                   </span>
                 </button>
@@ -40,7 +43,7 @@ function RankedList({ label, items, leaders, byWin = false, onOpen }: {
             );
           })}
         </ol>
-      ) : <p className="py-3 text-sm text-slate-400">{byWin ? "当前周期暂无领航达到样本门槛。" : "当前周期暂无可展示的使用率。"}</p>}
+      ) : <p className={styles.muted + " py-3 text-sm"}>{byWin ? "当前周期暂无领航达到样本门槛。" : "当前周期暂无可展示的使用率。"}</p>}
     </div>
   );
 }
@@ -94,18 +97,18 @@ export default function HomeMarketPreview({ leaders, onNavigate }: {
   const updatedAt = payload?.generatedAtUtc ? new Date(payload.generatedAtUtc) : null;
 
   return (
-    <section ref={target} data-home-section="market" aria-labelledby="home-market-title" className="rounded-3xl border border-teal-300/15 bg-linear-to-br from-slate-900 via-slate-900 to-teal-950/40 p-4 @[640px]:p-6">
+    <section ref={target} data-home-section="market" aria-labelledby="home-market-title" className={styles.panel + " p-4 @[640px]:p-6"}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
-          <h2 id="home-market-title" className="text-2xl font-black text-white @[900px]:text-3xl">环境速览</h2>
-          <p className="mt-1 text-sm text-slate-300">近 7 天真人有效对局</p>
+          <h2 id="home-market-title" className={styles.heading + " text-2xl @[900px]:text-3xl"}>环境速览</h2>
+          <p className={styles.muted + " mt-1 text-sm"}>近 7 天真人有效对局</p>
         </div>
-        <button onClick={() => onNavigate({ view: "stats" })} type="button" className="min-h-11 rounded-lg border border-slate-600 px-3 text-sm font-bold text-slate-100 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-orange-300">查看完整数据 <span aria-hidden="true">↗</span></button>
+        <button onClick={() => onNavigate({ view: "stats" })} type="button" className={ACTION}>查看完整数据 <span aria-hidden="true">↗</span></button>
       </div>
       {payload ? (
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5 text-slate-300">
-            {typeof payload.totalMatches === "number" && <span><strong className="mr-1 text-lg text-teal-200">{payload.totalMatches.toLocaleString("zh-CN")}</strong>场有效对局</span>}
+          <div className={styles.muted + " mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5"}>
+            {typeof payload.totalMatches === "number" && <span><strong className={styles.statAccent + " mr-1 text-lg"}>{payload.totalMatches.toLocaleString("zh-CN")}</strong>场有效对局</span>}
             <span>胜率入榜至少 {minimum} 场</span>
             {updatedAt && !Number.isNaN(updatedAt.valueOf()) && <time dateTime={updatedAt.toISOString()}>更新于 {updatedAt.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false })}</time>}
             {failed && <span>显示上一次成功的数据</span>}
@@ -116,12 +119,12 @@ export default function HomeMarketPreview({ leaders, onNavigate }: {
           </div>
         </>
       ) : (
-        <div role="status" className="flex min-h-24 flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/55 p-4 text-sm text-slate-300">
+        <div role="status" className={styles.inset + " flex min-h-24 flex-wrap items-center justify-between gap-2 p-4 text-sm"}>
           {failed ? "环境数据暂时无法读取。" : near && connection !== "connected" ? "正在连接统计服务…" : "正在读取最近对局…"}
-          {failed && <button type="button" onClick={() => { setFailed(false); setRetry((value) => value + 1); }} className="min-h-11 rounded-lg border border-slate-700 px-3 font-bold hover:bg-slate-800">重试</button>}
+          {failed && <button type="button" onClick={() => { setFailed(false); setRetry((value) => value + 1); }} className={ACTION}>重试</button>}
         </div>
       )}
-      <button type="button" onClick={() => onNavigate({ view: "stats", matchups: true })} className="mt-2 min-h-11 rounded-lg px-2 text-sm font-bold text-teal-200 hover:bg-teal-200/10 focus-visible:outline-2 focus-visible:outline-orange-300">查看对阵一图流 <span aria-hidden="true">→</span></button>
+      <button type="button" onClick={() => onNavigate({ view: "stats", matchups: true })} className={ACTION + " mt-3"}>查看对阵一图流 <span aria-hidden="true">→</span></button>
     </section>
   );
 }

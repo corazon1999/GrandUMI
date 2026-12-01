@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import styles from "./OldPort.module.css";
 
 export type PrimaryPage = "home" | "catalog" | "deck" | "stats" | "lobby";
 
@@ -20,11 +21,13 @@ export function SiteNavigation({
   actions,
   placement,
   guest = false,
+  oldPort = false,
 }: {
   active?: PrimaryPage;
   actions: PrimaryActions;
   placement: "header" | "bottom";
   guest?: boolean;
+  oldPort?: boolean;
 }) {
   const bottom = placement === "bottom";
   return (
@@ -32,7 +35,7 @@ export function SiteNavigation({
       aria-label={guest ? "访客导航" : "主要导航"}
       data-site-navigation={placement}
       className={bottom
-        ? "z-10 grid min-h-16 shrink-0 grid-cols-5 gap-1 border-t border-slate-800 bg-slate-900 px-2 py-1 @[1200px]:hidden"
+        ? "z-10 grid min-h-16 shrink-0 grid-cols-5 gap-1 border-t border-slate-800 bg-slate-900 px-2 py-1 @[1200px]:hidden " + (oldPort ? styles.header : "")
         : "hidden min-w-0 items-center gap-1 self-stretch @[1200px]:flex"}
     >
       {entries.map(({ id, label, path }) => {
@@ -44,13 +47,16 @@ export function SiteNavigation({
         const tone = id === "lobby"
           ? "bg-orange-400 text-slate-950 hover:bg-orange-300 aria-[current=page]:bg-orange-300"
           : "text-slate-300 hover:bg-slate-800 hover:text-white aria-[current=page]:bg-slate-800 aria-[current=page]:text-orange-200";
-        const className = `${layout} ${tone} rounded-lg font-bold transition-colors focus-visible:outline-2 focus-visible:outline-orange-300`;
+        const className = oldPort
+          ? `${layout} ${styles.control} ${id === "lobby" ? styles.primary : ""} font-bold`
+          : `${layout} ${tone} rounded-lg font-bold transition-colors focus-visible:outline-2 focus-visible:outline-orange-300`;
         const content = (
           <>
             <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d={path} />
             </svg>
             <span>{label}</span>
+            {oldPort && current && <span aria-hidden="true" className={styles.navMark + " " + styles.selectionMark} />}
           </>
         );
 
@@ -62,23 +68,24 @@ export function SiteNavigation({
   );
 }
 
-export function SiteHeader({ active, actions, guest = false, children }: {
+export function SiteHeader({ active, actions, guest = false, oldPort = false, children }: {
   active?: PrimaryPage;
   actions: PrimaryActions;
   guest?: boolean;
+  oldPort?: boolean;
   children: ReactNode;
 }) {
   return (
-    <header data-site-header className="z-20 shrink-0 border-b border-slate-800 bg-slate-950">
+    <header data-site-header className={"z-20 shrink-0 border-b border-slate-800 bg-slate-950 " + (oldPort ? styles.header : "")}>
       <div className="mx-auto flex min-h-16 max-w-[92rem] items-center gap-2 pl-3 pr-16 @[1200px]:gap-5 @[1200px]:pl-6">
-        <button type="button" onClick={actions.home} aria-label="返回首页" className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg font-black tracking-tight text-white focus-visible:outline-2 focus-visible:outline-orange-300">
-          <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-[9px] bg-orange-400 text-sm text-slate-950">G</span>
+        <button type="button" onClick={actions.home} aria-label="返回首页" className={"flex min-h-11 shrink-0 items-center gap-2 font-black tracking-tight " + (oldPort ? styles.control + " " + styles.brand : "rounded-lg text-white focus-visible:outline-2 focus-visible:outline-orange-300")}>
+          <span aria-hidden="true" className={"grid h-8 w-8 place-items-center text-sm " + (oldPort ? styles.brandMark : "rounded-[9px] bg-orange-400 text-slate-950")}>G</span>
           <span className="text-left leading-tight">
             <span className="block">GrandUMI</span>
-            <span className="block text-[10px] font-medium text-slate-400 @[1200px]:hidden">TCG博弈智能AI研究项目</span>
+            <span className={"block text-[10px] font-medium @[1200px]:hidden " + (oldPort ? styles.muted : "text-slate-400")}>TCG博弈智能AI研究项目</span>
           </span>
         </button>
-        <SiteNavigation active={active} actions={actions} placement="header" guest={guest} />
+        <SiteNavigation active={active} actions={actions} placement="header" guest={guest} oldPort={oldPort} />
         <div className="ml-auto flex shrink-0 items-center gap-1">{children}</div>
       </div>
     </header>
