@@ -221,6 +221,21 @@
 .chip[data-card-color="黄"] { --plate-fill: #624719; --plate-edge: #ba9650; }
 .chip:hover:not(:disabled) { --plate-edge: var(--port-gilt); }
 
+.colorHint {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 2px);
+  padding: 2px 6px;
+  gap: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 0.75rem;
+  color: var(--port-bone);
+  background: var(--port-iron);
+  border: 1px solid var(--port-edge);
+}
+.chip:is(:hover, :focus-visible) .colorHint { display: inline-flex; }
+
 .hero {
   align-items: stretch;
 }

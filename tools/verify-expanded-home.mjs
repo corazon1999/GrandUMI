@@ -67,6 +67,13 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     }));
     assert.notEqual(navigationColors.active, navigationColors.inactive, "旧港当前导航需要可辨别的选中状态");
     const hero = section("hero");
+    const colorMarks = { 红: "flame", 绿: "leaf", 蓝: "waves", 紫: "shell", 黑: "moon", 黄: "sun" };
+    for (const area of [hero, section("explore")]) {
+      for (const [color, icon] of Object.entries(colorMarks)) {
+        const button = area.getByRole("button", { name: "查看" + color + "色卡牌", exact: true });
+        assert.ok(await button.locator("svg.lucide-" + icon + "[aria-hidden=true]").isVisible(), color + "色筛选应显示对应徽记");
+      }
+    }
     for (const control of [
       hero.getByRole("searchbox"),
       hero.getByRole("button", { name: "搜索", exact: true }),

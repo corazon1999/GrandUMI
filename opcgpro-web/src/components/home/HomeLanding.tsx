@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { Flame, Leaf, Moon, Shell, Sun, Waves } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { HomeUpdates } from "@/data/changelog";
 import { CLIENT_BUILD_COMMIT } from "@/lib/clientBuild";
@@ -16,7 +17,7 @@ const CONTROL = "inline-flex min-h-11 items-center justify-center gap-2 text-sm 
 const ACTION = CONTROL + " px-3";
 const PRIMARY = CONTROL + " px-4 " + styles.primary;
 const PANEL = "min-w-0 " + styles.panel;
-const COLOR_CHIP = "min-h-11 font-bold " + styles.control + " " + styles.chip;
+const COLOR_MARKS = { 红: Flame, 绿: Leaf, 蓝: Waves, 紫: Shell, 黑: Moon, 黄: Sun } as const;
 
 interface HomeLandingProps {
   updates: HomeUpdates;
@@ -24,6 +25,29 @@ interface HomeLandingProps {
   onNavigate: (next: HomeLocation) => void;
   onOpenChangelog: (id?: string) => void;
   onOpenFeedback: () => void;
+}
+
+function ColorShortcuts({ onNavigate, showCounts = false }: Pick<HomeLandingProps, "onNavigate"> & { showCounts?: boolean }) {
+  return HOME_COLORS.map((color) => {
+    const Icon = COLOR_MARKS[color];
+    const label = "查看" + color + "色卡牌";
+    return (
+      <button
+        key={color}
+        type="button"
+        data-card-color={color}
+        aria-label={label}
+        className={styles.control + " " + styles.chip + " inline-grid min-h-11 place-items-center hover:z-10 focus-visible:z-10"}
+        onClick={() => onNavigate({ view: "catalog", catalog: { color } })}
+      >
+        <Icon size={22} strokeWidth={color === "黑" ? 1.5 : 2.3} fill={color === "黑" ? "currentColor" : "none"} aria-hidden="true" />
+        <span aria-hidden="true" className={styles.colorHint}>
+          <span>{color}</span>
+          {showCounts && <span>{homeCatalog.colorCounts[color] + " 张"}</span>}
+        </span>
+      </button>
+    );
+  });
 }
 
 function SectionHeading({ id, title, subtitle, action }: {
@@ -108,7 +132,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
               <button type="submit" className={PRIMARY + " min-h-12"}>搜索</button>
             </form>
             <div aria-label="按颜色搜卡" className="mt-2 grid max-w-[29rem] grid-cols-6 gap-1.5 @[900px]:gap-2">
-              {HOME_COLORS.map((color) => <button key={color} type="button" data-card-color={color} className={COLOR_CHIP + " text-sm"} aria-label={"查看" + color + "色卡牌"} onClick={() => onNavigate({ view: "catalog", catalog: { color } })}>{color}</button>)}
+              <ColorShortcuts onNavigate={onNavigate} />
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <Link href={builderHref()} className={ACTION}>构建卡组 <span aria-hidden="true">↗</span></Link>
@@ -142,7 +166,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
             <article className={PANEL + " p-2.5 @[640px]:p-3"}>
               <h3 className="font-bold">按颜色</h3>
               <div className="mt-2 grid grid-cols-3 gap-1 @[1000px]:grid-cols-6">
-                {HOME_COLORS.map((color) => <button key={color} type="button" title={homeCatalog.colorCounts[color] + " 张"} onClick={() => onNavigate({ view: "catalog", catalog: { color } })} data-card-color={color} aria-label={"查看" + color + "色卡牌"} className={COLOR_CHIP + " text-xs"}>{color}</button>)}
+                <ColorShortcuts onNavigate={onNavigate} showCounts />
               </div>
             </article>
             <button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { leaders: true } })} className={PANEL + " relative flex min-h-[6.8rem] items-end overflow-hidden p-2.5 text-left font-bold @[640px]:p-3 " + FOCUS}>
