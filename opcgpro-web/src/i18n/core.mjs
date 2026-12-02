@@ -10,6 +10,10 @@ export const LANGUAGE_OPTIONS = [
 
 const en = {
   "设置": "Settings",
+  "通用设置": "General settings",
+  "界面语言与布局": "Language and layout",
+  "对局设置": "Match settings",
+  "卡牌显示、特效、操作与音效": "Card display, effects, controls and sound",
   "打开设置": "Open settings",
   "进入全屏": "Enter fullscreen",
   "退出全屏": "Exit fullscreen",
@@ -325,6 +329,10 @@ const en = {
 
 const ja = {
   "设置": "設定",
+  "通用设置": "一般設定",
+  "界面语言与布局": "表示言語とレイアウト",
+  "对局设置": "対戦設定",
+  "卡牌显示、特效、操作与音效": "カード表示、演出、操作、効果音",
   "打开设置": "設定を開く",
   "进入全屏": "フルスクリーンにする",
   "退出全屏": "フルスクリーンを終了",

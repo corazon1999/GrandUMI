@@ -21,6 +21,7 @@ export async function verifyAudioIdle(page, baseUrl, viewport) {
   await page.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "打开设置", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "设置", exact: true });
+  await dialog.getByRole("button", { name: /^对局设置/, expanded: false }).click();
   const silent = () => page.waitForFunction(() => window.__audioPowerCheck.contexts.length > 0 && window.__audioPowerCheck.contexts.every(c => c.state === "suspended"));
   const sample = () => page.evaluate(() => ({ resumes: window.__audioPowerCheck.resumes, time: window.__audioPowerCheck.contexts[0].currentTime }));
   await silent();

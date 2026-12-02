@@ -14,6 +14,7 @@ export async function verifyLobbyEffects(page, baseUrl, viewport) {
     await page.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "打开设置", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "设置", exact: true });
+    await dialog.getByRole("button", { name: /^对局设置/, expanded: false }).click();
     const toggle = dialog.getByRole("switch", { name: "动态特效", exact: true });
     await toggle.scrollIntoViewIfNeeded();
     if ((await toggle.getAttribute("aria-checked") === "true") !== enabled) await toggle.click();
