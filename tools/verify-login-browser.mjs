@@ -131,6 +131,8 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
       const guestNav = guest.getByRole("navigation", { name: "访客导航" });
       assert.equal(await guestNav.getAttribute("data-site-navigation"), "header");
+      assert.deepEqual(await guestNav.locator(":scope > button, :scope > a").allTextContents(),
+        ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战"]);
       const hero = guest.locator('[data-home-section="hero"]');
       assert.equal(await hero.locator("figure, [data-roger-card]").count(), 0, "首页搜索区仍渲染了展示面板。");
       const heroBox = await hero.boundingBox();

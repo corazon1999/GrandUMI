@@ -65,6 +65,8 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   const mobile = viewport.width < 1200;
   const nav = header.getByRole("navigation", { name: "主要导航", exact: true });
   assert.equal(await nav.getAttribute("data-site-navigation"), "header");
+  assert.deepEqual(await nav.locator(":scope > button, :scope > a").allTextContents(),
+    ["主页", "卡牌图鉴", "我的卡组", "排行榜", "对战", "赛事"]);
   const profile = header.getByRole("button", { name: "个人中心", exact: true });
   for (const name of ["我的卡组", "赛事", "排行榜"]) await nav.getByRole("button", { name, exact: true }).waitFor();
   const social = page.getByRole("complementary", { name: "好友与聊天" });
@@ -179,6 +181,8 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
       await page.setViewportSize({ width, height: viewport.height });
       await page.locator("[data-catalog-columns=\"7\"]").waitFor();
       assert.equal(await nav.getAttribute("data-site-navigation"), "header");
+  assert.deepEqual(await nav.locator(":scope > button, :scope > a").allTextContents(),
+    ["主页", "卡牌图鉴", "我的卡组", "排行榜", "对战", "赛事"]);
     }
     await page.setViewportSize(viewport);
     await page.getByLabel("每行卡牌数量").selectOption("6");

@@ -26,10 +26,12 @@ const publicEntries = [
 ] as const;
 
 const playerEntries = [
-  publicEntries[0], publicEntries[4], publicEntries[1],
-  { ...publicEntries[2], label: "我的卡组" },
+  ...publicEntries.map(entry => {
+    if (entry.id === "deck") return { ...entry, label: "我的卡组" };
+    if (entry.id === "stats") return { ...entry, label: "排行榜" };
+    return entry;
+  }),
   { id: "tournaments", label: "赛事", path: "M8 3h8v5a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 1v6m-4 2h8" },
-  { ...publicEntries[3], label: "排行榜" },
 ] as const;
 
 function SiteNavigation({ active, actions, guest }: {
