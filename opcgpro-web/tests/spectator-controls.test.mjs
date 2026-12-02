@@ -6,11 +6,13 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("主页可选四种观战权限和默认手牌公开策略", async () => {
   const panel = await read("src/components/home/SpectateSettingsPanel.tsx");
-  for (const text of ["自由观战", "不可观战", "仅好友观战", "密码观战", "默认不公开", "默认公开"]) {
+  for (const text of ["所有人", "关闭观战", "仅好友", "凭密码", "手牌隐藏", "手牌公开"]) {
     assert.match(panel, new RegExp(text));
   }
   assert.match(panel, /grandumi_spectate_settings/);
-  assert.match(panel, /min-h-11/);
+  assert.match(panel, /<details className=\{styles.spectate\} data-testid="spectate-settings">/);
+  assert.match(panel, /<summary className=\{styles.spectateSummary\}>/);
+  assert.match(panel, /role="switch" checked=\{handsPublic\} disabled=\{locked\}/);
 });
 
 test("密码观战入口收集六位码并交由服务端验证", async () => {

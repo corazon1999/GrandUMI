@@ -14,13 +14,22 @@ test("大厅展示平台用途声明，且声明位于可滚动内容区", () =>
   assert.match(source, /text-xs leading-5/);
 });
 
-test("桌面大厅内容超高时顶部仍位于可滚动区域", () => {
-  const layout = source.match(
-    /<div className="([^"]*overflow-y-auto[^"]*)">\s*<div className="([^"]*max-w-3xl[^"]*)">/,
-  );
+test("桌面大厅内容超高时顶部仍位于可滚动区域", async () => {
+  const styles = await readFile(new URL("../src/components/home/Lobby.module.css", import.meta.url), "utf8");
+  const scrollArea = source.match(/<div className="([^"]*overflow-y-auto[^"]*)">\s*<div className=\{styles.content\}>/);
+  const css = styles.match(/\.content\s*\{([^}]+)\}/)?.[1];
 
-  assert.ok(layout, "应找到大厅滚动容器和内容容器");
-  assert.match(layout[1], /@\[1024px\]:flex/);
-  assert.doesNotMatch(layout[1], /justify-center/);
-  assert.doesNotMatch(layout[2], /my-auto/);
+  assert.ok(scrollArea, "标题、玩法与声明应共用大厅滚动容器");
+  assert.doesNotMatch(scrollArea[1], /justify-center|items-center/);
+  assert.match(css ?? "", /align-content:\s*start/);
+});
+
+test("对战大厅共用居中版心并为滚动条保留对称间距", async () => {
+  const styles = await readFile(new URL("../src/components/home/Lobby.module.css", import.meta.url), "utf8");
+  const content = styles.match(/\.content\s*\{([^}]+)\}/)?.[1] ?? "";
+
+  assert.match(content, /max-width:\s*\d+(?:\.\d+)?rem/);
+  assert.match(content, /margin-inline:\s*auto/);
+  assert.match(source, /scrollbar-gutter:stable_both-edges/);
+  assert.doesNotMatch(source, /<ChatPanel\b/);
 });

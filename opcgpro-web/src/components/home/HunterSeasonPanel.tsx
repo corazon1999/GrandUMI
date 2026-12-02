@@ -1,4 +1,6 @@
 "use client";
+import { CircleHelp } from "lucide-react";
+import styles from "./Lobby.module.css";
 import { useEffect, useState } from "react";
 import type { RankProfileSnapshot, RankFaction, RankedMode } from "@/types/net";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -35,7 +37,7 @@ export default function HunterSeasonPanel({ profile, mode }: { profile: RankProf
           <p className="mt-1 text-xl font-black tabular-nums text-cyan-200"><HunterDefeatCount value={profile.rankPoints}/></p>
           <p className="mt-1 text-[10px] text-slate-500">{next ? <>距离下一段位还需 <HunterDefeatCount value={next-profile.rankPoints}/></> : "猎人巅峰 · 继续争夺四海榜首"}</p></div>
         <span className="text-xs text-slate-400">{profile.wins} 胜 · {profile.losses} 负</span></div>}
-    <details className="mt-3 rounded-xl border border-white/5 bg-black/15 text-xs text-slate-400"><summary className="min-h-11 cursor-pointer px-3 py-3 font-bold text-cyan-200">猎人规则与段位</summary>
+    <details className="mt-2 text-xs text-slate-400"><summary className={styles.iconButton + " ml-auto"} title="猎人规则与段位"><CircleHelp size={18} aria-hidden="true" /><span className="sr-only">猎人规则与段位</span></summary>
       <ul className="space-y-2 px-4 pb-4 leading-5"><li>获胜后击败数量 +1；第 3 连胜起，本局增加的击败数量为连胜场次减 1。</li><li>终结对手至少 3 连胜，击败数量额外 +2。</li><li>击败结算前累计击败数量最多海域的玩家，额外 +1；非零并列第一均有效。</li><li>失败不减少击败数量并中断连胜，平局不结算且保留连胜。奖励可以叠加。</li><li>击败数量达到 10 / 100 / 1000 / 10000，分别晋升十人斩、百人斩、千人斩、万人斩。</li><li>无启动倍率、无定级门槛；S1 背包余额及已购装饰原样保留。</li></ul>
     </details>
   </section>;

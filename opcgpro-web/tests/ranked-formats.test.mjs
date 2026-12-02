@@ -54,7 +54,8 @@ test("排位模式切换在手机竖屏保持可见且触控区域合格", async
   ]);
 
   assert.match(lobby, /overflow-y-auto px-4 py-3/);
-  assert.match(lobby, /\[@media\(max-height:800px\)\]:hidden/);
+  const styles = await readSource("../src/components/home/Lobby.module.css");
+  assert.match(styles, /@media \(max-height: 800px\)\s*\{\s*\.hero/);
   assert.match(lobby, /aria-label=\{isRanked \? "排位模式" : "休闲模式"\}/);
   assert.match(lobby, /min-h-11 rounded-lg px-3 text-sm font-black/);
   assert.match(leaderboard, /aria-label="排位榜模式"/);

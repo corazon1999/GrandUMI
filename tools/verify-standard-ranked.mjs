@@ -32,7 +32,12 @@ export async function verifyStandardRanked(page, baseUrl, viewport) {
   for (const [url, leader] of [[lobbyUrl, "OP01-001"], [`${lobbyUrl}&deck=preview`, "ST38-001"]]) {
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await start.waitFor();
+    const help = page.getByRole("button", { name: "匹配规则", exact: true });
+    assert.equal(await rules.isVisible(), false);
+    await help.click();
+    await rules.waitFor();
     assert.match(await rules.innerText(), /标准排位使用统一卡池/);
+    await help.click();
     assert.equal(await page.locator('[aria-label="标准排位卡池选择"]').count(), 0);
     assert.ok(await start.isEnabled(), "新旧卡组都应可直接排位。");
     await checkTouchTarget(start);

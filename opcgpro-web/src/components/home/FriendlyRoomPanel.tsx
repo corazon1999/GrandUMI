@@ -1,5 +1,6 @@
 "use client";
 
+import CopyCodeButton from "./CopyCodeButton";
 import PlayerName from "@/components/ui/PlayerName";
 
 import { useEffect, useState } from "react";
@@ -14,7 +15,6 @@ export default function FriendlyRoomPanel() {
   const connState = useNetStore((s) => s.connState);
   const [decks, setDecks]     = useState<Record<string, SavedDeck>>({});
   const [picking, setPicking] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const refresh = () => setDecks(loadAllDecks());
@@ -46,14 +46,6 @@ export default function FriendlyRoomPanel() {
   const leave = () => HomeRequest.friendlyLeave();
   const canReady = !!me?.deckName && !!opp && room.state === "lobby" && connState === "connected";
 
-  const copyRoomCode = () => {
-    if (!room.roomCode) return;
-    navigator.clipboard.writeText(room.roomCode).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }).catch(() => {});
-  };
-
   const deckEntries = Object.entries(decks);
 
   return (
@@ -83,13 +75,7 @@ export default function FriendlyRoomPanel() {
             <p className="text-sm text-gray-500">等待对手加入，房间码</p>
             <p className="select-all truncate font-mono text-2xl font-black tracking-widest text-blue-400">{room.roomCode}</p>
           </div>
-          <button
-            type="button"
-            onClick={copyRoomCode}
-            className="min-h-11 shrink-0 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white hover:bg-blue-500"
-          >
-            {copied ? "已复制" : "复制"}
-          </button>
+          <CopyCodeButton code={room.roomCode} label="复制房间码" />
         </div>
       )}
 
