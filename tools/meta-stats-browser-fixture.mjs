@@ -43,6 +43,8 @@ export async function installMetaStatsFixture(context) {
         items: [
           { ...row, code: "OP01-001" },
           { ...row, code: "OP14-020" },
+          { ...row, code: "OP01-003" },
+          { ...row, code: "OP05-060" },
         ],
         trend,
       },

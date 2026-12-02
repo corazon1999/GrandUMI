@@ -10,7 +10,6 @@ import {
   formats,
   levels,
   matchesCode,
-  nameOf,
   pct,
   periods,
   points,
@@ -30,6 +29,7 @@ import {
 } from "@/lib/leaderFilterTier";
 import type { LeaderFilterTier } from "@/types/net";
 import MetaLeaderAnalysis from "./MetaLeaderAnalysis";
+import MetaLeaderPicker from "./MetaLeaderPicker";
 import MetaMatchups from "./MetaMatchups";
 import { CardLabel, PairDetail, Select, Trend } from "./MetaStatsParts";
 import styles from "./MetaStats.module.css";
@@ -142,8 +142,7 @@ export default function MetaStatsWorkspace({
       : null,
     refresh,
   );
-  const [leaderSearch, setLeaderSearch] = useState(""),
-    [share, setShare] = useState("");
+  const [share, setShare] = useState("");
   const scrollKey = [scope, tab, sub, tab === "leader" ? selected?.code : "", opponent ?? ""].join("/");
   useLayoutEffect(() => {
     const el = scroll.current;
@@ -351,28 +350,12 @@ export default function MetaStatsWorkspace({
             ) : tab === "leader" ? (
               <>
                 <div className={styles.controls}>
-                  <input
-                    aria-label="查找 Leader"
-                    placeholder="输入 Leader 名称或卡号"
-                    value={leaderSearch}
-                    onChange={(e) => setLeaderSearch(e.target.value)}
+                  <MetaLeaderPicker
+                    key={scope}
+                    leaders={leaders}
+                    selected={selected?.code}
+                    onSelect={(code) => go({ tab, leader: code, opponent: null, from: null })}
                   />
-                  <label className={styles.field}>
-                    选择 Leader
-                    <select
-                      value={selected?.code ?? ""}
-                      onChange={(e) => go({ tab, leader: e.target.value, opponent: null, from: null })}
-                    >
-                      {!selected && <option value="">请选择</option>}
-                      {leaders
-                        .filter((l) => l.code === selected?.code || matchesCode(l.code, leaderSearch))
-                        .map((l) => (
-                          <option key={l.code} value={l.code}>
-                            {nameOf(l.code)} · {l.code}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
                 </div>
                 {selected ? (
                   <MetaLeaderAnalysis

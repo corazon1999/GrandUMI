@@ -10,7 +10,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
   const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile });
   try {
     await context.route("**/backend/auth/status", route => route.fulfill({ json: {} }));
-    await installMetaStatsFixture(context);
+    const statsCalls = await installMetaStatsFixture(context);
     const page = await context.newPage();
     const errors = [];
     const requests = [];
@@ -176,7 +176,31 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await page.waitForURL(url => url.searchParams.get("leader") === "OP14-020");
     await page.getByRole("heading", { name: "数据统计" }).waitFor();
     await page.getByRole("heading",{name:"最常遇到"}).waitFor();
-    assert.equal(await page.getByLabel("选择 Leader").inputValue(), "OP14-020");
+    const picker = page.getByRole("combobox", { name: "选择 Leader" });
+    assert.match(await picker.getAttribute("placeholder"), /OP14-020/);
+    const oldUrl = page.url();
+    const previousCalls = statsCalls.length;
+    await picker.click();
+    await picker.fill("路飞");
+    const candidates = page.getByRole("option").and(page.locator("li"));
+    assert.equal(await candidates.count(), 2);
+    for (const candidate of await candidates.all()) assert.match(await candidate.innerText(), /路飞/);
+    await picker.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    assert.equal(await picker.getAttribute("aria-expanded"), "true", "输入法确认组词时应保留候选");
+    await picker.fill("无此领航卡");
+    await page.getByText("当前统计范围内没有匹配的 Leader").waitFor();
+    assert.equal(await candidates.count(), 0);
+    await picker.press("Escape");
+    assert.equal(page.url(), oldUrl);
+    assert.equal(statsCalls.length, previousCalls, "输入和取消只能过滤本地候选");
+    assert.match(await picker.getAttribute("placeholder"), /OP14-020/);
+    await picker.fill("路飞");
+    await candidates.filter({ hasText: "OP05-060" }).click();
+    await page.waitForURL(url => url.searchParams.get("leader") === "OP05-060");
+    assert.equal(await picker.getAttribute("aria-expanded"), "false");
+    await picker.fill("op01-003");
+    await picker.press("Enter");
+    await page.waitForURL(url => url.searchParams.get("leader") === "OP01-003");
     await nav.getByRole("button", { name: "主页", exact: true }).click();
     const log = page.getByRole("dialog", { name: "更新日志", exact: true });
     if (expectedUpdates.length > 0) {
