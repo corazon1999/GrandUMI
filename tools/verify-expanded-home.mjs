@@ -15,12 +15,15 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const errors = [];
     const requests = [];
     page.on("pageerror", error => errors.push(error.message));
-    const sample = (leaderNumber, games, winRate, usageRate, insufficientSample = false) => ({
-      leaderNumber, rank: null, games, winRate, usageRate, wins: Math.round(games * winRate),
-      losses: games - Math.round(games * winRate), firstGames: 0, firstWinRate: null, secondGames: 0, secondWinRate: null,
-      insufficientSample,
+    const sample = (leaderNumber, games, wins) => ({
+      leaderNumber, rank: null, games, wins, losses: games - wins, winRate: wins / games, usageRate: games / 1764,
+      firstGames: 0, firstWinRate: null, secondGames: 0, secondWinRate: null, insufficientSample: games < 20,
     });
-    const leaders = [sample("OP14-020", 162, 0.58, 0.14), sample("ST38-001", 195, 0.51, 0.19), sample("OP17-099", 44, 0.75, 0.15, true)];
+    const leaders = [
+      sample("OP14-020", 540, 236), sample("ST38-001", 420, 180), sample("OP17-099", 300, 150),
+      sample("OP18-001", 174, 110), sample("OP18-060", 110, 64), sample("OP05-060", 100, 59),
+      sample("ST37-001", 99, 74), sample("OP01-003", 21, 9),
+    ];
     await page.routeWebSocket("**/ws", socket => socket.onMessage(data => {
       const msg = JSON.parse(String(data));
       requests.push(msg);
@@ -29,7 +32,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       if (msg.proto === "MsgLogin") socket.send(JSON.stringify({ proto: "MsgLogin", account: msg.account, name: "首页验证", result: true, decks: [], authToken: "fixture" }));
       if (msg.proto === "MsgLeaderLeaderboard") {
         socket.send(JSON.stringify({
-          ...msg, result: true, items: leaders, minimumGames: 100, totalMatches: 882,
+          ...msg, result: true, items: leaders, minimumGames: 20, totalMatches: 882,
           generatedAtUtc: "2026-11-30T08:00:00Z",
         }));
       }
@@ -171,8 +174,42 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await section("market").scrollIntoViewIfNeeded();
     await section("market").getByText("882", { exact: true }).waitFor();
     assert.ok(requests.some(request => request.proto === "MsgLeaderLeaderboard" && request.filterTier === "all"), "首页使用率应包含低场次领航");
-    assert.equal(await section("market").getByText("75.0%", { exact: true }).count(), 0, "胜率榜应排除样本不足领航");
-    await section("market").getByRole("button", { name: /米霍克/ }).first().click();
+    const usage = section("market").getByRole("region", { name: "领航使用率" });
+    const win = section("market").getByRole("region", { name: "领航胜率" });
+    assert.equal(await usage.getByRole("listitem").count(), 7);
+    assert.match(await usage.getByRole("listitem").last().innerText(), /120 场.*2 名领航/);
+    assert.equal(await win.getByRole("button").count(), 5);
+    assert.match(await win.getByRole("button", { pressed: true }).innerText(), /卡鲁/);
+    assert.equal(await win.getByText("74.7%", { exact: true }).count(), 0, "99 次出场不能入围");
+    await win.getByRole("button", { name: /100 场/ }).click();
+    assert.match(await win.getByRole("button", { pressed: true }).innerText(), /59.0%/);
+    await win.getByText("负场 41", { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("leader"), null, "切换胜负图应停在首页");
+    if (!mobile) {
+      const hoverSlice = async (region, index) => {
+        const path = region.locator("svg path").nth(index);
+        await path.scrollIntoViewIfNeeded();
+        const point = await path.evaluate(arc => {
+          const p = arc.getPointAtLength(arc.getTotalLength() / 2).matrixTransform(arc.getScreenCTM());
+          return { x: p.x, y: p.y };
+        });
+        await page.mouse.move(point.x, point.y);
+        const preview = region.getByRole("tooltip");
+        await preview.waitFor();
+        return preview;
+      };
+      for (const [region, index, number] of [[usage, 0, "OP14-020"], [win, 0, "OP05-060"], [win, 1, "OP05-060"]]) {
+        const preview = await hoverSlice(region, index);
+        await preview.getByText(number, { exact: true }).waitFor();
+        const image = preview.locator("img");
+        await page.waitForFunction(img => img.complete && img.naturalWidth > 0, await image.elementHandle());
+        assert.ok((await image.evaluate(img => img.currentSrc)).includes(number), "扇区应显示对应领航的卡面");
+      }
+      const aggregate = await hoverSlice(usage, 6);
+      assert.equal(await aggregate.locator("img").count(), 0);
+      assert.match(await aggregate.innerText(), /120 场 · 6.8%/);
+    }
+    await usage.getByRole("button", { name: /米霍克/ }).click();
     await page.waitForURL(url => url.searchParams.get("leader") === "OP14-020");
     await page.getByRole("heading", { name: "数据统计" }).waitFor();
     await page.getByRole("heading",{name:"最常遇到"}).waitFor();
