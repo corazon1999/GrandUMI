@@ -55,18 +55,18 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     assert.ok(first && second && second.x > first.x && Math.abs(first.y - second.y) <= 1);
     assert.equal(await landing.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
     const hero = section("hero");
-    const covers = hero.getByRole("region", { name: "航海王单行本封面" });
-    const currentCover = covers.getByRole("link");
-    await covers.getByRole("button", { name: "暂停轮播" }).click();
-    await currentCover.getByRole("img", { name: /第 1 卷封面/ }).waitFor();
-    await covers.getByRole("button", { name: "上一卷" }).click();
-    assert.equal(await currentCover.getAttribute("href"), "https://one-piece.com/comics/o90/index.html");
-    const lastImage = currentCover.getByRole("img", { name: /第 90 卷封面/ });
-    await lastImage.evaluate(img => img.decode());
-    assert.equal(await lastImage.evaluate(img => img.naturalHeight > img.naturalWidth && getComputedStyle(img).objectFit === "contain"), true);
-    await covers.getByRole("button", { name: "下一卷" }).click();
-    assert.equal(await currentCover.getAttribute("href"), "https://one-piece.com/comics/o1/index.html");
-    assert.ok(await covers.getByRole("button", { name: "播放轮播" }).isVisible(), "手动翻页后应暂停自动播放");
+    const gallery = hero.getByRole("region", { name: "航海王单行本插画" });
+    assert.equal(await gallery.locator("img").count(), 1, "首屏只应展示当前卷");
+    assert.equal(await gallery.locator("button, [role=button]").count(), 0, "插画下方不应有播放或翻页控制");
+    const art = gallery.getByRole("img");
+    await art.evaluate(img => img.decode());
+    assert.ok(await art.evaluate(img => {
+      const frame = img.parentElement.getBoundingClientRect();
+      const cover = img.getBoundingClientRect();
+      return getComputedStyle(img.parentElement).overflow === "hidden"
+        && frame.width > 0 && frame.height > 0 && frame.left > cover.left && frame.right < cover.right
+        && frame.top > cover.top && frame.bottom < cover.bottom;
+    }), "插画区域应完整裁去原封面的四边");
     const activeNav = nav.getByRole("button", { name: "主页", exact: true });
     assert.equal(await activeNav.getAttribute("aria-current"), "page");
     const marker = activeNav.locator("span[aria-hidden=true]");
