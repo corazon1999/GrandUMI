@@ -28,7 +28,7 @@ import { advanceImageFallback, thumbSrc } from "@/lib/sprite";
 import { useVirtualList } from "@/hooks/useVirtualList";
 import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import { useLayoutSettings } from "./LayoutSettingsProvider";
-import MaintenanceControlPanel from "./MaintenanceControlPanel";
+import { MaintenanceNotice } from "./MaintenanceControlPanel";
 
 const AdminPanel = dynamic(() => import("./AdminPanel"));
 const TournamentPanel = dynamic(() => import("./TournamentPanel"));
@@ -416,7 +416,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
         </SiteHeader>
 
         <main data-paper-ui className={"flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
-          {(maintenance.canManage || maintenance.enabled) && <MaintenanceControlPanel />}
+          {maintenance.enabled && !maintenance.canManage && <MaintenanceNotice />}
           <div className="relative min-h-0 flex-1 overflow-hidden">
             {view === "home" && (
               <HomeLanding

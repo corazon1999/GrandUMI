@@ -5,21 +5,22 @@ import { HomeRequest } from "@/net/HomeProtocol";
 import { useNetStore } from "@/store/netStore";
 import { showMessage } from "@/components/ui/MessageBox";
 
+export function MaintenanceNotice() {
+  return (
+    <aside role="status" aria-label="维护更新中" className="z-40 shrink-0 border-b border-amber-600/60 bg-amber-950/40 px-4 py-3 text-center shadow-lg shadow-black/20">
+      <p className="font-black text-amber-200">维护更新中</p>
+      <p className="mt-1 text-xs leading-5 text-amber-100/70">排位、休闲匹配、好友房和单人对局已暂停；正在进行的对局不受影响。</p>
+    </aside>
+  );
+}
+
 export default function MaintenanceControlPanel() {
   const maintenance = useNetStore((state) => state.maintenance);
   const connState = useNetStore((state) => state.connState);
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
-  if (!maintenance.canManage) {
-    if (!maintenance.enabled) return null;
-    return (
-      <aside role="status" aria-label="维护更新中" className="z-40 shrink-0 border-b border-amber-600/60 bg-amber-950/40 px-4 py-3 text-center shadow-lg shadow-black/20">
-        <p className="font-black text-amber-200">维护更新中</p>
-        <p className="mt-1 text-xs leading-5 text-amber-100/70">排位、休闲匹配、好友房和单人对局已暂停；正在进行的对局不受影响。</p>
-      </aside>
-    );
-  }
+  if (!maintenance.canManage) return null;
 
   const updateMaintenance = (enabled: boolean) => {
     setPending(true);

@@ -29,8 +29,8 @@ test("所有新对局入口都受维护门禁保护", () => {
   assert.match(roomManager, /throw new GameMaintenanceException/);
 });
 
-test("管理面板展示活跃房间并保留移动端触控尺寸", () => {
-  assert.match(main, /maintenance\.canManage \|\| maintenance\.enabled/);
+test("主界面隐藏管理员维护面板，独立面板仍可展示活跃房间", () => {
+  assert.doesNotMatch(main, /<MaintenanceControlPanel\b/);
   assert.match(panel, /aria-label="维护控制面板"/);
   assert.match(panel, /maintenance\.activeRoomCount/);
   assert.match(panel, /全部对局已结束，可以开始正式服更新发布/);
@@ -38,7 +38,7 @@ test("管理面板展示活跃房间并保留移动端触控尺寸", () => {
 });
 
 test("维护时玩家看到提示且不能发起对局", () => {
-  assert.match(main, /maintenance\.canManage \|\| maintenance\.enabled/);
+  assert.match(main, /maintenance\.enabled && !maintenance\.canManage && <MaintenanceNotice\s*\/>/);
   assert.match(panel, /aria-label="维护更新中"/);
   assert.match(panel, /排位、休闲匹配、好友房和单人对局已暂停/);
   assert.match(lobby, /!maintenance\.enabled/);
