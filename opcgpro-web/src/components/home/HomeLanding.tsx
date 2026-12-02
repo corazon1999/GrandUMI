@@ -80,12 +80,6 @@ const PLAY_MODES: readonly { title: string; description: string; destination: Ho
   { title: "赛事", description: "进入赛事区查看活动、赛程和报名。", destination: { view: "tournaments" } },
 ];
 
-const FAN_STYLE = [
-  "z-10 -translate-x-[133%] translate-y-2 -rotate-12 @[820px]:translate-y-3",
-  "z-20 -translate-x-1/2 -translate-y-2",
-  "z-10 translate-x-[33%] translate-y-2 rotate-12 @[820px]:translate-y-3",
-];
-
 export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChangelog, onOpenFeedback }: HomeLandingProps) {
   const [batchIndex, setBatchIndex] = useState(0);
   const batch = homeCatalog.batches[batchIndex];
@@ -121,13 +115,19 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
               <button type="button" onClick={play} className={ACTION}>{playLabel} <span aria-hidden="true">→</span></button>
             </div>
           </div>
-          <div data-home-hero-art className={styles.heroArt + " relative order-1 isolate h-[10.5rem] min-w-0 overflow-hidden @[640px]:h-[13.75rem] @[820px]:order-2 @[820px]:h-auto"}>
-            {homeCatalog.hero.map((card, index) => (
-              <button key={card.number} type="button" aria-label={card.name + " " + card.number + " 详情"} title={card.name} onClick={() => showCard(card.number)} className={"absolute top-5 left-1/2 block w-[6.1rem] overflow-hidden rounded-lg border-2 shadow-xl shadow-black/70 transition-[filter] hover:brightness-110 @[640px]:top-7 @[640px]:w-[7.4rem] " + styles.heroCard + " " + FAN_STYLE[index] + " " + styles.cardEdge + " " + FOCUS}>
-                <HomeCardImage card={card} sizes="(min-width: 820px) clamp(8rem, 12.5vw, 12.7rem), (min-width: 640px) 7.4rem, 6.1rem" eager className="aspect-[128/179] w-full object-cover" />
-              </button>
-            ))}
-          </div>
+          <figure data-home-hero-art aria-label="罗杰手举三张新领航" className={styles.heroArt + " relative order-1 min-w-0 @[820px]:order-2"}>
+            <div className={styles.rogerScene}>
+              <Image src="/home-preview/roger-leaders.webp" alt="" width={1200} height={800} unoptimized loading="eager" className={styles.rogerPortrait} />
+              {homeCatalog.hero.map((card) => (
+                <button key={card.number} type="button" data-roger-card={card.number} aria-label={card.name + " " + card.number + " 详情"} title={card.name} onClick={() => showCard(card.number)} className={styles.heldCard}>
+                  {card.number === "EB06-001"
+                    ? <Image src="/home-preview/eb06-001-reveal.webp" alt="" width={450} height={627} unoptimized loading="eager" className="block h-full w-full object-fill" />
+                    : <HomeCardImage card={card} sizes="(min-width: 820px) min(11vw, 160px), min(22vw, 98px)" eager className="block h-full w-full object-fill" />}
+                </button>
+              ))}
+              <p className={styles.rogerQuote}>想要我的财宝吗</p>
+            </div>
+          </figure>
         </section>
 
         <section data-home-section="explore" aria-labelledby="home-explore-title" className={styles.shelf + " px-3 pt-3 pb-3 @[820px]:px-4"}>

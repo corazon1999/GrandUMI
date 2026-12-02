@@ -232,11 +232,14 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(await catalogSearch.inputValue(), "ST38-001");
         await guest.locator("main").getByRole("button", { name: /ST38-001.*详情/ }).waitFor();
         await homeTab.click();
-        const featured = landing.locator("[data-home-hero-art]").getByRole("button", { name: /OP18-060/ });
+        const portrait = landing.locator("[data-home-hero-art]");
+        await portrait.getByText("想要我的财宝吗", { exact: true }).waitFor();
+        assert.deepEqual(await portrait.locator("[data-roger-card]").evaluateAll(cards => cards.map(card => card.dataset.rogerCard)), ["ST37-001", "EB06-001", "ST38-001"]);
+        const featured = portrait.getByRole("button", { name: /EB06-001/ });
         await assertVisibleTouchTarget(featured);
         await featured.click();
-        assert.equal(await catalogSearch.inputValue(), "OP18-060");
-        const cardDetail = guest.getByRole("dialog", { name: "军子宫", exact: true });
+        assert.equal(await catalogSearch.inputValue(), "EB06-001");
+        const cardDetail = guest.getByRole("dialog", { name: "蒙奇·D·路飞", exact: true });
         await cardDetail.waitFor();
         await cardDetail.getByRole("button", { name: "关闭弹窗" }).click();
         await cardDetail.waitFor({ state: "hidden" });
