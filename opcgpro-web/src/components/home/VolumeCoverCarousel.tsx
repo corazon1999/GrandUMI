@@ -9,7 +9,9 @@ const FADE_MS = 450;
 const PAN_MS = SLIDE_MS - FADE_MS;
 // 每卷从约 30% 移至 70%，轮播放慢时保持相同取景范围。
 const PAN_OFFSET_PERCENT = 19.9;
-const coverUrl = (index: number) => `/volume-covers/${artwork[index].isbn}.webp`;
+const ART_SIZES = "(max-width: 820px) max(100vw, 42rem), 100vw";
+const artUrl = (index: number, width: number) => `/volume-art-hd/${width}/${artwork[index].isbn}.webp`;
+const artSources = (index: number) => `${artUrl(index, 1024)} 1024w, ${artUrl(index, 2048)} 2048w`;
 
 function ArtworkSlide({ index, canRotate, onNext }: {
   index: number;
@@ -34,7 +36,9 @@ function ArtworkSlide({ index, canRotate, onNext }: {
       const draw = Math.floor(Math.random() * candidates.length);
       const [candidate] = candidates.splice(draw, 1);
       const image = new Image();
-      image.src = coverUrl(candidate);
+      image.sizes = ART_SIZES;
+      image.srcset = artSources(candidate);
+      image.src = artUrl(candidate, 2048);
       try {
         await image.decode();
         if (!cancelled) setNext(candidate);
@@ -65,9 +69,9 @@ function ArtworkSlide({ index, canRotate, onNext }: {
           if (event.target === event.currentTarget && panFinished && next !== null && canRotate) onNext(next);
         }}>
         <span className={styles.artCrop} onAnimationEnd={() => setPanFinished(true)}>
-          <img src={coverUrl(index)} alt={`《航海王》第 ${volume} 卷插画`} draggable={false}
-            onLoad={() => setLoaded(true)} onError={() => { setLoaded(true); setPanFinished(true); }}
-            style={{ width: `${100 * art.coverWidth / art.width}%`, left: `${-100 * art.left / art.width}%`, top: `${-100 * art.top / art.height}%` }} />
+          <img sizes={ART_SIZES} srcSet={artSources(index)} src={artUrl(index, 2048)}
+            alt={`《航海王》第 ${volume} 卷插画`} draggable={false}
+            onLoad={() => setLoaded(true)} onError={() => { setLoaded(true); setPanFinished(true); }} />
         </span>
       </span>
     </a>

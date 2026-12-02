@@ -64,11 +64,12 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     assert.ok(await art.evaluate(img => {
       const crop = img.parentElement;
       const frame = crop.getBoundingClientRect();
-      const cover = img.getBoundingClientRect();
+      const illustration = img.getBoundingClientRect();
       const banner = img.closest("a").getBoundingClientRect();
       const hero = img.closest("[data-home-section=hero]").getBoundingClientRect();
       return getComputedStyle(crop).overflow === "hidden"
-        && frame.left > cover.left && frame.right < cover.right && frame.top > cover.top && frame.bottom < cover.bottom
+        && img.currentSrc.includes("/volume-art-hd/")
+        && Math.abs(frame.width - illustration.width) < 1 && Math.abs(frame.height - illustration.height) < 1
         && Math.abs(banner.left - hero.left) < 1 && Math.abs(banner.right - hero.right) < 1
         && frame.width >= banner.width - 1 && frame.height >= 2 * banner.height - 1;
     }), "裁好的插画应铺满横幅，并留足纵向取景空间");

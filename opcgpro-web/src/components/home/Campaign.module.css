@@ -118,10 +118,9 @@
   transform: translate(-50%, -50%);
 }
 .artCrop img {
-  position: absolute;
   display: block;
-  max-width: none;
-  height: auto;
+  width: 100%;
+  height: 100%;
 }
 .artWindow[data-loaded="false"] .artLayer { opacity: 0; }
 noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
