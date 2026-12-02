@@ -77,33 +77,74 @@
   display: grid;
   position: relative;
   isolation: isolate;
-  grid-template: "search" auto "covers" minmax(0,1fr) "intro" auto "colors" auto "actions" auto / minmax(0,1fr);
-  gap: .65rem;
-  min-height: clamp(34rem, 80svh, 40rem);
-  padding: 2rem max(4%, 1rem);
+  grid-template: "search" auto "." 1fr "intro" auto "colors" auto "actions" auto / minmax(0,1fr);
+  gap: .45rem;
+  min-height: clamp(17rem, 40svh, 20rem);
+  padding: 1rem max(4%, 1rem);
   color: white;
-  background: radial-gradient(ellipse at 65% 40%,#80659755,transparent 65%), linear-gradient(120deg,#4c3767c9,#352445f5), url("/home-preview/campaign-chart.webp") center / cover, #553775;
+  background: #49305f;
 }
 
 .coverGallery {
-  grid-area: covers;
-  min-width: 0;
-  min-height: 13rem;
-  container-type: size;
-  display: grid;
-  place-items: center;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
 }
-.artWindow {
-  position: relative;
+.coverGallery::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #291739b8, #35214440 55%, transparent 80%);
+}
+.artWindow, .artLayer {
+  position: absolute;
+  inset: 0;
   display: block;
   overflow: hidden;
 }
-.artWindow img {
+.artWindow {
+  container-type: size;
+  mask-image: linear-gradient(to bottom, transparent, black 16%, black 78%, transparent);
+}
+.artCrop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* 至少保留两倍窗口高度，让四分之一与四分之三处都能对准窗口中心。 */
+  width: max(100cqw, calc(200cqh * var(--art-ratio)));
+  aspect-ratio: var(--art-ratio);
+  overflow: hidden;
+  transform: translate(-50%, -50%);
+}
+.artCrop img {
   position: absolute;
   display: block;
   max-width: none;
   height: auto;
 }
+.artWindow[data-loaded="false"] .artLayer { opacity: 0; }
+noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .artWindow[data-loaded="true"] .artCrop {
+    animation: artPan var(--pan-duration) linear both;
+  }
+  .artWindow[data-loaded="true"] .artLayer {
+    animation: artFadeIn 450ms ease-out both;
+  }
+  .artWindow[data-loaded="true"] .artLayer[data-exiting="true"] {
+    animation: artFadeOut 450ms ease-in both;
+  }
+  .artWindow[data-running="false"][data-loaded="true"] :is(.artCrop, .artLayer) {
+    animation-play-state: paused;
+  }
+}
+@keyframes artPan {
+  from { transform: translate(-50%, -25%); }
+  to { transform: translate(-50%, -75%); }
+}
+@keyframes artFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes artFadeOut { from { opacity: 1; } to { opacity: 0; } }
 
 .heroIntro { grid-area: intro; }
 .searchForm { grid-area: search; }
@@ -127,24 +168,15 @@
   .headerInner nav > .control { font-size: .91rem; }
   .landing { scroll-padding-top: 5rem; }
   .hero {
-    min-height: clamp(37rem, 53cqw, 61rem);
-    grid-template: "search covers" auto ". covers" 1fr "intro covers" auto "colors covers" auto "actions covers" auto / minmax(0, 38%) minmax(0, 1fr);
-    column-gap: 4%;
-    padding: 8.75rem 4.2% clamp(1.5rem,2.6cqw,3.25rem);
+    min-height: clamp(20.5rem, calc(26.5cqw + 2rem), 32.5rem);
+    grid-template-columns: minmax(0, min(42rem, 49%));
+    padding: 7.5rem 4.2% 1.25rem;
   }
-  /* 原海报左侧的海图与卡盒延续到搜索区，右侧展示当卷插画。 */
-  .hero::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 0 auto 0 0;
-    width: 43%;
-    background: linear-gradient(0deg,#30203e80,transparent 48%), url("/home-preview/campaign-poster.webp") left center / 243% 100% no-repeat;
-    mask-image: linear-gradient(to right,black 92%,transparent);
-  }
+  .coverGallery { top: 6.25rem; }
 }
 @container (min-width: 1200px) {
   .hero { padding-top: 5.5rem; }
+  .coverGallery { top: 4rem; }
 }
 .searchBox, .sitePanel input[type="search"], .editor input[type="search"] {
   border-radius: 999px;

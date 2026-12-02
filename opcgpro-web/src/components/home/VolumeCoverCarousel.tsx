@@ -1,21 +1,73 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import artwork from "@/data/volumeArtwork.json";
 import styles from "./Campaign.module.css";
 
-const INTERVAL_MS = 6000;
-const coverUrl = (isbn: string) => `/volume-covers/${isbn}.webp`;
+const PAN_MS = 6000;
+const coverUrl = (index: number) => `/volume-covers/${artwork[index].isbn}.webp`;
 
-export default function VolumeCoverCarousel() {
-  const [index, setIndex] = useState(0);
-  const [canRotate, setCanRotate] = useState(false);
-  const root = useRef<HTMLElement>(null);
+function ArtworkSlide({ index, canRotate, onNext }: {
+  index: number;
+  canRotate: boolean;
+  onNext: (index: number) => void;
+}) {
   const art = artwork[index];
   const volume = index + 1;
-  const ratio = art.width / art.height;
+  const [loaded, setLoaded] = useState(false);
+  const [panFinished, setPanFinished] = useState(false);
+  const [next, setNext] = useState<number | null>(null);
 
   useEffect(() => {
+    if (!canRotate || next !== null) return;
+    let cancelled = false;
+    let retry: number | undefined;
+    let candidate = (index + 1) % artwork.length;
+    async function preload() {
+      const image = new Image();
+      image.src = coverUrl(candidate);
+      try {
+        await image.decode();
+        if (!cancelled) setNext(candidate);
+      } catch {
+        // 留住当前插画，稍后再尝试后续卷。
+        candidate = (candidate + 1) % artwork.length;
+        if (!cancelled) retry = window.setTimeout(preload, PAN_MS);
+      }
+    }
+    void preload();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(retry);
+    };
+  }, [index, canRotate, next]);
+
+  return (
+    <a className={styles.artWindow} href={`https://one-piece.com/comics/o${volume}/index.html`}
+      target="_blank" rel="noopener noreferrer" aria-label={`查看《航海王》第 ${volume} 卷官方书目（新窗口）`}
+      data-loaded={loaded} data-running={loaded && canRotate}
+      style={{ "--art-ratio": art.width / art.height, "--pan-duration": `${PAN_MS}ms` } as CSSProperties}>
+      <span className={styles.artLayer} data-exiting={panFinished && next !== null}
+        onAnimationEnd={event => {
+          if (event.target === event.currentTarget && panFinished && next !== null && canRotate) onNext(next);
+        }}>
+        <span className={styles.artCrop} onAnimationEnd={() => setPanFinished(true)}>
+          <img src={coverUrl(index)} alt={`《航海王》第 ${volume} 卷插画`} draggable={false}
+            onLoad={() => setLoaded(true)} onError={() => { setLoaded(true); setPanFinished(true); }}
+            style={{ width: `${100 * art.coverWidth / art.width}%`, left: `${-100 * art.left / art.width}%`, top: `${-100 * art.top / art.height}%` }} />
+        </span>
+      </span>
+    </a>
+  );
+}
+
+export default function VolumeCoverCarousel() {
+  const [index, setIndex] = useState<number | null>(null);
+  const [canRotate, setCanRotate] = useState(false);
+  const root = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    setIndex(Math.floor(Math.random() * artwork.length));
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let inView = false;
     const sync = () => setCanRotate(inView && !document.hidden && !motion.matches);
@@ -33,41 +85,11 @@ export default function VolumeCoverCarousel() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!canRotate) return;
-    let cancelled = false;
-    let loading = false;
-    let next = (index + 1) % artwork.length;
-    const timer = window.setInterval(async () => {
-      if (loading) return;
-      loading = true;
-      const candidate = next;
-      next = (next + 1) % artwork.length;
-      const image = new Image();
-      image.src = coverUrl(artwork[candidate].isbn);
-      try {
-        await image.decode();
-        if (!cancelled) setIndex(candidate);
-      } catch {
-        // 保留当前插画，下次换卷时继续尝试后续卷。
-      } finally {
-        loading = false;
-      }
-    }, INTERVAL_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [index, canRotate]);
-
   return (
     <section ref={root} className={styles.coverGallery} aria-label="航海王单行本插画" aria-roledescription="轮播">
-      <a className={styles.artWindow} style={{ aspectRatio: ratio, width: `min(100cqw, ${100 * ratio}cqh)` }}
-        href={`https://one-piece.com/comics/o${volume}/index.html`} target="_blank" rel="noopener noreferrer"
-        aria-label={`查看《航海王》第 ${volume} 卷官方书目（新窗口）`}>
-        <img key={art.isbn} src={coverUrl(art.isbn)} alt={`《航海王》第 ${volume} 卷插画`} draggable={false}
-          style={{ width: `${100 * art.coverWidth / art.width}%`, left: `${-100 * art.left / art.width}%`, top: `${-100 * art.top / art.height}%` }} />
-      </a>
+      {index === null
+        ? <noscript><ArtworkSlide index={0} canRotate={false} onNext={setIndex} /></noscript>
+        : <ArtworkSlide key={index} index={index} canRotate={canRotate} onNext={setIndex} />}
     </section>
   );
 }

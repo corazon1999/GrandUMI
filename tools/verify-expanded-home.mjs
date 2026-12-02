@@ -56,17 +56,38 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     assert.equal(await landing.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
     const hero = section("hero");
     const gallery = hero.getByRole("region", { name: "航海王单行本插画" });
-    assert.equal(await gallery.locator("img").count(), 1, "首屏只应展示当前卷");
-    assert.equal(await gallery.locator("button, [role=button]").count(), 0, "插画下方不应有播放或翻页控制");
     const art = gallery.getByRole("img");
+    await art.waitFor();
     await art.evaluate(img => img.decode());
+    assert.equal(await gallery.locator("img").count(), 1, "横幅只应展示当前卷");
+    assert.equal(await gallery.locator("button, [role=button]").count(), 0, "插画不应有播放或翻页控制");
     assert.ok(await art.evaluate(img => {
-      const frame = img.parentElement.getBoundingClientRect();
+      const crop = img.parentElement;
+      const frame = crop.getBoundingClientRect();
       const cover = img.getBoundingClientRect();
-      return getComputedStyle(img.parentElement).overflow === "hidden"
-        && frame.width > 0 && frame.height > 0 && frame.left > cover.left && frame.right < cover.right
-        && frame.top > cover.top && frame.bottom < cover.bottom;
-    }), "插画区域应完整裁去原封面的四边");
+      const banner = img.closest("a").getBoundingClientRect();
+      const hero = img.closest("[data-home-section=hero]").getBoundingClientRect();
+      return getComputedStyle(crop).overflow === "hidden"
+        && frame.left > cover.left && frame.right < cover.right && frame.top > cover.top && frame.bottom < cover.bottom
+        && Math.abs(banner.left - hero.left) < 1 && Math.abs(banner.right - hero.right) < 1
+        && frame.width >= banner.width - 1 && frame.height >= 2 * banner.height - 1;
+    }), "裁好的插画应铺满横幅，并留足纵向取景空间");
+    if (viewport.width === 1440) {
+      const current = gallery.locator('a[data-running="true"]');
+      await current.waitFor();
+      const pan = await current.evaluate(link => {
+        const animation = link.querySelector("img").parentElement.getAnimations()[0];
+        const frames = animation.effect.getKeyframes();
+        const volume = Number(link.href.match(/\/o(\d+)\//)[1]);
+        animation.finish();
+        return { volume, duration: animation.effect.getTiming().duration, start: frames[0].transform, end: frames.at(-1).transform };
+      });
+      assert.equal(pan.duration, 6000);
+      assert.match(pan.start, /-25%/);
+      assert.match(pan.end, /-75%/);
+      await gallery.getByRole("img", { name: `《航海王》第 ${pan.volume % 90 + 1} 卷插画`, exact: true }).waitFor();
+      assert.equal(await gallery.locator("img").count(), 1, "淡出后应只保留新卷插画");
+    }
     const activeNav = nav.getByRole("button", { name: "主页", exact: true });
     assert.equal(await activeNav.getAttribute("aria-current"), "page");
     const marker = activeNav.locator("span[aria-hidden=true]");
