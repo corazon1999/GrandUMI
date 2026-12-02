@@ -7,6 +7,7 @@ import { friendAccountKey } from "@/store/netStore";
 import type { FriendChatMessage, FriendInfo, FriendPresenceStatus } from "@/types/net";
 
 interface Props {
+  recentOnly?: boolean;
   friends: FriendInfo[];
   messages: FriendChatMessage[];
   myAccount: string;
@@ -81,6 +82,7 @@ function FriendAvatar({ friend, size = "large" }: { friend: FriendInfo; size?: "
 
 export default function FriendChatView({
   friends,
+  recentOnly = false,
   messages,
   myAccount,
   selectedAccount,
@@ -114,15 +116,17 @@ export default function FriendChatView({
   const visibleFriends = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase("zh-CN");
     return [...friends]
+      .filter(friend => !recentOnly || lastMessageByAccount.has(friendAccountKey(friend.account)))
       .filter((friend) => !keyword
         || friend.name.toLocaleLowerCase("zh-CN").includes(keyword)
         || friend.account.toLocaleLowerCase("zh-CN").includes(keyword))
       .sort((a, b) => {
         const aLast = lastMessageByAccount.get(friendAccountKey(a.account))?.sentAt ?? 0;
         const bLast = lastMessageByAccount.get(friendAccountKey(b.account))?.sentAt ?? 0;
+        if (recentOnly) return bLast - aLast;
         return Number(b.online) - Number(a.online) || bLast - aLast || a.name.localeCompare(b.name, "zh-CN");
       });
-  }, [friends, lastMessageByAccount, search]);
+  }, [friends, lastMessageByAccount, search, recentOnly]);
 
   const selectedFriend = friends.find((friend) => friendAccountKey(friend.account) === selectedKey);
   const selectedMessages = selectedAccount
@@ -139,8 +143,8 @@ export default function FriendChatView({
       >
         <div className="flex min-h-14 items-center justify-between px-4">
           <div>
-            <h3 className="text-base font-bold text-gray-100">好友消息</h3>
-            <p className="text-[11px] text-gray-500">{friends.length} 位好友</p>
+            <h3 className="text-base font-bold text-gray-100">{recentOnly ? "最近会话" : "好友消息"}</h3>
+            <p className="text-[11px] text-gray-500">{recentOnly ? visibleFriends.length + " 个会话" : friends.length + " 位好友"}</p>
           </div>
         </div>
 
@@ -210,7 +214,7 @@ export default function FriendChatView({
           })}
           {visibleFriends.length === 0 && (
             <div className="px-6 py-12 text-center text-sm leading-6 text-gray-500">
-              {search ? "没有找到匹配的好友" : "暂无好友，可以先在好友中心添加好友"}
+              {search ? "没有找到匹配的好友" : recentOnly ? "暂无最近会话，可从好友列表发起私聊。" : "暂无好友，可以先在好友中心添加好友"}
             </div>
           )}
         </div>

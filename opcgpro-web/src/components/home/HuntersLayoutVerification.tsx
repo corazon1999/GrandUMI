@@ -71,7 +71,7 @@ export default function HuntersLayoutVerification({ view, previewDeck = false }:
   return <main data-hunters-layout-verification className="@container h-dvh w-full overflow-y-auto bg-[#050811] text-white">
     {view === "choice" || view === "lobby" || view === "lobby-zero" ? <LobbyPanel onGoToDeck={() => {}} />
       : view === "rank" ? <LeaderLeaderboardPanel />
-      : view === "profile" ? <ProfilePanel profileEditor={null} onOpenPlayers={() => {}} onOpenHistory={() => {}} onOpenChangelog={() => {}} onOpenSettings={() => {}} onOpenFeedback={() => {}} onEquipSeasonTitle={equipFixture} />
+      : view === "profile" ? <ProfilePanel profileEditor={null} onOpenPlayers={() => {}} onOpenSettings={() => {}} onOpenFeedback={() => {}} onEquipSeasonTitle={equipFixture} />
       : <div className="mx-auto max-w-4xl space-y-8 p-4 sm:p-8">
         <HunterSeasonPanel profile={useNetStore.getState().rankProfiles.standard!} mode="standard" />
         <section><h2 className="mb-4 text-lg font-bold">赛季 · 称号典藏</h2><div className="grid gap-4 sm:grid-cols-3">{HUNTER_FIXTURE_TITLES.map(title => <SeasonHonorBadge key={title} title={title} />)}</div></section>

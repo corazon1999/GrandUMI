@@ -97,8 +97,7 @@ function CardBackPreview() {
 export default function ProfilePanel({
   profileEditor,
   onOpenPlayers,
-  onOpenHistory,
-  onOpenChangelog,
+  onOpenAdmin,
   onOpenSettings,
   onOpenFeedback,
   onEquipSeasonTitle,
@@ -106,8 +105,7 @@ export default function ProfilePanel({
   onEquipSeasonTitle?: (title: string | null) => string | null;
   profileEditor: ReactNode;
   onOpenPlayers: () => void;
-  onOpenHistory: () => void;
-  onOpenChangelog: () => void;
+  onOpenAdmin?: () => void;
   onOpenSettings: () => void;
   onOpenFeedback: () => void;
 }) {
@@ -604,10 +602,9 @@ export default function ProfilePanel({
           <article className="rounded-2xl border border-gray-800 bg-gray-900 p-4">
             <h3 className="font-bold text-white">更多</h3>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" onClick={onOpenHistory} className={shortcutClass}><span><strong className="block text-orange-300">战绩</strong><span className="mt-1 block text-xs text-gray-500">对局记录</span></span><span className="text-gray-600">›</span></button>
               <button type="button" onClick={onOpenPlayers} className={shortcutClass}><span><strong className="block text-green-400">{onlineCount}</strong><span className="mt-1 block text-xs text-gray-500">在线玩家</span></span><span className="text-gray-600">›</span></button>
               <button type="button" onClick={onOpenSettings} className={shortcutClass}><span><strong className="block text-gray-200">设置</strong><span className="mt-1 block text-xs text-gray-500">界面布局</span></span><span className="text-gray-600">›</span></button>
-              <button type="button" onClick={onOpenChangelog} className={shortcutClass}><span><strong className="block text-gray-200">日志</strong><span className="mt-1 block text-xs text-gray-500">最近更新</span></span><span className="text-gray-600">›</span></button>
+              {onOpenAdmin && <button type="button" onClick={onOpenAdmin} className={shortcutClass}>管理中心<span aria-hidden="true">›</span></button>}
             </div>
           </article>
         </div>

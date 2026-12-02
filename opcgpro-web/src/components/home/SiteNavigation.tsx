@@ -5,8 +5,9 @@ import { ShipWheel } from "lucide-react";
 import type { ReactNode } from "react";
 import styles from "./Campaign.module.css";
 
-export type PrimaryPage = "home" | "catalog" | "deck" | "stats" | "lobby";
-export type PrimaryActions = Record<PrimaryPage, (() => void) | string>;
+type PublicPage = "home" | "catalog" | "deck" | "stats" | "lobby";
+export type PrimaryPage = PublicPage | "tournaments";
+export type PrimaryActions = Record<PublicPage, (() => void) | string> & { tournaments?: () => void };
 
 export const publicSiteActions: PrimaryActions = {
   home: "/home",
@@ -16,7 +17,7 @@ export const publicSiteActions: PrimaryActions = {
   lobby: "/home?view=lobby",
 };
 
-const entries = [
+const publicEntries = [
   { id: "home", label: "主页", path: "M3 11.5 12 4l9 7.5M6 10v10h12V10M10 20v-6h4v6" },
   { id: "catalog", label: "卡牌图鉴", path: "M12 6.5A12 12 0 0 0 3 5v13a12 12 0 0 1 9 2.5 12 12 0 0 1 9-2.5V5a12 12 0 0 0-9 1.5Zm0 0v14" },
   { id: "deck", label: "构建卡组", path: "M8 7h10a2 2 0 0 1 2 2v11H8zM5 17H4V4h12v1M11 11h6m-6 4h6" },
@@ -24,14 +25,22 @@ const entries = [
   { id: "lobby", label: "对战", path: "m5 4 4 1 10 10-3 3L6 8 5 4Zm9 11 5 5m-5-3 3-3M19 4l-4 1-3 3M8 12l-3 3 3 3 3-3m-1 0-5 5m2-6 3 3" },
 ] as const;
 
+const playerEntries = [
+  publicEntries[0], publicEntries[4], publicEntries[1],
+  { ...publicEntries[2], label: "我的卡组" },
+  { id: "tournaments", label: "赛事", path: "M8 3h8v5a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 1v6m-4 2h8" },
+  { ...publicEntries[3], label: "排行榜" },
+] as const;
+
 function SiteNavigation({ active, actions, guest }: {
   active?: PrimaryPage;
   actions: PrimaryActions;
   guest: boolean;
 }) {
+  const entries = actions.tournaments ? playerEntries : publicEntries;
   return (
     <nav aria-label={guest ? "访客导航" : "主要导航"} data-site-navigation="header"
-      className="col-span-2 row-start-2 grid min-w-0 grid-cols-5 gap-1 pb-1.5 @[1200px]:flex @[1200px]:items-center @[1200px]:self-stretch @[1200px]:pb-0">
+      className={(actions.tournaments ? "grid-cols-6 " : "grid-cols-5 ") + "col-span-2 row-start-2 grid min-w-0 gap-1 pb-1.5 @[1200px]:flex @[1200px]:items-center @[1200px]:self-stretch @[1200px]:pb-0"}>
       {entries.map(({ id, label, path }) => {
         const action = actions[id];
         const current = active === id ? "page" : undefined;

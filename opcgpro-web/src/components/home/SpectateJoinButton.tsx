@@ -12,12 +12,14 @@ export default function SpectateJoinButton({
   mode = "open",
   isFriend = false,
   iconOnly = false,
+  actionClass,
 }: {
   roomId: string;
   seatIndex: 0 | 1;
   mode?: SpectateMode | null;
   isFriend?: boolean;
   iconOnly?: boolean;
+  actionClass?: string;
 }) {
   const spectateState = useNetStore((state) => state.spectateState);
   const spectateRoomId = useNetStore((state) => state.spectateRoomId);
@@ -52,9 +54,9 @@ export default function SpectateJoinButton({
         type="button"
         onClick={() => enter()}
         disabled={blocked || spectateState === "joining"}
-        className={iconOnly
+        className={actionClass ?? (iconOnly
           ? "flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-lg bg-purple-600 p-0 text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-500"
-          : "min-h-11 rounded-lg bg-purple-600 px-3 text-xs font-bold text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-500"}
+          : "min-h-11 rounded-lg bg-purple-600 px-3 text-xs font-bold text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-500")}
         aria-label={label}
         title={label}
       >

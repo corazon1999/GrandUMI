@@ -12,7 +12,6 @@ import Modal from "@/components/ui/Modal";
 import { LeaderChampionBadgeList } from "@/components/ui/LeaderChampionBadge";
 import RankTierBadge from "@/components/ui/RankTierBadge";
 import HunterSeasonPanel from "./HunterSeasonPanel";
-import ChatPanel from "./ChatPanel";
 import SpectateSettingsPanel from "./SpectateSettingsPanel";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import { formatRankBounty } from "@/lib/rankBounty";
@@ -608,9 +607,6 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
         </div>
       </Modal>
 
-      <div className="hidden w-72 shrink-0 border-l border-gray-800 bg-slate-950 @[1200px]:block @[1440px]:w-80">
-        <ChatPanel />
-      </div>
     </div>
   );
 }

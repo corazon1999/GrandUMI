@@ -94,9 +94,8 @@ test("大厅聊天面板提供大厅与好友分页并支持实时私聊", async
   assert.match(panel, /markFriendChatRead\(selectedFriendAccount\)/);
   assert.match(panel, /friendConversationOpen/);
   assert.match(panel, /<FriendChatView/);
-  assert.match(mainPanel, /title="聊天"/);
-  assert.match(mainPanel, /label: "聊天", run: \(\) => setShowChat\(true\)/);
-  assert.match(mainPanel, /max-w-3xl/);
+  assert.match(mainPanel, /<FriendsPanel open embedded/);
+  assert.match(mainPanel, /aria-label="好友与聊天"/);
   assert.match(friendChatView, /aria-label="好友会话列表"/);
   assert.match(friendChatView, /placeholder="搜索好友"/);
   assert.match(friendChatView, /role="listbox"/);
@@ -145,7 +144,7 @@ test("好友中心默认就是微信式会话列表并可直接发送好友消�
   ]);
 
   assert.match(panel, /type Tab = "chat" \| "requests" \| "search"/);
-  assert.match(panel, /useState<Tab>\("chat"\)/);
+  assert.match(panel, /useState<Tab>\(embedded \? "roster" : "chat"\)/);
   assert.match(panel, /<FriendChatView/);
   assert.match(
     panel,

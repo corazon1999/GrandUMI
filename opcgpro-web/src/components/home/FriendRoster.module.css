@@ -1,0 +1,15 @@
+.friend { display:flex; min-height:46px; align-items:flex-end; justify-content:space-between; gap:6px; border-bottom:1px solid #dedad7 }
+.identity { display:flex; align-items:center; gap:8px; min-width:0; padding:0 0 6px 2px; font-weight:700 }
+.dot { position:relative; flex:none; width:10px; height:10px; border-radius:50%; background:#21804d }
+.dot[data-state="对战中"] { background:#ba353c }
+.dot[data-state="离线"] { background:#858389 }
+.dot:hover::after { content:attr(data-state); position:absolute; z-index:1; bottom:calc(100% + 3px); left:0; padding:2px 6px; background:#28232b; color:white; font-size:12px; white-space:nowrap; pointer-events:none }
+.actions { display:flex; align-items:flex-end; flex:none }
+.actions .action { display:grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:0; background:transparent; color:#504a50; box-shadow:none }
+.actions .action svg { width:18px; height:18px; stroke-width:1.7 }
+.actions .action:enabled:hover { background:linear-gradient(#eadcc2,#eadcc2) center bottom / 100% 27px no-repeat; color:#332b20 }
+.actions .action:focus-visible { outline:2px solid #493179; outline-offset:-2px }
+.actions .action:disabled { opacity:.5 }
+.confirm { margin:auto; max-width:calc(100% - 2rem); padding:20px; border:1px solid #ccc; border-radius:8px; background:white; color:#27202c }
+.confirm::backdrop { background:#20162966 }
+@media (pointer:coarse) { .actions .action { width:44px; height:44px } }

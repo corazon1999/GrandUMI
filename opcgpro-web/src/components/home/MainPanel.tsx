@@ -17,7 +17,7 @@ import HomeLanding from "./HomeLanding";
 import styles from "./Campaign.module.css";
 import { useHomeLocation, type HomeView } from "./homeLocation";
 import { SiteHeader, type PrimaryActions, type PrimaryPage } from "./SiteNavigation";
-import ChatPanel from "./ChatPanel";
+import { CircleUserRound, MessagesSquare } from "lucide-react";
 import { useNetStore } from "@/store/netStore";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { getAllCachedCards, loadCardSet } from "@/data/CardLoader";
@@ -303,34 +303,33 @@ function AvatarGrid({
   );
 }
 
-function changelogSeenKey(account: string): string {
-  return `grandumi_changelog_seen_${encodeURIComponent(account)}`;
-}
-
 export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback: () => void; updates: HomeUpdates }) {
   const destination = useHomeLocation("lobby");
   const { view, open } = destination;
   const setView = (next: HomeView) => destination.open({ view: next });
   const [showPlayerList, setShowPlayerList] = useState(false);
-  const [showFriends, setShowFriends] = useState(false);
-  const latestUpdateId = updates[0]?.id;
   const [changelogId, setChangelogId] = useState<string | null>(null);
-  const showChangelog = changelogId !== null;
-  const [showChat, setShowChat] = useState(false);
-  const [showUtilities, setShowUtilities] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  const [socialOpen, setSocialOpen] = useState(false);
   const { mode: layoutMode, openSettings } = useLayoutSettings();
   const friendlyRoomId = useNetStore((s) => s.friendlyRoom?.roomId);
   const lastFriendlyRoomId = useRef<string | undefined>(undefined);
-  const account = useNetStore((s) => s.account);
-  const onlineCount = useNetStore((s) => s.onlineCount);
   const connState = useNetStore((s) => s.connState);
   const incomingFriendCount = useNetStore((s) => s.incomingFriendRequests.length);
   const maintenance = useNetStore((s) => s.maintenance);
-  const connectionLabel = connState === "connected"
-    ? "服务器已连接"
-    : connState === "connecting" || connState === "handshaking"
-      ? "服务器连接中"
-      : "服务器未连接";
+  const unread = useNetStore((s) => Object.values(s.friendChatUnreadByAccount).reduce((a,b) => a + b, 0));
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    const observer = new ResizeObserver(() => setWide(shell.clientWidth >= 1200));
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    setSocialOpen(wide && view === "lobby" && !friendlyRoomId);
+  }, [wide, view, friendlyRoomId]);
 
   useEffect(() => {
     if (connState === "connected") HomeRequest.requestMaintenanceState();
@@ -343,58 +342,26 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
     if (joinedRoom && view !== "lobby") open({ view: "lobby", battleMode: "friend" }, true);
   }, [friendlyRoomId, open, view]);
 
-  // 每个账号在当前浏览器首次进入新版本时自动展示更新日志。
-  useEffect(() => {
-    if (!account || !latestUpdateId) return;
-    try {
-      const seenId = localStorage.getItem(changelogSeenKey(account));
-      if (seenId !== latestUpdateId) setChangelogId("");
-    } catch {
-      // 浏览器禁用本地存储时仍展示日志，但不阻断主页使用。
-      setChangelogId("");
-    }
-  }, [account, latestUpdateId]);
-
-  const closeChangelog = () => {
-    if (account && latestUpdateId) {
-      try {
-        localStorage.setItem(changelogSeenKey(account), latestUpdateId);
-      } catch {
-        // 本地存储不可用时只关闭本次弹窗。
-      }
-    }
-    setChangelogId(null);
-  };
-
   const leaderboardActive = view === "leaderboard" || view === "stats";
   const activePrimaryPage: PrimaryPage | undefined = leaderboardActive
     ? "stats"
     : view === "builder" ? "deck"
-      : view === "home" || view === "catalog" || view === "deck" || view === "lobby" ? view : undefined;
+      : view === "home" || view === "catalog" || view === "deck" || view === "lobby" || view === "tournaments" ? view : undefined;
   const navigation: PrimaryActions = {
     home: () => setView("home"),
     catalog: () => setView("catalog"),
-    deck: () => destination.open({ view: "builder" }),
-    stats: () => setView("stats"),
+    deck: () => setView("deck"),
+    tournaments: () => setView("tournaments"),
+    stats: () => setView("leaderboard"),
     lobby: () => setView("lobby"),
   };
-  const utilityActions = [
-    { label: "个人中心", run: () => setView("profile") },
-    { label: "我的卡组", run: () => setView("deck") },
-    { label: "赛事", run: () => setView("tournaments") },
-    { label: "排行榜", run: () => setView("leaderboard") },
-    { label: "对局记录", run: () => setView("history") },
-    { label: incomingFriendCount ? "好友 · " + incomingFriendCount + " 条新申请" : "好友", run: () => setShowFriends(true) },
-    { label: "聊天", run: () => setShowChat(true) },
-    { label: "在线玩家 · " + onlineCount + " 人", run: () => setShowPlayerList(true) },
-    { label: "更新日志", run: () => setChangelogId("") },
-    ...(maintenance.canManage ? [{ label: "管理中心", run: () => setView("admin") }] : []),
-  ];
+  const profileActive = view === "profile" || view === "history" || view === "admin";
+  const toolClass = "relative inline-flex min-h-11 items-center gap-1 px-1 text-xs font-bold @[640px]:gap-2 @[640px]:px-3 @[640px]:text-sm " + styles.control;
 
   return (
     <LayoutPreviewFrame mode={layoutMode}>
       <div
-        className={"flex h-full flex-col overflow-hidden " + styles.workbench}
+        ref={shellRef} className={"flex h-full flex-col overflow-hidden " + styles.workbench}
         style={{
           paddingTop: "max(var(--layout-safe-top, 0px), var(--global-announcement-height, 0px))",
           paddingLeft: "var(--layout-safe-left, 0px)",
@@ -403,77 +370,69 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
         }}
       >
         <SiteHeader active={activePrimaryPage} actions={navigation}>
-          <button type="button" onClick={() => setShowPlayerList(true)} aria-label={"查看 " + onlineCount + " 名在线玩家"} className={"hidden min-h-11 shrink-0 items-center gap-2 px-3 text-sm font-bold @[1200px]:flex " + styles.control}>
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />{onlineCount} 人在线
+          <button type="button" aria-expanded={socialOpen} onClick={() => setSocialOpen(!socialOpen)} className={toolClass}>
+            <MessagesSquare size={18} aria-hidden="true" />好友与聊天
+            {incomingFriendCount + unread > 0 && <span className="rounded-full bg-red-600 px-1 text-xs text-white">{incomingFriendCount + unread}</span>}
           </button>
-          <button type="button" onClick={() => setShowUtilities(true)} aria-label="账户与更多功能" aria-expanded={showUtilities} className={"relative flex min-h-11 min-w-11 items-center justify-center gap-2 @[1200px]:px-3 " + styles.control}>
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-              <circle cx="12" cy="8" r="3.5" /><path d="M5 20v-1a7 7 0 0 1 14 0v1" />
-            </svg>
-            <span className="hidden text-sm font-bold @[1200px]:inline">更多</span>
-            {incomingFriendCount > 0 && <span aria-hidden="true" className="absolute right-1 top-1 h-2 w-2 rounded-full bg-orange-300" />}
+          <button type="button" onClick={() => setView("profile")} aria-current={profileActive ? "page" : undefined} className={toolClass}>
+            <CircleUserRound size={18} aria-hidden="true" />个人中心
+            {profileActive && <span aria-hidden="true" className={styles.navMark + " " + styles.selectionMark} />}
           </button>
         </SiteHeader>
 
-        <main data-paper-ui className={"flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
-          {maintenance.enabled && !maintenance.canManage && <MaintenanceNotice />}
-          <div className="relative min-h-0 flex-1 overflow-hidden">
-            {view === "home" && (
-              <HomeLanding
-                updates={updates}
-                playLabel="前往对战大厅"
-                onNavigate={destination.open}
-                onOpenChangelog={(id) => setChangelogId(id ?? "")}
-                onOpenFeedback={onOpenFeedback}
-              />
-            )}
-            {view === "lobby" && (friendlyRoomId
-              ? <FriendlyRoomPanel />
-              : <LobbyPanel key={destination.battleMode} initialMode={destination.battleMode} onGoToDeck={() => setView("deck")} />)}
-            {view === "builder" && <DeckEditorWorkspace draft={destination.builder} />}
-            {view === "deck" && <DeckChoosePanel onDeckSelected={() => setView("lobby")} />}
-            {view === "tournaments" && <TournamentPanel />}
-            {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
-            {leaderboardActive && <LeaderLeaderboardPanel key={view} initialTab={view === "stats" ? "leader" : "ranked"} initialLeader={destination.leader} initialMatchups={destination.matchups} />}
-            {view === "admin" && (
-              <AdminPanel
-                onOpenPlayers={() => setShowPlayerList(true)}
-                onReturnToLobby={() => setView("lobby")}
-                onOpenTournaments={() => setView("tournaments")}
-              />
-            )}
-            {view === "history" && <HistoryPanel />}
-            {view === "profile" && (
-              <ProfilePanel
-                profileEditor={<PlayerAvatar variant="profile" />}
-                onOpenPlayers={() => setShowPlayerList(true)}
-                onOpenHistory={() => setView("history")}
-                onOpenChangelog={() => setChangelogId("")}
-                onOpenSettings={openSettings}
-                onOpenFeedback={onOpenFeedback}
-              />
-            )}
-          </div>
-        </main>
+        <div className="relative flex min-h-0 flex-1">
+          <main data-paper-ui className={"flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
+            {maintenance.enabled && !maintenance.canManage && <MaintenanceNotice />}
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+              {view === "home" && (
+                <HomeLanding
+                  updates={updates}
+                  playLabel="前往对战大厅"
+                  onNavigate={destination.open}
+                  onOpenChangelog={(id) => setChangelogId(id ?? "")}
+                  onOpenFeedback={onOpenFeedback}
+                />
+              )}
+              {view === "lobby" && (friendlyRoomId
+                ? <FriendlyRoomPanel />
+                : <LobbyPanel key={destination.battleMode} initialMode={destination.battleMode} onGoToDeck={() => setView("deck")} />)}
+              {view === "builder" && <DeckEditorWorkspace draft={destination.builder} />}
+              {view === "deck" && <DeckChoosePanel onDeckSelected={() => setView("lobby")} />}
+              {view === "tournaments" && <TournamentPanel />}
+              {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
+              {leaderboardActive && <LeaderLeaderboardPanel key={view} initialTab={view === "stats" ? "leader" : "ranked"} initialLeader={destination.leader} initialMatchups={destination.matchups} />}
+              {view === "admin" && (
+                <AdminPanel
+                  onOpenPlayers={() => setShowPlayerList(true)}
+                  onReturnToLobby={() => setView("lobby")}
+                  onOpenTournaments={() => setView("tournaments")}
+                />
+              )}
+              {profileActive && view !== "admin" && <nav aria-label="个人中心" className="flex shrink-0 gap-2 border-b px-4">
+                {([["profile", "个人资料"], ["history", "对局记录"]] as const).map(([page,label]) =>
+                  <button key={page} type="button" aria-current={view === page ? "page" : undefined} onClick={() => setView(page)} className="min-h-11 border-b-2 border-transparent px-3 font-bold aria-[current=page]:border-violet-700">{label}</button>)}
+              </nav>}
+              {view === "history" && <div className="min-h-0 flex-1"><HistoryPanel /></div>}
+              {view === "profile" && (
+                <div className="min-h-0 flex-1"><ProfilePanel
+                  profileEditor={<PlayerAvatar variant="profile" />}
+                  onOpenPlayers={() => setShowPlayerList(true)}
+                  onOpenAdmin={maintenance.canManage ? () => setView("admin") : undefined}
+                  onOpenSettings={openSettings}
+                  onOpenFeedback={onOpenFeedback}
+                /></div>
+              )}
+            </div>
+          </main>
 
 
-        <Modal open={showUtilities} onClose={() => setShowUtilities(false)} title="账户与更多功能" mobileSheet maxWidthClass="max-w-sm">
-          <p role="status" className="mb-3 text-sm text-slate-400">{connectionLabel}</p>
-          <div className="grid grid-cols-2 gap-2">
-            {utilityActions.map(({ label, run }) => (
-              <button key={label} type="button" onClick={() => { setShowUtilities(false); run(); }} className="min-h-11 rounded-lg border border-slate-700 px-3 text-left text-sm font-medium text-slate-100 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-orange-300">{label}</button>
-            ))}
-          </div>
-        </Modal>
+          {socialOpen && <aside aria-label="好友与聊天" data-paper-ui className={"z-20 flex min-h-0 flex-col border-l bg-white p-3 text-slate-900 " + (wide ? "w-80 shrink-0" : "absolute inset-y-0 right-0 w-full max-w-sm shadow-xl")}>
+            <FriendsPanel open embedded onClose={() => setSocialOpen(false)} />
+          </aside>}
+        </div>
         <PlayerListPanel open={showPlayerList} onClose={() => setShowPlayerList(false)} />
-        <FriendsPanel open={showFriends} onClose={() => setShowFriends(false)} />
-        <Modal open={showChat} onClose={() => setShowChat(false)} title="聊天" mobileSheet maxWidthClass="max-w-3xl">
-          <div className="h-[min(76cqh,40rem)] min-h-80 overflow-hidden rounded-xl border border-gray-800 bg-gray-950">
-            <ChatPanel showHeader={false} />
-          </div>
-        </Modal>
         <InviteNotifyOverlay />
-        {showChangelog && <ChangelogModal open={showChangelog} entryId={changelogId ?? undefined} onClose={closeChangelog} />}
+        {changelogId !== null && <ChangelogModal open entryId={changelogId ?? undefined} onClose={() => setChangelogId(null)} />}
       </div>
     </LayoutPreviewFrame>
   );

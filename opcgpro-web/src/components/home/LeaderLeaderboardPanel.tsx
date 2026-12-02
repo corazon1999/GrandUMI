@@ -350,9 +350,17 @@ export default function LeaderLeaderboardPanel(props: {
 }) {
   const [rulesOpen,setRulesOpen]=useState(false);
   if (props.publicStats || props.initialTab === "leader")
-    return <><MetaStatsWorkspace initialLeader={props.initialLeader} initialMatchups={props.initialMatchups}
-      onChampionRules={props.publicStats?undefined:()=>setRulesOpen(true)}/>
-      {!props.publicStats&&<ChampionRulesModal open={rulesOpen} onClose={()=>setRulesOpen(false)}/>}</>;
+    return (
+      <>
+        {!props.publicStats && <nav aria-label="排行榜" className="flex shrink-0 gap-2 border-b px-4">
+          <button type="button" className="min-h-11 px-3 font-bold" onClick={() => window.history.pushState(null, "", "/home?view=leaderboard")}>排位榜</button>
+          <span aria-current="page" className="inline-flex min-h-11 items-center border-b-2 border-violet-700 px-3 font-bold">数据统计</span>
+        </nav>}
+        <MetaStatsWorkspace initialLeader={props.initialLeader} initialMatchups={props.initialMatchups}
+          onChampionRules={props.publicStats ? undefined : () => setRulesOpen(true)} />
+        {!props.publicStats && <ChampionRulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />}
+      </>
+    );
   return <LegacyLeaderboardPanel {...props}/>;
 }
 
@@ -598,7 +606,7 @@ function LegacyLeaderboardPanel({
               aria-pressed={rankingTab === "leader"}
               className={`min-h-11 rounded-md px-3 text-xs font-bold transition-colors @[640px]:min-h-0 @[640px]:py-1.5 ${rankingTab === "leader" ? "bg-orange-500 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}
             >
-              Leader榜
+              数据统计
             </button>
           </div>}
           {rankingTab === "ranked" && (

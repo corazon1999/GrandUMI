@@ -12,7 +12,7 @@ type ChatTab = "lobby" | "friends";
 
 const FRIEND_CHAT_COOLDOWN_MS = 1300;
 
-export default function ChatPanel({ showHeader = true }: { showHeader?: boolean }) {
+export default function ChatPanel({ showHeader = true, lobbyOnly = false }: { showHeader?: boolean; lobbyOnly?: boolean }) {
   const chatMessages = useNetStore((s) => s.chatMessages);
   const friendChatMessages = useNetStore((s) => s.friendChatMessages);
   const friends = useNetStore((s) => s.friends);
@@ -37,11 +37,11 @@ export default function ChatPanel({ showHeader = true }: { showHeader?: boolean 
   const totalFriendUnread = Object.values(friendChatUnreadByAccount).reduce((total, count) => total + count, 0);
 
   useEffect(() => {
-    HomeRequest.requestFriendList();
+    if (!lobbyOnly) HomeRequest.requestFriendList();
     return () => {
       if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
     };
-  }, []);
+  }, [lobbyOnly]);
 
   useEffect(() => {
     if (friends.length === 0) {
@@ -96,7 +96,7 @@ export default function ChatPanel({ showHeader = true }: { showHeader?: boolean 
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-1 border-b border-gray-800 bg-gray-950/70 p-1" aria-label="聊天频道">
+      {!lobbyOnly && <div className="grid grid-cols-2 gap-1 border-b border-gray-800 bg-gray-950/70 p-1" aria-label="聊天频道">
         <button
           type="button"
           onClick={() => setActiveTab("lobby")}
@@ -118,7 +118,7 @@ export default function ChatPanel({ showHeader = true }: { showHeader?: boolean 
             </span>
           )}
         </button>
-      </div>
+      </div>}
 
       {activeTab === "lobby" ? (
         <>

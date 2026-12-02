@@ -18,8 +18,8 @@ test("排位榜可以打开独立的数据统计页面", async () => {
   assert.match(panel, /setRankingTab\("ranked"\)/);
   assert.match(panel, /initialTab = "ranked"/);
   assert.match(panel, /useState\(initialTab\)/);
-  assert.ok(panel.indexOf('setRankingTab("ranked")') < panel.indexOf('window.history.pushState'), "排位榜页签应位于统计入口左侧");
-  assert.match(panel, />\s*Leader榜\s*</);
+  assert.ok(panel.indexOf('setRankingTab("ranked")') < panel.indexOf('window.history.pushState(null, "", "/home?view=stats")'), "排位榜页签应位于统计入口左侧");
+  assert.match(panel, />\s*数据统计\s*</);
   assert.match(panel, />\s*排位榜\s*</);
   assert.match(panel, /rankingTab === "ranked" \? rankProfile \? <RankedLeaderboard items=\{rankLeaderboard\} standings=\{factionStandings\}/);
   assert.match(panel, /useState<RankedMode>\("standard"\)/);
@@ -31,7 +31,7 @@ test("排位榜可以打开独立的数据统计页面", async () => {
   assert.match(panel, /formatRankBounty\(item\.rankPoints\)/);
   assert.match(types, /favoriteLeader\?: string \| null/);
   assert.match(rankedStore, /GetFavoriteLeaders/);
-  assert.match(sidebar, /label: "排行榜", run: \(\) => setView\("leaderboard"\)/);
+  assert.match(sidebar, /stats: \(\) => setView\("leaderboard"\)/);
 });
 
 test("聊天装饰交易所已从正常入口关闭，历史装饰数据保留", async () => {

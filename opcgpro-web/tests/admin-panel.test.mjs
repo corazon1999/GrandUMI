@@ -133,7 +133,7 @@ test("管理员先搜索并选中玩家再执行改名或密码重置", () => {
 });
 
 test("管理入口只对服务端授权账号显示且无权限状态可安全返回", () => {
-  assert.match(main, /maintenance\.canManage \? \[\{ label: "管理中心"/);
+  assert.match(main, /onOpenAdmin=\{maintenance\.canManage \? \(\) => setView\("admin"\) : undefined\}/);
   assert.match(admin, /if \(!maintenance\.canManage\)/);
   assert.match(admin, /data-testid="admin-panel-denied"/);
   assert.match(admin, /onReturnToLobby/);

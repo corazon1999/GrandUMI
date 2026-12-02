@@ -5,6 +5,9 @@ import PlayerName from "@/components/ui/PlayerName";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import FriendChatView from "@/components/chat/FriendChatView";
+import FriendRoster from "./FriendRoster";
+import ChatPanel from "./ChatPanel";
+import { X } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import { GameRequest } from "@/net/GameRequest";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -14,7 +17,7 @@ import type { FriendInfo, FriendPresenceStatus, FriendRequestInfo, FriendSearchP
 import SpectateJoinButton from "./SpectateJoinButton";
 import PlayerSafetyActions from "@/components/ui/PlayerSafetyActions";
 
-type Tab = "chat" | "requests" | "search" | "blocked";
+type Tab = "chat" | "requests" | "search" | "blocked" | "roster" | "lobby";
 
 const FRIEND_CHAT_COOLDOWN_MS = 1300;
 
@@ -67,7 +70,7 @@ function EmptyState({ children }: { children: string }) {
   );
 }
 
-export default function FriendsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function FriendsPanel({ open, onClose, embedded = false }: { open: boolean; onClose: () => void; embedded?: boolean }) {
   const friends = useNetStore((state) => state.friends);
   const friendChatMessages = useNetStore((state) => state.friendChatMessages);
   const friendChatUnreadByAccount = useNetStore((state) => state.friendChatUnreadByAccount);
@@ -78,7 +81,7 @@ export default function FriendsPanel({ open, onClose }: { open: boolean; onClose
   const outgoing = useNetStore((state) => state.outgoingFriendRequests);
   const searchResults = useNetStore((state) => state.friendSearchResults);
   const blockedPlayers = useNetStore((state) => state.blockedPlayers);
-  const [tab, setTab] = useState<Tab>("chat");
+  const [tab, setTab] = useState<Tab>(embedded ? "roster" : "chat");
   const [query, setQuery] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
   const [removeConfirm, setRemoveConfirm] = useState<string | null>(null);
@@ -169,7 +172,7 @@ export default function FriendsPanel({ open, onClose }: { open: boolean; onClose
     setRemoveConfirm(null);
   };
 
-  const chatHeaderActions = selectedFriend ? (
+  const chatHeaderActions = selectedFriend && embedded ? <PlayerSafetyActions targetAccount={selectedFriend.account} targetName={selectedFriend.name} compact /> : selectedFriend ? (
     <>
       {selectedFriend.status === "playing" && selectedFriend.roomId ? (
         <SpectateJoinButton
@@ -205,9 +208,22 @@ export default function FriendsPanel({ open, onClose }: { open: boolean; onClose
     </>
   ) : null;
 
-  return (
-    <Modal open={open} onClose={onClose} title="好友中心" mobileSheet maxWidthClass="max-w-4xl">
-      <div className="flex h-[min(76cqh,40rem)] min-h-0 max-h-[calc(100cqh-7rem)] flex-col" data-testid="friends-panel">
+  const friendSection = tab !== "chat" && tab !== "lobby";
+  const tabClass = "min-h-11 px-2 text-sm font-bold aria-pressed:bg-violet-100 aria-pressed:text-violet-900";
+  const content = (
+      <div className={embedded ? "flex h-full min-h-0 flex-col" : "flex h-[min(76cqh,40rem)] min-h-0 max-h-[calc(100cqh-7rem)] flex-col"} data-testid="friends-panel">
+        {embedded ? <>
+          <div className="flex items-center justify-between"><h2 className="font-black">好友与聊天</h2><button type="button" onClick={onClose} aria-label="收起好友与聊天" className="grid h-11 w-11 place-items-center"><X size={18} /></button></div>
+          <nav aria-label="社交功能" className="flex border-b">
+            <button type="button" className={tabClass} aria-pressed={friendSection} onClick={() => switchTab("roster")}>好友</button>
+            <button type="button" className={tabClass} aria-pressed={tab === "chat"} onClick={() => { switchTab("chat"); setFriendConversationOpen(false); setSelectedFriendAccount(""); }}>私聊{totalFriendUnread > 0 && <sup>{totalFriendUnread}</sup>}</button>
+            <button type="button" className={tabClass} aria-pressed={tab === "lobby"} onClick={() => switchTab("lobby")}>大厅</button>
+          </nav>
+          {friendSection && <nav aria-label="好友管理" className="flex flex-wrap">
+            <button type="button" className={tabClass} aria-pressed={tab === "roster"} onClick={() => switchTab("roster")}>好友列表</button>
+            <button type="button" className={tabClass} aria-pressed={tab !== "roster"} onClick={() => switchTab("requests")}>申请{incoming.length > 0 && <sup>{incoming.length}</sup>}</button>
+          </nav>}
+        </> : (
         <div className="grid grid-cols-4 gap-1 rounded-xl bg-gray-950 p-1">
           <button type="button" onClick={() => switchTab("chat")} className={`relative min-h-12 rounded-lg text-sm font-bold transition-colors ${tab === "chat" ? "bg-emerald-600 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}>
             聊天 {friends.length > 0 ? `(${friends.length})` : ""}
@@ -225,9 +241,11 @@ export default function FriendsPanel({ open, onClose }: { open: boolean; onClose
           </button>
         </div>
 
-        {tab === "chat" ? (
+        )}
+        {tab === "lobby" ? <div className="min-h-0 flex-1"><ChatPanel lobbyOnly showHeader={false} /></div> : tab === "chat" ? (
           <div className="mt-3 min-h-0 flex-1 overflow-hidden rounded-xl border border-gray-800">
             <FriendChatView
+              recentOnly={embedded}
               friends={friends}
               messages={friendChatMessages}
               myAccount={myAccount}
@@ -248,6 +266,10 @@ export default function FriendsPanel({ open, onClose }: { open: boolean; onClose
         ) : (
           <div className="mt-3 min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain pr-1 [-webkit-overflow-scrolling:touch]">
 
+          {tab === "roster" && <FriendRoster friends={friends} onChat={account => { selectFriend(account); switchTab("chat"); }} />}
+          {embedded && friendSection && tab !== "roster" && <div className="mb-3 flex flex-wrap gap-1">
+            {([["requests", "好友申请"], ["search", "添加好友"], ["blocked", "屏蔽"]] as const).map(([key,label]) => <button type="button" className={tabClass} key={key} aria-pressed={tab === key} onClick={() => switchTab(key)}>{label}</button>)}
+          </div>}
           {tab === "requests" && (
             <div className="space-y-5">
               <section>
@@ -338,6 +360,7 @@ export default function FriendsPanel({ open, onClose }: { open: boolean; onClose
           </div>
         )}
       </div>
-    </Modal>
   );
+  if (embedded) return content;
+  return <Modal open={open} onClose={onClose} title="好友中心" mobileSheet maxWidthClass="max-w-4xl">{content}</Modal>;
 }
