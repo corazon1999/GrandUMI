@@ -92,8 +92,32 @@
     "cartograph": ""
   },
   {
+    "number": "ST37-012",
+    "name": "恰卡&佩鲁",
+    "color": "蓝",
+    "type": "角色",
+    "property": "斩",
+    "power": "6000",
+    "cost": "5",
+    "keyWords": "阿拉巴斯坦王国",
+    "counter": "",
+    "effectTags": [
+      "OnOppAttackDeclare"
+    ],
+    "abilities": [
+      "速攻"
+    ],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-37】",
+    "image": "/cards/st37/ST37-012.png",
+    "cartograph": ""
+  },
+  {
     "number": "ST37-013",
-    "name": "奈菲特·薇薇",
+    "name": "奈菲特·薇薇&卡鲁",
     "color": "蓝",
     "type": "角色",
     "property": "斩/打",
@@ -112,6 +136,29 @@
     "trigger": "",
     "set": "起始卡组【ST-37】",
     "image": "/cards/st37/ST37-013.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST37-014",
+    "name": "你一点都搞不清楚状况...!!!",
+    "color": "红",
+    "type": "事件",
+    "property": "",
+    "power": "",
+    "cost": "1",
+    "keyWords": "阿拉巴斯坦王国/草帽一伙",
+    "counter": "",
+    "effectTags": [
+      "EventMain",
+      "EventCounter"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-37】",
+    "image": "/cards/st37/ST37-014.png",
     "cartograph": ""
   },
   {

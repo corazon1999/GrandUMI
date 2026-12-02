@@ -55,9 +55,9 @@ test("EB06 和两套预组的新增卡同步到前后端及正画清单", async 
   const manifest = await readJson("../public/data/imageManifest.json");
   const bundle = await readJson("../public/data/allCards.json");
   const additions = {
-    EB06: ["001"],
-    ST37: ["005", "006", "007", "013", "015", "016"],
-    ST38: ["003", "004", "008", "011", "015", "016"],
+    EB06: ["001", "007", "017", "024"],
+    ST37: ["005", "006", "007", "012", "013", "014", "015", "016"],
+    ST38: ["003", "004", "008", "010", "011", "013", "015", "016", "017"],
   };
   for (const [set, suffixes] of Object.entries(additions)) {
     const server = await readJson(`../../卡牌数据/${set}.json`);

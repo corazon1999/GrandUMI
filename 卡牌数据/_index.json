@@ -111,10 +111,13 @@
   },
   {
     "set": "EB06",
-    "count": 1,
+    "count": 4,
     "file": "EB06.json",
     "effectTags": [
-      "ActivatedMain"
+      "ActivatedMain",
+      "OnDamageToLeader",
+      "OnEnterField",
+      "OnKO"
     ],
     "abilities": []
   },
@@ -1166,7 +1169,7 @@
   },
   {
     "set": "ST37",
-    "count": 7,
+    "count": 9,
     "file": "ST37.json",
     "effectTags": [
       "ActivatedMain",
@@ -1174,7 +1177,8 @@
       "EventMain",
       "OnAttackDeclare",
       "OnEnterField",
-      "OnKO"
+      "OnKO",
+      "OnOppAttackDeclare"
     ],
     "abilities": [
       "速攻",
@@ -1183,7 +1187,7 @@
   },
   {
     "set": "ST38",
-    "count": 7,
+    "count": 10,
     "file": "ST38.json",
     "effectTags": [
       "ActivatedMain",

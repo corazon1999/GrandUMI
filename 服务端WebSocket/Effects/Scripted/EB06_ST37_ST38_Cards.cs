@@ -297,3 +297,130 @@ public sealed class ST38_016_WhoDoYouThinkIAm : IScriptedEffect
         if (target is not null) AtomicOps.TrashToHand(me, target);
     }
 }
+
+public sealed class EB06_007_Yasopp : IScriptedEffect
+{
+    public string CardNumber => "EB06-007";
+    public bool HandlesTrigger(EffectTrigger trigger) => trigger == EffectTrigger.OnEnterField;
+
+    public async Task Resolve(EffectContext ctx)
+    {
+        if (ctx.State.Players[ctx.OwnerIndex].Leader.Info.HasKeyword("红发海盗团"))
+            await EB05UpdatedEffects.SearchTop(ctx, 5, card => card.Info.HasKeyword("红发海盗团"), 2,
+                "公开最多2张红发海盗团卡牌并加入手牌", trashRemainder: false);
+    }
+}
+
+public sealed class EB06_017_Makino : IScriptedEffect
+{
+    public string CardNumber => "EB06-017";
+    public bool HandlesTrigger(EffectTrigger trigger) => trigger == EffectTrigger.OnEnterField;
+    public Task Resolve(EffectContext ctx) => October29Effects.Move(ctx, 3, "rest");
+}
+
+public sealed class EB06_024_Buggy : IScriptedEffect
+{
+    public string CardNumber => "EB06-024";
+    public bool HandlesTrigger(EffectTrigger trigger) => trigger is EffectTrigger.OnDamageToLeader or EffectTrigger.OnKO;
+
+    public async Task Resolve(EffectContext ctx)
+    {
+        if (ctx.Trigger == EffectTrigger.OnDamageToLeader &&
+            (!ctx.Vars.TryGetValue("attackerId", out var attacker) || attacker as string != ctx.Source.Id.ToString()))
+            return;
+        int count = ctx.Trigger == EffectTrigger.OnKO ? 4 : 3;
+        int side = await ctx.Prompts.ChooseOption(ctx.OwnerIndex, $"巴奇：可以将一方卡组最上方的{count}张卡牌放置到废弃区",
+            ["我方卡组", "对方卡组", "不发动"]);
+        if (side is 0 or 1)
+            AtomicOps.MillTop(ctx.State.Players[side == 0 ? ctx.OwnerIndex : 1 - ctx.OwnerIndex], count);
+    }
+}
+
+public sealed class ST37_012_ChakaPell : IScriptedEffect
+{
+    public string CardNumber => "ST37-012";
+    public bool HandlesTrigger(EffectTrigger trigger) => trigger == EffectTrigger.OnOppAttackDeclare;
+
+    public async Task Resolve(EffectContext ctx)
+    {
+        var me = ctx.State.Players[ctx.OwnerIndex];
+        var battle = ctx.State.CurrentBattle;
+        string once = October29Effects.Once(ctx.Source, "redirect");
+        bool CanRedirect() => battle is not null && battle == ctx.State.CurrentBattle &&
+            battle.DefenderPlayerIndex == ctx.OwnerIndex && me.Characters.Contains(ctx.Source);
+        if (!CanRedirect() || me.TurnOnceUsed.Contains(once) ||
+            !await October29Effects.DiscardCost(ctx, 1, stillValid: () => CanRedirect() && !me.TurnOnceUsed.Contains(once))) return;
+        me.TurnOnceUsed.Add(once);
+        if (me.Leader.Info.HasKeyword("阿拉巴斯坦王国") &&
+            await ctx.Prompts.ConfirmOptional(ctx.OwnerIndex, "将攻击对象改为恰卡&佩鲁？") && CanRedirect())
+        {
+            battle!.TargetIsLeader = false;
+            battle.TargetCardId = ctx.Source.Id;
+        }
+    }
+}
+
+public sealed class ST37_014_AlabastaEvent : IScriptedEffect
+{
+    public string CardNumber => "ST37-014";
+    public bool HandlesTrigger(EffectTrigger trigger) => trigger is EffectTrigger.EventMain or EffectTrigger.EventCounter;
+
+    public async Task Resolve(EffectContext ctx)
+    {
+        int opponent = 1 - ctx.OwnerIndex;
+        if (ctx.Trigger == EffectTrigger.EventCounter)
+            AtomicOps.AddLeaderPowerThisBattle(ctx.State, ctx.OwnerIndex, 3000);
+        else if (ctx.State.Players[ctx.OwnerIndex].Leader.Info.HasKeyword("阿拉巴斯坦王国"))
+        {
+            var target = await StarterPreviewEffects.ChooseFromZone(ctx, ctx.State.Players[opponent].Characters,
+                card => ctx.State.OriginalPowerOf(opponent, card) <= 3000, "OppCharacter",
+                "选择对方最多1张原本力量不高于3000的角色KO");
+            if (target is not null)
+                await AtomicOps.KOByEffectAsync(ctx.State, opponent, target, ctx.Prompts, ctx.OwnerIndex);
+        }
+    }
+}
+
+public sealed class ST38_010_BonKurei : IScriptedEffect
+{
+    public string CardNumber => "ST38-010";
+    public bool HandlesTrigger(EffectTrigger trigger) => trigger == EffectTrigger.OnKO;
+    public Task Resolve(EffectContext ctx) => StarterPreviewEffects.PlayFromHand(ctx,
+        card => StarterPreviewEffects.IsBaroqueCharacter(card) && card.Info.Cost <= 5);
+}
+
+public sealed class ST38_013_Mr5 : IScriptedEffect
+{
+    public string CardNumber => "ST38-013";
+    public bool HandlesTrigger(EffectTrigger trigger) => trigger is EffectTrigger.OnEnterField or EffectTrigger.OnKO;
+
+    public async Task Resolve(EffectContext ctx)
+    {
+        int opponent = 1 - ctx.OwnerIndex;
+        var other = ctx.State.Players[opponent];
+        if (ctx.Trigger == EffectTrigger.OnKO)
+        {
+            if (other.Hand.Count >= 6)
+                await AtomicOps.OpponentDiscardChosen(ctx.State, ctx.Prompts, opponent, 2);
+        }
+        else if (ctx.State.Players[ctx.OwnerIndex].Leader.Info.HasKeywordContaining("巴洛克工作室") &&
+            other.Characters.Count(card => card.Info.Cost >= 4) >= 2)
+            await October29Effects.Move(ctx, 5, "ko");
+    }
+}
+
+public sealed class ST38_017_VenomEvent : IScriptedEffect
+{
+    public string CardNumber => "ST38-017";
+    public bool HandlesTrigger(EffectTrigger trigger) => trigger is EffectTrigger.EventMain or EffectTrigger.OnLifeRevealTrigger;
+
+    public async Task Resolve(EffectContext ctx)
+    {
+        await October29Effects.Move(ctx, 5, "ko");
+        if (ctx.State.IsGameOver) return;
+        var target = await StarterPreviewEffects.ChooseFromZone(ctx, ctx.State.Players[ctx.OwnerIndex].Characters,
+            StarterPreviewEffects.IsBaroqueCharacter, "OwnCharacter", "选择我方最多1张巴洛克工作室角色KO");
+        if (target is not null)
+            await AtomicOps.KOByEffectAsync(ctx.State, ctx.OwnerIndex, target, ctx.Prompts, ctx.OwnerIndex);
+    }
+}

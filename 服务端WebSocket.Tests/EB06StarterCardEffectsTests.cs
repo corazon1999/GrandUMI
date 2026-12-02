@@ -33,9 +33,9 @@ public sealed class EB06StarterCardEffectsTests
     }
 
     [Theory]
-    [InlineData("EB06", 1)]
-    [InlineData("ST37", 7)]
-    [InlineData("ST38", 7)]
+    [InlineData("EB06", 4)]
+    [InlineData("ST37", 9)]
+    [InlineData("ST38", 10)]
     public void 新系列卡牌与各时机通过加载及运行时登记(string set, int count)
     {
         var state = Scene();
@@ -423,5 +423,136 @@ public sealed class EB06StarterCardEffectsTests
             new MockPromptService().QueueChoose(Id(me.Leader)));
 
         Assert.Equal(delta, me.Leader.PowerModThisBattle);
+    }
+
+    [Fact]
+    public async Task 耶稣布按领袖特征检索两张并自选余牌顺序()
+    {
+        var state = Scene("OP09-001");
+        var me = state.Players[0];
+        var source = AddCharacter(me, "EB06-007");
+        var top = new[] { Card("EB06-007"), Card("EB06-017"), Card("EB06-007"), Card("EB06-024"), Card("EB06-017") };
+        me.Deck.InsertRange(0, top);
+        var prompts = new MockPromptService().QueueChoose(Id(top[0]), Id(top[2]))
+            .QueueChoose(Id(top[4]), Id(top[1]), Id(top[3]));
+        await EffectRuntime.Resolve(state, 0, source, EffectTrigger.OnEnterField, prompts);
+        Assert.Equal(new[] { top[0], top[2] }, me.Hand.TakeLast(2));
+        Assert.Equal(new[] { top[4], top[1], top[3] }, me.Deck.TakeLast(3));
+        Assert.Equal(2, prompts.ChooseHistory[0].max);
+        state = Scene();
+        prompts = new MockPromptService();
+        await EffectRuntime.Resolve(state, 0, AddCharacter(state.Players[0], "EB06-007"), EffectTrigger.OnEnterField, prompts);
+        Assert.Empty(prompts.ChooseHistory);
+    }
+
+    [Fact]
+    public async Task 卷乃按当前费用休息对方角色()
+    {
+        var state = Scene();
+        var target = AddCharacter(state.Players[1], "ST38-013");
+        target.CostModThisTurn = -3;
+        await EffectRuntime.Resolve(state, 0, AddCharacter(state.Players[0], "EB06-017"), EffectTrigger.OnEnterField,
+            new MockPromptService().QueueChoose(Id(target)));
+        Assert.True(target.IsTapped);
+    }
+
+    [Theory]
+    [InlineData(true, true, 0, 3, 0)]
+    [InlineData(true, true, 1, 0, 3)]
+    [InlineData(true, false, 1, 0, 0)]
+    [InlineData(false, false, 1, 0, 4)]
+    [InlineData(false, false, 2, 0, 0)]
+    public async Task 巴奇按伤害来源和玩家选择弃顶(bool damage, bool attacker, int option, int own, int opponent)
+    {
+        var state = Scene();
+        var source = AddCharacter(state.Players[0], "EB06-024");
+        var prompts = new MockPromptService().QueueOption(option);
+        var ownTop = state.Players[0].Deck.Take(own).ToArray();
+        var otherTop = state.Players[1].Deck.Take(opponent).ToArray();
+        await EffectRuntime.Resolve(state, 0, source, damage ? EffectTrigger.OnDamageToLeader : EffectTrigger.OnKO, prompts,
+            new() { ["attackerId"] = Id(attacker ? source : state.Players[0].Leader), ["defenderOwner"] = 1 });
+        Assert.Equal(ownTop, state.Players[0].Trash);
+        Assert.Equal(otherTop, state.Players[1].Trash);
+        if (damage && !attacker) Assert.Empty(prompts.OptionHistory);
+    }
+
+    [Fact]
+    public async Task 恰卡佩鲁取消不消耗次数且支付后可转移攻击一次()
+    {
+        var state = Scene();
+        var me = state.Players[0];
+        var source = AddCharacter(me, "ST37-012");
+        var payment = Card("ST37-014");
+        me.Hand.AddRange([payment, Card("ST37-014")]);
+        state.CurrentBattle = new BattleContext { AttackerPlayerIndex = 1, AttackerCardId = state.Players[1].Leader.Id,
+            DefenderPlayerIndex = 0, TargetIsLeader = true };
+        await EffectRuntime.Resolve(state, 0, source, EffectTrigger.OnOppAttackDeclare, new MockPromptService().QueueChooseEmpty());
+        Assert.True(state.CurrentBattle.TargetIsLeader);
+        await EffectRuntime.Resolve(state, 0, source, EffectTrigger.OnOppAttackDeclare, new MockPromptService().QueueChoose(Id(payment)));
+        Assert.False(state.CurrentBattle.TargetIsLeader);
+        Assert.Equal(source.Id, state.CurrentBattle.TargetCardId);
+        var prompts = new MockPromptService();
+        await EffectRuntime.Resolve(state, 0, source, EffectTrigger.OnOppAttackDeclare, prompts);
+        Assert.Empty(prompts.ChooseHistory);
+        Assert.Equal(payment, Assert.Single(me.Trash));
+        Assert.Contains("速攻", source.Info.Abilities);
+    }
+
+    [Fact]
+    public async Task 阿拉巴斯坦事件主要按原本力量且反击只加领袖()
+    {
+        var state = Scene();
+        var target = AddCharacter(state.Players[1], "EB06-017");
+        target.PowerModThisTurn = 5000;
+        var ineligible = AddCharacter(state.Players[1], "EB06-024");
+        ineligible.PowerModThisTurn = -4000;
+        var prompts = new MockPromptService().QueueChoose(Id(target));
+        var source = Card("ST37-014");
+        await EffectRuntime.ResolvePlayedEvent(state, 0, source, EffectTrigger.EventMain, prompts);
+        Assert.Equal(new[] { Id(target) }, prompts.ChooseHistory[0].choices);
+        Assert.Contains(target, state.Players[1].Trash);
+        await EffectRuntime.ResolvePlayedEvent(state, 0, source, EffectTrigger.EventCounter, new MockPromptService());
+        Assert.Equal(3000, state.Players[0].Leader.PowerModThisBattle);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task 毒素先处理对方再可选KO己方并派发本萨姆的KO效果(bool fromLife)
+    {
+        var state = Scene("ST38-001");
+        var me = state.Players[0];
+        var own = AddCharacter(me, "ST38-010");
+        var target = AddCharacter(state.Players[1], "EB06-017");
+        var play = Card("ST38-011");
+        me.Hand.AddRange([Card("ST38-013"), Card("EB06-017"), play]);
+        var prompts = new MockPromptService().QueueChoose(Id(target)).QueueChoose(Id(own)).QueueChoose(Id(play));
+        var source = Card("ST38-017");
+        if (fromLife)
+            await EffectRuntime.Resolve(state, 0, source, EffectTrigger.OnLifeRevealTrigger, prompts);
+        else
+            await EffectRuntime.ResolvePlayedEvent(state, 0, source, EffectTrigger.EventMain, prompts);
+        Assert.Contains(target, state.Players[1].Trash);
+        Assert.Contains(own, me.Trash);
+        Assert.Contains(play, me.Characters);
+        Assert.Equal(new[] { Id(play) }, prompts.ChooseHistory[2].choices);
+    }
+
+    [Theory]
+    [InlineData(1, 5, false, 0)]
+    [InlineData(2, 6, true, 2)]
+    public async Task 杰姆按原本费用检查数量按当前费用KO且达到六张才弃牌(int highCost, int hand, bool ko, int discarded)
+    {
+        var state = Scene("ST38-001");
+        var opponent = state.Players[1];
+        var source = AddCharacter(state.Players[0], "ST38-013");
+        var target = AddCharacter(opponent, "ST37-006");
+        target.CostModThisTurn = -3;
+        if (highCost == 2) AddCharacter(opponent, "ST37-006");
+        opponent.Hand.AddRange(Enumerable.Range(0, hand).Select(_ => Card("EB06-017")));
+        await EffectRuntime.Resolve(state, 0, source, EffectTrigger.OnEnterField, new MockPromptService().QueueChoose(Id(target)));
+        Assert.Equal(ko, opponent.Trash.Contains(target));
+        await EffectRuntime.Resolve(state, 0, source, EffectTrigger.OnKO, new MockPromptService());
+        Assert.Equal(hand - discarded, opponent.Hand.Count);
     }
 }

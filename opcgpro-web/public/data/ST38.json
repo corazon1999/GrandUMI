@@ -92,6 +92,28 @@
     "cartograph": ""
   },
   {
+    "number": "ST38-010",
+    "name": "Mr.2·盆·岁末(本萨姆)",
+    "color": "黑",
+    "type": "角色",
+    "property": "打",
+    "power": "2000",
+    "cost": "4",
+    "keyWords": "巴洛克工作室",
+    "counter": "反击+2000",
+    "effectTags": [
+      "OnKO"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-010.png",
+    "cartograph": ""
+  },
+  {
     "number": "ST38-011",
     "name": "Mr.3(加尔迪诺)",
     "color": "黑",
@@ -112,6 +134,29 @@
     "trigger": "",
     "set": "起始卡组【ST-38】",
     "image": "/cards/st38/ST38-011.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-013",
+    "name": "Mr.5(杰姆)",
+    "color": "黑",
+    "type": "角色",
+    "property": "特",
+    "power": "7000",
+    "cost": "6",
+    "keyWords": "巴洛克工作室",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField",
+      "OnKO"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-013.png",
     "cartograph": ""
   },
   {
@@ -158,6 +203,28 @@
     "trigger": "",
     "set": "起始卡组【ST-38】",
     "image": "/cards/st38/ST38-016.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-017",
+    "name": "胜负已经分晓 毒素很快就会流向你的全身",
+    "color": "黑",
+    "type": "事件",
+    "property": "",
+    "power": "",
+    "cost": "5",
+    "keyWords": "王下七武海/巴洛克工作室",
+    "counter": "",
+    "effectTags": [
+      "EventMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "【触发】发动此卡牌的【主要】效果。",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-017.png",
     "cartograph": ""
   }
 ]
