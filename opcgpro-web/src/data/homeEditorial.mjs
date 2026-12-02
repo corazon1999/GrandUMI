@@ -1,5 +1,4 @@
 // 首页策展内容。卡名、颜色、费用、卡图及可用状态统一从当前卡库读取。
-export const HOME_HERO_CARDS = ["ST37-001", "EB06-001", "ST38-001"];
 
 export const HOME_CARD_BATCHES = [
   {

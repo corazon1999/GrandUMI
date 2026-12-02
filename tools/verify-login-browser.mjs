@@ -128,11 +128,11 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
       const guestNav = guest.getByRole("navigation", { name: "访客导航" });
       assert.equal(await guestNav.getAttribute("data-site-navigation"), "header");
-      const [heroArt, heroCopy] = await Promise.all([
-        guest.locator("[data-home-hero-art]").boundingBox(),
-        guest.locator("[data-home-hero-copy]").boundingBox(),
-      ]);
-      assert.ok(heroArt && heroCopy && (viewport.width >= 820 ? heroArt.x > heroCopy.x : heroArt.y < heroCopy.y), "主页卡图与搜索位置错误。");
+      const hero = guest.locator('[data-home-section="hero"]');
+      assert.equal(await hero.locator("figure, [data-roger-card]").count(), 0, "首页搜索区仍渲染了展示面板。");
+      const heroBox = await hero.boundingBox();
+      const searchBox = await hero.getByRole("searchbox").boundingBox();
+      assert.ok(heroBox && searchBox && searchBox.y < viewport.height / 2 && searchBox.width > 150, "查卡入口应在首屏上半部可用。");
       const homeTab = guestNav.getByRole("button", { name: "主页", exact: true });
       const deckLink = guestNav.getByRole("button", { name: "构建卡组" });
       const statsButton = guestNav.getByRole("button", { name: "数据统计" });
@@ -232,10 +232,10 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(await catalogSearch.inputValue(), "ST38-001");
         await guest.locator("main").getByRole("button", { name: /ST38-001.*详情/ }).waitFor();
         await homeTab.click();
-        const portrait = landing.locator("[data-home-hero-art]");
-        await portrait.getByText("想要我的财宝吗", { exact: true }).waitFor();
-        assert.deepEqual(await portrait.locator("[data-roger-card]").evaluateAll(cards => cards.map(card => card.dataset.rogerCard)), ["ST37-001", "EB06-001", "ST38-001"]);
-        const featured = portrait.getByRole("button", { name: /EB06-001/ });
+        const recent = landing.locator('[data-home-section="recent"]');
+        await recent.getByRole("button", { name: "EB06 补充包", exact: true }).click();
+        const featured = recent.getByRole("button", { name: /EB06-001.*详情/ });
+        await featured.evaluate(card => card.scrollIntoView({ block: "center", behavior: "instant" }));
         await assertVisibleTouchTarget(featured);
         await featured.click();
         assert.equal(await catalogSearch.inputValue(), "EB06-001");

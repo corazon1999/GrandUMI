@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cardArtPaths } from "../src/lib/catalogImageVariants.mjs";
-import { HOME_CARD_BATCHES, HOME_DECK_TEMPLATES, HOME_FEATURED_LEADERS, HOME_HERO_CARDS } from "../src/data/homeEditorial.mjs";
+import { HOME_CARD_BATCHES, HOME_DECK_TEMPLATES, HOME_FEATURED_LEADERS } from "../src/data/homeEditorial.mjs";
 
 const COLORS = ["红", "绿", "蓝", "紫", "黑", "黄"];
 
@@ -69,7 +69,6 @@ function buildHomeCatalog(root, sourceCards, manifest, pendingNumbers) {
     setCount: groups.size,
     colorCounts,
     leaders,
-    hero: HOME_HERO_CARDS.map((number) => preview(cardByNumber(number, true))),
     featured: HOME_FEATURED_LEADERS.map(({ number, ...details }) => ({ ...details, card: preview(cardByNumber(number, true)) })),
     batches: HOME_CARD_BATCHES.map((batch) => ({
       ...batch,

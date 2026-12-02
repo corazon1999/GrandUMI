@@ -44,12 +44,11 @@
 
 @container (min-width: 820px) {
   .landing {
-    --port-hero-height: clamp(23rem, 26.2cqw, 27rem);
     background-image:
       linear-gradient(180deg, transparent 72%, #151b18 100%),
       url("/home-preview/old-port-harbor-v2.webp");
     background-position: center top;
-    background-size: 100% calc(var(--port-hero-height) + 3.5rem);
+    background-size: 100% 21rem;
   }
 
   .content {
@@ -237,34 +236,25 @@
 .chip:is(:hover, :focus-visible) .colorHint { display: inline-flex; }
 
 .hero {
-  align-items: stretch;
+  display: grid;
+  grid-template-areas: "intro" "search" "colors" "actions";
+  gap: 0.75rem;
+  padding: clamp(1rem, 2.4cqw, 2.5rem);
+  border: 1px solid var(--port-seam);
+  background: linear-gradient(110deg, #181713dc, #171b18e8), var(--port-wood) center / 50rem auto, var(--port-panel);
 }
 
-.heroCopy {
-  margin-bottom: 0.25rem;
-  padding: 1.5rem 1.15rem;
-  filter: drop-shadow(0 5px 5px #080502a6);
-}
-
-.heroCopy::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  content: "";
-  clip-path: polygon(4.3% 1.7%, 95.6% 1.7%, 99.1% 9%, 99.1% 91%, 95.5% 98%, 4.3% 98%, 0.8% 91%, 0.8% 9%);
-  background: url("/home-preview/old-port-notice-board.webp") center / 100% 100% no-repeat, var(--port-panel);
-}
+.heroIntro { grid-area: intro; }
+.hero .searchForm { grid-area: search; }
+.heroColors { grid-area: colors; width: min(100%, 29rem); }
+.heroActions { grid-area: actions; align-items: center; }
 
 @container (min-width: 820px) {
-  .hero { min-height: var(--port-hero-height); }
-
-  .heroCopy {
-    margin-block: 0.8rem 1rem;
-    padding: clamp(1.75rem, 2.45cqw, 2.95rem) clamp(1.75rem, 4.55cqw, 5.3rem);
+  .hero {
+    grid-template: "intro search" auto "actions colors" auto / minmax(0, 4fr) minmax(0, 5fr);
+    align-items: center;
+    column-gap: clamp(2rem, 5cqw, 6rem);
   }
-
-  .heroCopy .control { font-size: 1rem; }
-  .heroCopy .chip { font-size: 1rem; }
 }
 
 .heroTitle, .heading, .theme :global([data-modal-dialog]) > h2 {
@@ -313,100 +303,6 @@
 .searchBox input::placeholder {
   color: var(--port-muted);
   opacity: 1;
-}
-
-.heroArt {
-  display: grid;
-  align-items: end;
-  justify-items: center;
-  isolation: isolate;
-}
-
-.rogerScene {
-  position: relative;
-  isolation: isolate;
-  width: min(100%, 28rem);
-  aspect-ratio: 3 / 2;
-  container-type: inline-size;
-  /* 下摆融入码头背景，手、卡面和表情保留清晰轮廓。 */
-  mask-image: linear-gradient(to bottom, #000 88%, transparent);
-}
-
-@container (min-width: 820px) {
-  .rogerScene { width: min(100%, calc(var(--port-hero-height) * 1.5)); }
-}
-
-.rogerPortrait { display: block; width: 100%; height: 100%; }
-
-/* 三个牌位与原画的透视对应。透视距离随立绘宽度缩放，点击区域与真实卡面重合。 */
-.heldCard {
-  position: absolute;
-  width: 19.53125%;
-  height: 41.015625%;
-  transform-origin: top left;
-  transform: perspective(100cqw) var(--card-plane);
-  overflow: hidden;
-  border: 2px solid #312b27;
-  border-radius: 6%;
-  background: #292621;
-  cursor: pointer;
-}
-
-.heldCard:nth-of-type(1) {
-  top: 22.461%; left: -0.260%;
-  --card-plane: matrix3d(0.837624,-0.333741,0.094256,0, 0.557074,1.125071,-0.537296,0, 0,0,1,0, 0,0,0,1);
-}
-
-.heldCard:nth-of-type(2) {
-  top: 8.887%; left: 17.448%; z-index: 2;
-  --card-plane: matrix3d(1.103333,0,0,0, 0.248464,1.92171,-2.305982,0, 0,0,1,0, 0,0,0,1);
-}
-
-.heldCard:nth-of-type(3) {
-  top: 11.426%; left: 40.039%;
-  --card-plane: matrix3d(0.913505,0.349485,-0.19494,0, -0.471876,1.51651,-1.341484,0, 0,0,1,0, 0,0,0,1);
-}
-
-.heldCard:hover { filter: brightness(1.12); }
-.heldCard:focus-visible { outline: 3px solid var(--port-gilt); outline-offset: -4px; filter: brightness(1.12); }
-
-/* 复用同一张透明立绘，仅将前景拇指叠回牌面。 */
-.rogerScene::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  background: url("/home-preview/roger-leaders.webp?v=grip2") center / 100% 100% no-repeat;
-  clip-path: polygon(20.18% 62.70%, 21.48% 59.57%, 22.27% 58.01%, 22.98% 57.23%, 23.44% 56.93%, 25.39% 55.08%, 26.63% 54.00%, 27.47% 53.52%, 28.06% 53.32%, 28.65% 53.32%, 29.23% 53.52%, 29.69% 53.91%, 30.08% 54.59%, 30.34% 55.37%, 30.53% 56.35%, 30.47% 57.32%, 30.21% 58.01%, 29.23% 59.86%, 27.41% 61.72%, 23.76% 64.65%);
-}
-
-.rogerQuote {
-  position: absolute;
-  right: 1.5%;
-  top: 67%;
-  z-index: 4;
-  max-width: 56%;
-  padding: .16em .55em .24em;
-  color: #fff0cd;
-  background: linear-gradient(100deg, #201713e8, #291a13f0 80%, #241a12bd);
-  border-block: 1px solid #b99159;
-  box-shadow: 0 3px 8px #100a0790;
-  font: 900 clamp(.95rem, 4.4cqw, 2rem)/1.18 var(--port-title);
-  text-align: center;
-  text-shadow: 1px 2px 2px #170b05;
-  pointer-events: none;
-}
-
-.rogerQuote::before {
-  position: absolute;
-  left: 43%;
-  bottom: 100%;
-  width: .7em;
-  height: .45em;
-  background: #b99159;
-  clip-path: polygon(0 100%, 12% 0, 100% 100%);
-  content: "";
 }
 
 .cardEdge {

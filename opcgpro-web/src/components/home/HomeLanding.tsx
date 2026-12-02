@@ -118,44 +118,31 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
   return (
     <div data-home-landing className={styles.landing + " h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain"}>
       <div className={styles.content}>
-        <section data-home-section="hero" aria-labelledby="grandumi-home-title" className={styles.hero + " relative isolate grid @[820px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"}>
-          <div data-home-hero-copy className={styles.heroCopy + " relative order-2 z-20 min-w-0 @[820px]:order-1 @[820px]:self-center"}>
+        <section data-home-section="hero" aria-labelledby="grandumi-home-title" className={styles.hero}>
+          <div className={styles.heroIntro}>
             <h1 id="grandumi-home-title" className={styles.heroTitle + " text-[clamp(1.65rem,3.25cqw,4rem)] leading-[1.12] font-black tracking-tight"}>卡查，构筑，对战</h1>
             <div className={styles.heroCount + " mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold @[820px]:mt-3"} data-home-card-count>
               <span>{homeCatalog.cardCount.toLocaleString("zh-CN")} 张卡牌</span><span>{homeCatalog.setCount} 个卡集</span>
             </div>
-            <form role="search" className={styles.searchForm + " mt-3 flex max-w-2xl gap-2 @[820px]:mt-5"} onSubmit={(event) => {
-              event.preventDefault();
-              const query = String(new FormData(event.currentTarget).get("query") ?? "").trim();
-              onNavigate({ view: "catalog", catalog: { query } });
-            }}>
-              <label className={styles.searchBox + " flex min-w-0 flex-1 items-center gap-3 px-3"}>
-                <span aria-hidden="true" className={styles.searchIcon} />
-                <input type="search" name="query" maxLength={150} aria-label="搜索卡名、卡号或关键词" placeholder="搜索卡名、卡号或关键词" className="h-[2.875rem] min-w-0 flex-1 text-base" />
-              </label>
-              <button type="submit" className={PRIMARY + " min-h-12"}>搜索</button>
-            </form>
-            <div aria-label="按颜色搜卡" className="mt-2 grid max-w-[29rem] grid-cols-6 gap-1.5 @[900px]:gap-2">
-              <ColorShortcuts onNavigate={onNavigate} />
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link href={builderHref()} className={ACTION}>构建卡组 <span aria-hidden="true">↗</span></Link>
-              <button type="button" onClick={play} className={ACTION}>{playLabel} <span aria-hidden="true">→</span></button>
-            </div>
           </div>
-          <figure data-home-hero-art aria-label="罗杰手举三张新领航" className={styles.heroArt + " relative order-1 min-w-0 @[820px]:order-2"}>
-            <div className={styles.rogerScene}>
-              <Image src="/home-preview/roger-leaders.webp?v=grip2" alt="" width={1200} height={800} unoptimized loading="eager" className={styles.rogerPortrait} />
-              {homeCatalog.hero.map((card) => (
-                <button key={card.number} type="button" data-roger-card={card.number} aria-label={card.name + " " + card.number + " 详情"} title={card.name} onClick={() => showCard(card.number)} className={styles.heldCard}>
-                  {card.number === "EB06-001"
-                    ? <Image src="/home-preview/eb06-001-reveal.webp" alt="" width={450} height={627} unoptimized loading="eager" className="block h-full w-full object-fill" />
-                    : <HomeCardImage card={card} sizes="(min-width: 820px) min(11vw, 160px), min(22vw, 98px)" eager className="block h-full w-full object-fill" />}
-                </button>
-              ))}
-              <p className={styles.rogerQuote}>想要我的财宝吗</p>
-            </div>
-          </figure>
+          <form role="search" className={styles.searchForm + " flex min-w-0 gap-2"} onSubmit={(event) => {
+            event.preventDefault();
+            const query = String(new FormData(event.currentTarget).get("query") ?? "").trim();
+            onNavigate({ view: "catalog", catalog: { query } });
+          }}>
+            <label className={styles.searchBox + " flex min-w-0 flex-1 items-center gap-3 px-3"}>
+              <span aria-hidden="true" className={styles.searchIcon} />
+              <input type="search" name="query" maxLength={150} aria-label="搜索卡名、卡号或关键词" placeholder="搜索卡名、卡号或关键词" className="h-[2.875rem] min-w-0 flex-1 text-base" />
+            </label>
+            <button type="submit" className={PRIMARY + " min-h-12"}>搜索</button>
+          </form>
+          <div aria-label="按颜色搜卡" className={styles.heroColors + " grid grid-cols-6 gap-1.5 @[900px]:gap-2"}>
+            <ColorShortcuts onNavigate={onNavigate} />
+          </div>
+          <div className={styles.heroActions + " flex flex-wrap gap-2"}>
+            <Link href={builderHref()} className={ACTION}>构建卡组 <span aria-hidden="true">↗</span></Link>
+            <button type="button" onClick={play} className={ACTION}>{playLabel} <span aria-hidden="true">→</span></button>
+          </div>
         </section>
 
         <section data-home-section="explore" aria-labelledby="home-explore-title" className={styles.shelf + " px-3 pt-3 pb-3 @[820px]:px-4"}>
@@ -175,7 +162,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
             </article>
             <button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { leaders: true } })} className={PANEL + " relative flex min-h-[6.8rem] items-end overflow-hidden p-2.5 text-left font-bold @[640px]:p-3 " + FOCUS}>
               <span className={styles.inset + " relative z-10 px-2 py-1"}>按领航 <span aria-hidden="true">→</span></span>
-              <HomeCardImage card={homeCatalog.hero[0]} className="pointer-events-none absolute -top-2 right-4 h-32 w-[5.5rem] rotate-12 rounded-md border border-white/20 object-cover opacity-65" />
+              <HomeCardImage card={homeCatalog.templates[0].leader} className="pointer-events-none absolute -top-2 right-4 h-32 w-[5.5rem] rotate-12 rounded-md border border-white/20 object-cover opacity-65" />
             </button>
             <Link href={builderHref()} className={PANEL + " relative flex min-h-[6.8rem] items-end overflow-hidden p-2.5 text-left font-bold @[640px]:p-3 " + FOCUS}>
               <Image alt="" src="/home-preview/deck-editor.jpg" width={640} height={400} sizes="(max-width: 700px) 45vw, 300px" className="absolute inset-0 h-full w-full object-cover object-top opacity-50" />

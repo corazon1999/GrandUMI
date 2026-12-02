@@ -11,7 +11,6 @@ test("首页的收录量、卡集和卡牌状态来自当前卡库", () => {
   assert.equal(compiled.cardCount, records.size);
   assert.equal(compiled.setCount, new Set([...records.keys()].map(number => number.split("-")[0])).size);
   const pending = new Set(bundle.playability.cards.map(card => card.number));
-  assert.equal(compiled.hero.length, 3);
   assert.equal(compiled.featured.length, 6);
   assert.ok(compiled.batches.length >= 3 && compiled.batches[0].cards.length >= 6);
   for (const card of compiled.batches.flatMap(batch => batch.cards)) {
@@ -36,7 +35,7 @@ test("推荐卡组的预览曲线与可导入的 50 张一致", () => {
 
 test("所有首页卡位共用图鉴清单中的正面版本与缓存地址", () => {
   const cards = [
-    ...compiled.hero, ...Object.values(compiled.leaders),
+    ...Object.values(compiled.leaders),
     ...compiled.featured.map(item => item.card),
     ...compiled.batches.flatMap(batch => batch.cards),
     ...compiled.templates.flatMap(deck => [deck.leader, ...deck.core]),
