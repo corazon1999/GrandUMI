@@ -76,15 +76,26 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       const current = gallery.locator('a[data-running="true"]');
       await current.waitFor();
       const pan = await current.evaluate(link => {
-        const animation = link.querySelector("img").parentElement.getAnimations()[0];
-        const frames = animation.effect.getKeyframes();
+        const crop = link.querySelector("img").parentElement;
+        const animation = crop.getAnimations()[0];
+        const duration = animation.effect.getTiming().duration;
+        const focusAt = time => {
+          animation.currentTime = time;
+          const frame = link.getBoundingClientRect();
+          const art = crop.getBoundingClientRect();
+          return (frame.top + frame.height / 2 - art.top) / art.height;
+        };
+        const start = focusAt(0);
+        const end = focusAt(duration);
         const volume = Number(link.href.match(/\/o(\d+)\//)[1]);
         animation.finish();
-        return { volume, duration: animation.effect.getTiming().duration, start: frames[0].transform, end: frames.at(-1).transform };
+        return { volume, duration, start, end };
       });
-      assert.equal(pan.duration, 6000);
-      assert.match(pan.start, /-25%/);
-      assert.match(pan.end, /-75%/);
+      const fadeOut = current.locator('[data-exiting="true"]');
+      const fadeMs = await fadeOut.evaluate(layer => layer.getAnimations()[0].effect.getTiming().duration);
+      assert.equal(pan.duration + fadeMs, 10_000, "一个换卷周期包含淡出时间");
+      assert.ok(Math.abs((pan.end - pan.start) / pan.duration * 12_000 - 0.5) < 0.001, "每 12 秒上移半幅");
+      assert.ok(Math.abs(pan.start + pan.end - 1) < 0.001, "取景行程应关于画心对称");
       await gallery.getByRole("img", { name: `《航海王》第 ${pan.volume % 90 + 1} 卷插画`, exact: true }).waitFor();
       assert.equal(await gallery.locator("img").count(), 1, "淡出后应只保留新卷插画");
     }

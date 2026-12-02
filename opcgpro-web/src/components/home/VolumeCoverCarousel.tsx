@@ -4,7 +4,11 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import artwork from "@/data/volumeArtwork.json";
 import styles from "./Campaign.module.css";
 
-const PAN_MS = 6000;
+const SLIDE_MS = 10_000;
+const FADE_MS = 450;
+const PAN_MS = SLIDE_MS - FADE_MS;
+// 上移速度为每 12 秒半幅，两端围绕插画中央对称取景。
+const PAN_OFFSET_PERCENT = 25 * PAN_MS / 12_000;
 const coverUrl = (index: number) => `/volume-covers/${artwork[index].isbn}.webp`;
 
 function ArtworkSlide({ index, canRotate, onNext }: {
@@ -32,7 +36,7 @@ function ArtworkSlide({ index, canRotate, onNext }: {
       } catch {
         // 留住当前插画，稍后再尝试后续卷。
         candidate = (candidate + 1) % artwork.length;
-        if (!cancelled) retry = window.setTimeout(preload, PAN_MS);
+        if (!cancelled) retry = window.setTimeout(preload, SLIDE_MS);
       }
     }
     void preload();
@@ -46,7 +50,12 @@ function ArtworkSlide({ index, canRotate, onNext }: {
     <a className={styles.artWindow} href={`https://one-piece.com/comics/o${volume}/index.html`}
       target="_blank" rel="noopener noreferrer" aria-label={`查看《航海王》第 ${volume} 卷官方书目（新窗口）`}
       data-loaded={loaded} data-running={loaded && canRotate}
-      style={{ "--art-ratio": art.width / art.height, "--pan-duration": `${PAN_MS}ms` } as CSSProperties}>
+      style={{
+        "--art-ratio": art.width / art.height,
+        "--pan-duration": `${PAN_MS}ms`,
+        "--pan-offset": `${PAN_OFFSET_PERCENT}%`,
+        "--fade-duration": `${FADE_MS}ms`,
+      } as CSSProperties}>
       <span className={styles.artLayer} data-exiting={panFinished && next !== null}
         onAnimationEnd={event => {
           if (event.target === event.currentTarget && panFinished && next !== null && canRotate) onNext(next);
