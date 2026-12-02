@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { createLucideIcon, Flame, Leaf, Moon, Sun, Waves } from "lucide-react";
+import { createLucideIcon, Flame, Leaf, Moon, Waves } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { HomeUpdates } from "@/data/changelog";
 import { CLIENT_BUILD_COMMIT } from "@/lib/clientBuild";
@@ -21,7 +21,11 @@ const TwinRocks = createLucideIcon("TwinRocks", [
   ["path", { d: "M15.7 10.5 14 4.8H6.2C5.6 8.3 4 11.4 2 13.5l.4 4.8h8.2", key: "back" }],
   ["path", { d: "M10.4 15.5c1.5-1.3 2.4-3.1 3-5h5.4c.7 1.9 1.9 3.5 3.2 4.7l-.3 4.2H10.8z", key: "front" }],
 ]);
-const COLOR_MARKS = { 红: Flame, 绿: Leaf, 蓝: Waves, 紫: Moon, 黑: TwinRocks, 黄: Sun } as const;
+const Starlight = createLucideIcon("Starlight", [
+  ["path", { d: "M9.5 3.5Q11 11.6 17.8 13.2Q11 14.8 9.5 23Q8 14.8 1.2 13.2Q8 11.6 9.5 3.5Z", fill: "currentColor", stroke: "none", key: "large" }],
+  ["path", { d: "M18.8 1Q19.6 4.9 23.2 5.8Q19.6 6.7 18.8 10.6Q18 6.7 14.4 5.8Q18 4.9 18.8 1Z", fill: "currentColor", stroke: "none", key: "small" }],
+]);
+const COLOR_MARKS = { 红: Flame, 绿: Leaf, 蓝: Waves, 紫: Moon, 黑: TwinRocks, 黄: Starlight } as const;
 
 interface HomeLandingProps {
   updates: HomeUpdates;
