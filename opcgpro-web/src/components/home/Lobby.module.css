@@ -20,20 +20,12 @@
   color: white;
   background: #3f275c url("/home-preview/campaign-chart.webp") left center / auto 165% no-repeat;
 }
-.hero::before, .hero::after {
+.hero::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-}
-.hero::before {
   background: linear-gradient(98deg, #271433b8, #462960c9 47%, #5d3674);
-}
-.hero::after {
-  left: 43%;
-  background: url("/home-preview/campaign-poster.webp") right 15% / 177% auto no-repeat;
-  background-color: #503367;
-  clip-path: polygon(9% 0, 100% 0, 100% 100%, 0 100%);
 }
 .heroIntro h1 {
   font-weight: 900;
@@ -210,5 +202,4 @@
 @container lobby (max-width: 38rem) {
   .hero { gap: .9rem; min-height: 12rem; }
   .heroIntro, .deck { width: min(80%, 20rem); }
-  .hero::after { left: 42%; opacity: .33; background-size: cover; background-position: right top; }
 }

@@ -85,10 +85,22 @@
   background: #49305f;
 }
 
-.coverGallery {
+.coverGallery, .lobbyGallery {
   position: absolute;
   inset: 0;
   z-index: -1;
+}
+.lobbyGallery {
+  left: 32%;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .13) 8%, rgb(0 0 0 / .68) 21%, black 35%, black 90%, rgb(0 0 0 / .72) 95%, transparent);
+}
+@container lobby (max-width: 38rem) {
+  .lobbyGallery {
+    left: 12%;
+    opacity: .85;
+    mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .16) 28%, rgb(0 0 0 / .72) 56%, black 72%, black 90%, transparent);
+  }
 }
 .coverGallery::after {
   content: "";

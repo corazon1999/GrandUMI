@@ -9,17 +9,29 @@ const FADE_MS = 450;
 const PAN_MS = SLIDE_MS - FADE_MS;
 // 每卷从约 30% 移至 70%，轮播放慢时保持相同取景范围。
 const PAN_OFFSET_PERCENT = 19.9;
-const ART_SIZES = "(max-width: 820px) max(100vw, 42rem), 100vw";
+const ART_SIZES = {
+  home: "(max-width: 820px) max(100vw, 42rem), 100vw",
+  lobby: "(max-width: 38rem) max(90vw, 26rem), min(68vw, 41rem)",
+};
+type Placement = keyof typeof ART_SIZES;
 const artUrl = (index: number, width: number) => `/volume-art-hd/${width}/${artwork[index].isbn}.webp`;
 const artSources = (index: number) => `${artUrl(index, 1024)} 1024w, ${artUrl(index, 2048)} 2048w`;
 
-function ArtworkSlide({ index, canRotate, onNext }: {
+function ArtworkSlide({ index, placement, canRotate, onNext }: {
   index: number;
+  placement: Placement;
   canRotate: boolean;
   onNext: (index: number) => void;
 }) {
   const art = artwork[index];
   const volume = index + 1;
+  const sizes = ART_SIZES[placement];
+  const Frame = placement === "home" ? "a" : "div";
+  const link = placement === "home" ? {
+    href: `https://one-piece.com/comics/o${volume}/index.html`,
+    target: "_blank", rel: "noopener noreferrer",
+    "aria-label": `查看《航海王》第 ${volume} 卷官方书目（新窗口）`,
+  } : {};
   const [loaded, setLoaded] = useState(false);
   const [panFinished, setPanFinished] = useState(false);
   const [next, setNext] = useState<number | null>(null);
@@ -36,7 +48,7 @@ function ArtworkSlide({ index, canRotate, onNext }: {
       const draw = Math.floor(Math.random() * candidates.length);
       const [candidate] = candidates.splice(draw, 1);
       const image = new Image();
-      image.sizes = ART_SIZES;
+      image.sizes = sizes;
       image.srcset = artSources(candidate);
       image.src = artUrl(candidate, 2048);
       try {
@@ -52,11 +64,10 @@ function ArtworkSlide({ index, canRotate, onNext }: {
       cancelled = true;
       window.clearTimeout(retry);
     };
-  }, [index, canRotate, next]);
+  }, [index, canRotate, next, sizes]);
 
   return (
-    <a className={styles.artWindow} href={`https://one-piece.com/comics/o${volume}/index.html`}
-      target="_blank" rel="noopener noreferrer" aria-label={`查看《航海王》第 ${volume} 卷官方书目（新窗口）`}
+    <Frame className={styles.artWindow} {...link}
       data-loaded={loaded} data-running={loaded && canRotate}
       style={{
         "--art-ratio": art.width / art.height,
@@ -69,16 +80,16 @@ function ArtworkSlide({ index, canRotate, onNext }: {
           if (event.target === event.currentTarget && panFinished && next !== null && canRotate) onNext(next);
         }}>
         <span className={styles.artCrop} onAnimationEnd={() => setPanFinished(true)}>
-          <img sizes={ART_SIZES} srcSet={artSources(index)} src={artUrl(index, 2048)}
+          <img sizes={sizes} srcSet={artSources(index)} src={artUrl(index, 2048)}
             alt={`《航海王》第 ${volume} 卷插画`} draggable={false}
             onLoad={() => setLoaded(true)} onError={() => { setLoaded(true); setPanFinished(true); }} />
         </span>
       </span>
-    </a>
+    </Frame>
   );
 }
 
-export default function VolumeCoverCarousel() {
+export default function VolumeCoverCarousel({ placement = "home" }: { placement?: Placement }) {
   const [index, setIndex] = useState<number | null>(null);
   const [canRotate, setCanRotate] = useState(false);
   const root = useRef<HTMLElement>(null);
@@ -103,10 +114,11 @@ export default function VolumeCoverCarousel() {
   }, []);
 
   return (
-    <section ref={root} className={styles.coverGallery} aria-label="航海王单行本插画" aria-roledescription="轮播">
+    <section ref={root} className={placement === "home" ? styles.coverGallery : styles.lobbyGallery}
+      aria-label="航海王单行本插画" aria-roledescription="轮播" aria-hidden={placement === "lobby" || undefined}>
       {index === null
-        ? <noscript><ArtworkSlide index={0} canRotate={false} onNext={setIndex} /></noscript>
-        : <ArtworkSlide key={index} index={index} canRotate={canRotate} onNext={setIndex} />}
+        ? <noscript><ArtworkSlide placement={placement} index={0} canRotate={false} onNext={setIndex} /></noscript>
+        : <ArtworkSlide placement={placement} key={index} index={index} canRotate={canRotate} onNext={setIndex} />}
     </section>
   );
 }

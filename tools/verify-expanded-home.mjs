@@ -293,6 +293,18 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       await login.getByLabel("密码", { exact: true }).fill("test-preview-password");
       await login.getByRole("button", { name: "登录", exact: true }).click();
       await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+      const banner = page.locator("[data-lobby-workspace] header");
+      const illustration = banner.locator("section img");
+      await illustration.evaluate(img => img.decode());
+      assert.ok(await illustration.evaluate(img => {
+        const gallery = img.closest("section");
+        const frame = img.closest("[data-running]");
+        return img.currentSrc.includes("/volume-art-hd/") && getComputedStyle(gallery).pointerEvents === "none"
+          && getComputedStyle(gallery).maskImage.includes("linear-gradient")
+          && getComputedStyle(frame).maskImage.includes("linear-gradient");
+      }), "大厅高清插画应在水平与垂直边缘渐隐");
+      assert.equal(await banner.locator("section :is(a, button)").count(), 0);
+      await banner.getByRole("button", { name: /当前卡组/ }).click({ trial: true });
     }
     assert.deepEqual(errors, []);
     console.log("首页四个区块、固定顶栏、批次直达、统计与更新详情、模板链接和对战入口通过 " + viewport.width + "×" + viewport.height);

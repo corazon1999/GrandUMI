@@ -14,6 +14,7 @@ import Modal from "@/components/ui/Modal";
 import { LeaderChampionBadgeList } from "@/components/ui/LeaderChampionBadge";
 import RankTierBadge from "@/components/ui/RankTierBadge";
 import HunterSeasonPanel from "./HunterSeasonPanel";
+import VolumeCoverCarousel from "./VolumeCoverCarousel";
 import CopyCodeButton from "./CopyCodeButton";
 import SpectateSettingsPanel from "./SpectateSettingsPanel";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
@@ -240,6 +241,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
       <div className="h-full min-w-0 overflow-y-auto px-4 py-3 [scrollbar-gutter:stable_both-edges] @[640px]:p-6">
         <div className={styles.content}>
           <header className={styles.hero}>
+            <VolumeCoverCarousel placement="lobby" />
             <div className={styles.heroIntro}>
               <h1>开始对战</h1>
             </div>
