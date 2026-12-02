@@ -104,7 +104,11 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
   }, []);
 
   useEffect(() => {
-    if (imagePreview && !previewDialog.current?.open) previewDialog.current?.showModal();
+    const dialog = previewDialog.current;
+    if (!imagePreview || !dialog || dialog.open) return;
+    // 生图期间按钮会被禁用。打开前重新聚焦，让浏览器在关闭弹窗时直接还原焦点。
+    previewButton.current?.focus({ preventScroll: true });
+    dialog.showModal();
   }, [imagePreview]);
 
   const handleNew = () => {
@@ -209,7 +213,6 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
     if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current);
     imagePreviewUrl.current = null;
     setImagePreview(null);
-    previewButton.current?.focus();
   };
 
   const handleImageDownload = () => {

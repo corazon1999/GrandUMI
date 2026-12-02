@@ -239,7 +239,11 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
             )), point), "筛选栏必须在预览及其遮罩之下");
             await page.keyboard.press("Escape");
             await dialog.waitFor({ state: "detached" });
-            assert.ok(await preview.evaluate(node => node === document.activeElement));
+            assert.ok(await preview.evaluate(node => node === document.activeElement), "Esc 关闭后应聚焦预览按钮");
+            await page.keyboard.press("Enter");
+            await dialog.getByRole("button", { name: "关闭一图流预览" }).click();
+            await dialog.waitFor({ state: "detached" });
+            assert.ok(await preview.evaluate(node => node === document.activeElement), "点关闭后应聚焦预览按钮");
           } finally {
             await page.unroute(artRoute);
           }
