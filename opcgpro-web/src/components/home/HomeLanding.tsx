@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Flame, Leaf, Moon, Shell, Sun, Waves } from "lucide-react";
+import { createLucideIcon, Flame, Leaf, Moon, Sun, Waves } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { HomeUpdates } from "@/data/changelog";
 import { CLIENT_BUILD_COMMIT } from "@/lib/clientBuild";
@@ -17,7 +17,11 @@ const CONTROL = "inline-flex min-h-11 items-center justify-center gap-2 text-sm 
 const ACTION = CONTROL + " px-3";
 const PRIMARY = CONTROL + " px-4 " + styles.primary;
 const PANEL = "min-w-0 " + styles.panel;
-const COLOR_MARKS = { 红: Flame, 绿: Leaf, 蓝: Waves, 紫: Shell, 黑: Moon, 黄: Sun } as const;
+const TwinRocks = createLucideIcon("TwinRocks", [
+  ["path", { d: "M15.7 10.5 14 4.8H6.2C5.6 8.3 4 11.4 2 13.5l.4 4.8h8.2", key: "back" }],
+  ["path", { d: "M10.4 15.5c1.5-1.3 2.4-3.1 3-5h5.4c.7 1.9 1.9 3.5 3.2 4.7l-.3 4.2H10.8z", key: "front" }],
+]);
+const COLOR_MARKS = { 红: Flame, 绿: Leaf, 蓝: Waves, 紫: Moon, 黑: TwinRocks, 黄: Sun } as const;
 
 interface HomeLandingProps {
   updates: HomeUpdates;
@@ -40,7 +44,7 @@ function ColorShortcuts({ onNavigate, showCounts = false }: Pick<HomeLandingProp
         className={styles.control + " " + styles.chip + " inline-grid min-h-11 place-items-center hover:z-10 focus-visible:z-10"}
         onClick={() => onNavigate({ view: "catalog", catalog: { color } })}
       >
-        <Icon size={22} strokeWidth={color === "黑" ? 1.5 : 2.3} fill={color === "黑" ? "currentColor" : "none"} aria-hidden="true" />
+        <Icon size={22} strokeWidth={Icon === Moon ? 1.5 : 2.3} fill={Icon === Moon ? "currentColor" : "none"} aria-hidden="true" />
         <span aria-hidden="true" className={styles.colorHint}>
           <span>{color}</span>
           {showCounts && <span>{homeCatalog.colorCounts[color] + " 张"}</span>}
