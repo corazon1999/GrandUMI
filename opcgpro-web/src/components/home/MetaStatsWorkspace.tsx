@@ -92,7 +92,7 @@ export default function MetaStatsWorkspace({
         : "ranking",
   );
   const sub = valid(params.get("sub"), sections, "overview");
-  const period = valid(params.get("period"), periods, "7d");
+  const period = valid(params.get("period"), periods, "30d");
   const rawEra = params.get("era") ?? "current";
   const era = /^[a-z0-9-]{1,32}$/.test(rawEra) ? rawEra : "current";
   const queue = valid(params.get("queue"), queues, "all"),
