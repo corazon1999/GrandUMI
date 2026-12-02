@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
+import {installMetaStatsFixture} from "./meta-stats-browser-fixture.mjs";
 
 const requireFromFrontend = createRequire(new URL("../opcgpro-web/package.json", import.meta.url));
 const ts = requireFromFrontend("typescript");
@@ -22,6 +23,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       viewport, javaScriptEnabled, isMobile: viewport.width < 1024, hasTouch: viewport.width < 1024,
     });
     try {
+      const metaCalls=await installMetaStatsFixture(context);
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
@@ -159,13 +161,17 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await statsButton.click();
         const stats = guest.getByTestId("leaderboard-page-scroll");
         await stats.getByRole("heading", { name: "数据统计" }).waitFor();
-        await stats.getByText("正在连接统计服务…").waitFor();
         await page.evaluate(() => window.releaseGuestHandshake());
         const leaderRow = stats.getByRole("button").filter({ hasText: "OP01-001" });
-        await leaderRow.click();
-        await stats.getByText("30 场镜像对局").filter({ visible: true }).waitFor();
-        await stats.getByRole("button", { name: "近 30 天" }).click();
-        await stats.getByText("90", { exact: true }).waitFor();
+        await leaderRow.first().waitFor();
+        if(process.env.GRANDUMI_TEST_TEMP_ROOT)await page.screenshot({path:path.join(process.env.GRANDUMI_TEST_TEMP_ROOT,"stats-ranking-"+viewport.width+".png")});
+        await leaderRow.first().click();
+        await stats.getByRole("button",{name:"对阵",exact:true}).click();
+        await stats.getByRole("button").filter({hasText:"OP01-001"}).first().click();
+        await stats.getByRole("region",{name:"对阵详情"}).getByText("镜像场数").waitFor();
+        await stats.getByLabel("统计周期").selectOption("30d");
+        await stats.getByText("900 场",{exact:true}).waitFor();
+        assert.ok(!metaCalls.includes("matrix"),"仅查看榜单和详情时不得请求矩阵");
         const matrixButton = stats.getByRole("button", { name: "对阵一图流", exact: true });
         await assertVisibleTouchTarget(matrixButton);
         await matrixButton.click();
@@ -210,7 +216,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await save.click();
         await editor.getByRole("button", { name: "✓ 已保存到此浏览器" }).waitFor();
         const sent = await page.evaluate(() => window.guestFixtureRequests);
-        for (const proto of ["MsgLeaderLeaderboard", "MsgLeaderMatchups", "MsgLeaderMatchupMatrix"]) assert.ok(sent.includes(proto));
+        for (const section of ["board","overview","pairs","pair","matrix"]) assert.ok(metaCalls.includes(section));
         for (const proto of ["MsgLogin", "MsgRankSnapshot", "MsgSaveDeck"]) assert.ok(!sent.includes(proto));
 
         await page.reload();

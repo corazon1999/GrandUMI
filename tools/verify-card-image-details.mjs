@@ -75,7 +75,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await landing.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
   assert.equal(await home.getAttribute("aria-current"), "page");
   await landing.getByRole("button", { name: /查看完整数据/ }).click();
-  await page.getByRole("button", { name: "Leader榜", exact: true, pressed: true }).waitFor();
+  await page.getByRole("button", { name: "环境排行", exact: true, pressed: true }).waitFor();
   await home.click();
   await landing.getByRole("button", { name: "前往对战大厅", exact: true }).click();
   await lobby.waitFor();

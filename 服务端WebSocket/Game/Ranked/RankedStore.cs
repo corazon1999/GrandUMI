@@ -1786,6 +1786,15 @@ public sealed partial class RankedStore
         }
     }
 
+    internal bool BothInTopFifthAtStart(IReadOnlyList<string> accounts)
+    {
+        var now = DateTime.UtcNow;
+        var standings = GetCurrentPublicSnapshot(SeasonAt(now), now).Items;
+        var cutoff = (standings.Count + 4) / 5;
+        var keys = accounts.Select(HashAccount).ToHashSet(StringComparer.Ordinal);
+        return keys.Count == 2 && standings.Take(cutoff).Count(row => keys.Contains(row.AccountKey)) == 2;
+    }
+
     public RankSnapshot GetSnapshot(string account, string? displayName = null, DateTime? nowUtc = null)
     {
         var observedAtUtc = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();

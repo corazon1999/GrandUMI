@@ -353,6 +353,12 @@ app.MapGet("/metrics", () => Results.Text(
 if (qqWhitelistSyncOptions is not null)
     QqWhitelistSyncHttpEndpoint.Map(app, qqAccessStore, qqWhitelistSyncOptions);
 
+app.MapGet("/meta-stats", (HttpRequest request) => LeaderStatsStore.Default.ReadMetaReport(request.Query));
+app.MapGet("/meta-decks", (string leader, string? signature) =>
+{
+    if (leader.Length > 32 || (signature is not null && signature.Length != 64)) return Results.BadRequest();
+    return Results.Json(playerDataStore.ReadPublishedMetaDecks(leader,signature));
+});
 app.MapGet("/card-back-images/{id:long}", () => Results.NotFound());
 
 app.Map("/ws", async context =>
@@ -392,7 +398,7 @@ var leaderStatsTask = LeaderStatsStore.Default.RunPublicSnapshotLoopAsync(() =>
     var champions = LeaderChampionStore.Default.GetChampions(null);
     var names = playerDataStore.GetDisplayNamesByLeaderStatKeys(champions.Values.Select(c => c.PlayerKey));
     return champions.ToDictionary(x => x.Key, x => names.GetValueOrDefault(x.Value.PlayerKey) ?? "神秘玩家");
-}, rankedLeaderboardCancellation.Token);
+}, rankedLeaderboardCancellation.Token, publishMeta: true);
 using var consistencyDoctorCancellation = new CancellationTokenSource();
 var consistencyDoctorTask = consistencyDoctor.RunLoopAsync(
     TimeSpan.FromMinutes(1),

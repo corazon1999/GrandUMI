@@ -1,6 +1,7 @@
 "use client";
 
 import port from "./OldPort.module.css";
+import MetaStatsWorkspace from "./MetaStatsWorkspace";
 import PlayerName from "@/components/ui/PlayerName";
 import { isHunterAffiliation } from "@/lib/rankAffiliation";
 import { AffiliationBadge } from "@/components/ui/HunterIdentity";
@@ -344,7 +345,18 @@ function SortableHeader({
   );
 }
 
-export default function LeaderLeaderboardPanel({
+export default function LeaderLeaderboardPanel(props: {
+  publicStats?: boolean; initialTab?: "leader" | "ranked"; initialLeader?: string; initialMatchups?: boolean;
+}) {
+  const [rulesOpen,setRulesOpen]=useState(false);
+  if (props.publicStats || props.initialTab === "leader")
+    return <><MetaStatsWorkspace initialLeader={props.initialLeader} initialMatchups={props.initialMatchups}
+      onChampionRules={props.publicStats?undefined:()=>setRulesOpen(true)}/>
+      {!props.publicStats&&<ChampionRulesModal open={rulesOpen} onClose={()=>setRulesOpen(false)}/>}</>;
+  return <LegacyLeaderboardPanel {...props}/>;
+}
+
+function LegacyLeaderboardPanel({
   publicStats = false,
   initialTab = "ranked",
   initialLeader,
@@ -581,7 +593,7 @@ export default function LeaderLeaderboardPanel({
             </button>
             <button
               type="button"
-              onClick={() => setRankingTab("leader")}
+              onClick={() => window.history.pushState(null, "", "/home?view=stats")}
               aria-pressed={rankingTab === "leader"}
               className={`min-h-11 rounded-md px-3 text-xs font-bold transition-colors @[640px]:min-h-0 @[640px]:py-1.5 ${rankingTab === "leader" ? "bg-orange-500 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}
             >

@@ -1,15 +1,6 @@
+import { backendBaseUrl } from "@/lib/backendBaseUrl";
+
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
-
-function backendBaseUrl(request: Request): string {
-  const configured = process.env.CARD_BACK_API_URL?.trim();
-  if (configured) return configured.replace(/\/$/, "");
-
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",", 1)[0]?.trim();
-  const hostname = (forwardedHost || request.headers.get("host") || new URL(request.url).hostname)
-    .split(":", 1)[0]
-    .toLowerCase();
-  return hostname === "test.grand-umi.com" ? "http://127.0.0.1:8081" : "http://127.0.0.1:8080";
-}
 
 export const dynamic = "force-dynamic";
 

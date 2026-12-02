@@ -19,7 +19,10 @@ public sealed record LeaderMatchResult(
     int TurnCount,
     string FinishReason,
     IReadOnlyList<string>? Player0StartingHand = null,
-    IReadOnlyList<string>? Player1StartingHand = null);
+    IReadOnlyList<string>? Player1StartingHand = null)
+{
+    public MetaMatchSample? Meta { get; init; }
+}
 
 public sealed record LeaderLeaderboardItem(
     int? Rank,
@@ -298,6 +301,15 @@ public sealed partial class LeaderStatsStore : IDisposable
             var inserted = command.ExecuteNonQuery() == 1;
             if (inserted && counted)
             {
+                if (result.Meta is { } sample)
+                {
+                    using var detail = connection.CreateCommand();
+                    detail.Transaction = transaction;
+                    detail.CommandText = "INSERT INTO match_meta_samples(match_id,payload) VALUES($id,$payload)";
+                    detail.Parameters.AddWithValue("$id", result.MatchId);
+                    detail.Parameters.AddWithValue("$payload", System.Text.Json.JsonSerializer.Serialize(sample));
+                    detail.ExecuteNonQuery();
+                }
                 RecordStartingHandCards(connection, transaction, result.MatchId, 0, result.Player0StartingHand);
                 RecordStartingHandCards(connection, transaction, result.MatchId, 1, result.Player1StartingHand);
             }
@@ -682,6 +694,9 @@ public sealed partial class LeaderStatsStore : IDisposable
             CREATE INDEX IF NOT EXISTS ix_match_results_counted_ended
                 ON match_results(counted, ended_at_utc);
 
+            CREATE TABLE IF NOT EXISTS match_meta_samples (
+                match_id TEXT PRIMARY KEY, payload TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS match_starting_hand_cards (
                 match_id            TEXT NOT NULL,
                 player_index        INTEGER NOT NULL,

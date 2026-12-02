@@ -18,6 +18,7 @@ public static class TurnEngine
         DeckOutRules.Arm(state);
         state.TurnCount = 1;
         state.CurrentTurnPlayer = state.FirstPlayer;
+        state.MetaCapture.OwnTurns[state.CurrentTurnPlayer]++;
         state.Phase = Phase.Reset;
         EnterResetPhase(state); // 重置阶段是空操作（角色都还没登场），紧接 Draw / Don
         EnterDrawPhase(state);
@@ -470,6 +471,7 @@ public static class TurnEngine
         if (state.ExtraTurnPending) state.ExtraTurnPending = false;
         else state.CurrentTurnPlayer = 1 - state.CurrentTurnPlayer;
         state.TurnCount += 1;
+        state.MetaCapture.OwnTurns[state.CurrentTurnPlayer]++;
         EnterResetPhase(state);
     }
 

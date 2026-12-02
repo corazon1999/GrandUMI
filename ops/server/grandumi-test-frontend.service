@@ -15,6 +15,7 @@ Restart=always
 RestartSec=2
 TimeoutStartSec=45
 Environment=NODE_ENV=production
+Environment=CARD_BACK_API_URL=http://127.0.0.1:8081
 LimitNOFILE=65536
 CPUQuota=50%
 MemoryMax=768M

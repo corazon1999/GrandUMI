@@ -395,6 +395,11 @@ public static partial class GameRoomManager
             engine.State.OpeningPreparationDeadlineUtc = entry.OpeningPreparation.DeadlineUtc;
         }
         AttachRankIdentities(engine.State, matchKind, entry.PlayerAccounts, entry.PlayerDisplayNames);
+        if (matchKind is MatchKind.Ranked or MatchKind.RankedWild)
+        {
+            try { engine.State.MetaCapture.BothTopFifth = RankedStore.ForMode(RankedModeForMatch(matchKind)).BothInTopFifthAtStart(entry.PlayerAccounts); }
+            catch (Exception ex) { Console.Error.WriteLine($"[数据统计] 开局排名暂不可用：{ex.Message}"); }
+        }
         engine.State.OperationClockEnabled = UsesPublicMatchClock(matchKind);
         engine.State.OperationClockRemainingMs[0] = OperationTimeLimitMs;
         engine.State.OperationClockRemainingMs[1] = OperationTimeLimitMs;
@@ -4113,7 +4118,7 @@ public static partial class GameRoomManager
                 state.TurnCount,
                 state.GameOverReason ?? "",
                 state.StartingHandCardNumbers[0],
-                state.StartingHandCardNumbers[1]);
+                state.StartingHandCardNumbers[1]) { Meta = state.MetaCapture.Finish() };
             LeaderStatsStore.Default.RecordMatch(result);
             LeaderChampionStore.Default.RecordMatch(result);
             return true;

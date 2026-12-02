@@ -43,6 +43,9 @@ export interface LeaderMatchupMatrixExportOptions {
   totalMatches: number;
   minimumGames: number;
   generatedAt?: Date;
+  orderedLeaders?: LeaderLeaderboardItem[];
+  scopeLabel?: string;
+  lowSampleGames?: number;
 }
 
 export interface GeneratedLeaderMatchupMatrixImage {
@@ -239,8 +242,10 @@ function drawMatrixCell(
   item: LeaderMatchupItem | undefined,
   x: number,
   y: number,
+  lowSampleGames = 5,
 ): void {
-  const colors = cellColors(item);
+  const colors = lowSampleGames !== 5 && item && item.games < lowSampleGames
+    ? {background:"#30332d",foreground:"#c5b490"} : cellColors(item);
   context.fillStyle = colors.background;
   context.fillRect(x, y, LEADER_MATRIX_EXPORT_CELL_WIDTH, LEADER_MATRIX_EXPORT_ROW_HEIGHT);
   context.strokeStyle = "#263244";
@@ -253,7 +258,7 @@ function drawMatrixCell(
   context.textBaseline = "middle";
   context.fillText(item?.isMirror ? "镜像" : percent(item?.winRate), x + LEADER_MATRIX_EXPORT_CELL_WIDTH / 2, y + 20);
 
-  const lowSample = Boolean(item && !item.isMirror && item.games > 0 && item.games < 5);
+  const lowSample = Boolean(item && !item.isMirror && item.games > 0 && item.games < lowSampleGames);
   context.fillStyle = lowSample ? "#fbbf24" : "#94a3b8";
   context.font = `600 10px ${FONT_FAMILY}`;
   const sampleText = item?.isMirror
@@ -263,7 +268,7 @@ function drawMatrixCell(
       : "暂无交手";
   context.fillText(sampleText, x + LEADER_MATRIX_EXPORT_CELL_WIDTH / 2, y + 42);
 
-  const firstLowSample = Boolean(item && item.firstGames > 0 && item.firstGames < 5);
+  const firstLowSample = Boolean(item && item.firstGames > 0 && item.firstGames < lowSampleGames);
   context.fillStyle = firstLowSample ? "#fbbf24" : "#7dd3fc";
   context.font = `700 10px ${FONT_FAMILY}`;
   context.fillText(
@@ -272,7 +277,7 @@ function drawMatrixCell(
     y + 66,
   );
 
-  const secondLowSample = Boolean(item && item.secondGames > 0 && item.secondGames < 5);
+  const secondLowSample = Boolean(item && item.secondGames > 0 && item.secondGames < lowSampleGames);
   context.fillStyle = secondLowSample ? "#fbbf24" : "#c4b5fd";
   context.fillText(
     positionText("后", item?.secondGames, item?.secondWinRate),
@@ -304,7 +309,7 @@ export async function renderLeaderMatchupMatrixImage(
     throw new Error(options.matrix.error ?? "对阵矩阵尚未准备完成");
   }
 
-  const leaders = selectLeaderMatchupMatrixLeaders(options.leaderboardItems);
+  const leaders = options.orderedLeaders ?? selectLeaderMatchupMatrixLeaders(options.leaderboardItems);
   if (leaders.length === 0) throw new Error("当前筛选条件下没有可导出的 Leader");
   const layout = getLeaderMatchupMatrixExportLayout(leaders.length);
   const canvas = document.createElement("canvas");
@@ -340,7 +345,7 @@ export async function renderLeaderMatchupMatrixImage(
   context.fillStyle = "#cbd5e1";
   context.font = `600 18px ${FONT_FAMILY}`;
   context.fillText(
-    `统计周期：${PERIOD_LABELS[options.period]}　筛选档位：${FILTER_TIER_LABELS[options.filterTier]}`,
+    options.scopeLabel ?? `统计周期：${PERIOD_LABELS[options.period]}　筛选档位：${FILTER_TIER_LABELS[options.filterTier]}`,
     CANVAS_PADDING,
     CANVAS_PADDING + 92,
   );
@@ -352,7 +357,7 @@ export async function renderLeaderMatchupMatrixImage(
     CANVAS_PADDING + 124,
   );
   context.fillStyle = "#64748b";
-  context.fillText("横轴为对手，纵轴为我方；先/后均按纵轴我方视角，少于 5 场标记低样本", CANVAS_PADDING, CANVAS_PADDING + 156);
+  context.fillText(`横轴为对手，纵轴为我方；先/后均按纵轴我方视角，少于 ${options.lowSampleGames ?? 5} 场标记低样本`, CANVAS_PADDING, CANVAS_PADDING + 156);
   context.textAlign = "right";
   context.fillStyle = "#fbbf24";
   context.font = `700 17px ${FONT_FAMILY}`;
@@ -429,7 +434,7 @@ export async function renderLeaderMatchupMatrixImage(
         context,
         itemMap.get(opponent.leaderNumber),
         matrixX + columnIndex * LEADER_MATRIX_EXPORT_CELL_WIDTH,
-        y,
+        y, options.lowSampleGames,
       );
     });
   });

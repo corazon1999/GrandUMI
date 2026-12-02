@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {installMetaStatsFixture} from "./meta-stats-browser-fixture.mjs";
 
 const sections = ["hero", "recent", "market", "updates"];
 
@@ -8,6 +9,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
   const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile });
   try {
     await context.route("**/backend/auth/status", route => route.fulfill({ json: {} }));
+    await installMetaStatsFixture(context);
     const page = await context.newPage();
     const errors = [];
     const requests = [];
@@ -121,7 +123,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await section("market").getByRole("button", { name: /米霍克/ }).first().click();
     await page.waitForURL(url => url.searchParams.get("leader") === "OP14-020");
     await page.getByRole("heading", { name: "数据统计" }).waitFor();
-    assert.equal(await page.getByPlaceholder("搜索 Leader 名称或卡号").inputValue(), "OP14-020");
+    await page.getByRole("heading",{name:"最常遇到"}).waitFor();
+    assert.equal(await page.getByLabel("选择 Leader").inputValue(), "OP14-020");
     await nav.getByRole("button", { name: "主页", exact: true }).click();
     const secondUpdate = section("updates").locator("article").nth(1);
     const updateTitle = await secondUpdate.getByRole("heading").innerText();

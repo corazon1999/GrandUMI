@@ -93,14 +93,21 @@ public sealed partial class LeaderStatsStore
     }
 
     internal async Task RunPublicSnapshotLoopAsync(Func<IReadOnlyDictionary<string, string>> championNames,
-        CancellationToken cancellation, TimeSpan? refreshInterval = null)
+        CancellationToken cancellation, TimeSpan? refreshInterval = null, bool publishMeta = false)
     {
         try
         {
             while (!cancellation.IsCancellationRequested)
             {
                 var delay = refreshInterval ?? TimeSpan.FromHours(1);
-                try { await Task.Run(() => RefreshPublicSnapshot(championNames, cancellation), cancellation); }
+                try
+                {
+                    await Task.Run(() =>
+                    {
+                        RefreshPublicSnapshot(championNames, cancellation);
+                        if (publishMeta) PublishMetaReports(DateTime.UtcNow, cancellation);
+                    }, cancellation);
+                }
                 catch (Exception) when (cancellation.IsCancellationRequested) { return; }
                 catch (Exception ex)
                 {

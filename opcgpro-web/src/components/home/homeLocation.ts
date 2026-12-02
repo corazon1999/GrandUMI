@@ -40,7 +40,8 @@ export interface HomeLocation {
 }
 
 const VIEWS: readonly HomeView[] = ["home", "catalog", "stats", "lobby", "tournaments", "deck", "leaderboard", "profile", "history", "admin", "builder"];
-const QUERY_KEYS = ["view", "q", "set", "color", "type", "card", "leader", "matchups", "mode", "new", "template"];
+const QUERY_KEYS = ["view", "q", "set", "color", "type", "card", "leader", "matchups", "mode", "new", "template",
+  "tab", "sub", "period", "era", "queue", "format", "level", "min", "sort", "mq", "opponent", "from", "pin"];
 const CARD_NUMBER = /^[A-Z0-9]{1,8}-\d{3}$/;
 const SET_NAME = /^(?:OP|ST|EB|PRB)\d{2}$|^P$/;
 

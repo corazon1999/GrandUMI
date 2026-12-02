@@ -434,7 +434,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
             {view === "deck" && <DeckChoosePanel onDeckSelected={() => setView("lobby")} />}
             {view === "tournaments" && <TournamentPanel />}
             {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
-            {leaderboardActive && <LeaderLeaderboardPanel key={[view, destination.leader, destination.matchups].join("-")} initialTab={view === "stats" ? "leader" : "ranked"} initialLeader={destination.leader} initialMatchups={destination.matchups} />}
+            {leaderboardActive && <LeaderLeaderboardPanel key={view} initialTab={view === "stats" ? "leader" : "ranked"} initialLeader={destination.leader} initialMatchups={destination.matchups} />}
             {view === "admin" && (
               <AdminPanel
                 onOpenPlayers={() => setShowPlayerList(true)}

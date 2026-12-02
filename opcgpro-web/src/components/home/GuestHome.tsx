@@ -140,7 +140,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
           )}
           {view === "builder" && <DeckEditorWorkspace draft={destination.builder} />}
           {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
-          {view === "stats" && <LeaderLeaderboardPanel key={destination.leader ?? (destination.matchups ? "matrix" : "ranking")} publicStats initialLeader={destination.leader} initialMatchups={destination.matchups} />}
+          {view === "stats" && <LeaderLeaderboardPanel publicStats initialLeader={destination.leader} initialMatchups={destination.matchups} />}
         </main>
         <Modal
           open={loginMode !== null}

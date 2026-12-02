@@ -204,6 +204,8 @@ public class GameEngine
         player1.Deck.AddRange(p1Cards);
         InitDonDeck(player1);
 
+        State.MetaCapture.Decks[0] = player0.Deck.Select(card => card.Info.Number).Order(StringComparer.Ordinal).ToArray();
+        State.MetaCapture.Decks[1] = player1.Deck.Select(card => card.Info.Number).Order(StringComparer.Ordinal).ToArray();
         State.Players[0] = player0;
         State.Players[1] = player1;
         State.BindFieldDepartureLifecycle();
@@ -1048,6 +1050,8 @@ public class GameEngine
         };
         // 先排入日志，保证遇到登场效果 Prompt 时仍按“出牌 → 选择 → 公开”显示；
         // 实际 PlayCard 快照仍在结算结束后广播，保持既有动画与状态时机。
+        if (State.CurrentTurnPlayer == playerIndex)
+            State.MetaCapture.Played(playerIndex, State.MetaCapture.OwnTurns[playerIndex], cardNumber);
         QueueActionLog("PlayCard", playPayload);
         try
         {
@@ -1877,6 +1881,8 @@ public class GameEngine
     private void CompleteMulligan(int playerIndex, bool redraw)
     {
         var p = State.Players[playerIndex];
+        State.MetaCapture.Opening[playerIndex] = p.Hand.Select(card => card.Info.Number).Distinct().ToArray();
+        State.MetaCapture.Redraw[playerIndex] = redraw && p.HasReDraw;
         if (redraw && p.HasReDraw)
         {
             // 把当前 5 张手牌放回卡组顶部 → 洗牌 → 重抽 5 张

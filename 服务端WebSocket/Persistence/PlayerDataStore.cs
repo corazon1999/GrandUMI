@@ -1346,6 +1346,28 @@ public sealed partial class PlayerDataStore
         return snapshot;
     }
 
+    public IReadOnlyList<object> ReadPublishedMetaDecks(string leader,string? signature)
+    {
+        using var db=OpenConnection();
+        using var cmd=db.CreateCommand();
+        cmd.CommandText="SELECT title,cards_json FROM deck_publications WHERE leader=$leader ORDER BY copy_count DESC,id";
+        cmd.Parameters.AddWithValue("$leader",leader);
+        using var reader=cmd.ExecuteReader();
+        var results=new List<object>();
+        var seen=new HashSet<string>();
+        while(reader.Read())
+        {
+            var cards=JsonSerializer.Deserialize<string[]>(reader.GetString(1)) ?? [];
+            if(cards.Length!=50) continue;
+            Array.Sort(cards,StringComparer.Ordinal);
+            var hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(',',cards)))).ToLowerInvariant();
+            if(!seen.Add(hash) || (signature is not null && signature!=hash)) continue;
+            results.Add(new {signature=hash,title=reader.GetString(0),leader,cards=signature is null ? null : cards});
+            if(signature is not null) break;
+        }
+        return results;
+    }
+
     public DeckPlazaPage GetDeckPlaza(
         string account,
         int page = 1,

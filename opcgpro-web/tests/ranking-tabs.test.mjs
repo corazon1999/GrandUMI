@@ -5,7 +5,7 @@ import { calculateLayoutScale } from "../src/lib/gameLayout.ts";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("排行榜页面在同一位置切换 Leader 榜和排位榜", async () => {
+test("排位榜可以打开独立的数据统计页面", async () => {
   const [panel, sidebar, types, rankedStore] = await Promise.all([
     readSource("../src/components/home/LeaderLeaderboardPanel.tsx"),
     readSource("../src/components/home/MainPanel.tsx"),
@@ -14,11 +14,11 @@ test("排行榜页面在同一位置切换 Leader 榜和排位榜", async () => 
   ]);
 
   assert.match(panel, /<h2[^>]*>\{publicStats \|\| initialTab === "leader" \? "数据统计" : "排行榜"\}<\/h2>/);
-  assert.match(panel, /setRankingTab\("leader"\)/);
+  assert.match(panel, /window\.history\.pushState\(null, "", "\/home\?view=stats"\)/);
   assert.match(panel, /setRankingTab\("ranked"\)/);
   assert.match(panel, /initialTab = "ranked"/);
   assert.match(panel, /useState\(initialTab\)/);
-  assert.ok(panel.indexOf('setRankingTab("ranked")') < panel.indexOf('setRankingTab("leader")'), "排位榜页签应位于 Leader 榜左侧");
+  assert.ok(panel.indexOf('setRankingTab("ranked")') < panel.indexOf('window.history.pushState'), "排位榜页签应位于统计入口左侧");
   assert.match(panel, />\s*Leader榜\s*</);
   assert.match(panel, />\s*排位榜\s*</);
   assert.match(panel, /rankingTab === "ranked" \? rankProfile \? <RankedLeaderboard items=\{rankLeaderboard\} standings=\{factionStandings\}/);

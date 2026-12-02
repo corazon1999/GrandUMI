@@ -6,6 +6,7 @@ import type { DeckDraft } from "@/components/home/homeLocation";
 import { getCard, loadAllCards, loadCardSet } from "@/data/CardLoader";
 import { getSelectedDeckName, loadDeck, nextDeckName } from "@/data/DeckMapper";
 import { HOME_DECK_TEMPLATES } from "@/data/homeEditorial.mjs";
+import { publishedMetaDecks } from "@/lib/publishedMetaDeck";
 import { DEFAULT_SEARCH_SETS, ALL_SET_NAMES } from "@/data/cardSets";
 import { useDeckStore } from "@/store/deckStore";
 import type { CardData } from "@/types/card";
@@ -62,7 +63,12 @@ function DeckEditor({ fresh, requestedLeader, templateId }: { fresh: boolean; re
           await Promise.all(remaining.map((s) => loadCardSet(s).catch(() => {})));
         }
         if (cancelled) return;
-        const template = HOME_DECK_TEMPLATES.find(({ id }) => id === templateId);
+        let template: {title:string;leader:string;entries:[string,number][]}|undefined=HOME_DECK_TEMPLATES.find(({ id }) => id === templateId);
+        if(requestedLeader && templateId && /^published-[a-f0-9]{64}$/.test(templateId)) {
+          const [published]=await publishedMetaDecks(requestedLeader,templateId.slice(10));
+          if(cancelled)return;
+          if(published?.cards?.length===50)template={title:published.title,leader:published.leader,entries:published.cards.map(code=>[code,1])};
+        }
         const requestedDraft = templateId !== undefined || requestedLeader !== undefined;
         const isNew = requestedDraft || fresh;
         const selectedDeck = isNew ? null : getSelectedDeckName();

@@ -1123,6 +1123,50 @@ public sealed class LeaderStatsStoreTests : IDisposable
         return Convert.ToString(command.ExecuteScalar()) ?? "";
     }
 
+    [Fact]
+    public void 环境分析跨期镜像缺失样本与版本固定()
+    {
+        using var store = CreateStore();
+        var now = new DateTime(2026,12,2,4,0,0,DateTimeKind.Utc);
+        var turns = Enumerable.Range(0,6).Select(_ => new List<string>()).ToArray();
+        turns[0].Add("C1");
+        var seat = new MetaSeatSample(["C1","C1","C2"], ["C1"], true, turns);
+        var match = Match("公开排位",now.AddHours(-1),MatchKind.Ranked,"A","A",0,0,10,["C2"],["C1"])
+            with { Meta=new MetaMatchSample([seat,seat],true) };
+        store.RecordMatch(match);
+        Assert.False(store.RecordMatch(match));
+        store.RecordMatch(Match("旧数据",now.AddDays(-11),MatchKind.CasualWild,"A","B",1,0,12));
+        store.RecordMatch(Match("好友",now,MatchKind.Friendly,"A","B",1,0,12));
+        store.PublishMetaReports(now);
+        JsonElement Read(string section,string more="")
+        {
+            var ctx=new Microsoft.AspNetCore.Http.DefaultHttpContext();
+            ctx.Request.QueryString=new("?section="+section+"&leader=A"+more);
+            var result=Assert.IsAssignableFrom<Microsoft.AspNetCore.Http.IValueHttpResult>(store.ReadMetaReport(ctx.Request.Query));
+            return JsonSerializer.SerializeToElement(result.Value);
+        }
+        var board=Read("board");
+        var version=board.GetProperty("version").GetString()!;
+        var data=board.GetProperty("data");
+        Assert.Equal(1,data.GetProperty("total").GetInt32());
+        Assert.Equal(2,data.GetProperty("items")[0].GetProperty("players").GetInt32());
+        var mirror=Read("pair","&opponent=A").GetProperty("data");
+        Assert.True(mirror.GetProperty("mirror").GetBoolean());
+        Assert.Equal(1,mirror.GetProperty("games").GetInt32());
+        Assert.Equal(1,mirror.GetProperty("firstWins").GetInt32());
+        Assert.Equal(JsonValueKind.Null,mirror.GetProperty("rate").ValueKind);
+        Assert.Equal(2,Read("opening").GetProperty("data").GetProperty("redraws").GetInt32());
+        Assert.Equal(2,Read("decks").GetProperty("data").GetProperty("samples").GetInt32());
+        Assert.Equal(2,Read("board","&period=all&era=all").GetProperty("data").GetProperty("total").GetInt32());
+        Assert.Equal(1,Read("board","&period=all&era=all&level=elite").GetProperty("data").GetProperty("total").GetInt32());
+        Assert.Equal(0,Read("board","&format=wild").GetProperty("data").GetProperty("total").GetInt32());
+        Assert.Equal(0,Read("opening","&era=early&period=all").GetProperty("data").GetProperty("samples").GetInt32());
+        store.RecordMatch(match with {MatchId="新一局"});
+        store.PublishMetaReports(now.AddHours(1));
+        Assert.Equal(2,Read("board").GetProperty("data").GetProperty("total").GetInt32());
+        Assert.Equal(1,Read("board","&version="+Uri.EscapeDataString(version)).GetProperty("data").GetProperty("total").GetInt32());
+    }
+
     private LeaderStatsStore CreateStore()
     {
         Directory.CreateDirectory(_tempDir);
