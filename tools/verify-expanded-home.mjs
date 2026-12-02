@@ -55,16 +55,18 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     assert.ok(first && second && second.x > first.x && Math.abs(first.y - second.y) <= 1);
     assert.equal(await landing.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
     const hero = section("hero");
-    const poster = "/home-preview/campaign-poster.webp";
-    const backdrop = await hero.evaluate(el => getComputedStyle(el).backgroundImage);
-    assert.ok(backdrop.includes(poster), "首页专题区应使用本期海报");
-    const dimensions = await page.evaluate(async src => {
-      const image = new Image();
-      image.src = src;
-      await image.decode();
-      return [image.naturalWidth, image.naturalHeight];
-    }, poster);
-    assert.ok(dimensions[0] > dimensions[1] && dimensions[1] > 0, "专题海报应能渲染为横幅");
+    const covers = hero.getByRole("region", { name: "航海王单行本封面" });
+    const currentCover = covers.getByRole("link");
+    await covers.getByRole("button", { name: "暂停轮播" }).click();
+    await currentCover.getByRole("img", { name: /第 1 卷封面/ }).waitFor();
+    await covers.getByRole("button", { name: "上一卷" }).click();
+    assert.equal(await currentCover.getAttribute("href"), "https://one-piece.com/comics/o90/index.html");
+    const lastImage = currentCover.getByRole("img", { name: /第 90 卷封面/ });
+    await lastImage.evaluate(img => img.decode());
+    assert.equal(await lastImage.evaluate(img => img.naturalHeight > img.naturalWidth && getComputedStyle(img).objectFit === "contain"), true);
+    await covers.getByRole("button", { name: "下一卷" }).click();
+    assert.equal(await currentCover.getAttribute("href"), "https://one-piece.com/comics/o1/index.html");
+    assert.ok(await covers.getByRole("button", { name: "播放轮播" }).isVisible(), "手动翻页后应暂停自动播放");
     const activeNav = nav.getByRole("button", { name: "主页", exact: true });
     assert.equal(await activeNav.getAttribute("aria-current"), "page");
     const marker = activeNav.locator("span[aria-hidden=true]");

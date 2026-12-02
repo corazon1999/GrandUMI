@@ -7,6 +7,7 @@ import type { HomeUpdates } from "@/data/changelog";
 import { CLIENT_BUILD_COMMIT } from "@/lib/clientBuild";
 import homeCatalog from "@/data/homeCatalog.generated.json";
 import HomeCardImage, { type HomeCardPreview } from "./HomeCardImage";
+import VolumeCoverCarousel from "./VolumeCoverCarousel";
 import HomeMarketPreview from "./HomeMarketPreview";
 import { builderHref, HOME_COLORS, type HomeLocation } from "./homeLocation";
 import styles from "./Campaign.module.css";
@@ -88,6 +89,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
     <div data-home-landing className={styles.landing + " h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain"}>
       <div className={styles.content}>
         <section data-home-section="hero" aria-labelledby="grandumi-home-title" className={styles.hero}>
+          <VolumeCoverCarousel />
           <div className={styles.heroIntro}>
             <h1 id="grandumi-home-title" className={styles.heroTitle + " text-[clamp(1.65rem,3.25cqw,4rem)] leading-[1.12] font-black tracking-tight"}>卡查，构筑，对战</h1>
             <div className={styles.heroCount + " mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold @[820px]:mt-3"} data-home-card-count>
