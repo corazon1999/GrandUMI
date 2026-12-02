@@ -5,7 +5,8 @@ import LayoutSettingsProvider from "@/components/home/LayoutSettingsProvider";
 import LanguageProvider from "@/i18n/LanguageProvider";
 import VisualEffectsProvider from "@/components/VisualEffectsProvider";
 import "./globals.css";
-import styles from "@/components/home/OldPort.module.css";
+import "./campaign-paper.css";
+import styles from "@/components/home/Campaign.module.css";
 
 export const metadata: Metadata = {
   title: "GrandUMI",
@@ -22,7 +23,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   colorScheme: "dark",
-  themeColor: "#151b18",
+  themeColor: "#211a30",
 };
 
 export default function RootLayout({

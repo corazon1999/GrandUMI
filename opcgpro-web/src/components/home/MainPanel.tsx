@@ -14,7 +14,7 @@ import FriendsPanel from "./FriendsPanel";
 import InviteNotifyOverlay from "./InviteNotifyOverlay";
 import FriendlyRoomPanel from "./FriendlyRoomPanel";
 import HomeLanding from "./HomeLanding";
-import styles from "./OldPort.module.css";
+import styles from "./Campaign.module.css";
 import { useHomeLocation, type HomeView } from "./homeLocation";
 import { SiteHeader, type PrimaryActions, type PrimaryPage } from "./SiteNavigation";
 import ChatPanel from "./ChatPanel";
@@ -415,7 +415,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
           </button>
         </SiteHeader>
 
-        <main className={"flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
+        <main data-paper-ui className={"flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
           {(maintenance.canManage || maintenance.enabled) && <MaintenanceControlPanel />}
           <div className="relative min-h-0 flex-1 overflow-hidden">
             {view === "home" && (

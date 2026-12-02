@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { ShipWheel } from "lucide-react";
 import type { ReactNode } from "react";
-import styles from "./OldPort.module.css";
+import styles from "./Campaign.module.css";
 
 export type PrimaryPage = "home" | "catalog" | "deck" | "stats" | "lobby";
 export type PrimaryActions = Record<PrimaryPage, (() => void) | string>;
@@ -64,7 +65,7 @@ export function SiteHeader({ active, actions, guest = false, children }: {
 }) {
   const brand = (
     <>
-      <span aria-hidden="true" className={styles.brandMark + " grid h-8 w-8 shrink-0 place-items-center text-sm"}>G</span>
+      <ShipWheel aria-hidden="true" className={styles.brandMark + " h-8 w-8 shrink-0"} strokeWidth={1.7} />
       <span className="min-w-0 text-left leading-tight">
         <span className="block">GrandUMI</span>
         <span className={styles.muted + " block text-[9px] font-medium @[1200px]:hidden"}>TCG博弈智能AI研究项目</span>
@@ -73,7 +74,7 @@ export function SiteHeader({ active, actions, guest = false, children }: {
   );
   const label = styles.control + " " + styles.brand + " flex min-h-11 w-fit items-center gap-2 font-black tracking-tight";
   return (
-    <header data-site-header className={styles.header + " sticky top-0 z-20 shrink-0 border-b"}>
+    <header data-site-header data-cover={active === "home"} className={styles.header + " sticky top-0 z-20 shrink-0 border-b"}>
       <div className={styles.headerInner + " mx-auto grid min-h-16 max-w-[117rem] grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 px-2 pt-1.5 @[1200px]:flex @[1200px]:gap-5 @[1200px]:pr-16 @[1200px]:pt-0"}>
         {typeof actions.home === "string"
           ? <Link href={actions.home} aria-label="返回首页" className={label}>{brand}</Link>

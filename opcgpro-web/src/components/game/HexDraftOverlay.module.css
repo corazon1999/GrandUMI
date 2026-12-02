@@ -11,8 +11,8 @@
     calc(0.75rem + var(--layout-safe-left, 0px));
   color: #f8fafc;
   background:
-    radial-gradient(circle at 50% 52%, rgba(31, 93, 122, 0.2), transparent 40%),
-    linear-gradient(180deg, rgba(1, 7, 20, 0.86), rgba(1, 5, 17, 0.94));
+    radial-gradient(circle at 50% 52%, rgba(107, 72, 142, 0.24), transparent 40%),
+    linear-gradient(180deg, rgba(27, 20, 39, 0.88), rgba(20, 16, 29, 0.95));
   backdrop-filter: blur(4px) saturate(0.82);
   container-type: size;
   overscroll-behavior: contain;
@@ -40,15 +40,11 @@
   padding: clamp(0.8rem, 2.1cqh, 1.25rem) clamp(0.8rem, 2.3cqw, 1.5rem);
   flex-direction: column;
   gap: clamp(0.7rem, 1.9cqh, 1.1rem);
-  border: 1px solid rgba(129, 207, 237, 0.34);
-  border-radius: 1.35rem;
-  background:
-    linear-gradient(145deg, rgba(16, 34, 58, 0.72), rgba(2, 9, 25, 0.96) 32%, rgba(1, 6, 18, 0.98)),
-    #030a17;
-  box-shadow:
-    0 1.5rem 5rem rgba(0, 0, 0, 0.72),
-    0 0 3.5rem rgba(43, 167, 210, 0.14),
-    inset 0 1px rgba(255, 255, 255, 0.08);
+  border: 1px solid #8c789e;
+  border-top: 4px solid #d7c0e6;
+  border-radius: .65rem;
+  background: linear-gradient(135deg,#392d46,#221c2e 65%);
+  box-shadow: 0 1rem 3rem #100b1899;
 }
 
 .shell::before,

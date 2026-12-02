@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useDeckStore } from "@/store/deckStore";
 import CardItem from "@/components/ui/CardItem";
-import port from "@/components/home/OldPort.module.css";
+import port from "@/components/home/Campaign.module.css";
 import type { CardData } from "@/types/card";
 
 export default function SimulatePanel() {

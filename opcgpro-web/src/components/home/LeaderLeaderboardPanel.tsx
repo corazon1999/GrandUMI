@@ -1,6 +1,6 @@
 "use client";
 
-import port from "./OldPort.module.css";
+import port from "./Campaign.module.css";
 import MetaStatsWorkspace from "./MetaStatsWorkspace";
 import PlayerName from "@/components/ui/PlayerName";
 import { isHunterAffiliation } from "@/lib/rankAffiliation";
@@ -569,6 +569,7 @@ function LegacyLeaderboardPanel({
 
   return (
     <section
+      data-paper-ui
       data-testid="leaderboard-page-scroll"
       className={`mx-auto h-full w-full max-w-[92rem] min-h-0 p-3 [-webkit-overflow-scrolling:touch] @[640px]:flex @[640px]:flex-col @[640px]:overflow-hidden @[640px]:p-6 ${matrixViewActive ? "flex flex-col overflow-hidden" : "touch-pan-y overflow-y-auto overscroll-contain"}`}
     >

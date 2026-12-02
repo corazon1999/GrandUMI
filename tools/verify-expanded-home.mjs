@@ -52,17 +52,22 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const second = (await section("recent").locator("img").nth(1).boundingBox());
     assert.ok(first && second && second.x > first.x && Math.abs(first.y - second.y) <= 1);
     assert.equal(await landing.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
-    const backdrop = await landing.evaluate(el => getComputedStyle(el).backgroundImage);
-    const harbor = viewport.width >= 820 ? "old-port-harbor-v2.webp" : "old-port-harbor.webp";
-    assert.ok(backdrop.includes(harbor), "首页应按视口加载相应的旧港场景");
-    const response = await context.request.get(baseUrl + "/home-preview/" + harbor);
-    assert.ok(response.ok(), "旧港场景应可用于浏览器渲染");
-    const navigationColors = await nav.getByRole("button", { name: "主页", exact: true }).evaluate(el => ({
-      active: getComputedStyle(el, "::after").backgroundColor,
-      inactive: getComputedStyle(el.nextElementSibling, "::after").backgroundColor,
-    }));
-    assert.notEqual(navigationColors.active, navigationColors.inactive, "旧港当前导航需要可辨别的选中状态");
     const hero = section("hero");
+    const poster = "/home-preview/campaign-poster.webp";
+    const backdrop = await hero.evaluate(el => getComputedStyle(el).backgroundImage);
+    assert.ok(backdrop.includes(poster), "首页专题区应使用本期海报");
+    const dimensions = await page.evaluate(async src => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, poster);
+    assert.ok(dimensions[0] > dimensions[1] && dimensions[1] > 0, "专题海报应能渲染为横幅");
+    const activeNav = nav.getByRole("button", { name: "主页", exact: true });
+    assert.equal(await activeNav.getAttribute("aria-current"), "page");
+    const marker = activeNav.locator("span[aria-hidden=true]");
+    assert.ok(await marker.isVisible(), "当前导航的选中标记应可见");
+    assert.equal(await nav.locator(":not([aria-current]) > span[aria-hidden=true]").count(), 0);
     const colorMarks = { 红: "flame", 绿: "leaf", 蓝: "waves", 紫: "moon", 黑: "twin-rocks", 黄: "starlight" };
     assert.equal(await landing.locator("[data-card-color]").count(), 6);
     for (const [color, icon] of Object.entries(colorMarks)) {

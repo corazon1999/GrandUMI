@@ -1,5 +1,5 @@
 "use client";
-import port from "./OldPort.module.css";
+import port from "./Campaign.module.css";
 import { isHunterAffiliation } from "@/lib/rankAffiliation";
 import HunterDefeatCount from "@/components/ui/HunterDefeatCount";
 import { AffiliationBadge } from "@/components/ui/HunterIdentity";
@@ -73,7 +73,7 @@ function LeaderPortrait({ item, featured = false }: { item: PlayerLeaderStatsIte
 
 function CardBackPreview() {
   return (
-    <div className="relative h-44 overflow-hidden rounded-2xl border border-gray-700 bg-[radial-gradient(circle_at_50%_120%,rgba(249,115,22,0.2),transparent_55%),linear-gradient(145deg,#111827,#030712)]">
+    <div className="relative h-44 overflow-hidden rounded-2xl border border-gray-700 bg-[radial-gradient(circle_at_50%_120%,rgba(249,115,22,0.2),transparent_55%),linear-gradient(145deg,#fff,#eeeaf2)]">
       <div className="absolute inset-5 rounded-full border border-dashed border-gray-700/70" />
       <div className="absolute right-6 top-6 h-24 w-[4.25rem] rounded-lg shadow-2xl">
         <div className="absolute inset-0 translate-x-1.5 -translate-y-1.5 rounded-lg border border-gray-500 bg-gray-950" />
@@ -230,7 +230,7 @@ export default function ProfilePanel({
   const shortcutClass = "flex min-h-20 items-center justify-between rounded-2xl border border-gray-800 bg-gray-900 p-4 text-left transition-colors hover:border-orange-600 active:bg-gray-800";
 
   return (
-    <section className="h-full overflow-y-auto px-4 py-5 @[720px]:px-6 @[720px]:py-6">
+    <section data-paper-ui className="h-full overflow-y-auto px-4 py-5 @[720px]:px-6 @[720px]:py-6">
       <header className="mb-4 flex items-end justify-between gap-4">
         <div>
           <h1 className={port.heading + " text-xl @[720px]:text-2xl"}>个人详情</h1>
@@ -241,7 +241,7 @@ export default function ProfilePanel({
         </span>
       </header>
 
-      <div className="relative overflow-hidden rounded-2xl border border-orange-500/30 bg-[radial-gradient(circle_at_90%_30%,rgba(249,115,22,0.22),transparent_30%),linear-gradient(120deg,#111827,#0b1120)] p-4 @[720px]:p-6">
+      <div className="relative overflow-hidden rounded-2xl border border-orange-500/30 bg-[radial-gradient(circle_at_90%_30%,rgba(249,115,22,0.22),transparent_30%),linear-gradient(120deg,#fff,#f4eff4)] p-4 @[720px]:p-6">
         <div className="relative z-10 grid gap-5 @[720px]:grid-cols-[minmax(0,1fr)_auto] @[720px]:items-center">
           <div>
             {profileEditor}
@@ -278,7 +278,7 @@ export default function ProfilePanel({
       <article
         data-testid="profile-ranked-info"
         aria-labelledby="profile-rank-heading"
-        className="mt-5 rounded-2xl border border-violet-800/60 bg-[radial-gradient(circle_at_100%_0%,rgba(124,58,237,0.18),transparent_38%),linear-gradient(135deg,rgba(46,16,101,0.36),rgba(17,24,39,0.96))] p-4 @[720px]:p-5"
+        className="mt-5 rounded-2xl border border-violet-800/60 bg-[radial-gradient(circle_at_100%_0%,rgba(124,58,237,0.18),transparent_38%),linear-gradient(135deg,#fff,#f1ecf6)] p-4 @[720px]:p-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -294,7 +294,7 @@ export default function ProfilePanel({
 
         <SeasonTitleCenter profile={rankProfile} onEquip={onEquipSeasonTitle} />
         {!rankProfile ? (
-          <div className="mt-4 rounded-xl border border-dashed border-violet-800/60 bg-black/15 px-4 py-6 text-center text-sm text-gray-500">
+          <div className="mt-4 rounded-xl border border-dashed border-violet-800/60 bg-gray-900/75 px-4 py-6 text-center text-sm text-gray-500">
             正在读取排位信息…
           </div>
         ) : !rankProfile.faction ? (
@@ -331,14 +331,14 @@ export default function ProfilePanel({
       <article
         data-testid="champion-title-management"
         aria-labelledby="champion-title-heading"
-        className="mt-5 rounded-2xl border border-amber-700/50 bg-[radial-gradient(circle_at_100%_0%,rgba(245,158,11,0.16),transparent_42%),linear-gradient(135deg,rgba(69,26,3,0.38),rgba(17,24,39,0.96))] p-4 @[720px]:p-5"
+        className="mt-5 rounded-2xl border border-amber-700/50 bg-[radial-gradient(circle_at_100%_0%,rgba(245,158,11,0.16),transparent_42%),linear-gradient(135deg,#fff,#f6f1ed)] p-4 @[720px]:p-5"
       >
         <div>
           <h2 id="champion-title-heading" className="text-lg font-bold text-white">最强称号管理</h2>
           <p className="mt-1 text-xs leading-5 text-gray-400">装备后会在所有对局中展示，不再要求使用称号对应的 Leader。称号资格仍按近 30 日战绩滚动更新。</p>
         </div>
         <div className="mt-4 grid gap-4 @[760px]:grid-cols-2">
-          <section className="min-w-0 rounded-xl border border-amber-900/60 bg-black/20 p-3">
+          <section className="min-w-0 rounded-xl border border-amber-900/60 bg-gray-900/75 p-3">
             <h3 className="text-sm font-bold text-amber-100">我持有的称号</h3>
             {championLeaderNumbers.length > 0 ? (
               <div className="mt-3 grid gap-2">
@@ -370,7 +370,7 @@ export default function ProfilePanel({
             <p className="mt-3 text-[11px] leading-5 text-gray-500">为延续现有展示行为，持有称号时不可卸下；所选称号失效后会自动展示仍持有的第一枚称号。</p>
           </section>
 
-          <section className="min-w-0 rounded-xl border border-gray-800 bg-black/20 p-3">
+          <section className="min-w-0 rounded-xl border border-gray-800 bg-gray-900/75 p-3">
             <h3 className="text-sm font-bold text-white">称号战绩查询</h3>
             <p className="mt-1 text-xs leading-5 text-gray-500">输入 Leader 编号，匿名查看当前称号持有者近 30 日的总场次和原始胜率。</p>
             <form

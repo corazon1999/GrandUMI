@@ -129,6 +129,7 @@ export default function Modal({
             role="dialog"
             aria-modal="true"
             aria-labelledby={title ? titleId : undefined}
+            data-paper-ui
             data-modal-dialog
             tabIndex={-1}
             style={{ maxHeight: dialogMaxHeight }}

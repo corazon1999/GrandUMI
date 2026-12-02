@@ -86,11 +86,11 @@ export function Trend({
         <title id={id}>
           {title}，最近一天 {format(points.at(-1)![metric]!)}
         </title>
-        <path d="M0 58H600 M0 31H600 M0 4H600" fill="none" stroke="#49493c" strokeWidth=".7" />
-        {points.length === 1 && <circle cx="300" cy={58 - (54 * points[0][metric]!) / max} r="3" fill="#91c9aa" />}
+        <path d="M0 58H600 M0 31H600 M0 4H600" fill="none" stroke="#ccc5d2" strokeWidth=".7" />
+        {points.length === 1 && <circle cx="300" cy={58 - (54 * points[0][metric]!) / max} r="3" fill="#206e51" />}
         <polyline
           points={path}
-          stroke="#91c9aa"
+          stroke="#206e51"
           strokeWidth="2"
           vectorEffect="non-scaling-stroke"
           fill="none"

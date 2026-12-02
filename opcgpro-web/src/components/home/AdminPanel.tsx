@@ -1,6 +1,6 @@
 "use client";
 
-import port from "./OldPort.module.css";
+import port from "./Campaign.module.css";
 import PlayerName from "@/components/ui/PlayerName";
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -621,7 +621,7 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
   };
 
   return (
-    <section className={port.sitePanel + " h-full overflow-y-auto"} data-testid="admin-panel">
+    <section data-paper-ui className={port.sitePanel + " h-full overflow-y-auto"} data-testid="admin-panel">
       <div className="mx-auto w-full max-w-6xl px-4 py-5 pb-[max(1.25rem,var(--layout-safe-bottom,env(safe-area-inset-bottom)))] @[720px]:px-6 @[720px]:py-7">
         <header className="flex flex-col gap-4 @[640px]:flex-row @[640px]:items-end @[640px]:justify-between">
           <div className="min-w-0">

@@ -1,6 +1,6 @@
 "use client";
 
-import port from "./OldPort.module.css";
+import port from "./Campaign.module.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomeCatalogFilters } from "./homeLocation";
 import type { CardData } from "@/types/card";
@@ -153,9 +153,9 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   };
 
   return (
-    <section className={port.sitePanel + " mx-auto flex h-full w-full max-w-[92rem] min-w-0 flex-col @[1024px]:px-5"}>
-      <header className={port.paper + " relative z-10 shrink-0 px-3 py-3 @[640px]:px-4 @[1024px]:py-4"}>
-        <div className="mb-3 flex items-end justify-between gap-3">
+    <section data-paper-ui data-card-catalog className={port.sitePanel + " mx-auto flex h-full w-full max-w-[92rem] min-w-0 flex-col @[1024px]:px-5"}>
+      <header className={port.catalogHeader + " relative z-10 shrink-0"}>
+        <div className={port.catalogTitle + " flex items-end justify-between gap-3"}>
           <div>
             <h1 className="text-2xl font-black tracking-tight text-white @[1024px]:text-4xl">卡牌图鉴</h1>
             {(loadState === "done" || showPreview) && (
@@ -175,144 +175,148 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
           )}
         </div>
 
-        <div className="max-h-[48cqh] space-y-2 overflow-y-auto @[1024px]:hidden">
-          <label>
-            <span className="sr-only">搜索卡名、卡号或关键词</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索卡名、卡号或关键词"
-              className="h-12 w-full rounded-xl border border-gray-700 bg-gray-800 px-3 text-base text-white outline-none transition-colors placeholder:text-gray-500 focus:border-orange-500"
+        <div className={port.catalogFields}>
+          <div className="max-h-[48cqh] space-y-2 overflow-y-auto @[1024px]:hidden">
+            <label>
+              <span className="sr-only">搜索卡名、卡号或关键词</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="搜索卡名、卡号或关键词"
+                className="h-12 w-full rounded-xl border border-gray-700 bg-gray-800 px-3 text-base text-white outline-none transition-colors placeholder:text-gray-500 focus:border-orange-500"
+              />
+            </label>
+            <details className="group rounded-xl border border-gray-800 bg-gray-950/50">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-medium text-gray-300 [&::-webkit-details-marker]:hidden">
+                <span>筛选条件{hasFilters ? "（已启用）" : ""}</span>
+                <span className="text-gray-500 transition-transform group-open:rotate-180">▾</span>
+              </summary>
+              <div className="grid grid-cols-2 gap-2 border-t border-gray-800 p-3">
+                <CardSetFilter selectedSets={filterSets} onToggle={toggleFilterSet} onClear={() => setFilterSets([])} />
+                <FilterSelect label="颜色" value={filterColor} onChange={setFilterColor}>
+                  {COLOR_OPTIONS.map((color) => <option key={color} value={color}>{color}</option>)}
+                </FilterSelect>
+                <FilterSelect label="类型" value={filterType} onChange={setFilterType}>
+                  {TYPE_OPTIONS.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+                </FilterSelect>
+                <FilterSelect label="属性" value={filterProperty} onChange={setFilterProperty}>
+                  {CARD_PROPERTIES.filter(Boolean).map((property) => <option key={property} value={property}>{property}</option>)}
+                </FilterSelect>
+                <FilterSelect label="稀有度" value={filterRarity} onChange={(rarity) => { setFilterRarity(rarity); if (rarity === "L") setFilterType("Leader"); }}>
+                  {CARD_RARITIES.filter(Boolean).map((rarity) => <option key={rarity} value={rarity}>{rarity}</option>)}
+                </FilterSelect>
+                <FilterSelect label="费用" value={filterCost ?? ""} onChange={(value) => setFilterCost(value === "" ? null : Number(value))}>
+                  {CARD_COSTS.map((cost) => <option key={cost} value={cost}>{cost}</option>)}
+                </FilterSelect>
+                <button
+                  type="button"
+                  aria-pressed={filterShowSub1}
+                  onClick={() => setFilterShowSub1((current) => !current)}
+                  className={`col-span-2 min-h-11 rounded-lg border px-3 text-sm font-bold transition-colors ${
+                    filterShowSub1 ? "border-blue-600 bg-blue-600/40 text-blue-200" : "border-gray-700 bg-gray-800 text-gray-500"
+                  }`}
+                >
+                  {filterShowSub1 ? "✓ 显示角标 1 卡" : "显示角标 1 卡"}
+                </button>
+              </div>
+            </details>
+          </div>
+
+          <div className="hidden gap-2 @[1024px]:grid @[1024px]:grid-cols-[minmax(180px,2.3fr)_repeat(6,minmax(80px,1fr))_minmax(75px,0.85fr)]">
+            <label>
+              <span className="sr-only">搜索卡名、卡号或关键词</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="卡名 / 卡号 / 关键词"
+                className="h-9 w-full rounded-lg border border-gray-700 bg-gray-800 px-3 text-xs text-white outline-none transition-colors placeholder:text-gray-500 focus:border-orange-500"
+              />
+            </label>
+
+            <CardSetFilter
+              selectedSets={filterSets}
+              onToggle={toggleFilterSet}
+              onClear={() => setFilterSets([])}
             />
-          </label>
-          <details className="group rounded-xl border border-gray-800 bg-gray-950/50">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-medium text-gray-300 [&::-webkit-details-marker]:hidden">
-              <span>筛选条件{hasFilters ? "（已启用）" : ""}</span>
-              <span className="text-gray-500 transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <div className="grid grid-cols-2 gap-2 border-t border-gray-800 p-3">
-              <CardSetFilter selectedSets={filterSets} onToggle={toggleFilterSet} onClear={() => setFilterSets([])} />
-              <FilterSelect label="颜色" value={filterColor} onChange={setFilterColor}>
-                {COLOR_OPTIONS.map((color) => <option key={color} value={color}>{color}</option>)}
-              </FilterSelect>
-              <FilterSelect label="类型" value={filterType} onChange={setFilterType}>
-                {TYPE_OPTIONS.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-              </FilterSelect>
-              <FilterSelect label="属性" value={filterProperty} onChange={setFilterProperty}>
-                {CARD_PROPERTIES.filter(Boolean).map((property) => <option key={property} value={property}>{property}</option>)}
-              </FilterSelect>
-              <FilterSelect label="稀有度" value={filterRarity} onChange={(rarity) => { setFilterRarity(rarity); if (rarity === "L") setFilterType("Leader"); }}>
-                {CARD_RARITIES.filter(Boolean).map((rarity) => <option key={rarity} value={rarity}>{rarity}</option>)}
-              </FilterSelect>
-              <FilterSelect label="费用" value={filterCost ?? ""} onChange={(value) => setFilterCost(value === "" ? null : Number(value))}>
-                {CARD_COSTS.map((cost) => <option key={cost} value={cost}>{cost}</option>)}
-              </FilterSelect>
-              <button
-                type="button"
-                onClick={() => setFilterShowSub1((current) => !current)}
-                className={`col-span-2 min-h-11 rounded-lg border px-3 text-sm font-bold transition-colors ${
-                  filterShowSub1 ? "border-blue-600 bg-blue-600/40 text-blue-200" : "border-gray-700 bg-gray-800 text-gray-500"
-                }`}
-              >
-                {filterShowSub1 ? "✓ 显示角标 1 卡" : "显示角标 1 卡"}
-              </button>
-            </div>
-          </details>
-        </div>
 
-        <div className="hidden gap-2 @[1024px]:grid @[1024px]:grid-cols-[minmax(180px,2.3fr)_repeat(6,minmax(80px,1fr))_minmax(75px,0.85fr)]">
-          <label>
-            <span className="sr-only">搜索卡名、卡号或关键词</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="卡名 / 卡号 / 关键词"
-              className="h-9 w-full rounded-lg border border-gray-700 bg-gray-800 px-3 text-xs text-white outline-none transition-colors placeholder:text-gray-500 focus:border-orange-500"
-            />
-          </label>
+            <FilterSelect label="颜色" value={filterColor} onChange={setFilterColor}>
+              {COLOR_OPTIONS.map((color) => (
+                <option key={color} value={color}>
+                  {color}
+                </option>
+              ))}
+            </FilterSelect>
 
-          <CardSetFilter
-            selectedSets={filterSets}
-            onToggle={toggleFilterSet}
-            onClear={() => setFilterSets([])}
-          />
+            <FilterSelect label="类型" value={filterType} onChange={setFilterType}>
+              {TYPE_OPTIONS.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </FilterSelect>
 
-          <FilterSelect label="颜色" value={filterColor} onChange={setFilterColor}>
-            {COLOR_OPTIONS.map((color) => (
-              <option key={color} value={color}>
-                {color}
-              </option>
-            ))}
-          </FilterSelect>
+            <FilterSelect label="属性" value={filterProperty} onChange={setFilterProperty}>
+              {CARD_PROPERTIES.filter(Boolean).map((property) => (
+                <option key={property} value={property}>
+                  {property}
+                </option>
+              ))}
+            </FilterSelect>
 
-          <FilterSelect label="类型" value={filterType} onChange={setFilterType}>
-            {TYPE_OPTIONS.map((type) => (
-              <option key={type.value} value={type.value}>
-                {type.label}
-              </option>
-            ))}
-          </FilterSelect>
+            <FilterSelect
+              label="稀有度"
+              value={filterRarity}
+              onChange={(rarity) => {
+                setFilterRarity(rarity);
+                if (rarity === "L") setFilterType("Leader");
+              }}
+            >
+              {CARD_RARITIES.filter(Boolean).map((rarity) => (
+                <option key={rarity} value={rarity}>
+                  {rarity}
+                </option>
+              ))}
+            </FilterSelect>
 
-          <FilterSelect label="属性" value={filterProperty} onChange={setFilterProperty}>
-            {CARD_PROPERTIES.filter(Boolean).map((property) => (
-              <option key={property} value={property}>
-                {property}
-              </option>
-            ))}
-          </FilterSelect>
+            <FilterSelect
+              label="费用"
+              value={filterCost ?? ""}
+              onChange={(value) => setFilterCost(value === "" ? null : Number(value))}
+            >
+              {CARD_COSTS.map((cost) => (
+                <option key={cost} value={cost}>
+                  {cost}
+                </option>
+              ))}
+            </FilterSelect>
+            <label>
+              <span className="sr-only">每行卡牌数量</span>
+              <select aria-label="每行卡牌数量" value={desktopColumns} onChange={(event) => setDesktopColumns(Number(event.target.value))} className="h-9 w-full rounded-lg border border-gray-700 bg-gray-800 px-2 text-xs text-slate-200 outline-none focus:border-orange-500">
+                {DENSITY_OPTIONS.map((columns) => <option key={columns} value={columns}>{columns} 列</option>)}
+              </select>
+            </label>
+          </div>
 
-          <FilterSelect
-            label="稀有度"
-            value={filterRarity}
-            onChange={(rarity) => {
-              setFilterRarity(rarity);
-              if (rarity === "L") setFilterType("Leader");
-            }}
-          >
-            {CARD_RARITIES.filter(Boolean).map((rarity) => (
-              <option key={rarity} value={rarity}>
-                {rarity}
-              </option>
-            ))}
-          </FilterSelect>
-
-          <FilterSelect
-            label="费用"
-            value={filterCost ?? ""}
-            onChange={(value) => setFilterCost(value === "" ? null : Number(value))}
-          >
-            {CARD_COSTS.map((cost) => (
-              <option key={cost} value={cost}>
-                {cost}
-              </option>
-            ))}
-          </FilterSelect>
-          <label>
-            <span className="sr-only">每行卡牌数量</span>
-            <select aria-label="每行卡牌数量" value={desktopColumns} onChange={(event) => setDesktopColumns(Number(event.target.value))} className="h-9 w-full rounded-lg border border-gray-700 bg-gray-800 px-2 text-xs text-slate-200 outline-none focus:border-orange-500">
-              {DENSITY_OPTIONS.map((columns) => <option key={columns} value={columns}>{columns} 列</option>)}
-            </select>
-          </label>
-        </div>
-
-        <div className="mt-2 hidden flex-wrap items-center gap-2 @[1024px]:flex">
-          <button
-            type="button"
-            onClick={() => setFilterShowSub1((current) => !current)}
-            className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold transition-colors ${
-              filterShowSub1
-                ? "border-blue-600 bg-blue-600/40 text-blue-200"
-                : "border-gray-700 bg-gray-800 text-gray-500 hover:text-white"
-            }`}
-            title="角标 1 通常是旧环境或早期版本卡，默认隐藏"
-          >
-            {filterShowSub1 ? "✓ 显示角标 1 卡" : "已隐藏角标 1 卡"}
-          </button>
-          <span className="text-[10px] text-gray-600">
-            排序：卡集顺序 · 卡号升序
-          </span>
+          <div className="mt-2 hidden flex-wrap items-center gap-2 @[1024px]:flex">
+            <button
+              type="button"
+              aria-pressed={filterShowSub1}
+              onClick={() => setFilterShowSub1((current) => !current)}
+              className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold transition-colors ${
+                filterShowSub1
+                  ? "border-blue-600 bg-blue-600/40 text-blue-200"
+                  : "border-gray-700 bg-gray-800 text-gray-500 hover:text-white"
+              }`}
+              title="角标 1 通常是旧环境或早期版本卡，默认隐藏"
+            >
+              {filterShowSub1 ? "✓ 显示角标 1 卡" : "已隐藏角标 1 卡"}
+            </button>
+            <span className="text-[10px] text-gray-600">
+              排序：卡集顺序 · 卡号升序
+            </span>
+          </div>
         </div>
       </header>
 

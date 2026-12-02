@@ -354,7 +354,7 @@ export default function CloudReplayPanel({ onShowLocal, previewItems }: Props) {
   }
 
   return (
-    <div data-cloud-replay-panel className="flex h-full min-h-0 flex-col p-3 @[640px]:p-6">
+    <div data-paper-ui data-cloud-replay-panel className="flex h-full min-h-0 flex-col p-3 @[640px]:p-6">
       <div className="mb-3 flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold text-white">对局记录</h2>

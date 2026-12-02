@@ -1,6 +1,6 @@
 "use client";
 
-import port from "./OldPort.module.css";
+import port from "./Campaign.module.css";
 import PlayerName from "@/components/ui/PlayerName";
 import { RANK_AFFILIATION_NAMES } from "@/lib/rankAffiliation";
 
@@ -219,7 +219,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
         : "";
 
   return (
-    <div data-lobby-workspace className="mx-auto flex h-full w-full max-w-[92rem] min-w-0">
+    <div data-paper-ui data-lobby-workspace className="mx-auto flex h-full w-full max-w-[92rem] min-w-0">
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 @[640px]:px-6 @[640px]:py-5 @[1024px]:flex @[1024px]:flex-col @[1024px]:items-center @[1024px]:px-8 @[1024px]:py-8">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 @[640px]:gap-4 @[1024px]:gap-5">
           <header className={port.paper + " px-4 py-4 @[1024px]:p-6"}>

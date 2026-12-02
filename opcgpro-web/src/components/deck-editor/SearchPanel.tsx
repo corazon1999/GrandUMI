@@ -1,6 +1,6 @@
 "use client";
 
-import port from "@/components/home/OldPort.module.css";
+import port from "@/components/home/Campaign.module.css";
 import { useState } from "react";
 import { useDeckStore } from "@/store/deckStore";
 import {
@@ -124,10 +124,10 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
                 const styles    = COLOR_STYLES[name];
                 const isActive  = filterColors.includes(name);
                 return (
-                  <button key={name} onClick={() => toggleFilterColor(name)}
+                  <button key={name} aria-pressed={isActive} onClick={() => toggleFilterColor(name)}
                     className={`min-h-10 min-w-10 px-2 rounded text-xs md:min-h-7 md:min-w-0 md:text-[10px] font-bold transition-all ${
                       isActive
-                        ? `${styles.bg} text-white scale-105`
+                        ? `${styles.bg} text-white scale-105 ring-2 ring-current ring-offset-1`
                         : `bg-gray-800 ${styles.text} hover:scale-105`
                     }`}>
                     {name}
@@ -262,6 +262,7 @@ export default function SearchPanel({ onClose }: { onClose?: () => void }) {
 
           {/* 角标=1 切换（默认隐藏，按下显示） */}
           <button
+            aria-pressed={filterShowSub1}
             onClick={() => setFilterShowSub1(!filterShowSub1)}
             className={`w-full py-1.5 rounded-lg text-[10px] font-bold transition-colors border ${
               filterShowSub1

@@ -9,7 +9,7 @@ import homeCatalog from "@/data/homeCatalog.generated.json";
 import HomeCardImage, { type HomeCardPreview } from "./HomeCardImage";
 import HomeMarketPreview from "./HomeMarketPreview";
 import { builderHref, HOME_COLORS, type HomeLocation } from "./homeLocation";
-import styles from "./OldPort.module.css";
+import styles from "./Campaign.module.css";
 
 const FOCUS = styles.focus;
 const CONTROL = "inline-flex min-h-11 items-center justify-center gap-2 text-sm font-bold " + styles.control;

@@ -1,5 +1,7 @@
 "use client";
 
+import styles from "@/components/home/Campaign.module.css";
+
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
 import type { PlaybackSpeed } from "@/types/playback";
@@ -59,7 +61,7 @@ export default function PlaybackControls({
       <AnimatePresence>
         {!collapsed && (
           <motion.div
-            className="bg-gray-900/95 backdrop-blur-sm border border-gray-700 rounded-xl px-4 py-3 flex flex-col gap-2 shadow-2xl min-w-[320px]"
+            className={styles.replayPanel + " px-4 py-3 flex flex-col gap-2 min-w-[320px]"}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -144,6 +146,7 @@ export default function PlaybackControls({
                 <button
                   key={s}
                   onClick={() => onSpeedChange(s)}
+                  aria-pressed={speed === s}
                   className={`flex h-12 min-w-12 items-center justify-center rounded px-2 text-xs font-medium transition-colors ${
                     speed === s
                       ? "bg-green-600 text-white"

@@ -1,7 +1,7 @@
 "use client";
 
 import { SiteHeader, publicSiteActions } from "@/components/home/SiteNavigation";
-import styles from "@/components/home/OldPort.module.css";
+import styles from "@/components/home/Campaign.module.css";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -24,7 +24,7 @@ export default function SpectatePage() {
   };
 
   return (
-    <div className={styles.sitePanel + " @container flex h-[100dvh] flex-col"}>
+    <div data-paper-ui className={styles.sitePanel + " @container flex h-[100dvh] flex-col"}>
       <SiteHeader actions={publicSiteActions} />
       <main className="flex min-h-0 flex-1 items-center justify-center p-4">
       <div className={styles.paper + " w-full max-w-sm p-7 shadow-2xl"}>

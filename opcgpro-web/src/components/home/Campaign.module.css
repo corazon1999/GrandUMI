@@ -1,0 +1,245 @@
+/* 首页、玩家工作区和牌桌共用的印刷色、纸面与交互轮廓。 */
+.theme {
+  --ink: #201d29;
+  --paper: #fff;
+  --wash: #f3f2f6;
+  --muted-ink: #55515e;
+  --rule: #d8d5dd;
+  --brand: #563879;
+  --focus: #1763be;
+  --night: #201b30;
+  --night-pane: #30293e;
+  --night-line: #766981;
+  --color-gray-950: #1c1828;
+  --color-gray-900: #292435;
+  --color-gray-800: #363041;
+  --color-gray-700: #51485f;
+  --color-slate-950: #191626;
+  --color-slate-900: #292538;
+  --color-slate-800: #383145;
+  --color-slate-700: #51475e;
+  background: var(--night);
+  color: #faf8ff;
+  font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.workbench, .landing, .sitePanel, .editor {
+  color: var(--ink);
+  background: var(--wash);
+}
+.landing { scrollbar-color: #aaa2b2 var(--wash); }
+.content { display: grid; gap: clamp(1.25rem, 2.8cqw, 3rem); padding-bottom: 2.5rem; }
+.content > :not(.hero) { width: min(92%, 92rem); margin-inline: auto; }
+.header {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--rule);
+}
+.headerInner { padding-inline: clamp(.75rem, 2.6cqw, 3rem) max(4.75rem, var(--layout-safe-right, 0px)); }
+.headerInner nav > :is(button,a) { text-overflow: ellipsis; }
+.brand { font: bold clamp(1.3rem, 2.1cqw, 2.3rem)/1 Georgia, serif; letter-spacing: -.05em; }
+.brandMark { color: inherit; }
+.header .control { border-color: transparent; background: transparent; color: inherit; }
+.header .control:hover { background: var(--wash); color: var(--ink); }
+.header .control[aria-current="page"] { border-color: transparent; color: var(--brand); }
+.selectionMark { display: none; background: currentColor; width: 1.25rem; height: 3px; border-radius: 2px; }
+.control:is([aria-pressed="true"],[aria-current="page"]) .selectionMark { display: inline-block; }
+.navMark { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); }
+.header[data-cover="true"] {
+  background: linear-gradient(#15101f, #312241);
+  color: white;
+  border-color: transparent;
+}
+.header[data-cover="true"] .control:is(:hover,[aria-current="page"]) { background: #ffffff18; color: white; }
+.header[data-cover="true"] .muted { color: #e7def3; }
+.header[data-cover="true"] .primary { color: #241b32; background: white; }
+.control {
+  position: relative;
+  border: 1px solid var(--ink);
+  border-radius: .4rem;
+  color: var(--ink);
+  background: white;
+  transition: color 140ms, background-color 140ms, border-color 140ms;
+}
+.control:hover:not(:disabled), .control[aria-pressed="true"], .primary {
+  background: var(--ink);
+  color: white;
+}
+.primary:hover:not(:disabled) { background: #4f376a; }
+.control:disabled { opacity: .55; cursor: not-allowed; }
+.focus:focus-visible, .control:focus-visible, .theme :where(button,a,input,select,textarea):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.hero {
+  display: grid;
+  grid-template: "search" auto "." 1fr "intro" auto "colors" auto "actions" auto / minmax(0,1fr);
+  gap: .65rem;
+  min-height: 34rem;
+  padding: 2rem max(4%, 1rem);
+  color: white;
+  background: linear-gradient(0deg,#37234ff2 18%,transparent 78%), url("/home-preview/campaign-poster.webp") 68% top / cover, #553775;
+}
+.heroIntro { grid-area: intro; }
+.searchForm { grid-area: search; }
+.heroColors { grid-area: colors; width: min(100%,23rem); }
+.heroActions { grid-area: actions; }
+.heroTitle { font-size: clamp(2rem, 3.2cqw, 3.8rem); font-weight: 900; letter-spacing: -.055em; text-shadow: 0 2px 6px #21122a70; }
+.heroCount { color: #f2eff7; }
+.hero .control { border-color: #ffffffb3; border-radius: 2rem; }
+.hero .primary { border-color: white; background: white; color: var(--ink); }
+.hero .primary:hover { background: #eae0f4; color: var(--ink); }
+.heroActions .control { background: #251a38bf; color: white; }
+.heroActions .control:hover { background: #20172d; }
+@container (min-width: 820px) {
+  .workbench { position: relative; }
+  .workbench .header[data-cover="true"] {
+    position: absolute;
+    inset-inline: 0;
+    top: max(var(--layout-safe-top, 0px), var(--global-announcement-height, 0px));
+    background: linear-gradient(#171021f7, #21152deb 60%, #271a35cd);
+  }
+  .headerInner nav > .control { font-size: .91rem; }
+  .landing { scroll-padding-top: 5rem; }
+  .hero {
+    min-height: clamp(37rem, 53cqw, 61rem);
+    grid-template-columns: minmax(0, 38%);
+    padding: 8.75rem 4.2% clamp(1.5rem,2.6cqw,3.25rem);
+    background: linear-gradient(0deg,#30203e80,transparent 45%), url("/home-preview/campaign-poster.webp") center / cover, #553775;
+  }
+}
+@container (min-width: 1200px) {
+  .hero { padding-top: 5.5rem; }
+}
+.searchBox, .sitePanel input[type="search"], .editor input[type="search"] {
+  border-radius: 999px;
+  background: #f5f5f6;
+  color: var(--ink);
+}
+.searchBox { background: #fff; padding-inline: 1.15rem; }
+.searchBox input { background: transparent; color: inherit; outline: none; }
+.searchBox input::placeholder { color: var(--muted-ink); }
+.searchBox:focus-within { outline: 3px solid #aacafa; outline-offset: 2px; }
+.searchIcon { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid currentColor; position: relative; }
+.searchIcon::after { content: ""; position: absolute; right: -.32rem; bottom: -.15rem; width: .42rem; height: 2px; background: currentColor; transform: rotate(45deg); }
+.chip { min-width: 0; }
+.hero .chip { background: #fff; color: var(--card-color); border: 1px solid #302339; border-radius: .45rem; }
+.hero .chip:hover { color: var(--card-color); background: #eeeaf2; }
+.chip[data-card-color="红"] { --card-color: #b5253a; }
+.chip[data-card-color="绿"] { --card-color: #147346; }
+.chip[data-card-color="蓝"] { --card-color: #175ca3; }
+.chip[data-card-color="紫"] { --card-color: #794397; }
+.chip[data-card-color="黑"] { --card-color: #202027; }
+.chip[data-card-color="黄"] { --card-color: #916400; }
+.colorHint { display: none; position: absolute; bottom: calc(100% + 3px); background: var(--ink); color: white; padding: .15rem .5rem; border-radius: .25rem; white-space: nowrap; pointer-events: none; }
+.chip:is(:focus-visible,:hover) .colorHint { display: block; }
+.panel, .paper, .shelf, .inset {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: .5rem;
+}
+.inset { background: var(--wash); }
+.panel:is(button,a):hover { border-color: var(--brand); }
+.shelf { border-width: 3px 0 0; border-color: var(--ink); border-radius: 0; }
+.headingRow { padding-top: .55rem; }
+.heading { color: var(--ink); font-weight: 900; letter-spacing: -.045em; line-height: 1.18; }
+.muted { color: var(--muted-ink); }
+.accent { color: var(--brand); font-weight: 700; }
+.statAccent { color: #156240; }
+.editorBar { padding-inline: clamp(.75rem,2vw,2rem); border-bottom: 1px solid var(--rule); background: white; }
+.editorGrid { width: min(100%,108rem); margin-inline: auto; padding: .65rem; }
+.editorGrid > div { gap: .5rem; }
+.sitePanel :where(input:not([type]),input[type="text"],input[type="search"],select,textarea),
+.editor :where(input:not([type]),input[type="text"],input[type="search"],select,textarea) {
+  color: var(--ink); background-color: #f6f5f8; border: 1px solid #938d9a;
+}
+.sitePanel :where(input[type="search"]), .editor :where(input[type="search"]) { padding-inline: 1rem; }
+.settings section[aria-labelledby] { padding: .9rem; border: 1px solid var(--rule); background: white; border-radius: .5rem; margin-bottom: .8rem; }
+.settings input[type="range"] { accent-color: var(--brand); }
+.theme :global([data-modal-dialog]) { border: 1px solid #97909f; border-top: 4px solid var(--brand); box-shadow: 0 14px 48px #19132142; }
+.theme :global([data-layout-settings-trigger]) { background: #221d2f; border: 1px solid #fff9; border-radius: 50%; color: #fff; }
+.sitePanel :where(button[aria-pressed="true"],[role="tab"][aria-selected="true"]), .editor button[aria-pressed="true"] {
+  outline: 2px solid var(--brand); outline-offset: -2px;
+}
+.catalogHeader {
+  background: white;
+  border: 1px solid var(--rule);
+  border-top: 0;
+  border-radius: 0 0 .5rem .5rem;
+}
+.catalogTitle {
+  color: white;
+  background: linear-gradient(100deg,#332740,#57416c 70%,#55416bd9),url("/home-preview/campaign-chart.webp") right center / 18rem auto no-repeat;
+  padding: 1rem clamp(1rem,2cqw,2rem);
+  margin: 0 0 1rem;
+}
+.catalogTitle h1 { color: white; letter-spacing: -.055em; }
+.catalogTitle p, .catalogTitle button { color: #f4eefb; }
+.catalogTitle button:hover { color: #211a2c; }
+.catalogFields { padding: 0 clamp(.75rem,1.6cqw,1.5rem) .75rem; }
+.replayPanel, .theme :global([data-effect-confirm-dialog]) {
+  background: #272234f5;
+  border: 1px solid #877895;
+  border-top: 3px solid #d4c0e4;
+  border-radius: .6rem;
+  color: #fff;
+  box-shadow: 0 6px 24px #17102155;
+}
+.classicBack {
+  background: radial-gradient(ellipse at center,#71558255,transparent 70%),#352948;
+  color: #f2dff8;
+  border: 2px solid #aca0ba;
+}
+.classicBack::before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border: 1px solid #d7c1de9c;
+  border-radius: 5%;
+  background: linear-gradient(#362948b3,#362948c7),url("/home-preview/campaign-chart.webp") left top / cover;
+}
+.classicCompass { position: absolute; inset: 0; margin: auto; width: 52%; height: 52%; }
+.boardRoot { background: #151322; color: #fbf9ff; color-scheme: dark; }
+.boardSurface {
+  background-color: #201b31;
+  background-image: radial-gradient(ellipse at 55% 50%,#2e2b40 0%,transparent 72%),
+    repeating-radial-gradient(circle at -8% 104%,transparent 0 33px,#cfb8ed10 34px 35px,transparent 36px 49px),
+    linear-gradient(110deg,#302440,#191827 78%);
+}
+.boardSurface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("/home-preview/campaign-chart.webp") left bottom / auto 58% no-repeat;
+  mix-blend-mode: luminosity;
+  opacity: .12;
+}
+.fieldSide {
+  background: #18162273;
+  border: 1px solid #92839965;
+  border-inline-start: 3px solid var(--side-mark);
+  border-radius: 6px;
+}
+.fieldSide[data-side="opponent"] { --side-mark: #f7a3af; }
+.fieldSide[data-side="my"] { --side-mark: #8bcde6; }
+.battlePanel {
+  color: #f7f4fc;
+  background: #211e2ff2;
+  border: 1px solid #776b86;
+  border-top: 3px solid #bdabc9;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px #100e1a36;
+}
+/* 小字号的空区标签和操作提示需要与深色牌桌拉开明度。 */
+:is(.fieldSide, .battlePanel, .phaseBar) :is(:global(.text-slate-500), :global(.text-slate-600)) { color: #ada3bb; }
+.battlePanel h2 { color: #281f34; background: #ebe4ef; border-radius: 3px; padding: .25rem .55rem; font-weight: 900; letter-spacing: .04em; }
+.phaseBar { background: #171422; border-block: 1px solid #71627e; }
+.phaseBar [aria-current="step"] { border-radius: 99px; color: #221a2d; background: #fff; box-shadow: inset 0 -3px var(--side-mark); }
+.phaseBar[data-turn="my"] { --side-mark: #66c0ee; }
+.phaseBar[data-turn="opponent"] { --side-mark: #f393a8; }
+.theme :global([data-game-turn-controls]) button { border-radius: 999px; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .control { transition: none; } }

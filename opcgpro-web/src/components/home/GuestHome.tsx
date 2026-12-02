@@ -10,7 +10,7 @@ import { useHomeLocation, type HomeLocation } from "./homeLocation";
 import { SiteHeader, type PrimaryActions } from "./SiteNavigation";
 import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import { useLayoutSettings } from "./LayoutSettingsProvider";
-import styles from "./OldPort.module.css";
+import styles from "./Campaign.module.css";
 import type { LoginMode } from "./LoginPanel";
 import type { InternationalAuthView } from "./InternationalAuthPanel";
 
@@ -128,7 +128,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
           <button type="button" onClick={() => setLoginMode("register")} className={PORT_BUTTON + " " + styles.primary}>注册</button>
         </SiteHeader>
 
-        <main className={"min-h-0 min-w-0 flex-1 overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
+        <main data-paper-ui className={"min-h-0 min-w-0 flex-1 overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
           {view === "home" && (
             <HomeLanding
               updates={updates}

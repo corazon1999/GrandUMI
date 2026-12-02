@@ -6,7 +6,7 @@ import { useNetStore } from "@/store/netStore";
 import type { LeaderLeaderboardItem, MsgLeaderLeaderboard } from "@/types/net";
 import HomeCardImage, { type HomeCardPreview } from "./HomeCardImage";
 import type { HomeLocation } from "./homeLocation";
-import styles from "./OldPort.module.css";
+import styles from "./Campaign.module.css";
 
 const ACTION = styles.control + " inline-flex min-h-11 items-center gap-2 px-3 text-sm font-bold";
 
@@ -24,7 +24,7 @@ function RankedList({ label, items, leaders, byWin = false, onOpen }: {
     <div className={styles.inset + " p-3 @[640px]:p-4"}>
       <h3 className="mb-2 text-sm font-bold">{label}</h3>
       {items.length ? (
-        <ol className="divide-y divide-[var(--port-seam)]">
+        <ol className="divide-y divide-[var(--rule)]">
           {items.map((item) => {
             const card = leaders[item.leaderNumber];
             return (

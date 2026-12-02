@@ -113,7 +113,7 @@ test("大厅聊天面板提供大厅与好友分页并支持实时私聊", async
   );
   assert.doesNotMatch(friendChatView, /仅聊天/);
   assert.match(friendChatView, /离线 · 可留言/);
-  assert.match(friendChatView, /rounded-br-sm bg-\[#005c4b\]/);
+  assert.match(friendChatView, /rounded-br-sm bg-violet-700 text-white/);
   assert.match(friendChatView, /返回好友会话列表/);
   assert.match(friendChatView, /@\[560px\]:flex/);
   assert.match(friendChatView, /min-h-11/);

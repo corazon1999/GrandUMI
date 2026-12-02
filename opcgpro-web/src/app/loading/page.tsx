@@ -1,8 +1,8 @@
-import styles from "@/components/home/OldPort.module.css";
+import styles from "@/components/home/Campaign.module.css";
 
 export default function LoadingPage() {
   return (
-    <div className={styles.sitePanel + " flex h-[100dvh] items-center justify-center"}>
+    <div data-paper-ui className={styles.sitePanel + " flex h-[100dvh] items-center justify-center"}>
       <div className="text-center">
         <h1 className={styles.heading + " mb-4 text-4xl"}>GrandUMI</h1>
         <div className="w-48 h-1 bg-gray-800 rounded-full overflow-hidden mx-auto">

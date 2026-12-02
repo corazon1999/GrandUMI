@@ -33,7 +33,7 @@ import MetaLeaderAnalysis from "./MetaLeaderAnalysis";
 import MetaMatchups from "./MetaMatchups";
 import { CardLabel, PairDetail, Select, Trend } from "./MetaStatsParts";
 import styles from "./MetaStats.module.css";
-import port from "./OldPort.module.css";
+import port from "./Campaign.module.css";
 
 const tabs = { ranking: "环境排行", leader: "Leader 分析", matrix: "对阵一图流" };
 const sorts = { usage: "使用率", rate: "总胜率", lower: "胜率下限", adjusted: "对手校正胜率" };
@@ -187,7 +187,7 @@ export default function MetaStatsWorkspace({
     }
   }
   return (
-    <section className={styles.page} data-testid="leaderboard-page-scroll" ref={scroll}>
+    <section data-paper-ui className={styles.page} data-testid="leaderboard-page-scroll" ref={scroll}>
       <header className={port.paper + " " + styles.mast}>
         <div>
           <h2 className={port.heading}>数据统计</h2>

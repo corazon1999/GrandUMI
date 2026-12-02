@@ -1,6 +1,6 @@
 "use client";
 
-import styles from "@/components/home/OldPort.module.css";
+import styles from "@/components/home/Campaign.module.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -111,18 +111,18 @@ export default function ReplayPage() {
   };
 
   if (!id) {
-    return <div className="flex h-full w-full items-center justify-center bg-[#07111f] text-white">无效的回放 ID</div>;
+    return <div className={styles.boardRoot + " flex h-full w-full items-center justify-center"}>无效的回放 ID</div>;
   }
   if (snapshots === null) {
-    return <div className="flex h-full w-full items-center justify-center bg-[#07111f] text-white">加载中…</div>;
+    return <div className={styles.boardRoot + " flex h-full w-full items-center justify-center"}>加载中…</div>;
   }
   if (snapshots.length === 0) {
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[#07111f] text-white">
+      <div className={styles.boardRoot + " flex h-full w-full flex-col items-center justify-center gap-4"}>
         <p>未找到该回放数据（可能已被清理或在其它设备录制）</p>
         <button
           onClick={() => router.push("/home")}
-          className="rounded-lg bg-orange-500 px-5 py-2 transition-colors hover:bg-orange-400"
+          className="rounded-full bg-white px-5 py-2 font-bold text-violet-950 hover:bg-violet-100"
         >
           返回大厅
         </button>
@@ -139,7 +139,7 @@ export default function ReplayPage() {
       >
         ← 返回大厅
       </button>
-      <div className="absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-full bg-green-600/80 px-3 py-1 text-xs text-white">
+      <div className="absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-full bg-violet-800/95 px-3 py-1 text-xs text-white">
         回放模式
       </div>
 

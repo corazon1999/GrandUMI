@@ -1,6 +1,6 @@
 "use client";
 
-import styles from "@/components/home/OldPort.module.css";
+import styles from "@/components/home/Campaign.module.css";
 import TournamentClockBanner from "./TournamentClockBanner";
 import TournamentGameContacts from "./TournamentGameContacts";
 import { RANK_AFFILIATION_NAMES, isHunterAffiliation } from "@/lib/rankAffiliation";
@@ -85,10 +85,8 @@ function PlayerMat({
 
   return (
     <section
-      className={[
-        "relative min-h-0 min-w-0 flex-1 rounded-md border border-sky-200/15 shadow-inner shadow-black/35",
-        isOpponent ? "bg-red-950/[0.07]" : "bg-sky-950/[0.16]",
-      ].join(" ")}
+      data-side={side}
+      className={styles.fieldSide + " relative min-h-0 min-w-0 flex-1"}
     >
       <div className={`absolute inset-x-0 ${isOpponent ? "bottom-0 h-px bg-red-300/20" : "top-0 h-px bg-sky-300/20"}`} />
 
@@ -149,7 +147,7 @@ function PhaseTrack({
   const inBattle = BATTLE_PHASES.has(phase);
   const flow = inBattle ? BATTLE_FLOW : TURN_FLOW;
   return (
-    <div className="flex shrink-0 items-center justify-center gap-2 py-0.5">
+    <div data-turn={currentTurn ? "my" : "opponent"} className={styles.phaseBar + " flex shrink-0 items-center justify-center gap-2 py-0.5"}>
       <span
         className={[
           "shrink-0 rounded-md px-2.5 py-1 text-[11px] font-black",
@@ -167,6 +165,7 @@ function PhaseTrack({
           return (
             <div
               key={p}
+              aria-current={isActive ? "step" : undefined}
               className={[
                 "rounded-md px-2.5 py-1 text-[11px] font-black transition-colors",
                 isActive
@@ -188,7 +187,7 @@ function PhaseTrack({
 function LeftRail() {
   return (
     <aside className="flex h-full min-h-0 w-52 shrink-0 flex-col pb-28">
-      <section className="relative min-h-0 flex-1 overflow-y-auto rounded-md border border-sky-200/15 bg-slate-950/55 p-3 shadow-inner shadow-black/30">
+      <section className={styles.battlePanel + " relative min-h-0 flex-1 overflow-y-auto p-3"}>
         <h2 className="text-xs font-black text-slate-300">对战日志</h2>
         <GameLog />
       </section>
@@ -253,7 +252,7 @@ function RightRail({
       className="relative z-40 flex h-full min-h-0 w-52 shrink-0 flex-col gap-3 overflow-x-clip [padding-bottom:var(--layout-safe-bottom,0px)] [padding-right:var(--layout-safe-right,0px)] [padding-top:var(--layout-safe-top,0px)]"
     >
       {!isPlayback && matchKind === "Tournament" && <TournamentClockBanner />}
-      <section className="shrink-0 rounded-md border border-sky-200/15 bg-slate-950/65 p-3 shadow-inner shadow-black/30">
+      <section className={styles.battlePanel + " shrink-0 p-3"}>
         <div
           data-player-info-card="opponent"
           className="relative grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-start gap-1"
@@ -290,7 +289,7 @@ function RightRail({
         {!isObserver && !isPlayback && (
           <section
             data-game-actions-panel
-            className="flex min-h-0 max-h-full flex-col rounded-md border border-sky-200/15 bg-slate-950/65 p-3 shadow-inner shadow-black/30"
+            className={styles.battlePanel + " flex min-h-0 max-h-full flex-col p-3"}
           >
             <h2 className="mb-2 shrink-0 text-xs font-black text-slate-300">操作</h2>
             <GameActions />
@@ -448,7 +447,6 @@ export default function GameBoard({
   return (
     <TournamentGameContacts>
       <div aria-hidden="true" className={styles.boardSurface + " absolute inset-0"} />
-      <div className="absolute inset-0 opacity-[0.08] [background-image:linear-gradient(rgba(255,255,255,.6)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.6)_1px,transparent_1px)] [background-size:18px_18px]" />
 
       <AnimationLayer />
       <RevealOverlay />

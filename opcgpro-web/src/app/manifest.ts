@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "One Piece Card Game Online",
     start_url: "/",
     display: "fullscreen",
-    background_color: "#030712",
-    theme_color: "#030712",
+    background_color: "#211a30",
+    theme_color: "#211a30",
     icons: [
       {
         src: "/icon.svg",

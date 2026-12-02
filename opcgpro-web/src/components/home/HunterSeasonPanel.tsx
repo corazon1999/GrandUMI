@@ -20,7 +20,7 @@ export default function HunterSeasonPanel({ profile, mode }: { profile: RankProf
     else showMessage("服务器未连接，请重连后选择出海海域", "error");
   };
   const next = [10,100,1000,10000].find(n => n > profile.rankPoints);
-  return <section data-hunter-season-panel className="rounded-2xl border border-cyan-500/25 bg-[radial-gradient(ellipse_at_top,rgba(8,145,178,.12),transparent_65%),linear-gradient(145deg,#0b1120,#050811)] p-3 sm:p-5">
+  return <section data-paper-ui data-hunter-season-panel className="rounded-2xl border border-cyan-500/25 bg-[radial-gradient(ellipse_at_top,rgba(8,145,178,.12),transparent_65%),linear-gradient(145deg,#fff,#f1f2f7)] p-3 sm:p-5">
     <header className="flex flex-wrap items-center justify-between gap-2"><div>
       <p className="text-[10px] font-bold tracking-[.25em] text-cyan-300/70">S2 · 四海启航</p>
       <h3 className="mt-1 text-xl font-black text-white">赏金猎人排位赛</h3>

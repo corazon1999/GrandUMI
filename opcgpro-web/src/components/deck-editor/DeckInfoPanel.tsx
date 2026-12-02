@@ -10,7 +10,7 @@ import type { CardData } from "@/types/card";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import { downloadGeneratedDeckImage, generateDeckImage } from "@/lib/deckImageExport";
 import CardHoverPreview, { type HoverInfo } from "./CardHoverPreview";
-import port from "@/components/home/OldPort.module.css";
+import port from "@/components/home/Campaign.module.css";
 import SimulatePanel from "./SimulatePanel";
 import CardArtImage from "@/components/ui/CardArtImage";
 import CardInfoPanel from "@/components/game/CardInfoPanel";

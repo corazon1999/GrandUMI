@@ -58,7 +58,7 @@ function formatMessageTime(timestamp: number) {
 }
 
 function avatarColor(account: string) {
-  const palette = ["bg-sky-600", "bg-violet-600", "bg-emerald-600", "bg-amber-600", "bg-rose-600", "bg-cyan-600"];
+  const palette = ["bg-sky-600", "bg-violet-600", "bg-violet-700", "bg-amber-600", "bg-rose-600", "bg-cyan-600"];
   const hash = Array.from(account).reduce((total, char) => total + char.charCodeAt(0), 0);
   return palette[hash % palette.length];
 }
@@ -72,7 +72,7 @@ function FriendAvatar({ friend, size = "large" }: { friend: FriendInfo; size?: "
       }`}
     >
       {friend.name.trim().slice(0, 1).toLocaleUpperCase("zh-CN") || "友"}
-      <span className={`absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-[#111b21] ${friend.online ? "bg-emerald-400" : "bg-gray-500"} ${
+      <span className={`absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-gray-900 ${friend.online ? "bg-emerald-400" : "bg-gray-500"} ${
         size === "large" ? "h-3.5 w-3.5" : "h-3 w-3"
       }`} />
     </span>
@@ -132,9 +132,9 @@ export default function FriendChatView({
     : [];
 
   return (
-    <div className="@container flex h-full min-h-0 overflow-hidden bg-[#111b21]" data-testid="friend-chat-view">
+    <div data-paper-ui className="@container flex h-full min-h-0 overflow-hidden bg-gray-900" data-testid="friend-chat-view">
       <aside
-        className={`${conversationOpen ? "hidden" : "flex"} min-h-0 w-full shrink-0 flex-col border-[#27343b] bg-[#111b21] @[560px]:flex @[560px]:w-64 @[560px]:border-r`}
+        className={`${conversationOpen ? "hidden" : "flex"} min-h-0 w-full shrink-0 flex-col border-gray-700 bg-gray-900 @[560px]:flex @[560px]:w-64 @[560px]:border-r`}
         aria-label="好友会话列表"
       >
         <div className="flex min-h-14 items-center justify-between px-4">
@@ -144,7 +144,7 @@ export default function FriendChatView({
           </div>
         </div>
 
-        <label className="mx-3 mb-2 flex min-h-11 items-center gap-2 rounded-lg bg-[#202c33] px-3 text-gray-400 focus-within:ring-1 focus-within:ring-emerald-500">
+        <label className="mx-3 mb-2 flex min-h-11 items-center gap-2 rounded-lg bg-gray-800 px-3 text-gray-400 focus-within:ring-1 focus-within:ring-violet-500">
           <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-4-4" />
@@ -178,11 +178,11 @@ export default function FriendChatView({
                 aria-label={`${friend.name}，${statusView.text}${unread ? `，${unread} 条未读消息` : ""}`}
                 onClick={() => onSelect(friend.account)}
                 className={`flex min-h-[4.5rem] w-full items-center gap-3 px-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-emerald-400 ${
-                  selected ? "bg-[#2a3942]" : "hover:bg-[#202c33] active:bg-[#2a3942]"
+                  selected ? "bg-gray-700" : "hover:bg-gray-800 active:bg-gray-700"
                 }`}
               >
                 <FriendAvatar friend={friend} />
-                <span className="min-w-0 flex-1 border-b border-[#202c33] py-3">
+                <span className="min-w-0 flex-1 border-b border-gray-800 py-3">
                   <span className="flex items-center gap-2">
                     <span className={`min-w-0 flex-1 truncate text-sm ${unread ? "font-bold text-white" : "font-medium text-gray-200"}`}><PlayerName name={friend.name} /></span>
                     <span className={`shrink-0 text-[10px] ${unread ? "text-emerald-400" : "text-gray-500"}`}>{formatConversationTime(lastMessage?.sentAt)}</span>
@@ -216,10 +216,10 @@ export default function FriendChatView({
         </div>
       </aside>
 
-      <section className={`${conversationOpen ? "flex" : "hidden"} min-h-0 min-w-0 flex-1 flex-col bg-[#0b141a] @[560px]:flex`} aria-label={selectedFriend ? `与 ${selectedFriend.name} 聊天` : "好友聊天"}>
+      <section className={`${conversationOpen ? "flex" : "hidden"} min-h-0 min-w-0 flex-1 flex-col bg-gray-950 @[560px]:flex`} aria-label={selectedFriend ? `与 ${selectedFriend.name} 聊天` : "好友聊天"}>
         {selectedFriend ? (
           <>
-            <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-[#27343b] bg-[#202c33] px-2 @[560px]:px-4">
+            <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-gray-700 bg-gray-800 px-2 @[560px]:px-4">
               <button type="button" onClick={onBack} aria-label="返回好友会话列表" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-300 hover:bg-white/5 @[560px]:hidden">
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
               </button>
@@ -234,7 +234,7 @@ export default function FriendChatView({
             <div className="friend-chat-wallpaper flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 py-4 @[560px]:px-5" aria-live="polite">
               {selectedMessages.length === 0 && (
                 <div className="my-auto text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#202c33] text-gray-500">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gray-800 text-gray-500">
                     <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M5 18.5 3.8 21l3.8-1.3c1.3.6 2.8.9 4.4.9 5 0 9-3.5 9-8s-4-8-9-8-9 3.5-9 8c0 2.3 1 4.4 2 6Z" /></svg>
                   </div>
                   <p className="mt-3 text-sm text-gray-500">{selectedFriend.online ? "还没有消息，发个招呼吧" : "还没有消息，给好友留句话吧"}</p>
@@ -245,9 +245,9 @@ export default function FriendChatView({
                 return (
                   <div key={message.id} className={`mb-3 flex items-end gap-2 ${isSelf ? "justify-end" : "justify-start"}`}>
                     {!isSelf && <FriendAvatar friend={selectedFriend} size="small" />}
-                    <div className={`max-w-[78%] rounded-xl px-3 py-2 shadow-sm ${isSelf ? "rounded-br-sm bg-[#005c4b] text-white" : "rounded-bl-sm bg-[#202c33] text-gray-100"}`}>
+                    <div className={`max-w-[78%] rounded-xl px-3 py-2 shadow-sm ${isSelf ? "rounded-br-sm bg-violet-700 text-white" : "rounded-bl-sm bg-gray-800 text-gray-100"}`}>
                       <p className="break-words whitespace-pre-wrap text-sm leading-5">{message.text}</p>
-                      <p className={`mt-1 text-right text-[9px] ${isSelf ? "text-emerald-100/60" : "text-gray-500"}`}>{formatMessageTime(message.sentAt)}</p>
+                      <p className={`mt-1 text-right text-[9px] ${isSelf ? "text-white/85" : "text-gray-500"}`}>{formatMessageTime(message.sentAt)}</p>
                     </div>
                   </div>
                 );
@@ -255,7 +255,7 @@ export default function FriendChatView({
               <div ref={bottomRef} />
             </div>
 
-            <div className="shrink-0 border-t border-[#27343b] bg-[#202c33] p-2 [padding-bottom:calc(0.5rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))]">
+            <div className="shrink-0 border-t border-gray-700 bg-gray-800 p-2 [padding-bottom:calc(0.5rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))]">
               <div className="flex items-end gap-2">
                 <textarea
                   value={input}
@@ -271,14 +271,14 @@ export default function FriendChatView({
                   rows={1}
                   placeholder={placeholder}
                   aria-label="好友聊天消息"
-                  className="min-h-11 max-h-24 min-w-0 flex-1 resize-none rounded-lg bg-[#2a3942] px-3 py-2.5 text-base leading-6 text-white outline-none placeholder:text-gray-500 focus:ring-1 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 @[560px]:text-sm"
+                  className="min-h-11 max-h-24 min-w-0 flex-1 resize-none rounded-lg bg-gray-700 px-3 py-2.5 text-base leading-6 text-white outline-none placeholder:text-gray-500 focus:ring-1 focus:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-60 @[560px]:text-sm"
                 />
                 <button
                   type="button"
                   onClick={onSend}
                   disabled={disabled || !input.trim()}
                   aria-label="发送好友消息"
-                  className="flex h-11 min-w-14 shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-3 text-sm font-bold text-white transition-colors hover:bg-emerald-500 disabled:bg-[#2a3942] disabled:text-gray-600"
+                  className="flex h-11 min-w-14 shrink-0 items-center justify-center rounded-lg bg-violet-700 px-3 text-sm font-bold text-white transition-colors hover:bg-violet-600 disabled:bg-gray-700 disabled:text-gray-600"
                 >
                   发送
                 </button>
@@ -289,7 +289,7 @@ export default function FriendChatView({
         ) : (
           <div className="hidden h-full items-center justify-center px-6 text-center @[560px]:flex">
             <div>
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#202c33] text-emerald-500">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-800 text-emerald-500">
                 <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 18.5 3.8 21l3.8-1.3c1.3.6 2.8.9 4.4.9 5 0 9-3.5 9-8s-4-8-9-8-9 3.5-9 8c0 2.3 1 4.4 2 6Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></svg>
               </div>
               <p className="mt-4 text-sm font-medium text-gray-300">选择一位好友开始聊天</p>

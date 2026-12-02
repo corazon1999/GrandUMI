@@ -11,7 +11,7 @@ import CardHoverPreview, { type HoverInfo, RARITY_STYLES } from "./CardHoverPrev
 import { CARD_BACK_SRC, displaySrc, nextCardImageSrc, thumbSrc } from "@/lib/sprite";
 import { useVirtualList } from "@/hooks/useVirtualList";
 import { compareCatalogCards, filterAndSortCards } from "@/lib/cardSearch";
-import port from "@/components/home/OldPort.module.css";
+import port from "@/components/home/Campaign.module.css";
 import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
 
 const HOVER_DELAY  = 180;   // 悬停多少毫秒后显示（避免划过时闪烁）

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import styles from "@/components/home/OldPort.module.css";
+import styles from "@/components/home/Campaign.module.css";
 import type { DeckDraft } from "@/components/home/homeLocation";
 import { getCard, loadAllCards, loadCardSet } from "@/data/CardLoader";
 import { getSelectedDeckName, loadDeck, nextDeckName } from "@/data/DeckMapper";
@@ -122,6 +122,7 @@ function DeckEditor({ fresh, requestedLeader, templateId }: { fresh: boolean; re
 
   return (
     <div
+      data-paper-ui
       data-deck-editor-page
       className={styles.editor + " relative flex h-full min-h-0 flex-col overflow-hidden"}
     >
