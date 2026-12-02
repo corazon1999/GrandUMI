@@ -117,7 +117,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
           </div>
           <figure data-home-hero-art aria-label="罗杰手举三张新领航" className={styles.heroArt + " relative order-1 min-w-0 @[820px]:order-2"}>
             <div className={styles.rogerScene}>
-              <Image src="/home-preview/roger-leaders.webp" alt="" width={1200} height={800} unoptimized loading="eager" className={styles.rogerPortrait} />
+              <Image src="/home-preview/roger-leaders.webp?v=grip2" alt="" width={1200} height={800} unoptimized loading="eager" className={styles.rogerPortrait} />
               {homeCatalog.hero.map((card) => (
                 <button key={card.number} type="button" data-roger-card={card.number} aria-label={card.name + " " + card.number + " 详情"} title={card.name} onClick={() => showCard(card.number)} className={styles.heldCard}>
                   {card.number === "EB06-001"
