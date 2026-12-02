@@ -314,7 +314,7 @@ public sealed class TournamentStore
         Require(r.SwissRounds is null or >= 3 and <= 9, "瑞士轮轮次必须为3至9轮。");
         Require(r.CutSize is null or 1 or 2 or 4 or 8 or 16 or 32, "出轮人数必须为1、2、4、8、16或32人。");
         Require(r.CutSize is null || r.CutSize <= r.Capacity, "出轮人数不能超过赛事人数上限。");
-        Require(r.Format is "standard" or "wild", "请选择标准或狂野卡池。");
+        Require(r.Format is "standard" or "wild", "请选择标准或超限卡池。");
         Require(r.RegistrationOpensAt < r.RegistrationClosesAt && r.RegistrationClosesAt <= r.StartsAt - 300_000 && r.StartsAt > now, "报名截止须早于开赛至少5分钟，开赛时间必须在将来。");
         Require(r.StartsAt <= now + 366L * 86400_000, "赛事最多提前一年申请。");
         t.Name = Text(r.Name, 60, "赛事名称", true); t.Description = Text(r.Description, 4000, "赛事简介");

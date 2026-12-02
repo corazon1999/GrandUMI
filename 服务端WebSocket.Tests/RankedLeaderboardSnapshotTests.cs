@@ -7,7 +7,7 @@ namespace GrandUMI.Tests;
 public sealed class RankedLeaderboardSnapshotTests
 {
     [Fact]
-    public void 标准与狂野公共榜单共用十分钟刷新周期()
+    public void 标准与超限公共榜单共用十分钟刷新周期()
     {
         Assert.Equal(TimeSpan.FromMinutes(10), RankedStore.LeaderboardRefreshInterval);
     }

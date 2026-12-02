@@ -13,7 +13,7 @@ test("我的页面展示私有的按领袖个人胜率和完整统计口径", ()
   assert.match(source, /selectedLeader\.wins.*selectedLeader\.losses/s);
   assert.match(source, /selectedLeader\.winRate/);
   assert.match(source, /selectedLeader\.firstWinRate.*selectedLeader\.secondWinRate/s);
-  assert.match(source, /合并休闲\/排位与标准\/狂野/);
+  assert.match(source, /合并休闲\/排位与标准\/超限/);
   assert.match(source, /好友房、房间码、人机及断线结束不计入/);
   assert.match(source, /min-h-11 rounded-lg px-3/);
 });

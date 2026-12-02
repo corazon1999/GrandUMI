@@ -96,7 +96,7 @@ def main():
             if unchanged_data_digest(connection) != before:
                 raise RuntimeError('发放影响了其他排位数据，事务将回滚。')
             connection.commit()
-        print(json.dumps({'模式': '标准' if path.name == 'ranked.db' else '狂野', '管理员': admins, '称号': TITLES, '备份': str(backup), '其他数据': '保持原样'}, ensure_ascii=False))
+        print(json.dumps({'模式': '标准' if path.name == 'ranked.db' else '超限', '管理员': admins, '称号': TITLES, '备份': str(backup), '其他数据': '保持原样'}, ensure_ascii=False))
 
 
 if __name__ == '__main__':

@@ -425,7 +425,7 @@ export default function ProfilePanel({
         <div>
           <h2 className="text-lg font-bold text-white">胜率概览</h2>
           <p className="mt-1 max-w-3xl text-xs leading-5 text-gray-500">
-            仅统计正常决出胜负且满 8 回合的真人公开匹配；合并休闲/排位与标准/狂野，好友房、房间码、人机及断线结束不计入。
+            仅统计正常决出胜负且满 8 回合的真人公开匹配；合并休闲/排位与标准/超限，好友房、房间码、人机及断线结束不计入。
           </p>
         </div>
         <div className="grid grid-cols-3 rounded-xl border border-gray-800 bg-gray-900 p-1">

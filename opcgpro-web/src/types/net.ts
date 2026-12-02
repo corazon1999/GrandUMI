@@ -358,7 +358,7 @@ export interface MsgCancelMatch extends MsgBase {
 
 export type RankFaction = "pirate" | "marine" | "government" | "east" | "west" | "south" | "north";
 export type RankedMode = "standard" | "wild";
-// casual 保留为旧客户端兼容值，语义等同狂野休闲；新客户端默认使用 casualStandard。
+// casual 保留为旧客户端兼容值，语义等同超限休闲；新客户端默认使用 casualStandard。
 export type MatchQueueKind = "ranked" | "rankedWild" | "casualStandard" | "casual" | "hex";
 
 export interface MsgSelectRankFaction extends MsgBase {

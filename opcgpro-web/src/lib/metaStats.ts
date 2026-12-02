@@ -4,7 +4,7 @@ import { getCard } from "@/data/CardLoader";
 export const environments: Record<string, string> = { current: "当前环境", all: "跨环境" };
 export const periods = { "7d": "近 7 天", "30d": "近 30 天", all: "全部历史" };
 export const queues = { all: "全部公开对局", ranked: "排位", casual: "休闲" };
-export const formats = { all: "全部赛制", standard: "标准", wild: "狂野" };
+export const formats = { all: "全部赛制", standard: "标准", wild: "超限" };
 export const levels = { all: "全体玩家", elite: "开局排位前 20%" };
 export const sections = { overview: "概览", pairs: "对阵", decks: "构筑", opening: "起手与出牌" };
 

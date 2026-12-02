@@ -9,7 +9,7 @@ namespace GrandUMI.Tests;
 public class RankedStoreTests
 {
     [Fact]
-    public void 标准与狂野排位使用不同数据库且协议默认标准()
+    public void 标准与超限排位使用不同数据库且协议默认标准()
     {
         Assert.NotEqual(
             Path.GetFullPath(RankedStore.ResolveDefaultPath()),
@@ -2067,7 +2067,7 @@ public class RankedStoreTests
     }
 
     [Fact]
-    public void 聊天装饰交易_狂野排位数据库明确拒绝使用()
+    public void 聊天装饰交易_超限排位数据库明确拒绝使用()
     {
         var path = CreateRankedTestDatabasePath("chat-decoration-wild-disabled");
         try
@@ -2075,7 +2075,7 @@ public class RankedStoreTests
             var wildStore = CreateEnabledStore(path, chatDecorationExchangeEnabled: false);
             var error = Assert.Throws<ChatDecorationValidationException>(() =>
                 wildStore.GetChatDecorationExchangeSnapshot("alice", "爱丽丝"));
-            Assert.Contains("狂野排位不计入", error.Message);
+            Assert.Contains("超限排位不计入", error.Message);
         }
         finally
         {

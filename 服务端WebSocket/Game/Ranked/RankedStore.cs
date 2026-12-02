@@ -1347,7 +1347,7 @@ public sealed partial class RankedStore
     private void RequireChatDecorationExchangeEnabled()
     {
         if (!_chatDecorationExchangeEnabled)
-            throw new ChatDecorationValidationException("聊天装饰交易所额度只按标准排位赛季历史峰值累计，狂野排位不计入。");
+            throw new ChatDecorationValidationException("聊天装饰交易所额度只按标准排位赛季历史峰值累计，超限排位不计入。");
     }
 
     private static string ValidateChatDecorationAccount(string account)

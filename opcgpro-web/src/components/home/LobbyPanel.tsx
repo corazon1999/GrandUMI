@@ -107,11 +107,11 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const matchQueueLabel = matchQueueKind === "hex"
     ? "海克斯"
     : matchQueueKind === "rankedWild"
-    ? "狂野排位"
+    ? "超限排位"
     : matchQueueKind === "ranked"
       ? "标准排位"
       : matchQueueKind === "casual"
-        ? "狂野休闲"
+        ? "超限休闲"
         : "标准休闲";
   const canQueue = canEnter && (!isRanked || Boolean(rankProfile?.faction));
 
@@ -337,19 +337,19 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                           aria-pressed={rankedMode === "wild"}
                           className={`min-h-11 rounded-lg px-3 text-sm font-black transition-colors ${rankedMode === "wild" ? "bg-fuchsia-600 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}
                         >
-                          狂野
+                          超限
                         </button>
                       </div>}
                     <p data-matchmaking-rules className={`text-xs leading-5 ${isHex ? "text-cyan-200/80" : "text-gray-500"}`}>
                       {isHex
-                        ? "海克斯使用狂野公开卡池与禁卡表；每局随机生成 3 段可重复的银/金/棱彩品质序列，双方共享，并分别在自己的第 1、3、6 回合开始前私密三选一。每轮三个候选各可刷新 1 次，已向该玩家展示过的海克斯整局不会再次出现。"
+                        ? "海克斯使用超限公开卡池与禁卡表；每局随机生成 3 段可重复的银/金/棱彩品质序列，双方共享，并分别在自己的第 1、3、6 回合开始前私密三选一。每轮三个候选各可刷新 1 次，已向该玩家展示过的海克斯整局不会再次出现。"
                         : rankedMode === "standard"
                           ? isRanked
                             ? "标准排位使用统一卡池，遵循标准轮换与禁限卡表。"
                             : "标准休闲遵循当前环境禁限卡表。"
                           : isRanked
-                            ? "狂野排位可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用。"
-                            : "狂野休闲可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用。"}
+                            ? "超限排位可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用。"
+                            : "超限休闲可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用。"}
                     </p>
 
                     {isRanked && rankProfile && (rankProfile.seasonId === "S2" ? <HunterSeasonPanel profile={rankProfile} mode={rankedMode} /> : (

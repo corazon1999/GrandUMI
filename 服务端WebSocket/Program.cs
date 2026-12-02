@@ -243,13 +243,13 @@ Console.WriteLine($"[LeaderChampion] 榜单 SQLite: {LeaderChampionStore.Default
 RankedStore.Default.Initialize();
 Console.WriteLine($"[排位] SQLite: {RankedStore.Default.DatabasePath}");
 if (string.Equals(RankedStore.Default.DatabasePath, RankedStore.Wild.DatabasePath, StringComparison.OrdinalIgnoreCase))
-    throw new InvalidOperationException("标准排位与狂野排位数据库不能使用同一路径");
+    throw new InvalidOperationException("标准排位与超限排位数据库不能使用同一路径");
 RankedStore.Wild.Initialize();
-Console.WriteLine($"[狂野排位] SQLite: {RankedStore.Wild.DatabasePath}");
+Console.WriteLine($"[超限排位] SQLite: {RankedStore.Wild.DatabasePath}");
 if (!RankedStore.Default.TryRefreshLeaderboardSnapshot())
     Console.Error.WriteLine($"[排位榜] 启动预热失败：{RankedStore.Default.LastLeaderboardRefreshError ?? "正在生成"}");
 if (!RankedStore.Wild.TryRefreshLeaderboardSnapshot())
-    Console.Error.WriteLine($"[狂野排位榜] 启动预热失败：{RankedStore.Wild.LastLeaderboardRefreshError ?? "正在生成"}");
+    Console.Error.WriteLine($"[超限排位榜] 启动预热失败：{RankedStore.Wild.LastLeaderboardRefreshError ?? "正在生成"}");
 var adminOperationsMetricsCache = new AdminOperationsMetricsCache(
     LeaderStatsStore.Default,
     onlinePlayerHistoryReadStore);
@@ -412,7 +412,7 @@ var wildRankedLeaderboardTask = RankedStore.Wild.RunLeaderboardRefreshLoopAsync(
     RankedStore.LeaderboardRefreshInterval,
     TimeSpan.FromTicks(RankedStore.LeaderboardRefreshInterval.Ticks / 2),
     rankedLeaderboardCancellation.Token,
-    error => Console.Error.WriteLine($"[狂野排位榜] 刷新失败，继续服务上一版：{error}"));
+    error => Console.Error.WriteLine($"[超限排位榜] 刷新失败，继续服务上一版：{error}"));
 app.Lifetime.ApplicationStopping.Register(rankedLeaderboardCancellation.Cancel);
 app.Lifetime.ApplicationStopping.Register(consistencyDoctorCancellation.Cancel);
 Console.WriteLine($"[网络] Kestrel 监听 http://127.0.0.1:{port}，WebSocket 路径 /ws");

@@ -294,7 +294,7 @@ public sealed class ST37ST38LeaderTests
     [InlineData("ST37-001", DeckValidator.FormatPublicUnrestricted)]
     [InlineData("ST38-001", DeckValidator.FormatStandardRanked)]
     [InlineData("ST38-001", DeckValidator.FormatPublicUnrestricted)]
-    public void 新预组领航可进入标准和狂野排位(string number, string format)
+    public void 新预组领航可进入标准和超限排位(string number, string format)
     {
         _ = TestScene.New();
         var result = DeckValidator.Validate(BuildDeck(number), format);

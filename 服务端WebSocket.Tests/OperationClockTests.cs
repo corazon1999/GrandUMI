@@ -301,7 +301,7 @@ public class OperationClockTests
     }
 
     [Fact]
-    public void 狂野排位同样启用双方二十分钟操作棋钟()
+    public void 超限排位同样启用双方二十分钟操作棋钟()
     {
         TestScene.New();
         var room = CreateTimedRoom(MatchKind.RankedWild);

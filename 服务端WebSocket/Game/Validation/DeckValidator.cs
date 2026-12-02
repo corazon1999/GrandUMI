@@ -124,7 +124,7 @@ public static class DeckValidator
     /// <summary>
     /// 解析客户端 deck 字符串（DeckMapper 格式：
     ///   第 1 行 = 领航卡号，第 2~51 行 = 50 张主卡组）
-    /// 并校验是否符合指定格式。默认按公开狂野校验，避免新增公开入口漏传格式时放行禁卡；
+    /// 并校验是否符合指定格式。默认按公开超限校验，避免新增公开入口漏传格式时放行禁卡；
     /// 好友邀请、房间码对战和卡组保存必须显式传入 FormatUnrestricted。
     /// </summary>
     public static Result Validate(string deckRaw, string format = FormatPublicUnrestricted)
@@ -183,7 +183,7 @@ public static class DeckValidator
         if (enforcePublicBanList && OfficialBannedCards.Contains(leader.Number))
             return OfficialBannedCard(leader.Number, leader.Number);
         if (enforceStandardRotation && IsRotatedOutOfStandard(leader))
-            return new(false, $"标准模式不能使用禁限领航卡：{leader.Number}；可改用狂野模式", leader.Number);
+            return new(false, $"标准模式不能使用禁限领航卡：{leader.Number}；可改用超限模式", leader.Number);
 
         // 2. 主卡组张数
         if (mainCards.Length != rule.MainSize)
@@ -228,7 +228,7 @@ public static class DeckValidator
             if (enforcePublicBanList && OfficialBannedCards.Contains(card.Number))
                 return OfficialBannedCard(num, leader.Number);
             if (enforceStandardRotation && IsRotatedOutOfStandard(card))
-                return new(false, $"标准模式不能使用禁限卡：{num}；可改用狂野模式", leader.Number);
+                return new(false, $"标准模式不能使用禁限卡：{num}；可改用超限模式", leader.Number);
             if (allowed is not null && !allowed.Contains(card.SetCode))
                 return new(false, $"{rule.Name} 格式：主卡组不能包含 {num}（{card.SetCode} 卡集）", leader.Number);
             if (leader.Number == "P-117" && !card.HasKeyword("东海"))

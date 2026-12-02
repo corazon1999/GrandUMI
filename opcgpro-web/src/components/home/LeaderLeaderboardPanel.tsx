@@ -617,7 +617,7 @@ function LegacyLeaderboardPanel({
                 aria-pressed={rankedMode === "wild"}
                 className={`min-h-11 rounded-md px-4 text-xs font-bold transition-colors @[640px]:min-h-0 @[640px]:py-1.5 ${rankedMode === "wild" ? "bg-fuchsia-600 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}
               >
-                狂野
+                超限
               </button>
             </div>
           )}
@@ -814,7 +814,7 @@ function LegacyLeaderboardPanel({
             )}
           </div>
         ) : (
-          <p className="py-16 text-center text-sm text-gray-600">正在加载{rankedMode === "standard" ? "标准" : "狂野"}排位榜…</p>
+          <p className="py-16 text-center text-sm text-gray-600">正在加载{rankedMode === "standard" ? "标准" : "超限"}排位榜…</p>
         ) : !statsConnectionReady ? (
           <p role="status" className="px-4 py-10 text-center text-sm text-gray-400">
             {connState === "failed" ? "统计服务暂时无法连接，请刷新页面重试。" : "正在连接统计服务…"}

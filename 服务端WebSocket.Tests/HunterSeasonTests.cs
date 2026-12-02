@@ -235,7 +235,7 @@ public sealed class HunterSeasonTests : IDisposable
     }
 
     [Fact]
-    public void 标准狂野合并拥有称号_共用选择_各自榜单与积分保持独立()
+    public void 标准超限合并拥有称号_共用选择_各自榜单与积分保持独立()
     {
         var wildPath = _path + ".wild";
         try
@@ -326,7 +326,7 @@ public sealed class HunterSeasonTests : IDisposable
     }
 
     [Fact]
-    public void 无定级无倍率从零开始_海域锁定_标准狂野独立_协议带四海和赛季荣誉()
+    public void 无定级无倍率从零开始_海域锁定_标准超限独立_协议带四海和赛季荣誉()
     {
         var store = Prepare();
         var profile = store.GetProfileSnapshot("a", "甲", Now);

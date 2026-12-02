@@ -101,8 +101,8 @@ test("translates the opening and victory phrase catalog and two-position control
     "Ready? The real storm is only beginning!",
   );
   assert.equal(
-    translateText("额度来自本赛季标准排位历史最高悬赏金；仅刷新纪录时补发新增差额，购买不影响排位，狂野排位不计入。", "ja"),
-    "枠は今シーズンのスタンダードランク最高懸賞金に基づきます。最高記録を更新した差額だけが追加され、購入はランクに影響せず、ワイルドランクは対象外です。",
+    translateText("额度来自本赛季标准排位历史最高悬赏金；仅刷新纪录时补发新增差额，购买不影响排位，超限排位不计入。", "ja"),
+    "枠は今シーズンのスタンダードランク最高懸賞金に基づきます。最高記録を更新した差額だけが追加され、購入はランクに影響せず、エクストラランクは対象外です。",
   );
   assert.equal(translateText("本赛季语录额度", "en"), "Season phrase allowance");
   assert.equal(translateText("额度不足", "ja"), "枠が不足しています");

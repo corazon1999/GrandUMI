@@ -115,7 +115,7 @@ public class DeckValidatorTests
     }
 
     [Fact]
-    public void 标准排位拒绝角标一卡_狂野排位允许同一卡组()
+    public void 标准排位拒绝角标一卡_超限排位允许同一卡组()
     {
         var leader = CardDatabase.Get("OP01-001")!;
         Assert.Equal(1, leader.Subscript);
@@ -148,7 +148,7 @@ public class DeckValidatorTests
     [InlineData("OP18-001")]
     [InlineData("OP18-022")]
     [InlineData("EB05-010")]
-    public void 标准排位开放OP18与EB05领航_狂野与休闲继续允许(string leaderNumber)
+    public void 标准排位开放OP18与EB05领航_超限与休闲继续允许(string leaderNumber)
     {
         var leader = CardDatabase.Get(leaderNumber)!;
         var lines = BuildValidDeck(leader, CardDatabase.GetBySet("OP15"));
@@ -169,7 +169,7 @@ public class DeckValidatorTests
     [InlineData("OP18-003")]
     [InlineData("EB05-002")]
     [InlineData("EB05-016")]
-    public void 标准排位开放OP18与EB05主卡组卡_狂野与休闲继续允许(string cardNumber)
+    public void 标准排位开放OP18与EB05主卡组卡_超限与休闲继续允许(string cardNumber)
     {
         var leader = CardDatabase.Get("OP15-001")!;
         var lines = BuildValidDeck(leader, CardDatabase.GetBySet("OP15"));
@@ -283,7 +283,7 @@ public class DeckValidatorTests
     [Theory]
     [InlineData("OP03-040")]
     [InlineData("ST10-001")]
-    public void 公开标准与狂野均拒绝官网完全禁用领航_好友房允许(string leaderNumber)
+    public void 公开标准与超限均拒绝官网完全禁用领航_好友房允许(string leaderNumber)
     {
         var leader = CardDatabase.Get(leaderNumber)!;
         var lines = BuildValidDeck(leader, CardDatabase.GetBySet("OP15"));
@@ -307,7 +307,7 @@ public class DeckValidatorTests
     [InlineData("OP06-047", "OP15-039")]
     [InlineData("OP06-086", "OP16-079")]
     [InlineData("OP06-116", "OP15-098")]
-    public void 公开标准与狂野均拒绝官网完全禁用主卡组卡牌_好友房允许(string bannedCardNumber, string leaderNumber)
+    public void 公开标准与超限均拒绝官网完全禁用主卡组卡牌_好友房允许(string bannedCardNumber, string leaderNumber)
     {
         var leader = CardDatabase.Get(leaderNumber)!;
         var lines = BuildValidDeck(leader, CardDatabase.GetBySet("OP15"));
@@ -331,7 +331,7 @@ public class DeckValidatorTests
     [InlineData("OP11-040", "OP11-067", "OP11-040")]
     [InlineData("OP11-040", "OP08-069", "OP11-040")]
     [InlineData("OP07-115", "EB04-058", "OP15-098")]
-    public void 公开标准与狂野均拒绝官网禁用组合_好友房允许(string cardA, string cardB, string leaderNumber)
+    public void 公开标准与超限均拒绝官网禁用组合_好友房允许(string cardA, string cardB, string leaderNumber)
     {
         var leader = CardDatabase.Get(leaderNumber)!;
         var lines = BuildValidDeck(leader, CardDatabase.GetBySet("OP15"));

@@ -4,7 +4,7 @@ import test from "node:test";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("休闲匹配可选择标准与狂野且新客户端默认标准", async () => {
+test("休闲匹配可选择标准与超限且新客户端默认标准", async () => {
   const [lobby, protocol, store, types] = await Promise.all([
     readSource("../src/components/home/LobbyPanel.tsx"),
     readSource("../src/net/HomeProtocol.ts"),
@@ -19,10 +19,10 @@ test("休闲匹配可选择标准与狂野且新客户端默认标准", async ()
   assert.match(lobby, /setMatchQueueKind\(isRanked \? "ranked" : "casualStandard"\)/);
   assert.match(lobby, /setMatchQueueKind\(isRanked \? "rankedWild" : "casual"\)/);
   assert.match(lobby, /标准休闲.*遵循当前环境禁限卡表/s);
-  assert.match(lobby, /狂野休闲可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用/);
+  assert.match(lobby, /超限休闲可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用/);
 });
 
-test("标准与狂野休闲贯穿牌组校验、独立队列和房间快照", async () => {
+test("标准与超限休闲贯穿牌组校验、独立队列和房间快照", async () => {
   const [bridge, matchKind, roomManager, gameBoard, types] = await Promise.all([
     readSource("../../服务端WebSocket/WebSocketBridge.cs"),
     readSource("../../服务端WebSocket/Game/MatchKind.cs"),
@@ -44,18 +44,18 @@ test("标准与狂野休闲贯穿牌组校验、独立队列和房间快照", as
   assert.match(roomManager, /or MatchKind\.CasualStandard/);
   assert.match(roomManager, /or MatchKind\.CasualWild/);
   assert.match(types, /"CasualStandard" \| "CasualWild"/);
-  assert.match(gameBoard, /matchKind === "CasualWild" \? "狂野休闲"/);
+  assert.match(gameBoard, /matchKind === "CasualWild" \? "超限休闲"/);
   assert.match(gameBoard, /matchKind === "CasualStandard" \? "标准休闲"/);
 });
 
-test("旧 casual 协议继续进入狂野休闲但不能绕过官网禁卡", async () => {
+test("旧 casual 协议继续进入超限休闲但不能绕过官网禁卡", async () => {
   const [types, bridge] = await Promise.all([
     readSource("../src/types/net.ts"),
     readSource("../../服务端WebSocket/WebSocketBridge.cs"),
   ]);
 
-  assert.match(types, /casual 保留为旧客户端兼容值，语义等同狂野休闲/);
-  assert.match(bridge, /历史 casual 协议值继续表示狂野休闲匹配，但公开对战仍执行官网禁卡表/);
+  assert.match(types, /casual 保留为旧客户端兼容值，语义等同超限休闲/);
+  assert.match(bridge, /历史 casual 协议值继续表示超限休闲匹配，但公开对战仍执行官网禁卡表/);
   assert.match(bridge, /_ => "casual"/);
   assert.match(bridge, /_ => MatchQueue/);
   assert.match(bridge, /DeckValidator\.FormatPublicUnrestricted/);

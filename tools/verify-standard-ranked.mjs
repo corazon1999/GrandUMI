@@ -48,11 +48,11 @@ export async function verifyStandardRanked(page, baseUrl, viewport) {
     await start.waitFor();
   }
 
-  const wild = modes.getByRole("button", { name: "狂野", exact: true });
+  const wild = modes.getByRole("button", { name: "超限", exact: true });
   const standard = modes.getByRole("button", { name: "标准", exact: true });
   await checkTouchTarget(wild);
   await wild.click();
-  await page.getByRole("button", { name: "开始狂野排位匹配", exact: true }).waitFor();
+  await page.getByRole("button", { name: "开始超限排位匹配", exact: true }).waitFor();
   await checkTouchTarget(standard);
   await standard.click();
   await start.waitFor();

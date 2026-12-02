@@ -98,7 +98,7 @@ public sealed class StandardRankedMatchmakingTests : IDisposable
     [InlineData("casualStandard")]
     [InlineData("casual")]
     [InlineData("hex")]
-    public void 狂野排位及其他公开模式_可以混合匹配新旧卡组(string queueKind)
+    public void 超限排位及其他公开模式_可以混合匹配新旧卡组(string queueKind)
     {
         var first = Session("实卡", queueKind);
         var second = Session("新卡", queueKind, extraCard: "OP18-003");
@@ -116,7 +116,7 @@ public sealed class StandardRankedMatchmakingTests : IDisposable
     [InlineData("casual", "ST38-001")]
     [InlineData("hex", "ST37-001")]
     [InlineData("hex", "ST38-001")]
-    public void 狂野排位及其他公开模式_预组领航仍可匹配旧卡组(string queueKind, string leaderNumber)
+    public void 超限排位及其他公开模式_预组领航仍可匹配旧卡组(string queueKind, string leaderNumber)
     {
         var first = Session("旧卡组", queueKind);
         var second = Session("预组领航", queueKind, leader: leaderNumber);
@@ -126,7 +126,7 @@ public sealed class StandardRankedMatchmakingTests : IDisposable
     }
 
     [Fact]
-    public void 取消标准后改排狂野_旧队列项不能配对或取消新队列状态()
+    public void 取消标准后改排超限_旧队列项不能配对或取消新队列状态()
     {
         var rejoined = Session("换模式玩家", extraCard: "OP18-003");
         Queue("ranked").Enqueue(rejoined);
@@ -142,7 +142,7 @@ public sealed class StandardRankedMatchmakingTests : IDisposable
         Assert.Same(rejoined, Assert.Single(Queue("rankedWild")));
         Assert.Same(standard, Assert.Single(Queue("ranked")));
 
-        var wild = Session("狂野实卡", "rankedWild");
+        var wild = Session("超限实卡", "rankedWild");
         Enqueue(wild);
         Assert.True(TakePair("rankedWild", out var actualFirst, out var actualSecond));
         Assert.Same(rejoined, actualFirst);

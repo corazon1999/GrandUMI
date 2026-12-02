@@ -4,7 +4,7 @@ import test from "node:test";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("标准与狂野排位使用独立队列、资料和榜单", async () => {
+test("标准与超限排位使用独立队列、资料和榜单", async () => {
   const [lobby, leaderboard, store, protocol, types, bridge, roomManager] = await Promise.all([
     readSource("../src/components/home/LobbyPanel.tsx"),
     readSource("../src/components/home/LeaderLeaderboardPanel.tsx"),
@@ -29,7 +29,7 @@ test("标准与狂野排位使用独立队列、资料和榜单", async () => {
   assert.match(roomManager, /MatchKind\.RankedWild/);
 });
 
-test("标准排位默认展示且狂野排位只放宽轮换卡", async () => {
+test("标准排位默认展示且超限排位只放宽轮换卡", async () => {
   const [validator, cardInfo, cardDatabase, rankedStore] = await Promise.all([
     readSource("../../服务端WebSocket/Game/Validation/DeckValidator.cs"),
     readSource("../../服务端WebSocket/Cards/CardInfo.cs"),

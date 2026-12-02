@@ -365,9 +365,9 @@ function OperationClock({
     }`}>
       <span className="text-[9px] font-bold tracking-wide">{
         matchKind === "Hex" ? "海克斯"
-          : matchKind === "RankedWild" ? "狂野排位"
+          : matchKind === "RankedWild" ? "超限排位"
           : matchKind === "Ranked" ? "标准排位"
-            : matchKind === "CasualWild" ? "狂野休闲"
+            : matchKind === "CasualWild" ? "超限休闲"
               : matchKind === "CasualStandard" ? "标准休闲"
                 : "休闲"
       }</span>

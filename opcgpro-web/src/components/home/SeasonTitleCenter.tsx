@@ -62,7 +62,7 @@ export default function SeasonTitleCenter({ profile, onEquip }: {
       </div></div>
       <button type="button" data-title-unequip disabled={!equipped || !!pending} onClick={() => select(null)} className={styles.titleUnequip}>取消佩戴</button>
     </div>
-    <p role="status" aria-live="polite" className={styles.titleSaveStatus}>{pending ? "正在保存称号…" : "标准与狂野模式共用佩戴选择"}</p>
+    <p role="status" aria-live="polite" className={styles.titleSaveStatus}>{pending ? "正在保存称号…" : "标准与超限模式共用佩戴选择"}</p>
     <div className={styles.titleGrid}>
       {titles.map(title => <button type="button" key={title} data-title-choice={title}
         aria-label={`佩戴${title}`} aria-pressed={equipped === title} disabled={!!pending} onClick={() => select(title)}

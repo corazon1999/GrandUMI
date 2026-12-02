@@ -58,7 +58,7 @@ public static partial class WebSocketBridge
     private static readonly ConcurrentDictionary<string, string>    AccountIndex = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, DateTime>  SupersededClientInstances = new(StringComparer.Ordinal);
     private static readonly object                                  AccountIndexGate = new();
-    // 兼容旧客户端：历史 casual 协议值继续表示狂野休闲匹配，但公开对战仍执行官网禁卡表。
+    // 兼容旧客户端：历史 casual 协议值继续表示超限休闲匹配，但公开对战仍执行官网禁卡表。
     private static readonly ConcurrentQueue<WsSession>              MatchQueue   = new();
     private static readonly ConcurrentQueue<WsSession>              StandardCasualMatchQueue = new();
     private static readonly ConcurrentQueue<WsSession>              RankedMatchQueue = new();
@@ -1578,8 +1578,8 @@ public static partial class WebSocketBridge
         "hex" => "海克斯",
         "casualStandard" => "标准休闲",
         "ranked" => "标准排位",
-        "rankedWild" => "狂野排位",
-        _ => "狂野休闲",
+        "rankedWild" => "超限排位",
+        _ => "超限休闲",
     };
 
     /// <summary>

@@ -57,7 +57,7 @@ public sealed class CasualFormatMatchmakingTests
     }
 
     [Fact]
-    public void 旧客户端休闲协议_继续进入狂野休闲队列并执行公开禁卡规则()
+    public void 旧客户端休闲协议_继续进入超限休闲队列并执行公开禁卡规则()
     {
         Assert.Same(QueueFor("casual"), QueueFor("unknown-client-value"));
         Assert.Equal(DeckValidator.FormatPublicUnrestricted,
@@ -162,7 +162,7 @@ public sealed class CasualFormatMatchmakingTests
     [InlineData("OP18-003")]
     [InlineData("EB05-002")]
     [InlineData("EB05-016")]
-    public void 匹配入口_标准与狂野排位均开放OP18与EB05卡组(string cardNumber)
+    public void 匹配入口_标准与超限排位均开放OP18与EB05卡组(string cardNumber)
     {
         TestScene.New();
         var leader = CardDatabase.Get("OP15-001")!;
@@ -189,7 +189,7 @@ public sealed class CasualFormatMatchmakingTests
     [InlineData("OP18-022")]
     [InlineData("OP18-060")]
     [InlineData("EB05-010")]
-    public void 匹配入口_标准与狂野排位均开放OP18与EB05领航(string leaderNumber)
+    public void 匹配入口_标准与超限排位均开放OP18与EB05领航(string leaderNumber)
     {
         TestScene.New();
         var leader = CardDatabase.Get(leaderNumber)!;
