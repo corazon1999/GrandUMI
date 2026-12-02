@@ -2742,15 +2742,7 @@ public static partial class WebSocketBridge
             var snapshot = LeaderStatsStore.Default.GetLeaderboard(
                 requestedPeriod,
                 requestedFilterTier: filterTier);
-            var championsByLeader = s.IsLoggedIn
-                ? snapshot.Items
-                    .Select(item => LeaderChampionStore.Default.GetChampion(item.LeaderNumber))
-                    .Where(champion => champion is not null)
-                    .Cast<LeaderChampion>()
-                    .ToDictionary(champion => champion.LeaderNumber, StringComparer.Ordinal)
-                : null;
-            var championNames = championsByLeader is null ? null : _playerDataStore.GetDisplayNamesByLeaderStatKeys(
-                championsByLeader.Values.Select(champion => champion.PlayerKey));
+            var championNames = s.IsLoggedIn ? snapshot.ChampionNames : null;
             Send(s.SessionId, new
             {
                 proto = "MsgLeaderLeaderboard",
@@ -2764,10 +2756,7 @@ public static partial class WebSocketBridge
                 minimumGames = snapshot.MinimumGames,
                 items = snapshot.Items.Select(x =>
                 {
-                    LeaderChampion? champion = null;
-                    string? championName = null;
-                    championsByLeader?.TryGetValue(x.LeaderNumber, out champion);
-                    championNames?.TryGetValue(champion?.PlayerKey ?? "", out championName);
+                    var championName = championNames?.GetValueOrDefault(x.LeaderNumber);
                     return new
                     {
                         rank = x.Rank,
@@ -2782,9 +2771,9 @@ public static partial class WebSocketBridge
                         secondGames = x.SecondGames,
                         secondWinRate = x.SecondWinRate,
                         insufficientSample = x.InsufficientSample,
-                        champion = champion is null ? null : new
+                        champion = championName is null ? null : new
                         {
-                            displayName = championName ?? "神秘玩家",
+                            displayName = championName,
                         },
                     };
                 }),
@@ -2800,7 +2789,7 @@ public static partial class WebSocketBridge
                 period = requestedPeriod,
                 filterTier = responseFilterTier,
                 requestId,
-                error = "排行榜暂时不可用",
+                error = ex is LeaderStatsNotReadyException ? ex.Message : "排行榜暂时不可用",
             });
         }
     }
@@ -2945,7 +2934,7 @@ public static partial class WebSocketBridge
                 filterTier = responseFilterTier,
                 requestId,
                 leaderNumber = requestedLeader,
-                error = "对战统计暂时不可用",
+                error = ex is LeaderStatsNotReadyException ? ex.Message : "对战统计暂时不可用",
             });
         }
     }
@@ -3019,7 +3008,7 @@ public static partial class WebSocketBridge
                 period = requestedPeriod,
                 filterTier = responseFilterTier,
                 requestId,
-                error = "对阵矩阵暂时不可用",
+                error = ex is LeaderStatsNotReadyException ? ex.Message : "对阵矩阵暂时不可用",
             });
         }
     }

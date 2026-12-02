@@ -42,7 +42,10 @@ public sealed record LeaderLeaderboardSnapshot(
     DateTime? SinceUtc,
     int TotalMatches,
     int MinimumGames,
-    IReadOnlyList<LeaderLeaderboardItem> Items);
+    IReadOnlyList<LeaderLeaderboardItem> Items)
+{
+    internal IReadOnlyDictionary<string, string>? ChampionNames { get; init; }
+}
 
 public sealed record LeaderMatchupItem(
     int Rank,
@@ -128,9 +131,9 @@ public sealed record PlayerProfileStatsSnapshot(
 public sealed record DailyMatchCountPoint(string Date, int Count);
 
 /// <summary>
-/// Leader 排行榜的逐局事实存储。以 match_id 幂等写入，榜单按时间窗口即时聚合。
+/// Leader 统计按 match_id 幂等写入，公共统计页面读取后台发布的快照。
 /// </summary>
-public sealed class LeaderStatsStore : IDisposable
+public sealed partial class LeaderStatsStore : IDisposable
 {
     public const int MinimumRankedGames = 20;
     public const string HundredGameFilterTier = "100";
@@ -155,7 +158,6 @@ public sealed class LeaderStatsStore : IDisposable
     private readonly string _leaderboardDatabasePath;
     private readonly string _writeConnectionString;
     private readonly string _leaderboardConnectionString;
-    private readonly Dictionary<string, CachedLeaderboard> _leaderboardCache = new(StringComparer.Ordinal);
     private SqliteConnection? _walAnchorConnection;
     private bool _initialized;
     private bool _disposed;
@@ -300,7 +302,6 @@ public sealed class LeaderStatsStore : IDisposable
                 RecordStartingHandCards(connection, transaction, result.MatchId, 1, result.Player1StartingHand);
             }
             transaction.Commit();
-            if (inserted) _leaderboardCache.Clear();
             return inserted;
         }
     }
@@ -354,80 +355,41 @@ public sealed class LeaderStatsStore : IDisposable
         DateTime? nowUtc = null,
         string? requestedFilterTier = null)
     {
-        var period = NormalizePeriod(requestedPeriod);
-        var filterTier = NormalizeFilterTier(requestedFilterTier, period);
-        var cacheKey = $"{period}:{filterTier}";
-        var generatedAtUtc = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
-        DateTime? sinceUtc = period switch
+        var snapshot = GetPublicSnapshot(nowUtc);
+        return snapshot.Tier(requestedPeriod, requestedFilterTier).Board with { ChampionNames = snapshot.ChampionNames };
+    }
+
+    private static LeaderLeaderboardSnapshot BuildLeaderboard(PeriodStats stats, string? requestedFilterTier)
+    {
+        var filterTier = NormalizeFilterTier(requestedFilterTier, stats.Period);
+        var minimumLeaderboardGames = filterTier switch
         {
-            "7d" => generatedAtUtc.AddDays(-7),
-            "30d" => generatedAtUtc.AddDays(-30),
-            _ => null,
+            HundredGameFilterTier => 100,
+            ThreeHundredGameFilterTier => 300,
+            FiveHundredGameFilterTier => 500,
+            ThousandGameFilterTier => 1000,
+            ThreeThousandGameFilterTier => 3000,
+            _ => 0,
         };
-
-        lock (_lock)
+        var ordered = stats.Leaders
+            .Where(x => x.Value.Games >= minimumLeaderboardGames)
+            .OrderBy(x => x.Value.Games < MinimumRankedGames ? 1 : 0)
+            .ThenByDescending(x => x.Value.Games >= MinimumRankedGames ? x.Value.WinRate : -1)
+            .ThenByDescending(x => x.Value.Games)
+            .ThenByDescending(x => x.Value.WinRate)
+            .ThenBy(x => x.Key, StringComparer.Ordinal);
+        var nextRank = 1;
+        var items = ordered.Select(entry =>
         {
-            Initialize();
-            if (nowUtc is null
-                && _leaderboardCache.TryGetValue(cacheKey, out var cached)
-                && generatedAtUtc - cached.CreatedAtUtc < TimeSpan.FromSeconds(15))
-                return cached.Snapshot;
-            if (!File.Exists(_leaderboardDatabasePath))
-                throw new FileNotFoundException("排行榜数据源不存在。", _leaderboardDatabasePath);
-
-            using var connection = OpenLeaderboardConnection();
-
-            var totalMatches = ReadTotalMatches(connection, sinceUtc);
-            var minimumLeaderboardGames = filterTier switch
-            {
-                HundredGameFilterTier => 100,
-                ThreeHundredGameFilterTier => 300,
-                FiveHundredGameFilterTier => 500,
-                ThousandGameFilterTier => 1000,
-                ThreeThousandGameFilterTier => 3000,
-                _ => 0,
-            };
-            var rows = ReadLeaderboardRows(connection, sinceUtc)
-                .Where(x => x.Games >= minimumLeaderboardGames);
-            var ordered = rows
-                .OrderBy(x => x.Games < MinimumRankedGames ? 1 : 0)
-                .ThenByDescending(x => x.Games >= MinimumRankedGames ? x.WinRate : -1)
-                .ThenByDescending(x => x.Games)
-                .ThenByDescending(x => x.WinRate)
-                .ThenBy(x => x.LeaderNumber, StringComparer.Ordinal)
-                .ToList();
-
-            var nextRank = 1;
-            var items = ordered.Select(x =>
-            {
-                var insufficient = x.Games < MinimumRankedGames;
-                int? rank = insufficient ? null : nextRank++;
-                return new LeaderLeaderboardItem(
-                    rank,
-                    x.LeaderNumber,
-                    x.Games,
-                    x.Wins,
-                    x.Games - x.Wins,
-                    x.WinRate,
-                    totalMatches == 0 ? 0 : x.Games / (2d * totalMatches),
-                    x.FirstGames,
-                    x.FirstGames == 0 ? null : x.FirstWins / (double)x.FirstGames,
-                    x.SecondGames,
-                    x.SecondGames == 0 ? null : x.SecondWins / (double)x.SecondGames,
-                    insufficient);
-            }).ToArray();
-
-            var snapshot = new LeaderLeaderboardSnapshot(
-                period,
-                filterTier,
-                generatedAtUtc,
-                sinceUtc,
-                totalMatches,
-                MinimumRankedGames,
-                items);
-            if (nowUtc is null) _leaderboardCache[cacheKey] = new CachedLeaderboard(generatedAtUtc, snapshot);
-            return snapshot;
-        }
+            var x = entry.Value;
+            var insufficient = x.Games < MinimumRankedGames;
+            return new LeaderLeaderboardItem(
+                insufficient ? null : nextRank++, entry.Key, x.Games, x.Wins, x.Games - x.Wins,
+                x.WinRate!.Value, x.Games / (2d * stats.TotalMatches),
+                x.FirstGames, x.FirstWinRate, x.SecondGames, x.SecondWinRate, insufficient);
+        }).ToArray();
+        return new LeaderLeaderboardSnapshot(stats.Period, filterTier, stats.GeneratedAtUtc,
+            stats.SinceUtc, stats.TotalMatches, MinimumRankedGames, items);
     }
 
     /// <summary>统计指定 Leader 对阵当前周期排行榜前二十名的表现，以及起手留牌使用率。</summary>
@@ -439,76 +401,14 @@ public sealed class LeaderStatsStore : IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(leaderNumber);
         var normalizedLeader = leaderNumber.Trim();
-        var leaderboard = GetLeaderboard(requestedPeriod, nowUtc, requestedFilterTier);
-        var topLeaders = leaderboard.Items
-            .Where(x => x.Rank is not null)
-            .Take(MatchupLeaderboardLimit)
-            .ToArray();
-
-        lock (_lock)
-        {
-            Initialize();
-            if (!File.Exists(_leaderboardDatabasePath))
-                throw new FileNotFoundException("排行榜数据源不存在。", _leaderboardDatabasePath);
-
-            using var connection = OpenLeaderboardConnection();
-            var rows = ReadMatchupRows(connection, normalizedLeader, leaderboard.SinceUtc);
-            var mirror = ReadMirrorRow(connection, normalizedLeader, leaderboard.SinceUtc);
-            var startingHand = ReadStartingHandStats(connection, normalizedLeader, leaderboard.SinceUtc);
-            var items = topLeaders.Select(opponent =>
-            {
-                var rank = opponent.Rank!.Value;
-                if (string.Equals(opponent.LeaderNumber, normalizedLeader, StringComparison.Ordinal))
-                {
-                    return new LeaderMatchupItem(
-                        rank,
-                        opponent.LeaderNumber,
-                        mirror.Games,
-                        null,
-                        null,
-                        null,
-                        mirror.Games,
-                        mirror.FirstWins,
-                        mirror.Games - mirror.FirstWins,
-                        mirror.Games == 0 ? null : mirror.FirstWins / (double)mirror.Games,
-                        mirror.Games,
-                        mirror.SecondWins,
-                        mirror.Games - mirror.SecondWins,
-                        mirror.Games == 0 ? null : mirror.SecondWins / (double)mirror.Games,
-                        true);
-                }
-
-                if (!rows.TryGetValue(opponent.LeaderNumber, out var row))
-                    row = new MatchupAggregateRow(opponent.LeaderNumber, 0, 0, 0, 0, 0, 0);
-
-                return new LeaderMatchupItem(
-                    rank,
-                    opponent.LeaderNumber,
-                    row.Games,
-                    row.Wins,
-                    row.Games - row.Wins,
-                    row.Games == 0 ? null : row.Wins / (double)row.Games,
-                    row.FirstGames,
-                    row.FirstWins,
-                    row.FirstGames - row.FirstWins,
-                    row.FirstGames == 0 ? null : row.FirstWins / (double)row.FirstGames,
-                    row.SecondGames,
-                    row.SecondWins,
-                    row.SecondGames - row.SecondWins,
-                    row.SecondGames == 0 ? null : row.SecondWins / (double)row.SecondGames,
-                    false);
-            }).ToArray();
-
-            return new LeaderMatchupSnapshot(
-                leaderboard.Period,
-                leaderboard.FilterTier,
-                leaderboard.GeneratedAtUtc,
-                leaderboard.SinceUtc,
-                normalizedLeader,
-                items,
-                startingHand.SampleGames,
-                startingHand.Items);
-        }
+        var snapshot = GetPublicSnapshot(nowUtc);
+        var period = snapshot.Periods[NormalizePeriod(requestedPeriod)];
+        var tier = snapshot.Tier(requestedPeriod, requestedFilterTier);
+        var board = tier.Board;
+        var items = tier.Matchups.GetValueOrDefault(normalizedLeader) ?? tier.EmptyMatchups;
+        var hand = period.Hands.GetValueOrDefault(normalizedLeader);
+        return new LeaderMatchupSnapshot(board.Period, board.FilterTier, board.GeneratedAtUtc,
+            board.SinceUtc, normalizedLeader, items, hand?.SampleGames ?? 0, hand?.Items ?? []);
     }
 
     /// <summary>按综合胜率降序统计榜前二十 Leader 的完整对阵矩阵。</summary>
@@ -516,78 +416,15 @@ public sealed class LeaderStatsStore : IDisposable
         string? requestedPeriod,
         DateTime? nowUtc = null,
         string? requestedFilterTier = null)
+        => GetPublicSnapshot(nowUtc).Tier(requestedPeriod, requestedFilterTier).Matrix;
+
+    private static LeaderMatchupItem BuildMatchupItem(GameCounts row, string leader, LeaderLeaderboardItem opponent)
     {
-        var leaderboard = GetLeaderboard(requestedPeriod, nowUtc, requestedFilterTier);
-        var leaders = leaderboard.Items
-            .Where(x => x.Rank is not null)
-            .Take(MatchupMatrixLeaderLimit)
-            .ToArray();
-
-        lock (_lock)
-        {
-            Initialize();
-            if (!File.Exists(_leaderboardDatabasePath))
-                throw new FileNotFoundException("排行榜数据源不存在。", _leaderboardDatabasePath);
-
-            using var connection = OpenLeaderboardConnection();
-            var rows = leaders.Select(leader =>
-            {
-                var matchupRows = ReadMatchupRows(connection, leader.LeaderNumber, leaderboard.SinceUtc);
-                var mirror = ReadMirrorRow(connection, leader.LeaderNumber, leaderboard.SinceUtc);
-                var items = leaders.Select(opponent =>
-                {
-                    var rank = opponent.Rank!.Value;
-                    if (string.Equals(opponent.LeaderNumber, leader.LeaderNumber, StringComparison.Ordinal))
-                    {
-                        return new LeaderMatchupItem(
-                            rank,
-                            opponent.LeaderNumber,
-                            mirror.Games,
-                            null,
-                            null,
-                            null,
-                            mirror.Games,
-                            mirror.FirstWins,
-                            mirror.Games - mirror.FirstWins,
-                            mirror.Games == 0 ? null : mirror.FirstWins / (double)mirror.Games,
-                            mirror.Games,
-                            mirror.SecondWins,
-                            mirror.Games - mirror.SecondWins,
-                            mirror.Games == 0 ? null : mirror.SecondWins / (double)mirror.Games,
-                            true);
-                    }
-
-                    if (!matchupRows.TryGetValue(opponent.LeaderNumber, out var matchup))
-                        matchup = new MatchupAggregateRow(opponent.LeaderNumber, 0, 0, 0, 0, 0, 0);
-
-                    return new LeaderMatchupItem(
-                        rank,
-                        opponent.LeaderNumber,
-                        matchup.Games,
-                        matchup.Wins,
-                        matchup.Games - matchup.Wins,
-                        matchup.Games == 0 ? null : matchup.Wins / (double)matchup.Games,
-                        matchup.FirstGames,
-                        matchup.FirstWins,
-                        matchup.FirstGames - matchup.FirstWins,
-                        matchup.FirstGames == 0 ? null : matchup.FirstWins / (double)matchup.FirstGames,
-                        matchup.SecondGames,
-                        matchup.SecondWins,
-                        matchup.SecondGames - matchup.SecondWins,
-                        matchup.SecondGames == 0 ? null : matchup.SecondWins / (double)matchup.SecondGames,
-                        false);
-                }).ToArray();
-
-                return new LeaderMatchupMatrixRow(leader.LeaderNumber, items);
-            }).ToArray();
-
-            return new LeaderMatchupMatrixSnapshot(
-                leaderboard.Period,
-                leaderboard.FilterTier,
-                leaderboard.GeneratedAtUtc,
-                leaderboard.SinceUtc,
-                rows);
-        }
+        var mirror = leader == opponent.LeaderNumber;
+        return new LeaderMatchupItem(opponent.Rank!.Value, opponent.LeaderNumber, row.Games,
+            mirror ? null : row.Wins, mirror ? null : row.Games - row.Wins, mirror ? null : row.WinRate,
+            row.FirstGames, row.FirstWins, row.FirstGames - row.FirstWins, row.FirstWinRate,
+            row.SecondGames, row.SecondWins, row.SecondGames - row.SecondWins, row.SecondWinRate, mirror);
     }
 
     /// <summary>按当前登录账号聚合个人战绩；账号只在服务端哈希后参与查询。</summary>
@@ -782,13 +619,14 @@ public sealed class LeaderStatsStore : IDisposable
 
     public void Dispose()
     {
+        lock (_snapshotWriter)
         lock (_lock)
         {
             if (_disposed) return;
             _disposed = true;
             var anchor = _walAnchorConnection;
             _walAnchorConnection = null;
-            _leaderboardCache.Clear();
+            Volatile.Write(ref _publicSnapshot, null);
             anchor?.Dispose();
         }
         GC.SuppressFinalize(this);
@@ -962,80 +800,10 @@ public sealed class LeaderStatsStore : IDisposable
            && (finishReason.Contains("断线", StringComparison.Ordinal)
                || finishReason.Contains("disconnect", StringComparison.OrdinalIgnoreCase));
 
-    private static int ReadTotalMatches(SqliteConnection connection, DateTime? sinceUtc)
+    private static GameCounts CountsFor<TKey>(Dictionary<TKey, GameCounts> counts, TKey key) where TKey : notnull
     {
-        using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            SELECT COUNT(*)
-            FROM match_results
-            WHERE counted = 1
-              AND match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
-              AND finish_reason NOT LIKE '%断线%'
-              AND LOWER(finish_reason) NOT LIKE '%disconnect%'
-              AND ($sinceUtc IS NULL OR ended_at_utc >= $sinceUtc);
-            """;
-        command.Parameters.AddWithValue("$sinceUtc", sinceUtc is null ? DBNull.Value : ToDatabaseUtc(sinceUtc.Value));
-        return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
-    }
-
-    private static List<AggregateRow> ReadLeaderboardRows(SqliteConnection connection, DateTime? sinceUtc)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            WITH filtered AS (
-                SELECT player0_leader, player1_leader, winner_index, first_player_index
-                FROM match_results
-                WHERE counted = 1
-                  AND match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
-                  AND finish_reason NOT LIKE '%断线%'
-                  AND LOWER(finish_reason) NOT LIKE '%disconnect%'
-                  AND ($sinceUtc IS NULL OR ended_at_utc >= $sinceUtc)
-            ),
-            appearances AS (
-                SELECT
-                    player0_leader AS leader_number,
-                    CASE WHEN winner_index = 0 THEN 1 ELSE 0 END AS won,
-                    CASE WHEN first_player_index = 0 THEN 1 ELSE 0 END AS went_first,
-                    CASE WHEN first_player_index = 1 THEN 1 ELSE 0 END AS went_second
-                FROM filtered
-                UNION ALL
-                SELECT
-                    player1_leader AS leader_number,
-                    CASE WHEN winner_index = 1 THEN 1 ELSE 0 END AS won,
-                    CASE WHEN first_player_index = 1 THEN 1 ELSE 0 END AS went_first,
-                    CASE WHEN first_player_index = 0 THEN 1 ELSE 0 END AS went_second
-                FROM filtered
-            )
-            SELECT
-                leader_number,
-                COUNT(*) AS games,
-                SUM(won) AS wins,
-                SUM(went_first) AS first_games,
-                SUM(CASE WHEN went_first = 1 AND won = 1 THEN 1 ELSE 0 END) AS first_wins,
-                SUM(went_second) AS second_games,
-                SUM(CASE WHEN went_second = 1 AND won = 1 THEN 1 ELSE 0 END) AS second_wins
-            FROM appearances
-            GROUP BY leader_number;
-            """;
-        command.Parameters.AddWithValue("$sinceUtc", sinceUtc is null ? DBNull.Value : ToDatabaseUtc(sinceUtc.Value));
-
-        var rows = new List<AggregateRow>();
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            var games = reader.GetInt32(1);
-            var wins = reader.GetInt32(2);
-            rows.Add(new AggregateRow(
-                reader.GetString(0),
-                games,
-                wins,
-                games == 0 ? 0 : wins / (double)games,
-                reader.GetInt32(3),
-                reader.GetInt32(4),
-                reader.GetInt32(5),
-                reader.GetInt32(6)));
-        }
-        return rows;
+        if (!counts.TryGetValue(key, out var value)) counts[key] = value = new GameCounts();
+        return value;
     }
 
     private static void RecordStartingHandCards(
@@ -1068,173 +836,6 @@ public sealed class LeaderStatsStore : IDisposable
             cardParameter.Value = card;
             command.ExecuteNonQuery();
         }
-    }
-
-    private static StartingHandStats ReadStartingHandStats(
-        SqliteConnection connection,
-        string leaderNumber,
-        DateTime? sinceUtc)
-    {
-        // 允许测试服暂时读取尚未完成迁移的只读榜单库；此时起手分析显示为等待采样，其他统计照常可用。
-        using (var schemaCommand = connection.CreateCommand())
-        {
-            schemaCommand.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'match_starting_hand_cards' LIMIT 1;";
-            if (schemaCommand.ExecuteScalar() is null)
-                return new StartingHandStats(0, Array.Empty<LeaderStartingHandItem>());
-        }
-
-        using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            WITH leader_matches AS (
-                SELECT match_id, 0 AS player_index
-                FROM match_results
-                WHERE counted = 1
-                  AND match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
-                  AND finish_reason NOT LIKE '%断线%'
-                  AND LOWER(finish_reason) NOT LIKE '%disconnect%'
-                  AND ($sinceUtc IS NULL OR ended_at_utc >= $sinceUtc)
-                  AND player0_leader = $leaderNumber
-                UNION ALL
-                SELECT match_id, 1 AS player_index
-                FROM match_results
-                WHERE counted = 1
-                  AND match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
-                  AND finish_reason NOT LIKE '%断线%'
-                  AND LOWER(finish_reason) NOT LIKE '%disconnect%'
-                  AND ($sinceUtc IS NULL OR ended_at_utc >= $sinceUtc)
-                  AND player1_leader = $leaderNumber
-            ), sampled_matches AS (
-                SELECT DISTINCT leader_matches.match_id, leader_matches.player_index
-                FROM leader_matches
-                INNER JOIN match_starting_hand_cards
-                    ON match_starting_hand_cards.match_id = leader_matches.match_id
-                   AND match_starting_hand_cards.player_index = leader_matches.player_index
-            ), card_counts AS (
-                SELECT match_starting_hand_cards.card_number, COUNT(*) AS games
-                FROM sampled_matches
-                INNER JOIN match_starting_hand_cards
-                    ON match_starting_hand_cards.match_id = sampled_matches.match_id
-                   AND match_starting_hand_cards.player_index = sampled_matches.player_index
-                GROUP BY match_starting_hand_cards.card_number
-            )
-            SELECT
-                (SELECT COUNT(*) FROM sampled_matches) AS sample_games,
-                card_number,
-                games
-            FROM card_counts
-            ORDER BY games DESC, card_number ASC
-            LIMIT $limit;
-            """;
-        command.Parameters.AddWithValue("$leaderNumber", leaderNumber);
-        command.Parameters.AddWithValue("$sinceUtc", sinceUtc is null ? DBNull.Value : ToDatabaseUtc(sinceUtc.Value));
-        command.Parameters.AddWithValue("$limit", StartingHandCardLimit);
-
-        var items = new List<LeaderStartingHandItem>();
-        var sampleGames = 0;
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            sampleGames = reader.GetInt32(0);
-            var games = reader.GetInt32(2);
-            items.Add(new LeaderStartingHandItem(
-                reader.GetString(1),
-                games,
-                sampleGames == 0 ? 0 : games / (double)sampleGames));
-        }
-        return new StartingHandStats(sampleGames, items);
-    }
-
-    private static Dictionary<string, MatchupAggregateRow> ReadMatchupRows(
-        SqliteConnection connection,
-        string leaderNumber,
-        DateTime? sinceUtc)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            WITH filtered AS (
-                SELECT player0_leader, player1_leader, winner_index, first_player_index
-                FROM match_results
-                WHERE counted = 1
-                  AND match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
-                  AND finish_reason NOT LIKE '%断线%'
-                  AND LOWER(finish_reason) NOT LIKE '%disconnect%'
-                  AND ($sinceUtc IS NULL OR ended_at_utc >= $sinceUtc)
-                  AND (player0_leader = $leaderNumber OR player1_leader = $leaderNumber)
-            ),
-            appearances AS (
-                SELECT
-                    player1_leader AS opponent_leader,
-                    CASE WHEN winner_index = 0 THEN 1 ELSE 0 END AS won,
-                    CASE WHEN first_player_index = 0 THEN 1 ELSE 0 END AS went_first
-                FROM filtered
-                WHERE player0_leader = $leaderNumber
-                  AND player1_leader <> $leaderNumber
-                UNION ALL
-                SELECT
-                    player0_leader AS opponent_leader,
-                    CASE WHEN winner_index = 1 THEN 1 ELSE 0 END AS won,
-                    CASE WHEN first_player_index = 1 THEN 1 ELSE 0 END AS went_first
-                FROM filtered
-                WHERE player1_leader = $leaderNumber
-                  AND player0_leader <> $leaderNumber
-            )
-            SELECT
-                opponent_leader,
-                COUNT(*) AS games,
-                SUM(won) AS wins,
-                SUM(went_first) AS first_games,
-                SUM(CASE WHEN went_first = 1 AND won = 1 THEN 1 ELSE 0 END) AS first_wins,
-                SUM(CASE WHEN went_first = 0 THEN 1 ELSE 0 END) AS second_games,
-                SUM(CASE WHEN went_first = 0 AND won = 1 THEN 1 ELSE 0 END) AS second_wins
-            FROM appearances
-            GROUP BY opponent_leader;
-            """;
-        command.Parameters.AddWithValue("$leaderNumber", leaderNumber);
-        command.Parameters.AddWithValue("$sinceUtc", sinceUtc is null ? DBNull.Value : ToDatabaseUtc(sinceUtc.Value));
-
-        var rows = new Dictionary<string, MatchupAggregateRow>(StringComparer.Ordinal);
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            var row = new MatchupAggregateRow(
-                reader.GetString(0),
-                reader.GetInt32(1),
-                reader.GetInt32(2),
-                reader.GetInt32(3),
-                reader.GetInt32(4),
-                reader.GetInt32(5),
-                reader.GetInt32(6));
-            rows[row.LeaderNumber] = row;
-        }
-        return rows;
-    }
-
-    private static MirrorAggregateRow ReadMirrorRow(
-        SqliteConnection connection,
-        string leaderNumber,
-        DateTime? sinceUtc)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            SELECT
-                COUNT(*) AS games,
-                COALESCE(SUM(CASE WHEN winner_index = first_player_index THEN 1 ELSE 0 END), 0) AS first_wins,
-                COALESCE(SUM(CASE WHEN winner_index <> first_player_index THEN 1 ELSE 0 END), 0) AS second_wins
-            FROM match_results
-            WHERE counted = 1
-              AND match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
-              AND finish_reason NOT LIKE '%断线%'
-              AND LOWER(finish_reason) NOT LIKE '%disconnect%'
-              AND ($sinceUtc IS NULL OR ended_at_utc >= $sinceUtc)
-              AND player0_leader = $leaderNumber
-              AND player1_leader = $leaderNumber;
-            """;
-        command.Parameters.AddWithValue("$leaderNumber", leaderNumber);
-        command.Parameters.AddWithValue("$sinceUtc", sinceUtc is null ? DBNull.Value : ToDatabaseUtc(sinceUtc.Value));
-
-        using var reader = command.ExecuteReader();
-        if (!reader.Read()) return new MirrorAggregateRow(0, 0, 0);
-        return new MirrorAggregateRow(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2));
     }
 
     private static List<PlayerAppearanceRow> ReadPlayerAppearances(
@@ -1405,26 +1006,38 @@ public sealed class LeaderStatsStore : IDisposable
         return Path.Combine(AppContext.BaseDirectory, "Data", "leader-stats.db");
     }
 
-    private sealed record AggregateRow(
-        string LeaderNumber,
-        int Games,
-        int Wins,
-        double WinRate,
-        int FirstGames,
-        int FirstWins,
-        int SecondGames,
-        int SecondWins);
+    private sealed class GameCounts
+    {
+        public static readonly GameCounts Empty = new();
+        public int Games { get; private set; }
+        public int Wins { get; private set; }
+        public int FirstGames { get; private set; }
+        public int FirstWins { get; private set; }
+        public int SecondGames { get; private set; }
+        public int SecondWins { get; private set; }
+        public double? WinRate => Games == 0 ? null : Wins / (double)Games;
+        public double? FirstWinRate => FirstGames == 0 ? null : FirstWins / (double)FirstGames;
+        public double? SecondWinRate => SecondGames == 0 ? null : SecondWins / (double)SecondGames;
 
-    private sealed record MatchupAggregateRow(
-        string LeaderNumber,
-        int Games,
-        int Wins,
-        int FirstGames,
-        int FirstWins,
-        int SecondGames,
-        int SecondWins);
+        public void AddAppearance(bool won, bool wentFirst, bool wentSecond)
+        {
+            Games++;
+            if (won) Wins++;
+            if (wentFirst) FirstGames++;
+            if (wentFirst && won) FirstWins++;
+            if (wentSecond) SecondGames++;
+            if (wentSecond && won) SecondWins++;
+        }
 
-    private sealed record MirrorAggregateRow(int Games, int FirstWins, int SecondWins);
+        public void AddMirror(bool firstWon, bool secondWon)
+        {
+            Games++;
+            FirstGames++;
+            SecondGames++;
+            if (firstWon) FirstWins++;
+            if (secondWon) SecondWins++;
+        }
+    }
 
     private sealed record StartingHandStats(int SampleGames, IReadOnlyList<LeaderStartingHandItem> Items);
 
@@ -1433,6 +1046,4 @@ public sealed class LeaderStatsStore : IDisposable
         string LeaderNumber,
         bool Won,
         bool WentFirst);
-
-    private sealed record CachedLeaderboard(DateTime CreatedAtUtc, LeaderLeaderboardSnapshot Snapshot);
 }

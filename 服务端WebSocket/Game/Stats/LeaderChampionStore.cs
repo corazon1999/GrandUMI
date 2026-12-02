@@ -283,7 +283,7 @@ public sealed class LeaderChampionStore
         return GetChampions(nowUtc).TryGetValue(leaderNumber.Trim(), out var champion) ? champion : null;
     }
 
-    private IReadOnlyDictionary<string, LeaderChampion> GetChampions(DateTime? nowUtc)
+    internal IReadOnlyDictionary<string, LeaderChampion> GetChampions(DateTime? nowUtc)
     {
         var generatedAtUtc = (nowUtc ?? _timeProvider.GetUtcNow().UtcDateTime).ToUniversalTime();
         lock (_lock)

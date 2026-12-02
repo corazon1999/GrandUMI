@@ -92,7 +92,7 @@ test("筛选控件位于周期左侧并为手机竖屏保留 44px 触控区", as
   assert.match(panel, /leaderMatchupMatrix\.filterTier !== filterTier/);
 });
 
-test("服务端固定阈值、旧协议兼容、缓存隔离和三类回包口径一致", async () => {
+test("服务端共用周期统计并按档位筛选，三类回包兼容旧协议", async () => {
   const [store, bridge] = await Promise.all([
     readSource("../../服务端WebSocket/Game/Stats/LeaderStatsStore.cs"),
     readSource("../../服务端WebSocket/WebSocketBridge.cs"),
@@ -106,8 +106,8 @@ test("服务端固定阈值、旧协议兼容、缓存隔离和三类回包口�
   assert.match(store, /ThreeThousandGameFilterTier => 3000/);
   assert.match(store, /LegacyRelaxedFilterTier => period switch/);
   assert.match(store, /NormalizeFilterTierForResponse/);
-  assert.match(store, /var cacheKey = \$"\{period\}:\{filterTier\}"/);
-  assert.match(store, /\.Where\(x => x\.Games >= minimumLeaderboardGames\);[\s\S]*?\.OrderBy/);
+  assert.match(store, /GetPublicSnapshot\(nowUtc\)/);
+  assert.match(store, /\.Where\(x => x\.Value\.Games >= minimumLeaderboardGames\)[\s\S]*?\.OrderBy/);
 
   assert.equal((bridge.match(/NormalizeFilterTier\(requestedFilterTier, requestedPeriod\)/g) ?? []).length, 3);
   assert.equal((bridge.match(/NormalizeFilterTierForResponse\(requestedFilterTier, requestedPeriod\)/g) ?? []).length, 3);

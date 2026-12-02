@@ -34,7 +34,6 @@ import {
 import {
   downloadLeaderMatchupMatrixImage,
   generateLeaderMatchupMatrixImage,
-  selectLeaderMatchupMatrixLeaders,
 } from "@/lib/leaderMatchupMatrixExport";
 import type { FactionStanding, LeaderboardPeriod, LeaderFilterTier, LeaderLeaderboardItem, RankFaction, RankedMode, RankLeaderboardItem } from "@/types/net";
 import LeaderMatchupBreakdown from "./LeaderMatchupBreakdown";
@@ -376,7 +375,7 @@ export default function LeaderLeaderboardPanel({
   const rankingTab = publicStats ? "leader" : selectedTab;
   const [rankedMode, setRankedMode] = useState<RankedMode>("standard");
   const [viewMode, setViewMode] = useState<"ranking" | "matrix">(initialMatchups ? "matrix" : "ranking");
-  const [matrixExportState, setMatrixExportState] = useState<"idle" | "exporting" | "error" | "success">("idle");
+  const [matrixExportState, setMatrixExportState] = useState<"idle" | "preparing" | "exporting" | "error" | "success">("idle");
   const [matrixExportError, setMatrixExportError] = useState<string | null>(null);
   const matrixExportSequence = useRef(0);
   const matrixExportResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -395,7 +394,6 @@ export default function LeaderLeaderboardPanel({
   const request = (nextPeriod: LeaderboardPeriod, nextFilterTier = filterTier) => {
     setSelectedLeader(null);
     HomeRequest.requestLeaderLeaderboard(nextPeriod, nextFilterTier);
-    HomeRequest.requestLeaderMatchupMatrix(nextPeriod, nextFilterTier);
   };
 
   const toggleMatchups = (leaderNumber: string) => {
@@ -446,7 +444,7 @@ export default function LeaderLeaderboardPanel({
       clearTimeout(matrixExportResetTimer.current);
       matrixExportResetTimer.current = null;
     }
-  }, [filterTier, period]);
+  }, [filterTier, period, rankingTab]);
 
   useEffect(() => () => {
     matrixExportSequence.current += 1;
@@ -467,17 +465,18 @@ export default function LeaderLeaderboardPanel({
   useEffect(() => {
     if (
       rankingTab === "leader"
+      && (viewMode === "matrix" || matrixExportState === "preparing")
       && statsConnectionReady
       && leaderboard?.period === period
       && leaderboard.filterTier === filterTier
-      && leaderboard.result !== false
+      && leaderboard.result === true
       && (leaderMatchupMatrix == null
         || leaderMatchupMatrix.period !== period
         || leaderMatchupMatrix.filterTier !== filterTier)
     ) {
       HomeRequest.requestLeaderMatchupMatrix(period, filterTier);
     }
-  }, [filterTier, leaderboard, leaderMatchupMatrix, period, rankingTab, statsConnectionReady]);
+  }, [filterTier, leaderboard, leaderMatchupMatrix, matrixExportState, period, rankingTab, statsConnectionReady, viewMode]);
 
   const items = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase("zh-CN");
@@ -500,53 +499,44 @@ export default function LeaderLeaderboardPanel({
     && leaderMatchupMatrix.filterTier === filterTier
     ? leaderMatchupMatrix
     : null;
-  const matrixExportLeaders = selectLeaderMatchupMatrixLeaders(leaderboard?.items ?? []);
-  const matrixExportReady = !loading
-    && !failed
-    && currentMatrix?.result === true
-    && matrixExportLeaders.length > 0;
   const matrixExportRequestFailed = failed || currentMatrix?.result === false;
-  const matrixExportUnavailable = !loading
-    && !failed
-    && currentMatrix?.result === true
-    && matrixExportLeaders.length === 0;
-  const matrixExportDataLoading = !matrixExportReady
-    && !matrixExportRequestFailed
-    && !matrixExportUnavailable;
+  const matrixExportUnavailable = !loading && !failed
+    && !leaderboard.items?.some((item) => item.rank != null);
   const matrixViewActive = rankingTab === "leader" && viewMode === "matrix";
-  const matrixExportDisabled = matrixExportState === "exporting"
-    || matrixExportDataLoading
-    || matrixExportUnavailable;
+  const matrixExportBusy = matrixExportState === "preparing" || matrixExportState === "exporting";
+  const matrixExportDisabled = !statsConnectionReady || loading || matrixExportBusy || matrixExportUnavailable;
   const selectedMatchups = selectedLeader
     ? leaderMatchups[leaderMatchupKey(period, selectedLeader, filterTier)]
     : undefined;
 
-  const handleMatrixExport = async () => {
-    if (matrixExportState === "exporting") return;
-    if (matrixExportUnavailable) return;
-    if (!matrixExportReady || !currentMatrix || !leaderboard?.items) {
-      setMatrixExportError(null);
+  const handleMatrixExport = () => {
+    if (matrixExportDisabled) return;
+    if (matrixExportResetTimer.current) clearTimeout(matrixExportResetTimer.current);
+    setMatrixExportError(null);
+    setMatrixExportState("preparing");
+    if (failed) HomeRequest.requestLeaderLeaderboard(period, filterTier);
+    else if (currentMatrix?.result === false) HomeRequest.requestLeaderMatchupMatrix(period, filterTier);
+  };
+
+  useEffect(() => {
+    if (matrixExportState !== "preparing" || rankingTab !== "leader") return;
+    if (matrixExportRequestFailed || matrixExportUnavailable) {
       setMatrixExportState("idle");
-      if (loading || failed) HomeRequest.requestLeaderLeaderboard(period, filterTier);
-      HomeRequest.requestLeaderMatchupMatrix(period, filterTier);
       return;
     }
-
+    if (loading || !leaderboard?.items || currentMatrix?.result !== true) return;
     const exportPeriod = period;
     const exportFilterTier = filterTier;
     const sequence = ++matrixExportSequence.current;
     setMatrixExportState("exporting");
-    setMatrixExportError(null);
-    if (matrixExportResetTimer.current) clearTimeout(matrixExportResetTimer.current);
-    try {
-      const generated = await generateLeaderMatchupMatrixImage({
-        period: exportPeriod,
-        filterTier: exportFilterTier,
-        leaderboardItems: leaderboard.items,
-        matrix: currentMatrix,
-        totalMatches: leaderboard.totalMatches ?? 0,
-        minimumGames: leaderboard.minimumGames ?? 20,
-      });
+    void generateLeaderMatchupMatrixImage({
+      period: exportPeriod,
+      filterTier: exportFilterTier,
+      leaderboardItems: leaderboard.items,
+      matrix: currentMatrix,
+      totalMatches: leaderboard.totalMatches ?? 0,
+      minimumGames: leaderboard.minimumGames ?? 20,
+    }).then((generated) => {
       if (sequence !== matrixExportSequence.current
         || currentMatrixSelectionRef.current !== `${exportPeriod}:${exportFilterTier}`) {
         return;
@@ -557,13 +547,13 @@ export default function LeaderLeaderboardPanel({
         setMatrixExportState("idle");
         matrixExportResetTimer.current = null;
       }, 2_500);
-    } catch (error) {
+    }).catch((error: unknown) => {
       if (sequence !== matrixExportSequence.current) return;
       console.error("导出 Leader 对阵一图流失败", error);
       setMatrixExportState("error");
       setMatrixExportError(error instanceof Error ? error.message : "PNG 导出失败，请稍后重试");
-    }
-  };
+    });
+  }, [currentMatrix, filterTier, leaderboard, loading, matrixExportRequestFailed, matrixExportState, matrixExportUnavailable, period, rankingTab]);
 
   return (
     <section
@@ -644,9 +634,9 @@ export default function LeaderLeaderboardPanel({
               <div className="w-full @[900px]:w-auto">
                 <button
                   type="button"
-                  onClick={() => void handleMatrixExport()}
+                  onClick={handleMatrixExport}
                   disabled={matrixExportDisabled}
-                  aria-busy={matrixExportState === "exporting" || undefined}
+                  aria-busy={matrixExportBusy || undefined}
                   className="min-h-11 w-full whitespace-nowrap rounded-lg border border-orange-500/60 bg-orange-500/10 px-4 text-xs font-bold text-orange-200 transition-colors hover:bg-orange-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 disabled:cursor-wait disabled:border-gray-800 disabled:bg-gray-950 disabled:text-gray-600 @[900px]:w-auto"
                 >
                   {matrixExportState === "exporting"
@@ -657,7 +647,7 @@ export default function LeaderLeaderboardPanel({
                         ? "暂无可导出数据"
                         : matrixExportRequestFailed || matrixExportState === "error"
                         ? "重试导出"
-                        : matrixExportDataLoading
+                        : matrixExportState === "preparing"
                           ? "准备导出数据…"
                           : "导出一图流"}
                 </button>
@@ -701,11 +691,12 @@ export default function LeaderLeaderboardPanel({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-800 bg-gray-900/70 px-3 py-3 @[640px]:px-4">
         {rankingTab === "leader" ? <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-400 @[640px]:text-xs">
           <span>
-            有效对局 <strong className="ml-1 text-white">{leaderboard?.totalMatches ?? 0}</strong>
+            有效对局 <strong className="ml-1 text-white">{loading || failed ? "—" : leaderboard.totalMatches ?? 0}</strong>
           </span>
           <span>
             排名门槛 <strong className="ml-1 text-white">{leaderboard?.minimumGames ?? 20} 场</strong>
           </span>
+          <span className="text-gray-500">对局统计每小时更新</span>
           {!publicStats && <span className="flex items-center gap-1.5">
             最强称号
             <button

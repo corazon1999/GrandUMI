@@ -15,7 +15,8 @@ test("Leader 对阵一图流展示排行榜前二十名", async () => {
   assert.match(exporter, /const LEADER_MATCHUP_MATRIX_LIMIT = 20;/);
   assert.match(exporter, /\.slice\(0, LEADER_MATCHUP_MATRIX_LIMIT\)/);
   assert.match(store, /public const int MatchupMatrixLeaderLimit = 20;/);
-  assert.match(store, /\.Take\(MatchupMatrixLeaderLimit\)/);
+  const snapshots = await readSource("../../服务端WebSocket/Game/Stats/LeaderStatsStore.PublicSnapshots.cs");
+  assert.match(snapshots, /\.Take\(MatchupMatrixLeaderLimit\)/);
   assert.doesNotMatch(matrix, /\.slice\(0,\s*12\)/);
   assert.doesNotMatch(exporter, /\.slice\(0,\s*12\)/);
 });

@@ -68,26 +68,27 @@ test("导出图片每格包含总计以及我方先手和后手统计", async ()
 test("导出按钮覆盖准备、连续点击锁定、成功和错误状态", async () => {
   const panel = await readSource("../src/components/home/LeaderLeaderboardPanel.tsx");
 
-  assert.match(panel, /if \(matrixExportState === "exporting"\) return;/);
+  assert.match(panel, /if \(matrixExportDisabled\) return;/);
   assert.match(panel, /disabled=\{matrixExportDisabled\}/);
-  assert.match(panel, /aria-busy=\{matrixExportState === "exporting" \|\| undefined\}/);
+  assert.match(panel, /aria-busy=\{matrixExportBusy \|\| undefined\}/);
   assert.match(panel, /正在导出…/);
   assert.match(panel, /准备导出数据…/);
   assert.match(panel, /已下载 PNG/);
   assert.match(panel, /重试导出/);
   assert.match(panel, /role="alert"/);
-  assert.match(panel, /rankingTab === "leader"[\s\S]*?HomeRequest\.requestLeaderMatchupMatrix\(period, filterTier\)/);
+  assert.match(panel, /rankingTab === "leader"\s*&& \(viewMode === "matrix" \|\| matrixExportState === "preparing"\)[\s\S]*?HomeRequest\.requestLeaderMatchupMatrix\(period, filterTier\)/);
+  const refresh = panel.slice(panel.indexOf("const request ="), panel.indexOf("const toggleMatchups"));
+  assert.doesNotMatch(refresh, /requestLeaderMatchupMatrix/);
 });
 
 test("请求失败可重试，无 Leader 时明确禁用且不伪装成加载", async () => {
   const panel = await readSource("../src/components/home/LeaderLeaderboardPanel.tsx");
 
   assert.match(panel, /const matrixExportRequestFailed = failed \|\| currentMatrix\?\.result === false;/);
-  assert.match(panel, /const matrixExportUnavailable = !loading[\s\S]*?currentMatrix\?\.result === true[\s\S]*?matrixExportLeaders\.length === 0;/);
-  assert.match(panel, /const matrixExportDataLoading = !matrixExportReady[\s\S]*?!matrixExportRequestFailed[\s\S]*?!matrixExportUnavailable;/);
-  assert.match(panel, /const matrixExportDisabled = matrixExportState === "exporting"[\s\S]*?matrixExportDataLoading[\s\S]*?matrixExportUnavailable;/);
-  assert.match(panel, /if \(matrixExportUnavailable\) return;/);
-  assert.match(panel, /if \(loading \|\| failed\) HomeRequest\.requestLeaderLeaderboard\(period, filterTier\);[\s\S]*?HomeRequest\.requestLeaderMatchupMatrix\(period, filterTier\);/);
+  assert.match(panel, /const matrixExportUnavailable = !loading && !failed\s*&& !leaderboard.items\?\.some\(\(item\) => item.rank != null\)/);
+  assert.match(panel, /const matrixExportBusy = matrixExportState === "preparing" \|\| matrixExportState === "exporting"/);
+  assert.match(panel, /const matrixExportDisabled = .*matrixExportBusy \|\| matrixExportUnavailable/);
+  assert.match(panel, /if \(failed\) HomeRequest\.requestLeaderLeaderboard\(period, filterTier\);\s*else if \(currentMatrix\?\.result === false\) HomeRequest\.requestLeaderMatchupMatrix\(period, filterTier\);/);
   assert.match(panel, /matrixExportUnavailable[\s\S]*?暂无可导出数据[\s\S]*?matrixExportRequestFailed[\s\S]*?重试导出/);
 });
 

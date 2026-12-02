@@ -192,7 +192,7 @@ public sealed class LeaderStatsStoreTests : IDisposable
     }
 
     [Fact]
-    public void 相同周期的筛选档位使用独立缓存且详情与矩阵沿用相同前二十来源()
+    public void 相同周期各档位共用统计快照且按各自门槛生成详情与矩阵()
     {
         var now = DateTime.UtcNow.AddMinutes(-1);
         var store = CreateStore();
@@ -205,6 +205,8 @@ public sealed class LeaderStatsStoreTests : IDisposable
             100,
             now);
 
+        Assert.Throws<LeaderStatsNotReadyException>(() => store.GetLeaderboard("7d"));
+        store.RefreshPublicSnapshot();
         var hundred = store.GetLeaderboard("7d", requestedFilterTier: LeaderStatsStore.HundredGameFilterTier);
         var fiveHundred = store.GetLeaderboard("7d", requestedFilterTier: LeaderStatsStore.FiveHundredGameFilterTier);
         var hundredMatchups = store.GetMatchups(
@@ -230,12 +232,102 @@ public sealed class LeaderStatsStoreTests : IDisposable
         Assert.Equal(2, hundredMatrix.Rows.Count);
         Assert.Empty(fiveHundredMatrix.Rows);
 
-        var cacheField = typeof(LeaderStatsStore).GetField(
-            "_leaderboardCache",
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        var cache = Assert.IsAssignableFrom<System.Collections.IDictionary>(cacheField!.GetValue(store));
-        Assert.Contains("7d:100", cache.Keys.Cast<string>());
-        Assert.Contains("7d:500", cache.Keys.Cast<string>());
+        Assert.Equal(hundred.GeneratedAtUtc, fiveHundred.GeneratedAtUtc);
+        Assert.Equal(hundred.GeneratedAtUtc, hundredMatchups.GeneratedAtUtc);
+        Assert.Equal(hundred.GeneratedAtUtc, fiveHundredMatrix.GeneratedAtUtc);
+        store.RecordMatch(Match("new-game", now, MatchKind.Ranked, "L-100-A", "L-100-B", 1, 0, 8));
+        Assert.Equal(100, store.GetLeaderboard("7d", requestedFilterTier: "100").TotalMatches);
+        store.RefreshPublicSnapshot();
+        var updated = store.GetLeaderboard("7d", requestedFilterTier: "100");
+        Assert.Equal(101, updated.TotalMatches);
+        var matrix = store.GetMatchupMatrix("7d", requestedFilterTier: "100");
+        var matchup = Assert.Single(matrix.Rows.First(row => row.LeaderNumber == "L-100-B").Items,
+            item => item.LeaderNumber == "L-100-A");
+        Assert.Equal(101, matchup.Games);
+        Assert.Equal(1, matchup.Wins);
+    }
+
+    [Fact]
+    public void 统计源离线仍可切换全部档位并从磁盘恢复同一批结果()
+    {
+        Directory.CreateDirectory(_tempDir);
+        var source = Path.Combine(_tempDir, "source.db");
+        var local = Path.Combine(_tempDir, "local.db");
+        var now = DateTime.UtcNow;
+        using (var writer = new LeaderStatsStore(source))
+        {
+            for (var i = 0; i < 20; i++)
+                writer.RecordMatch(Match($"recent-{i}", now.AddHours(-1), MatchKind.Ranked,
+                    "A", "B", 0, 0, 8, ["CARD-A", "CARD-B"], ["CARD-C"]));
+            writer.RecordMatch(Match("older", now.AddDays(-8), MatchKind.Ranked, "B", "B", 0, 1, 8,
+                ["CARD-C"], ["CARD-C"]));
+            writer.RecordMatch(Match("oldest", now.AddDays(-31), MatchKind.Ranked, "A", "B", 1, 0, 8));
+        }
+        using var store = new LeaderStatsStore(local, source);
+        store.RefreshPublicSnapshot(() => new Dictionary<string, string> { ["A"] = "甲" });
+        var original = store.GetLeaderboard("all");
+        File.Move(source, source + ".offline");
+        Assert.Throws<SqliteException>(() => store.RefreshPublicSnapshot());
+        Assert.False(File.Exists(source));
+        using var restored = new LeaderStatsStore(local, source);
+        Assert.True(restored.RestorePublicSnapshot());
+        foreach (var reader in new[] { store, restored })
+        {
+            foreach (var (period, count) in new[] { ("7d", 20), ("30d", 21), ("all", 22) })
+            foreach (var tier in new[] { "100", "300", "500", "1000", "3000", "all" })
+            {
+                var board = reader.GetLeaderboard(period, requestedFilterTier: tier);
+                var matrix = reader.GetMatchupMatrix(period, requestedFilterTier: tier);
+                var details = reader.GetMatchups("B", period, requestedFilterTier: tier);
+                Assert.Equal(original.GeneratedAtUtc, board.GeneratedAtUtc);
+                Assert.Equal(board.GeneratedAtUtc, matrix.GeneratedAtUtc);
+                Assert.Equal(board.GeneratedAtUtc, details.GeneratedAtUtc);
+                Assert.Equal(count, board.TotalMatches);
+                Assert.Equal("甲", board.ChampionNames!["A"]);
+                Assert.Equal(period == "7d" ? 20 : 22, details.StartingHandSampleGames);
+                Assert.Equal(1d, Assert.Single(details.StartingHandItems).Percentage);
+                Assert.Equal(tier == "all" ? 2 : 0, matrix.Rows.Count);
+                Assert.Equal(matrix.Rows.Count, details.Items.Count);
+            }
+        }
+        using var differentSource = new LeaderStatsStore(local, source + ".other");
+        Assert.False(differentSource.RestorePublicSnapshot());
+        Assert.Throws<LeaderStatsNotReadyException>(() => differentSource.GetMatchupMatrix("all"));
+    }
+
+    [Fact]
+    public async Task 后台统计期间查询即刻读上一版并在定时轮次完成后切换()
+    {
+        using var store = CreateStore();
+        var now = DateTime.UtcNow;
+        store.RecordMatch(Match("first", now, MatchKind.Ranked, "A", "B", 0, 0, 8));
+        store.RefreshPublicSnapshot();
+        store.RecordMatch(Match("second", now, MatchKind.Ranked, "A", "B", 1, 0, 8));
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var release = new ManualResetEventSlim();
+        var firstBuild = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var nextBuild = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loop = store.RunPublicSnapshotLoopAsync(() =>
+        {
+            if (firstBuild.TrySetResult()) release.Wait(cancel.Token);
+            else nextBuild.TrySetResult();
+            return new Dictionary<string, string>();
+        }, cancel.Token, TimeSpan.FromMilliseconds(50));
+        try
+        {
+            await firstBuild.Task.WaitAsync(cancel.Token);
+            var before = await Task.Run(() => store.GetLeaderboard("all")).WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.Equal(1, before.TotalMatches);
+            release.Set();
+            await nextBuild.Task.WaitAsync(cancel.Token);
+            Assert.Equal(2, store.GetLeaderboard("all").TotalMatches);
+        }
+        finally
+        {
+            release.Set();
+            cancel.Cancel();
+            await loop;
+        }
     }
 
     [Fact]
@@ -323,6 +415,7 @@ public sealed class LeaderStatsStoreTests : IDisposable
         Assert.True(productionStore.WalAnchorActive);
         Assert.True(File.Exists(productionPath + "-wal"));
         Assert.True(File.Exists(productionPath + "-shm"));
+        testStore.RefreshPublicSnapshot();
         Assert.Equal(1, testStore.GetLeaderboard("all").TotalMatches);
 
         Parallel.For(0, 16, _ => productionStore.Dispose());

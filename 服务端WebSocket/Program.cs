@@ -236,6 +236,8 @@ Console.WriteLine(LeaderStatsStore.Default.WalAnchorActive
     : "[LeaderStats] 本环境使用外部只读榜单源，不持有其 WAL 生命周期");
 LeaderChampionStore.Default.Initialize();
 _ = LeaderChampionStore.Default.RefreshDisplayCacheAsync();
+try { LeaderStatsStore.Default.RestorePublicSnapshot(); }
+catch (Exception ex) { Console.Error.WriteLine($"[数据统计] 已存快照无法恢复，将重新生成：{ex.Message}"); }
 Console.WriteLine($"[LeaderChampion] 写入 SQLite: {LeaderChampionStore.Default.DatabasePath}");
 Console.WriteLine($"[LeaderChampion] 榜单 SQLite: {LeaderChampionStore.Default.LeaderboardDatabasePath}");
 RankedStore.Default.Initialize();
@@ -385,6 +387,12 @@ var cloudReplayCompletionTask = cloudReplayStore.RunPendingCompletionMonitorAsyn
     cloudReplayCompletionCancellation.Token);
 app.Lifetime.ApplicationStopping.Register(cloudReplayCompletionCancellation.Cancel);
 using var rankedLeaderboardCancellation = new CancellationTokenSource();
+var leaderStatsTask = LeaderStatsStore.Default.RunPublicSnapshotLoopAsync(() =>
+{
+    var champions = LeaderChampionStore.Default.GetChampions(null);
+    var names = playerDataStore.GetDisplayNamesByLeaderStatKeys(champions.Values.Select(c => c.PlayerKey));
+    return champions.ToDictionary(x => x.Key, x => names.GetValueOrDefault(x.Value.PlayerKey) ?? "神秘玩家");
+}, rankedLeaderboardCancellation.Token);
 using var consistencyDoctorCancellation = new CancellationTokenSource();
 var consistencyDoctorTask = consistencyDoctor.RunLoopAsync(
     TimeSpan.FromMinutes(1),
@@ -417,6 +425,7 @@ finally
     await roomExpirationTask;
     await Task.WhenAll(
         cloudReplayCompletionTask,
+        leaderStatsTask,
         standardRankedLeaderboardTask,
         wildRankedLeaderboardTask,
         consistencyDoctorTask);
