@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { useReducedVisualEffects } from "@/hooks/useVisualEffects";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -66,6 +67,7 @@ function FighterCard({
   playing,
   reducedMotion,
 }: FighterCardProps) {
+  useCardArtVersion();
   const isLeft = side === "left";
   const offscreenX = isLeft ? "-72vw" : "72vw";
   const collisionX = isLeft ? "3.2vw" : "-3.2vw";
@@ -180,6 +182,7 @@ function FighterCard({
 
 /** 街机格斗风格的开局 Leader 对决动画；完全退场后才放行骰点界面。 */
 export default function LeaderClashOverlay({ ready, onComplete }: Props) {
+  useCardArtVersion();
   const myLeaderId = useGameStore((state) => state.my?.leaderId ?? "");
   const myLeaderNumber = useGameStore((state) => state.my?.leaderNumber ?? "");
   const mySpriteMap = useGameStore((state) => state.my?.spriteMap);

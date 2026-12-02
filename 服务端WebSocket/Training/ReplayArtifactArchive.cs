@@ -195,7 +195,7 @@ public static class ReplayArtifactArchive
 
             try
             {
-                Directory.Move(staging, finalDirectory);
+                PublishStagedDirectory(staging, finalDirectory);
             }
             catch (IOException) when (Directory.Exists(finalDirectory) || File.Exists(finalDirectory))
             {
@@ -221,6 +221,20 @@ public static class ReplayArtifactArchive
         finally
         {
             if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+        }
+    }
+
+    private static void PublishStagedDirectory(string staging, string finalDirectory)
+    {
+        // Windows 对含有新程序集的目录可能短暂持有扫描句柄。始终重试同一次原子重命名。
+        for (var attempt = 0; ; attempt++)
+        {
+            try { Directory.Move(staging, finalDirectory); return; }
+            catch (Exception ex) when (OperatingSystem.IsWindows() && attempt < 20
+                && (ex.HResult & 0xffff) is 5 or 32 && !Directory.Exists(finalDirectory))
+            {
+                Thread.Sleep(200);
+            }
         }
     }
 

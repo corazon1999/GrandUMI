@@ -1861,7 +1861,8 @@ export const HomeRequest = {
   },
 
   activateRuleset(rulesetId: string) {
-    return NetManager.send({ proto: "MsgActivateRuleset", rulesetId } as MsgActivateRuleset);
+    return NetManager.send({ proto: "MsgActivateRuleset", rulesetId,
+      expectedRelease: useNetStore.getState().rulesets.activeRulesetId, requestId: nextOperationsRequestId("card-release") } as MsgActivateRuleset);
   },
 
   requestAdminOperations() {

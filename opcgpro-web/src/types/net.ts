@@ -1273,6 +1273,8 @@ export interface MsgGameState extends MsgBase {
   serverNowUtc?: string;
   /** 本局锁定的卡牌效果规则版本；断线恢复和回放期间保持不变。 */
   rulesetId?: string;
+  contentRelease?: string;
+  artManifest?: string;
   tick: number;
   my: PlayerSnapshot;
   opponent: PlayerSnapshot;

@@ -1,10 +1,11 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { createPortal } from "react-dom";
 import { useRef, useState } from "react";
 import { useDeckStore, type DeckEntry } from "@/store/deckStore";
 import { parseCardColors } from "@/lib/colorMap";
-import { advanceImageFallback, CARD_BACK_SRC, displaySrc, thumbSrc } from "@/lib/sprite";
+import { advanceImageFallback, CARD_BACK_SRC, displaySrc, thumbSrc, withContentArtwork } from "@/lib/sprite";
 import type { CardData } from "@/types/card";
 import { localizedArt, type CardLanguage } from "./builderRules";
 import styles from "./Builder.module.css";
@@ -12,6 +13,7 @@ import styles from "./Builder.module.css";
 export function DeckArt({ card, language, art = card.sprite ?? CARD_BACK_SRC, large = false }: {
   card: CardData; language: CardLanguage; art?: string; large?: boolean;
 }) {
+  useCardArtVersion();
   const local = large ? displaySrc(art) : thumbSrc(art);
   const source = localizedArt(card, language, art);
   return <img key={source} src={source === art ? local : source} alt={card.name} draggable={false}
@@ -21,7 +23,8 @@ export function DeckArt({ card, language, art = card.sprite ?? CARD_BACK_SRC, la
 export function ArtworkPicker({ leader, entries, don, onDon, onlyDon }: {
   leader: CardData | null; entries: DeckEntry[]; don: number; onDon: (value: number) => void; onlyDon: boolean;
 }) {
-  const cards = [...(leader ? [leader] : []), ...entries.map(entry => entry.card)].filter(card => card.sprites.length > 1);
+  useCardArtVersion();
+  const cards = [...(leader ? [leader] : []), ...entries.map(entry => entry.card)].map(withContentArtwork).filter(card => card.sprites.length > 1);
   function choose(card: CardData, sprite: string) {
     const next = { ...card, sprite };
     useDeckStore.setState(state => card.type === "Leader" ? { leader: next } :

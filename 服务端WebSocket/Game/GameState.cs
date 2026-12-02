@@ -30,6 +30,8 @@ public class GameState
 
     /// <summary>本局创建时锁定的卡效规则版本；整局以及重启重放期间都不得改变。</summary>
     public string RulesetId { get; internal set; } = "unassigned";
+    internal string ContentReleaseId { get; set; } = "";
+    internal string ArtManifestId { get; set; } = "builtin";
 
     /// <summary>规则集运行时句柄不进入状态序列化，恢复时按 RulesetId 重新绑定。</summary>
     internal CardRuleset? Ruleset { get; set; }

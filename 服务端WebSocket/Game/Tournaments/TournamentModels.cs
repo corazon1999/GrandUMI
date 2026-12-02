@@ -21,6 +21,7 @@ public sealed class Tournament
     public string Announcement { get; set; } = "";
     public string ReviewReason { get; set; } = "";
     public string RulesetId { get; set; } = "";
+    public string ContentRelease { get; set; } = "";
     public string RulesetHash { get; set; } = "";
     public List<string> Managers { get; set; } = [];
     public List<string> Judges { get; set; } = [];

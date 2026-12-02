@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useGameStore } from "@/store/gameStore";
@@ -43,6 +44,7 @@ function LeaderPreview({
   leaderNumber: string;
   side: "my" | "opponent";
 }) {
+  useCardArtVersion();
   const spriteMap = useGameStore((state) =>
     side === "my" ? state.my?.spriteMap : state.opponent?.spriteMap,
   );

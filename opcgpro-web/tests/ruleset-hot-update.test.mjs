@@ -40,7 +40,7 @@ test("规则激活只替换新局默认版本并公开旧版本房间计数", as
 
   assert.match(rulesets, /Volatile\.Write\(ref _current, target\)/);
   assert.match(bridge, /case "MsgActivateRuleset"/);
-  assert.match(bridge, /activeRoomCounts = GameRoomManager\.RoomCountsByRuleset/);
+  assert.match(bridge, /activeRoomCounts = GameRoomManager\.RoomCountsByContent/);
   assert.match(bridge, /进行中的旧版对局不受影响，新对局立即使用新版/);
 });
 

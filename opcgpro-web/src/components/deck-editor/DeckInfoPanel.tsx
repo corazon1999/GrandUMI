@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useDeckStore, UNLIMITED_COPY_CARDS, type DeckEntry } from "@/store/deckStore";
@@ -35,6 +36,7 @@ interface DeckImagePreview {
 export default function DeckInfoPanel({ initialName, language, don, onDon, onPickLeader }: {
   initialName?: string; language: CardLanguage; don: number; onDon: (id: number) => void; onPickLeader: () => void;
 }) {
+  useCardArtVersion();
   const [tool, setTool] = useState<"art" | "don" | "io" | "stats" | "share" | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const extended = useDeckStore(state => state.filterShowSub1);

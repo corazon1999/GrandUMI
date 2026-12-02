@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { useId } from "react";
 import { getCard } from "@/data/CardLoader";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
@@ -7,6 +8,7 @@ import { nameOf, pct, type Daily, type Pair } from "@/lib/metaStats";
 import styles from "./MetaStats.module.css";
 
 export function CardLabel({ code, image = true }: { code: string; image?: boolean }) {
+  useCardArtVersion();
   const card = getCard(code);
   const sprite = card?.sprites?.at(-1) || card?.sprite;
   return (

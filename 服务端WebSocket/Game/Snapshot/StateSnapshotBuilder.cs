@@ -131,6 +131,8 @@ public static class StateSnapshotBuilder
             tick = state.Tick,
             serverNowUtc,
             rulesetId = state.RulesetId,
+            contentRelease = state.ContentReleaseId,
+            artManifest = state.ArtManifestId,
             phase = PhaseLabels.Of(state.Phase),
             currentTurn = !isSpectator && state.CurrentTurnPlayer == myIdx,
             canUndoAttachDon = myAttachDonUndo is not null,

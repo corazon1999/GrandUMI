@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import CopyCodeButton from "./CopyCodeButton";
 import PlayerName from "@/components/ui/PlayerName";
 
@@ -10,6 +11,7 @@ import { loadAllDecks, getSpriteMap, subscribeDecksUpdated, type SavedDeck } fro
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 
 export default function FriendlyRoomPanel() {
+  useCardArtVersion();
   const room    = useNetStore((s) => s.friendlyRoom);
   const account = useNetStore((s) => s.account);
   const connState = useNetStore((s) => s.connState);

@@ -15,6 +15,7 @@ import { eventBus } from "@/net/eventBus";
 import { useNetStore } from "@/store/netStore";
 import { buildClientFeedbackEvidence } from "@/lib/feedbackEvidence";
 import { installFeedbackShortcut } from "@/lib/feedbackShortcut.mjs";
+import { useContentVersion } from "@/hooks/useCardArtVersion";
 import type { FeedbackCategory, MsgBase, MsgBugReport } from "@/types/net";
 
 interface Props {
@@ -51,6 +52,7 @@ const CATEGORY_CONFIG: Record<
 
 export default function FeedbackOverlay({ context, openRequest, showTrigger = true, replayId }: Props) {
   const [open, setOpen] = useState(false);
+  const contentVersion = useContentVersion();
   const [category, setCategory] = useState<FeedbackCategory>("bug");
   const [drafts, setDrafts] = useState<Record<FeedbackCategory, string>>({
     bug: "",
@@ -191,6 +193,9 @@ export default function FeedbackOverlay({ context, openRequest, showTrigger = tr
           >
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-black text-white">{title}</h2>
+              {contentVersion && <small className="select-all text-slate-400" title={contentVersion}>
+                卡牌版本 {contentVersion.slice(0, contentVersion.startsWith("cc-") ? 15 : 19)}
+              </small>}
               <button
                 type="button"
                 onClick={() => setOpen(false)}

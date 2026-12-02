@@ -117,6 +117,7 @@ public static class CardRulesetManager
     {
         get
         {
+            if (CardContentReleases.Published is { } content) return content.Rules;
             var current = Volatile.Read(ref _current);
             if (current is not null) return current;
             lock (Gate) return _current ??= EnsureBootstrapLocked();
@@ -284,6 +285,8 @@ public static class CardRulesetManager
     public static RulesetActivationResult Activate(string rulesetId)
     {
         ValidateRulesetId(rulesetId);
+        if (CardContentReleases.Published is not null)
+            return CardContentReleases.Activate(rulesetId);
         lock (Gate)
         {
             if (!Rulesets.TryGetValue(rulesetId, out var target))
@@ -438,6 +441,8 @@ public static class CardRulesetManager
 
         if (overriddenCards.Count == 0)
             throw new InvalidOperationException("规则包没有实际覆盖任何 DSL 定义或手写卡效");
+        if (manifest.SingleCard is not null && !overriddenCards.SetEquals([manifest.SingleCard]))
+            throw new InvalidDataException("单卡包实际覆盖的卡号与清单不一致");
 
         return new CardRuleset(
             manifest.Id,
@@ -448,6 +453,31 @@ public static class CardRulesetManager
             changedCards,
             contexts,
             sourcePackageHash);
+    }
+
+    // 只加载已经验证的历史归档里的目标规则链。服务启动基线必须保持逐字节一致。
+    internal static CardRuleset ImportArchived(string root, string id, string expectedHash)
+    {
+        lock (Gate)
+        {
+            var staged = new Dictionary<string, CardRuleset>(StringComparer.OrdinalIgnoreCase);
+            var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var packages = Directory.GetDirectories(root)
+                .Where(p => File.Exists(Path.Combine(p, "manifest.json")))
+                .Select(p => (Path: p, Manifest: ReadManifest(p)))
+                .ToDictionary(p => p.Manifest.Id, StringComparer.OrdinalIgnoreCase);
+            CardRuleset Resolve(string version)
+            {
+                if (Rulesets.TryGetValue(version, out var known)) return known;
+                if (!visiting.Add(version) || !packages.TryGetValue(version, out var entry))
+                    throw new InvalidDataException($"规则包继承链无效 {version}");
+                return staged[version] = LoadPackage(entry.Path, entry.Manifest, Resolve(entry.Manifest.BaseRulesetId));
+            }
+            var result = Resolve(id);
+            if (result.ManifestHash != expectedHash) throw new InvalidDataException("归档规则摘要不一致");
+            foreach (var entry in staged) Rulesets.Add(entry.Key, entry.Value);
+            return result;
+        }
     }
 
     private static RulesetManifest ReadManifest(string directory)
@@ -511,7 +541,8 @@ public static class CardRulesetManager
         [property: JsonPropertyName("description")] string? Description,
         [property: JsonPropertyName("definitionsDirectory")] string? DefinitionsDirectory,
         [property: JsonPropertyName("assemblies")] string[]? Assemblies,
-        [property: JsonPropertyName("changedCards")] string[]? ChangedCards);
+        [property: JsonPropertyName("changedCards")] string[]? ChangedCards,
+        [property: JsonPropertyName("singleCard")] string? SingleCard = null);
 
     private sealed record BuiltInRecoveryAliasManifest(
         [property: JsonPropertyName("schema")] string Schema,

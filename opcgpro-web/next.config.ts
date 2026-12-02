@@ -25,6 +25,13 @@ const nextConfig: NextConfig = {
       { source: "/status-icons/:path*", headers: [immutable] },
     ];
   },
+  async rewrites() {
+    if (process.env.NODE_ENV !== "development") return [];
+    return [
+      { source: "/backend/version", destination: "http://127.0.0.1:8080/version" },
+      { source: "/card-assets/:name", destination: "http://127.0.0.1:8080/card-assets/:name" },
+    ];
+  },
 };
 
 export default nextConfig;

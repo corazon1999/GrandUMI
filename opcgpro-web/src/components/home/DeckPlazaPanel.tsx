@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import PlayerName from "@/components/ui/PlayerName";
 
 import { useEffect, useState } from "react";
@@ -115,6 +116,7 @@ export default function DeckPlazaPanel({
   onPublishOpened?: () => void;
   onGoMine: () => void;
 }) {
+  useCardArtVersion();
   const { t } = useLanguage();
   const connState = useNetStore((state) => state.connState);
   const pageData = useNetStore((state) => state.deckPlazaPage);

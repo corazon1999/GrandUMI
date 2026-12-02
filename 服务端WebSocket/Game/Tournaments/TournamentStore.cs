@@ -85,7 +85,7 @@ public sealed class TournamentStore
     }
 
     public Tournament Execute(string actor, string displayName, bool admin, TournamentCommand request,
-        StoredDeck? deck = null, long? now = null, string rulesetId = "", string rulesetHash = "")
+        StoredDeck? deck = null, long? now = null, string rulesetId = "", string rulesetHash = "", string contentRelease = "")
     {
         actor = actor.Trim(); Require(actor.Length > 0, "请先登录。");
         var at = now ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -137,6 +137,7 @@ public sealed class TournamentStore
                             Require(t.Managers.Count > 0, "至少指定一名赛事管理员。");
                             Require(!t.Entrants.Any(e => e.Status != "removed" && (t.Managers.Contains(e.Account, StringComparer.OrdinalIgnoreCase) || t.Judges.Contains(e.Account, StringComparer.OrdinalIgnoreCase))), "裁判和赛事管理员必须独立于参赛选手。");
                             t.RulesetId = rulesetId; t.RulesetHash = rulesetHash;
+                            t.ContentRelease = contentRelease;
                         }
                         break;
                     case "register":

@@ -224,6 +224,8 @@ interface GameStore {
   mulliganDeadlineUtc: string | null;
   openingPreparationDeadlineUtc: string | null;
   roomId: string | null;
+  contentRelease: string;
+  artManifest: string;
   operationClockEnabled: boolean;
   myOperationTimeMs: number;
   opponentOperationTimeMs: number;
@@ -354,6 +356,8 @@ export const useGameStore = create<GameStore>()(
     mulliganDeadlineUtc: null,
     openingPreparationDeadlineUtc: null,
     roomId: null,
+    contentRelease: "",
+    artManifest: "builtin",
     operationClockEnabled: false,
     myOperationTimeMs: 1_200_000,
     opponentOperationTimeMs: 1_200_000,
@@ -481,6 +485,8 @@ export const useGameStore = create<GameStore>()(
         s.mulliganDeadlineUtc = msg.mulliganDeadlineUtc ?? null;
         s.openingPreparationDeadlineUtc = msg.openingPreparationDeadlineUtc ?? null;
         s.roomId = msg.roomId ?? s.roomId;
+        s.contentRelease = msg.contentRelease ?? msg.rulesetId ?? "";
+        s.artManifest = msg.artManifest ?? "builtin";
         s.operationClockEnabled = msg.operationClockEnabled ?? false;
         s.myOperationTimeMs = msg.myOperationTimeMs ?? 1_200_000;
         s.opponentOperationTimeMs = msg.opponentOperationTimeMs ?? 1_200_000;
@@ -718,6 +724,8 @@ export const useGameStore = create<GameStore>()(
       s.mulliganDeadlineUtc = null;
       s.openingPreparationDeadlineUtc = null;
       s.roomId = null;
+      s.contentRelease = "";
+      s.artManifest = "builtin";
       s.operationClockEnabled = false;
       s.myOperationTimeMs = 1_200_000;
       s.opponentOperationTimeMs = 1_200_000;

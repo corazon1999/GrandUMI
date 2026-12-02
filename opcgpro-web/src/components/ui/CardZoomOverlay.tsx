@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import NextImage from "next/image";
@@ -30,6 +31,7 @@ export default function CardZoomOverlay({
   counterValue?: number;
   onClose: () => void;
 }) {
+  const artVersion = useCardArtVersion();
   const rawSprite = sprite ?? card.sprite ?? CARD_BACK_SRC;
   const displayCounter = counterValue ?? card.counter;
   const [imgSrc, setImgSrc] = useState(displaySrc(rawSprite));
@@ -41,7 +43,7 @@ export default function CardZoomOverlay({
   useEffect(() => {
     setImgSrc(displaySrc(rawSprite));
     setImageFailed(false);
-  }, [rawSprite]);
+  }, [rawSprite, artVersion]);
 
   // Esc 关闭
   useEffect(() => {

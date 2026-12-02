@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import port from "./Campaign.module.css";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
@@ -84,6 +85,7 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft }: {
   onPublishDeck: (name: string) => void;
   onOpenDraft: () => void;
 }) {
+  useCardArtVersion();
   const [decks, setDecks] = useState<Record<string, SavedDeck>>({});
   const [selected, setSelected] = useState<string>("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);

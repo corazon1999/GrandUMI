@@ -1,4 +1,5 @@
 import { DATA_VERSION } from "@/data/dataVersion";
+import type { CardData } from "@/types/card";
 import { CARD_IMAGE_BASE_VERSION, CARD_IMAGE_REVISIONS } from "@/data/cardImageVersions";
 import { CATALOG_IMAGE_VARIANTS } from "./catalogImageVariants.mjs";
 
@@ -16,6 +17,71 @@ const CONFIGURED_ASSET_ORIGIN = (process.env.NEXT_PUBLIC_ASSET_ORIGIN ?? "").rep
 
 const CARD_SOURCE_RE = /^\/cards\/(.+?)\.(png|jpe?g)([?#].*)?$/i;
 const SPRITE_SOURCE_RE = /^\/sprites\/(.+?)\.(png|jpe?g)([?#].*)?$/i;
+
+type ArtVariants = Record<"thumb" | "display" | "original" | "192" | "256" | "384", string>;
+type LiveArt = Record<string, ArtVariants>;
+const manifests = new Map<string, LiveArt>();
+const pathsByCard = new Map<string, Map<string, string[]>>();
+const requests = new Map<string, Promise<void>>();
+const subscribers = new Set<() => void>();
+const versions = {
+  lobby: { release: "", art: "builtin" },
+  room: { release: "", art: "builtin" },
+};
+const requested = { lobby: "", room: "" };
+type ArtScope = keyof typeof versions;
+function currentArtScope(): ArtScope {
+  return typeof window !== "undefined" && /^\/(game|spectate|replay)(\/|$)/.test(window.location.pathname) ? "room" : "lobby";
+}
+export function currentContentVersion() { return versions[currentArtScope()].release; }
+export function currentArtVersion() {
+  const id = versions[currentArtScope()].art;
+  return id;
+}
+export function subscribeCardArt(listener: () => void) {
+  subscribers.add(listener);
+  return () => { subscribers.delete(listener); };
+}
+function notifyArt() { subscribers.forEach(listener => listener()); }
+export async function selectCardContent(scope: ArtScope, release: string, art: string) {
+  if (art !== "builtin" && !/^[a-f0-9]{64}$/.test(art)) throw new Error("图集版本格式无效");
+  requested[scope] = release;
+  const present = (readyArt: string) => {
+    if (requested[scope] !== release || (versions[scope].release === release && versions[scope].art === readyArt)) return;
+    versions[scope] = { release, art: readyArt };
+    notifyArt();
+  };
+  if (art === "builtin" || manifests.has(art)) { present(art); return; }
+  if (scope === "room") present("loading");
+  if (!requests.has(art)) {
+    requests.set(art, (async () => {
+      const response = await fetch(`/card-assets/${art}.json`);
+      if (!response.ok) throw new Error("图集加载失败");
+      const bytes = await response.arrayBuffer();
+      const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
+      if (hash !== art) throw new Error("图集摘要不一致");
+      const manifest = JSON.parse(new TextDecoder().decode(bytes)) as LiveArt;
+      const paths = new Map<string, string[]>();
+      for (const source of Object.keys(manifest)) {
+        const number = source.match(/^\/cards\/[^/]+\/([A-Z0-9]+-\d{3})/)?.[1];
+        if (number) paths.set(number, [...(paths.get(number) ?? []), source]);
+      }
+      pathsByCard.set(art, paths);
+      manifests.set(art, manifest);
+    })().finally(() => requests.delete(art)));
+  }
+  await requests.get(art);
+  present(art);
+}
+function hotImage(source: string, kind: keyof ArtVariants) {
+  if (currentArtVersion() === "loading" && CARD_SOURCE_RE.test(source)) return CARD_BACK_SRC;
+  const file = manifests.get(currentArtVersion())?.[source.split(/[?#]/, 1)[0]]?.[kind];
+  return file ? `/card-assets/${file}` : undefined;
+}
+export function withContentArtwork(card: CardData): CardData {
+  const extra = pathsByCard.get(currentArtVersion())?.get(card.number)?.filter(path => !card.sprites.includes(path));
+  return extra?.length ? { ...card, sprites: [...card.sprites, ...extra] } : card;
+}
 
 function withCardAssetVersion(path: string, suffix?: string): string {
   const revision = CARD_IMAGE_REVISIONS[path] ?? CARD_IMAGE_BASE_VERSION;
@@ -35,6 +101,8 @@ function mapLocalSource(
 ): string {
   const cardMatch = src.match(CARD_SOURCE_RE);
   if (cardMatch) {
+    const hot = hotImage(src, cardDirectory === "cards-thumb" ? "thumb" : "display");
+    if (hot) return hot;
     return `/${cardDirectory}/${cardMatch[1]}.webp${withCardAssetVersion(cardMatch[1], cardMatch[3])}`;
   }
 
@@ -48,6 +116,7 @@ function mapLocalSource(
 
 /** 配置静态资源域名后，将本地 public 资源统一交给该域名。 */
 export function assetSrc(src: string): string {
+  if (src.startsWith("/card-assets/")) return src;
   if (!CONFIGURED_ASSET_ORIGIN || !src.startsWith("/") || src.startsWith("//")) return src;
   return `${CONFIGURED_ASSET_ORIGIN}${src}`;
 }
@@ -59,9 +128,13 @@ export function thumbSrc(src?: string | null): string {
 
 /** 图鉴根据卡片的实际显示宽度和屏幕像素密度选择清晰图。 */
 export function catalogImageSrcSet(src: string): string | undefined {
+  if (currentArtVersion() === "loading") return undefined;
   const match = src.match(CARD_SOURCE_RE);
   if (!match) return undefined;
   const [, path, , suffix] = match;
+  const hot = hotImage(src, "192");
+  if (hot) return CATALOG_IMAGE_VARIANTS.map(({ width }) =>
+    `${hotImage(src, String(width) as keyof ArtVariants)} ${width}w`).join(", ");
   const version = withCardAssetVersion(path, suffix);
   return CATALOG_IMAGE_VARIANTS.map(({ directory, width }) =>
     `${assetSrc(`/${directory}/${path}.avif${version}`)} ${width}w`,
@@ -98,7 +171,8 @@ function imageFallbackSources(candidates: Array<string | null | undefined>): str
     const hashIndex = source.indexOf("#");
     const beforeHash = hashIndex < 0 ? source : source.slice(0, hashIndex);
     const hash = hashIndex < 0 ? "" : source.slice(hashIndex);
-    const originals = original
+    const replacement = original && hotImage(localSource, "original");
+    const originals = replacement ? [replacement] : original
       ? [assetSrc(`/cards/${original[1]}.webp${withCardAssetVersion(original[1], original[3])}`),
           `${beforeHash}${beforeHash.includes("?") ? "&" : "?"}fallback=original-v1${hash}`]
       : [source];

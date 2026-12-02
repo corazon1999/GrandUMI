@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { ArrowRight, Bot, CircleHelp, Gem, Layers, Plus, Swords, Users } from "lucide-react";
 import styles from "./Lobby.module.css";
 import PlayerName from "@/components/ui/PlayerName";
@@ -97,6 +98,7 @@ function countMainCards(deckStr: string): number {
 }
 
 export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGoToDeck: () => void; initialMode?: "match" | "friend" | "bot" }) {
+  useCardArtVersion();
   const matchState    = useNetStore((s) => s.matchState);
   const selectedDeck  = useNetStore((s) => s.selectedDeck);
   const opponentName  = useNetStore((s) => s.opponentName);

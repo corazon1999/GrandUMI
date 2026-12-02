@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useNet } from "@/hooks/useNet";
 import { useNetStore } from "@/store/netStore";
@@ -10,8 +10,39 @@ import { getSessionReplacedNotice } from "@/net/sessionReplacement";
 import { GameRequest } from "@/net/GameRequest";
 import { NetManager } from "@/net/NetManager";
 import { startGameEntryRecovery } from "@/net/gameEntryRecovery";
+import { selectCardContent } from "@/lib/sprite";
+import { useGameStore } from "@/store/gameStore";
 
 const GAME_REFRESH_RESUME_KEY = "grandumi_resume_game_after_refresh";
+
+function CardContentSubscription({ pathname }: { pathname: string | null }) {
+  const roomRelease = useGameStore(s => s.contentRelease);
+  const roomArt = useGameStore(s => s.artManifest);
+  useLayoutEffect(() => {
+    let cancelled = false;
+    let loading = false;
+    async function refresh() {
+      if (loading || document.hidden) return;
+      loading = true;
+      try {
+        if (/^\/(game|spectate|replay)(\/|$)/.test(pathname ?? "")) {
+          await selectCardContent("room", roomRelease, roomArt);
+        } else {
+          const response = await fetch("/backend/version", { cache: "no-store" });
+          if (!response.ok) return;
+          const value = await response.json();
+          if (!cancelled && value.contentRelease) await selectCardContent("lobby", value.contentRelease, value.artManifest);
+        }
+      } catch { /* 断网或图集尚未到达时，下一次重试。 */ }
+      finally { loading = false; }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 5000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { cancelled = true; window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [pathname, roomRelease, roomArt]);
+  return null;
+}
 
 export default function NetProvider({ children }: { children: ReactNode }) {
   useNet();
@@ -75,6 +106,7 @@ export default function NetProvider({ children }: { children: ReactNode }) {
   return (
     <>
       {(loggedIn || !requiresLogin) && children}
+      <CardContentSubscription pathname={pathname} />
       <GlobalAnnouncementBanner />
       <MessageBox />
     </>

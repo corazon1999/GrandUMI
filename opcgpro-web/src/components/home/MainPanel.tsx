@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import dynamic from "next/dynamic";
 import type { HomeUpdates } from "@/data/changelog";
 
@@ -52,6 +53,7 @@ function getDefaultAvatar(): string {
 }
 
 function PlayerAvatar({ variant = "sidebar" }: { variant?: AvatarVariant }) {
+  useCardArtVersion();
   const playerName = useNetStore((s) => s.playerName);
   const cloudAvatar = useNetStore((s) => s.avatar);
   const canChangeDisplayName = useNetStore((s) => s.canChangeDisplayName);
@@ -248,6 +250,7 @@ function AvatarGrid({
   current: string;
   onSelect: (card: CardData) => void;
 }) {
+  useCardArtVersion();
   const { containerRef, totalHeight, visibleItems } = useVirtualList({
     itemCount: leaders.length,
     itemHeight: AVATAR_ITEM,

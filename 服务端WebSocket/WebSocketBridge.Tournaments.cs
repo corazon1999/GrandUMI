@@ -73,8 +73,9 @@ public static partial class WebSocketBridge
             var changed = await TournamentRuntime.ExecuteAsync(() =>
             {
                 if (!IsCurrentAccountSession(session)) throw new InvalidOperationException("登录状态已变化，请重新登录。");
+                var content = CardContentReleases.ForNewRoom(null);
                 return store.Execute(actor, session.PlayerName ?? actor, admin, request, deck,
-                    rulesetId: CardRulesetManager.Current.Id, rulesetHash: CardRulesetManager.Current.ManifestHash);
+                    rulesetId: content.Rules.Id, rulesetHash: content.Rules.ManifestHash, contentRelease: content.Id);
             });
             SendTournament(session, store.Read(changed.Id), request.RequestId);
             SendTournamentNotice(store.Read(changed.Id), request.Action, request.TableId);
@@ -189,7 +190,8 @@ public static partial class WebSocketBridge
             if (s0 is null || s1 is null) throw new InvalidOperationException("双方需保持在线，请重新落座。");
             if (s0.IsMatching || s1.IsMatching || s0.CurrentRoomCode is not null || s1.CurrentRoomCode is not null)
                 throw new InvalidOperationException("请先退出普通匹配或好友房间，再重新落座。");
-            var ruleset = CardRulesetManager.GetRequired(t.RulesetId);
+            var content = CardContentReleases.Get(string.IsNullOrEmpty(t.ContentRelease) ? t.RulesetId : t.ContentRelease);
+            var ruleset = content.Rules;
             if (ruleset.ManifestHash != t.RulesetHash) throw new InvalidOperationException("赛事锁定的规则版本不可用，请裁判处理。");
             var room = _qqAccessStore.ExecuteNewGameAdmission(new[] { p0.Account, p1.Account }, () => GameRoomManager.CreateRoom(
                 s0.SessionId, p0.Account, p0.DeckRaw, s1.SessionId, p1.Account, p1.DeckRaw,
@@ -198,7 +200,7 @@ public static partial class WebSocketBridge
                 matchKind: MatchKind.Tournament, broadcastInitialState: false, p0DisplayName: p0.Name, p1DisplayName: p1.Name,
                 p0SpectateMode: SpectatingRules.Open, p1SpectateMode: SpectatingRules.Open,
                 openingReadinessMask: (s0.SupportsOpeningPreparation ? 1 : 0) | (s1.SupportsOpeningPreparation ? 2 : 0),
-                assignedRoomId: table.RoomId, pinnedRuleset: ruleset));
+                assignedRoomId: table.RoomId, pinnedRuleset: ruleset, pinnedContentId: content.Id));
             var started = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             store.SystemUpdate(t.Id, state => { var m = state.CurrentRound!.Tables.First(m => m.Id == tableId); m.Status = "playing"; m.StartedAt = started; return true; });
             GameOpponent[s0.SessionId] = s1.SessionId; GameOpponent[s1.SessionId] = s0.SessionId;

@@ -1,5 +1,7 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
+import { withContentArtwork } from "@/lib/sprite";
 import { useMemo, useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import NextImage from "next/image";
@@ -210,11 +212,12 @@ interface CardGridItemProps {
 function CardGridItem({
   card, deckCount, isLeaderMode, onClick, onRightClick, onLongPress, onMouseEnter, onMouseLeave, language,
 }: CardGridItemProps) {
+  const artVersion = useCardArtVersion();
   const isFull    = !isLeaderMode && deckCount >= 4 && !UNLIMITED_COPY_CARDS.has(card.number);
   const hasInDeck = deckCount > 0;
   const isPending = card.playability === "pending";
 
-  const sprites   = card.sprites?.length ? card.sprites : [card.sprite ?? CARD_BACK_SRC];
+  const sprites   = card.sprites?.length ? withContentArtwork(card).sprites : [card.sprite ?? CARD_BACK_SRC];
   const hasAlts   = sprites.length > 1;
   const [spriteIdx, setSpriteIdx] = useState(Math.max(0, sprites.indexOf(card.sprite ?? "")));
   const localArt = sprites[spriteIdx] ?? CARD_BACK_SRC;
@@ -234,7 +237,7 @@ function CardGridItem({
 
   useEffect(() => {
     setCurrentSrc(thumbSrc(rawSrc));
-  }, [rawSrc]);
+  }, [rawSrc, artVersion]);
 
   useEffect(() => () => {
     if (longPressTimer.current) clearTimeout(longPressTimer.current);

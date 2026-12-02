@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import Image from "next/image";
 import { getCard } from "@/data/CardLoader";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
@@ -57,6 +58,7 @@ function positionDetailText(
 }
 
 export default function LeaderMatchupMatrix({ data, leaderboardItems, onRetry }: Props) {
+  useCardArtVersion();
   const leaders = selectLeaderMatchupMatrixLeaders(leaderboardItems);
   const rowMap = new Map(data?.rows?.map((row) => [row.leaderNumber, row]) ?? []);
   const loading = data == null || data.result == null;

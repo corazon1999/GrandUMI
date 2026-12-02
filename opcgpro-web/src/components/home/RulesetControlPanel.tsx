@@ -39,7 +39,7 @@ export default function RulesetControlPanel() {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-sm font-black text-cyan-100">卡效热更新</h2>
+          <h2 className="text-sm font-black text-cyan-100">卡牌内容热更新与回退</h2>
           <p className="mt-1 break-all text-xs leading-5 text-cyan-200/70">
             当前新对局版本：{rulesets.activeRulesetId || "读取中…"}
           </p>

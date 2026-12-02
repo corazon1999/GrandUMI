@@ -4616,7 +4616,7 @@ public static partial class WebSocketBridge
 
         try
         {
-            CardRulesetManager.RefreshPackages();
+            if (CardContentReleases.Published is null) CardRulesetManager.RefreshPackages();
             SendRulesetState(s);
         }
         catch (Exception ex)
@@ -4657,9 +4657,10 @@ public static partial class WebSocketBridge
             auditCorrelation = RequirePrivilegedAuditIntent(
                 s.Account!, "ruleset_activate", rulesetId, Str(msg, "requestId"),
                 new { rulesetId });
-            CardRulesetManager.RefreshPackages();
-            var activated = CardRulesetManager.Activate(rulesetId);
-            var oldRoomCount = GameRoomManager.RoomCountsByRuleset.TryGetValue(activated.PreviousRulesetId, out var count)
+            var activated = CardContentReleases.Published is not null
+                ? CardContentReleases.Activate(rulesetId, Str(msg, "expectedRelease"))
+                : CardRulesetManager.Activate(rulesetId);
+            var oldRoomCount = GameRoomManager.RoomCountsByContent.TryGetValue(activated.PreviousRulesetId, out var count)
                 ? count
                 : 0;
             SendRulesetState(
@@ -4687,9 +4688,9 @@ public static partial class WebSocketBridge
         Send(session.SessionId, new
         {
             proto = "MsgRulesetState",
-            activeRulesetId = CardRulesetManager.Current.Id,
-            availableRulesets = CardRulesetManager.Snapshot(),
-            activeRoomCounts = GameRoomManager.RoomCountsByRuleset,
+            activeRulesetId = CardContentReleases.Published?.Id ?? CardRulesetManager.Current.Id,
+            availableRulesets = CardContentReleases.Published is not null ? CardContentReleases.Options() : CardRulesetManager.Snapshot(),
+            activeRoomCounts = GameRoomManager.RoomCountsByContent,
             result,
             logStr,
         });

@@ -1,4 +1,5 @@
 "use client";
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import port from "./Campaign.module.css";
 import { isHunterAffiliation } from "@/lib/rankAffiliation";
 import HunterDefeatCount from "@/components/ui/HunterDefeatCount";
@@ -49,6 +50,7 @@ function maskedAccount(account: string): string {
 }
 
 function LeaderPortrait({ item, featured = false }: { item: PlayerLeaderStatsItem; featured?: boolean }) {
+  useCardArtVersion();
   const card = getCard(item.leaderNumber);
   const sprite = latestLeaderSprite(card);
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { motion, AnimatePresence } from "framer-motion";
 import NextImage from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -90,6 +91,7 @@ export default function CardItem({
   onClick,
   size = "md",
 }: Props) {
+  const artVersion = useCardArtVersion();
   const reducedVisualEffects = useReducedVisualEffects();
   const showFaceDown = faceDown || !card;
   // 仅场上正面角色展示；同时识别卡面固有词条和服务端快照下发的动态词条。
@@ -132,7 +134,7 @@ export default function CardItem({
   useEffect(() => {
     setImgSrc(thumbSrc(rawSprite));
     setImageFailed(false);
-  }, [card?.sprite]);
+  }, [card?.sprite, artVersion]);
 
   // 悬停详情预览（仅正面且有卡牌数据时显示，避免泄露对手暗置手牌）
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);

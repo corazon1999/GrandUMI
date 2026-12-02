@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { advanceImageFallback, catalogImageSrcSet, displaySrc, thumbSrc } from "@/lib/sprite";
 
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export default function CardArtImage({ art, fallbackImage, alt, className, sizes, eager, draggable }: Props) {
+  useCardArtVersion();
   const [failedAvif, setFailedAvif] = useState<string>();
   const candidates = sizes && failedAvif !== art ? catalogImageSrcSet(art) : undefined;
   const sourceSizes = sizes && (eager ? sizes : `auto, ${sizes}`);

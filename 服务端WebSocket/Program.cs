@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Concurrent;
 using System.Text.Json;
 
@@ -137,6 +138,10 @@ ReplayArtifactRuntimeBinding.VerifyFromEnvironment(
     AppContext.BaseDirectory,
     rulesPackagePath);
 Console.WriteLine($"[训练重放身份] binary={replayRuntimeIdentity.BinarySha256}，cardDb={CardDatabase.ContentHash}，rules={CardRulesetManager.Current.ManifestHash}");
+var archiveManifest = Environment.GetEnvironmentVariable(ReplayArtifactRuntimeBinding.ManifestEnvironmentVariable);
+var contentArchives = Environment.GetEnvironmentVariable("GRANDUMI_REPLAY_ARTIFACT_ARCHIVE_ROOT")
+    ?? (string.IsNullOrWhiteSpace(archiveManifest) ? null : Directory.GetParent(Path.GetDirectoryName(archiveManifest)!)?.FullName);
+CardContentReleases.Configure(Path.Combine(Path.GetDirectoryName(playerDatabasePath)!, "CardContent"), contentArchives);
 using var writerLease = SingleWriterLease.IsRequired
     ? SingleWriterLease.Acquire(Path.GetDirectoryName(playerDatabasePath)!, BuildInfo.NodeId)
     : null;
@@ -274,6 +279,7 @@ WebSocketBridge.Initialize(
     consistencyDoctor);
 
 var builder = WebApplication.CreateSlimBuilder(Array.Empty<string>());
+builder.Services.AddHostedService<CardContentActivationService>();
 builder.Logging.ClearProviders();
 builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
 builder.WebHost.ConfigureKestrel(options =>
@@ -337,18 +343,35 @@ app.MapGet("/ready", () =>
     }, statusCode: ready ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
 });
 
-app.MapGet("/version", () => Results.Json(new
+app.MapGet("/version", (HttpContext context) =>
 {
+    context.Response.Headers.CacheControl = "no-store";
+    var content = CardContentReleases.Published!;
+    return Results.Json(new {
     version = BuildInfo.Version,
     commit = BuildInfo.Commit,
     buildTimeUtc = BuildInfo.BuildTimeUtc,
     nodeId = BuildInfo.NodeId,
-    activeRuleset = CardRulesetManager.Current.Id,
-}));
+    activeRuleset = content.Rules.Id,
+    contentRelease = content.Id,
+    artManifest = content.Art,
+    artifactId = ReplayRuntimeIdentityProvider.For(content.Rules).EngineArtifactId,
+    });
+});
 
 app.MapGet("/metrics", () => Results.Text(
     ServerMetrics.RenderPrometheus(playerDataStore),
     "text/plain; version=0.0.4; charset=utf-8"));
+
+app.MapGet("/card-assets/{name}", (HttpContext context, string name) =>
+{
+    var mime = Path.GetExtension(name) switch { ".json" => "application/json", ".avif" => "image/avif", ".webp" => "image/webp", _ => null };
+    if (mime is null || !CardContentReleases.IsHash(Path.GetFileNameWithoutExtension(name)) || name != Path.GetFileName(name)) return Results.NotFound();
+    var asset = Path.Combine(CardContentReleases.PublicRoot, name);
+    if (!File.Exists(asset)) return Results.NotFound();
+    context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    return Results.File(asset, mime);
+});
 
 if (qqWhitelistSyncOptions is not null)
     QqWhitelistSyncHttpEndpoint.Map(app, qqAccessStore, qqWhitelistSyncOptions);

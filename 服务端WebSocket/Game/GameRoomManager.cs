@@ -98,6 +98,8 @@ public static partial class GameRoomManager
         => _rooms.Values
             .GroupBy(room => room.Engine.State.RulesetId, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
+    public static IReadOnlyDictionary<string, int> RoomCountsByContent =>
+        _rooms.Values.GroupBy(room => room.Engine.State.ContentReleaseId).ToDictionary(g => g.Key, g => g.Count());
 
     public static MaintenanceSnapshot GetMaintenanceSnapshot()
         => Maintenance.GetSnapshot(RoomCount);
@@ -323,7 +325,7 @@ public static partial class GameRoomManager
                                           bool hexMode = false,
                                           int openingReadinessMask = 0,
                                           string? assignedRoomId = null,
-                                          CardRuleset? pinnedRuleset = null)
+                                          CardRuleset? pinnedRuleset = null, string? pinnedContentId = null)
     {
         if (string.Equals(p0Sid, p1Sid, StringComparison.Ordinal))
             throw new InvalidOperationException("同一连接不能同时作为对局双方");
@@ -358,6 +360,13 @@ public static partial class GameRoomManager
             matchKind: matchKind,
             hexMode: hexMode,
             ruleset: pinnedRuleset);
+        if (pinnedContentId is not null)
+        {
+            var content = CardContentReleases.Get(pinnedContentId);
+            if (content.Rules != engine.State.Ruleset) throw new InvalidDataException("房间规则与锁定的内容版本不符");
+            engine.State.ContentReleaseId = content.Id;
+            engine.State.ArtManifestId = content.Art;
+        }
         engine.State.Players[0].DisplayName = p0DisplayName ?? p0Account;
         engine.State.Players[1].DisplayName = p1DisplayName ?? p1Account;
         engine.EnablePrivateSnapshotLog = PrivateSnapshotLogEnabled;
@@ -494,6 +503,8 @@ public static partial class GameRoomManager
                 seed = engine.State.RngSeed,
                 firstPlayer,
                 rulesetId = engine.State.RulesetId,
+                contentRelease = engine.State.ContentReleaseId,
+                artManifest = engine.State.ArtManifestId,
                 hexMode = engine.State.HexState.Enabled,
                 hexRulesRevision = engine.State.HexState.RulesRevision,
                 hexCatalogRevision = engine.State.HexState.CatalogRevision,
@@ -750,6 +761,8 @@ public static partial class GameRoomManager
             {
                 ["roomId"] = room.RoomId,
                 ["rulesetId"] = state.RulesetId,
+                ["contentRelease"] = state.ContentReleaseId,
+                ["artManifest"] = state.ArtManifestId,
                 ["matchKind"] = room.MatchKind.ToString(),
             },
             ["viewer"] = new JsonObject { ["kind"] = "player", ["seat"] = viewerIndex },
@@ -3078,6 +3091,7 @@ public static partial class GameRoomManager
                             finalTick = room.Engine.State.Tick,
                             matchKind = room.MatchKind.ToString(),
                             rulesetId = room.Engine.State.RulesetId,
+                            contentRelease = room.Engine.State.ContentReleaseId,
                         });
                     if (!receipt.Queued) throw new IOException("终局日志未完成持久化提交");
                 }
@@ -3280,17 +3294,18 @@ public static partial class GameRoomManager
     private static void NotifyRulesetUpdateAfterMatch(RoomEntry room)
     {
         var notice = CardRulesetManager.BuildUpdateNotice(room.Engine.State.RulesetId);
-        if (notice is null) return;
+        var content = CardContentReleases.Published;
+        if (notice is null && (content is null || content.Id == room.Engine.State.ContentReleaseId)) return;
         foreach (var sessionId in room.PlayerSessionIds)
         {
             WebSocketBridge.Send(sessionId, new
             {
                 proto = "MsgRulesetUpdated",
-                previousRulesetId = notice.PreviousRulesetId,
-                currentRulesetId = notice.CurrentRulesetId,
-                description = notice.Description,
-                changedCards = notice.ChangedCards,
-                logStr = "卡牌效果已更新，将从下一局开始生效",
+                previousRulesetId = room.Engine.State.RulesetId,
+                currentRulesetId = notice?.CurrentRulesetId ?? content!.Rules.Id,
+                description = notice?.Description ?? content!.Description,
+                changedCards = notice?.ChangedCards ?? content!.ChangedCards,
+                logStr = notice is null ? "卡牌内容已更新，将从下一局开始生效" : "卡牌效果已更新，将从下一局开始生效",
             });
         }
     }
@@ -3425,7 +3440,11 @@ public static partial class GameRoomManager
         var rulesetId = h.TryGetProperty("rulesetId", out var storedRulesetId)
             ? storedRulesetId.GetString() ?? CardRulesetManager.BuiltIn.Id
             : CardRulesetManager.BuiltIn.Id;
+        var contentId = h.TryGetProperty("contentRelease", out var savedContent) ? savedContent.GetString() : null;
+        var content = CardContentReleases.Get(contentId ?? rulesetId);
         var ruleset = CardRulesetManager.GetRequired(rulesetId);
+        if (content.Rules.Id != ruleset.Id || (h.TryGetProperty("artManifest", out var savedArt) && savedArt.GetString() != content.Art))
+            throw new InvalidDataException("对局卡牌内容版本与建局日志不符");
         var vsBot       = h.TryGetProperty("vsBot", out var vb) && vb.GetBoolean();
         var matchKind = MatchKind.UnknownHuman;
         if (h.TryGetProperty("matchKind", out var mk)
@@ -3687,6 +3706,8 @@ public static partial class GameRoomManager
             hexCatalogConfiguration: hexCatalogConfiguration,
             p0DisplayName: p0DisplayName,
             p1DisplayName: p1DisplayName);
+        engine.State.ContentReleaseId = content.Id;
+        engine.State.ArtManifestId = content.Art;
         if (hasPersistedTerminalEvidence
             && recoveredTerminal is null
             && !engine.State.IsGameOver)

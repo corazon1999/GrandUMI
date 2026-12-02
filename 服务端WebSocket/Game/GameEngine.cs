@@ -156,7 +156,8 @@ public class GameEngine
                                        bool hexMode = false)
     {
         var seed = rngSeed ?? RandomNumberGenerator.GetInt32(int.MaxValue);
-        var pinnedRuleset = ruleset ?? CardRulesetManager.Current;
+        var content = CardContentReleases.ForNewRoom(ruleset);
+        var pinnedRuleset = content.Rules;
         // 必须在创建任何卡实例（ParseDeck/InitDonDeck/InitLifeAndHand）之前装好确定性 ID 工厂，
         // 否则建出的牌走随机 GUID，重放将无法对齐。
         _idFactory = DeterministicId.SeededFactory(seed);
@@ -170,6 +171,8 @@ public class GameEngine
             RngSeed = seed,
             RulesetId = pinnedRuleset.Id,
             Ruleset = pinnedRuleset,
+            ContentReleaseId = content.Id,
+            ArtManifestId = content.Art,
             MatchKind = matchKind,
         };
         Hex.HexRules.Initialize(State, hexMode);

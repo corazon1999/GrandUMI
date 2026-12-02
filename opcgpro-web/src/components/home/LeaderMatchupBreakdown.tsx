@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import Image from "next/image";
 import { getCard } from "@/data/CardLoader";
 import { thumbSrc } from "@/lib/sprite";
@@ -49,6 +50,7 @@ function matchupTier(item: LeaderMatchupItem): TierStyle {
 }
 
 function StartingHandAnalysis({ data }: { data: MsgLeaderMatchups }) {
+  useCardArtVersion();
   const items = data.startingHandItems ?? [];
   const sampleGames = data.startingHandSampleGames ?? 0;
 
@@ -99,6 +101,7 @@ function StartingHandAnalysis({ data }: { data: MsgLeaderMatchups }) {
 }
 
 export default function LeaderMatchupBreakdown({ data, onRetry }: Props) {
+  useCardArtVersion();
   const loading = data == null || data.result == null;
 
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import port from "./Campaign.module.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomeCatalogFilters } from "./homeLocation";
@@ -7,7 +8,7 @@ import type { CardData } from "@/types/card";
 import { getAllCachedCards, loadAllCards, type CardCatalogPreview } from "@/data/CardLoader";
 import { fetchCardData } from "@/data/fetchCardData";
 import { useVirtualList } from "@/hooks/useVirtualList";
-import { CARD_BACK_SRC, catalogImageSrcSet, nextCardImageSrc, displaySrc } from "@/lib/sprite";
+import { CARD_BACK_SRC, catalogImageSrcSet, nextCardImageSrc, displaySrc, withContentArtwork } from "@/lib/sprite";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
 import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
 import {
@@ -528,13 +529,15 @@ function leaderLife(card: CardData) {
   return card.cost > 0 ? card.cost : 5;
 }
 
-function CatalogCard({ card, imageWidth, loadImage, prioritize, onClick }: {
+function CatalogCard({ card: baseCard, imageWidth, loadImage, prioritize, onClick }: {
   card: CardData;
   imageWidth: number;
   loadImage: boolean;
   prioritize: boolean;
   onClick: () => void;
 }) {
+  const artVersion = useCardArtVersion();
+  const card = withContentArtwork(baseCard);
   const rawSprite = card.sprites[card.sprites.length - 1] ?? card.sprite ?? card.image ?? CARD_BACK_SRC;
   const [imageSrc, setImageSrc] = useState(displaySrc(rawSprite));
   const [imageUnavailable, setImageUnavailable] = useState(false);
@@ -556,7 +559,7 @@ function CatalogCard({ card, imageWidth, loadImage, prioritize, onClick }: {
     setImageSrc(displaySrc(rawSprite));
     setImageUnavailable(false);
     setCatalogSourceFailed(false);
-  }, [rawSprite]);
+  }, [rawSprite, artVersion]);
 
   const handleImageFailure = useCallback(() => {
     clearLoadTimeout();

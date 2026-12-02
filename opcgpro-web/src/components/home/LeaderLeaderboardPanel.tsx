@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import port from "./Campaign.module.css";
 import MetaStatsWorkspace from "./MetaStatsWorkspace";
 import PlayerName from "@/components/ui/PlayerName";
@@ -375,6 +376,7 @@ function LegacyLeaderboardPanel({
   initialLeader?: string;
   initialMatchups?: boolean;
 }) {
+  useCardArtVersion();
   const { locale } = useLanguage();
   const connState = useNetStore((s) => s.connState);
   const statsConnectionReady = !publicStats || connState === "connected";

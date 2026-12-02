@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import NextImage from "next/image";
@@ -45,6 +46,7 @@ export default function CardHoverPreview({
   info: HoverInfo;
   counterValue?: number;
 }) {
+  const artVersion = useCardArtVersion();
   const { card, rect, currentSprite } = info;
   const rotateQuarterTurn = useLayoutQuarterTurn();
   const displayCounter = counterValue ?? card.counter;
@@ -58,7 +60,7 @@ export default function CardHoverPreview({
   useEffect(() => {
     setImgSrc(displaySrc(rawSprite));
     setLoadedImageSrc(null);
-  }, [rawSprite]);
+  }, [rawSprite, artVersion]);
 
   const placement = calculateCardHoverPlacement({
     rect,

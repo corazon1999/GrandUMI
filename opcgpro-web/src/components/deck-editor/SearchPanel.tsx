@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { thumbSrc } from "@/lib/sprite";
@@ -47,6 +48,7 @@ interface Props {
 }
 
 export default function SearchPanel({ filters, setFilters, options, leaderMode, count, onLeaderMode }: Props) {
+  useCardArtVersion();
   const { leader, searchQuery, setSearchQuery, filterShowSub1, setFilterShowSub1, filterHasTrigger, setFilterHasTrigger } = useDeckStore();
   const [open, setOpen] = useState<Facet | null>(null);
   const [expanded, setExpanded] = useState(true);
