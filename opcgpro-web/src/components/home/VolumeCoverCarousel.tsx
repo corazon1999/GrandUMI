@@ -4,11 +4,11 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import artwork from "@/data/volumeArtwork.json";
 import styles from "./Campaign.module.css";
 
-const SLIDE_MS = 10_000;
+const SLIDE_MS = 20_000;
 const FADE_MS = 450;
 const PAN_MS = SLIDE_MS - FADE_MS;
-// 上移速度为每 12 秒半幅，两端围绕插画中央对称取景。
-const PAN_OFFSET_PERCENT = 25 * PAN_MS / 12_000;
+// 每卷从约 30% 移至 70%，轮播放慢时保持相同取景范围。
+const PAN_OFFSET_PERCENT = 19.9;
 const coverUrl = (index: number) => `/volume-covers/${artwork[index].isbn}.webp`;
 
 function ArtworkSlide({ index, canRotate, onNext }: {
@@ -26,16 +26,20 @@ function ArtworkSlide({ index, canRotate, onNext }: {
     if (!canRotate || next !== null) return;
     let cancelled = false;
     let retry: number | undefined;
-    let candidate = (index + 1) % artwork.length;
+    let candidates: number[] = [];
     async function preload() {
+      if (candidates.length === 0) {
+        candidates = artwork.map((_, i) => i).filter(i => i !== index);
+      }
+      const draw = Math.floor(Math.random() * candidates.length);
+      const [candidate] = candidates.splice(draw, 1);
       const image = new Image();
       image.src = coverUrl(candidate);
       try {
         await image.decode();
         if (!cancelled) setNext(candidate);
       } catch {
-        // 留住当前插画，稍后再尝试后续卷。
-        candidate = (candidate + 1) % artwork.length;
+        // 保留当前插画，下次从还没尝试的卷中重新抽取。
         if (!cancelled) retry = window.setTimeout(preload, SLIDE_MS);
       }
     }

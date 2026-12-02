@@ -73,7 +73,12 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
         && frame.width >= banner.width - 1 && frame.height >= 2 * banner.height - 1;
     }), "裁好的插画应铺满横幅，并留足纵向取景空间");
     if (viewport.width === 1440) {
-      const current = gallery.locator('a[data-running="true"]');
+      // 单独固定抽样，让逐卷递增的回归也能被稳定检出。
+      const playbackPage = await context.newPage();
+      await playbackPage.addInitScript(() => { Math.random = () => 0.999; });
+      await playbackPage.goto(baseUrl + "/home", { waitUntil: "domcontentloaded" });
+      const playback = playbackPage.getByRole("region", { name: "航海王单行本插画" });
+      const current = playback.locator('a[data-running="true"]');
       await current.waitFor();
       const pan = await current.evaluate(link => {
         const crop = link.querySelector("img").parentElement;
@@ -93,11 +98,16 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       });
       const fadeOut = current.locator('[data-exiting="true"]');
       const fadeMs = await fadeOut.evaluate(layer => layer.getAnimations()[0].effect.getTiming().duration);
-      assert.equal(pan.duration + fadeMs, 10_000, "一个换卷周期包含淡出时间");
-      assert.ok(Math.abs((pan.end - pan.start) / pan.duration * 12_000 - 0.5) < 0.001, "每 12 秒上移半幅");
+      assert.equal(pan.duration + fadeMs, 20_000, "一个换卷周期包含淡出时间");
+      assert.ok(Math.abs(pan.end - pan.start - 0.398) < 0.001, "放慢轮播后仍应平移约四成画高");
       assert.ok(Math.abs(pan.start + pan.end - 1) < 0.001, "取景行程应关于画心对称");
-      await gallery.getByRole("img", { name: `《航海王》第 ${pan.volume % 90 + 1} 卷插画`, exact: true }).waitFor();
-      assert.equal(await gallery.locator("img").count(), 1, "淡出后应只保留新卷插画");
+      assert.equal(pan.volume, 90, "首卷也应随机抽取");
+      await playback.getByRole("img", { name: `《航海王》第 ${pan.volume} 卷插画`, exact: true }).waitFor({ state: "detached" });
+      await current.waitFor();
+      const newVolume = Number((await current.getAttribute("href")).match(/\/o(\d+)\//)[1]);
+      assert.equal(newVolume, 89, "排除第 90 卷后，本次固定抽样应抽到第 89 卷");
+      assert.equal(await playback.locator("img").count(), 1, "淡出后应只保留新卷插画");
+      await playbackPage.close();
     }
     const activeNav = nav.getByRole("button", { name: "主页", exact: true });
     assert.equal(await activeNav.getAttribute("aria-current"), "page");
