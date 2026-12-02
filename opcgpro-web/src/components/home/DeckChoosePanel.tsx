@@ -1,6 +1,8 @@
 "use client";
 
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
+import { ArrowUpRight, BookOpen, Check, Layers3, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import styles from "./PlayerCollection.module.css";
 import port from "./Campaign.module.css";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
@@ -18,7 +20,8 @@ import { HomeRequest } from "@/net/HomeProtocol";
 import Link from "next/link";
 import { builderHref } from "./homeLocation";
 import Modal from "@/components/ui/Modal";
-import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
+import { CARD_BACK_SRC } from "@/lib/sprite";
+import CardArtImage from "@/components/ui/CardArtImage";
 import DeckPlazaPanel from "./DeckPlazaPanel";
 
 type DeckTab = "editor" | "mine" | "plaza";
@@ -53,11 +56,10 @@ export default function DeckChoosePanel({ children, onDeckSelected }: {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <nav aria-label="构建卡组" className="flex shrink-0 gap-2 border-b border-slate-200 bg-white px-4">
+      <nav aria-label="构建卡组" className={styles.subnav}>
         {([["editor", "编辑卡组"], ["mine", "我的卡组"], ["plaza", "卡组广场"]] as const).map(([id, label]) => (
           <button key={id} type="button" aria-current={tab === id ? "page" : undefined}
-            onClick={() => setTab(id)}
-            className="min-h-11 border-b-2 border-transparent px-3 text-sm font-bold text-slate-600 aria-[current=page]:border-violet-700 aria-[current=page]:text-violet-800">
+            onClick={() => setTab(id)}>
             {label}
           </button>
         ))}
@@ -154,95 +156,54 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft }: {
   const deckEntries = Object.entries(decks);
 
   return (
-    <div className="flex h-full flex-col gap-3 p-3 @[640px]:p-4">
-      <div className="flex flex-col gap-3 @[640px]:flex-row @[640px]:items-center @[640px]:justify-between">
-        <h2 className={port.heading + " text-lg"}>我的卡组</h2>
-        <div className="flex items-center">
-          <Link
-            href={builderHref({ fresh: true })} onNavigate={onOpenDraft}
-            className="flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white transition-colors hover:bg-emerald-500"
-          >
-            + 新建卡组
-          </Link>
-        </div>
-      </div>
+    <section aria-labelledby="deck-library-title" className={styles.scroller}>
+      <div className={styles.page}>
+        <header className={styles.deckCover}>
+          <div className={styles.coverContent}>
+            <h1 id="deck-library-title">我的卡组</h1>
+            <p><Layers3 size={16} aria-hidden="true" /> 已保存 {deckEntries.length} 副卡组</p>
+            <div className={styles.coverActions}>
+              <Link href={builderHref({ fresh: true })} onNavigate={onOpenDraft} className={styles.create}><Plus size={17} aria-hidden="true" />新建卡组</Link>
+            </div>
+          </div>
+        </header>
 
-      <div className="flex-1 overflow-y-auto flex flex-col gap-2">
         {deckEntries.length === 0 ? (
-          <p className="text-gray-500 text-sm text-center mt-8">
-            还没有卡组，去编辑器创建一副吧
-          </p>
+          <div className={styles.empty}>
+            <BookOpen aria-hidden="true" size={32} />
+            <h2>还没有卡组</h2>
+            <p>新建卡组后，你可以在这里选用或发布它。</p>
+          </div>
         ) : (
-          deckEntries.map(([name, deck]) => {
-            const isSelected = selected === name;
-            return (
-              <div
-                key={name}
-                className={`flex items-center gap-2 rounded-xl border-2 px-2 py-2 transition-all @[640px]:gap-3 @[640px]:px-4 @[640px]:py-3 ${
-                  isSelected
-                    ? "bg-orange-500/10 border-orange-500 shadow-lg shadow-orange-500/20"
-                    : "bg-gray-800 border-gray-700 hover:border-gray-500"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleSelect(name)}
-                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-orange-400"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={thumbSrc(deck.leaderSprite || CARD_BACK_SRC)}
-                    alt={deck.leaderName}
-                    className="h-14 w-10 shrink-0 rounded border border-gray-600 object-cover"
-                    onError={(e) => advanceImageFallback(e.currentTarget, [deck.leaderSprite])}
-                  />
-
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-white">{name}</p>
-                    <p className="truncate text-xs text-gray-400">{deck.leaderName}</p>
-                    <div className="mt-1 flex gap-2 text-xs">
-                      <span className="text-yellow-500">角 {deck.charCount}</span>
-                      <span className="text-green-500">事 {deck.eventCount}</span>
-                      <span className="text-purple-500">场 {deck.stageCount}</span>
-                    </div>
-                  </div>
-                </button>
-
-                <div className="flex flex-col items-center gap-1 shrink-0">
-                  <Link href={builderHref({ edit: name })} onNavigate={onOpenDraft} aria-label={`编辑卡组 ${name}`}
-                    className="min-h-10 rounded-lg px-3 py-2 text-sm font-bold text-blue-700 hover:underline">
-                    编辑
-                  </Link>
-                  {isSelected && (
-                    <span className="text-xs font-bold text-orange-400">
-                      已选择
+          <ul className={styles.deckGrid} aria-label="已保存的卡组">
+            {deckEntries.map(([name, deck]) => (
+              <li key={name} className={styles.deckCard} data-selected={selected === name}>
+                <button type="button" className={styles.pick} onClick={() => handleSelect(name)} aria-label={`选用卡组 ${name} 并前往大厅`}>
+                  <span className={styles.coverWell}>
+                    <CardArtImage art={deck.leaderSprite || CARD_BACK_SRC} sizes="128px" alt="" />
+                  </span>
+                  <span className={styles.deckInfo}>
+                    <span className={styles.number}>{deck.leader}</span>
+                    <strong>{name}</strong>
+                    <span className={styles.leaderName}>{deck.leaderName}</span>
+                    <span className={styles.counts}>
+                      <span><b>{deck.charCount}</b>角色</span>
+                      <span><b>{deck.eventCount}</b>事件</span>
+                      <span><b>{deck.stageCount}</b>场地</span>
                     </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onPublishDeck(name);
-                    }}
-                    className="min-h-10 rounded-lg px-3 text-xs font-bold text-orange-300 transition-colors hover:bg-orange-500/10"
-                  >
-                    发布
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteTarget(name);
-                    }}
-                    aria-label={`删除卡组 ${name}`}
-                    className="min-h-11 rounded-lg px-3 text-sm text-gray-500 transition-colors hover:bg-gray-700 hover:text-red-400"
-                  >
-                    删除
-                  </button>
+                    <span className={styles.pickState}>{selected === name ? <><Check size={14} />已选择</> : <>选用卡组<ArrowUpRight size={14} /></>}</span>
+                  </span>
+                </button>
+                <div className={styles.deckTools}>
+                  <Link href={builderHref({ edit: name })} onNavigate={onOpenDraft} aria-label={`编辑卡组 ${name}`}>
+                    <Pencil size={14} aria-hidden="true" />编辑
+                  </Link>
+                  <button type="button" onClick={() => onPublishDeck(name)}><Upload size={14} aria-hidden="true" />发布</button>
+                  <button type="button" aria-label={`删除卡组 ${name}`} onClick={() => setDeleteTarget(name)}><Trash2 size={14} aria-hidden="true" />删除</button>
                 </div>
-              </div>
-            );
-          })
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
@@ -261,6 +222,6 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft }: {
           <button type="button" onClick={handleDeleteConfirm} className="min-h-11 rounded-xl bg-red-600 text-sm font-bold text-white hover:bg-red-500">确认删除</button>
         </div>
       </Modal>
-    </div>
+    </section>
   );
 }

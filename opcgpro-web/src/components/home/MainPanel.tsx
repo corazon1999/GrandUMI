@@ -9,6 +9,7 @@ import PlayerName from "@/components/ui/PlayerName";
 import { useState, useRef, useEffect } from "react";
 import NextImage from "next/image";
 import LobbyPanel from "./LobbyPanel";
+import collections from "./PlayerCollection.module.css";
 import DeckChoosePanel from "./DeckChoosePanel";
 import PlayerListPanel from "./PlayerListPanel";
 import FriendsPanel from "./FriendsPanel";
@@ -411,9 +412,9 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
                   onOpenTournaments={() => setView("tournaments")}
                 />
               )}
-              {profileActive && view !== "admin" && <nav aria-label="个人中心" className="flex shrink-0 gap-2 border-b px-4">
+              {profileActive && view !== "admin" && <nav aria-label="个人中心" className={collections.subnav}>
                 {([["profile", "个人资料"], ["history", "对局记录"]] as const).map(([page,label]) =>
-                  <button key={page} type="button" aria-current={view === page ? "page" : undefined} onClick={() => setView(page)} className="min-h-11 border-b-2 border-transparent px-3 font-bold aria-[current=page]:border-violet-700">{label}</button>)}
+                  <button key={page} type="button" aria-current={view === page ? "page" : undefined} onClick={() => setView(page)}>{label}</button>)}
               </nav>}
               {view === "history" && <div className="min-h-0 flex-1"><HistoryPanel /></div>}
               {view === "profile" && (

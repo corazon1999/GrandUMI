@@ -1,0 +1,205 @@
+.scroller {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  background: var(--wash);
+  color: var(--ink);
+}
+.page {
+  width: min(92%, 88rem);
+  margin: 0 auto;
+  padding-block: clamp(1rem, 2.4cqw, 2.25rem) 3rem;
+}
+.subnav {
+  display: flex;
+  flex-shrink: 0;
+  gap: 1.25rem;
+  padding-inline: max(4%, calc((100% - 88rem) / 2));
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+.subnav button {
+  min-height: 44px;
+  border-bottom: 3px solid transparent;
+  padding: .15rem .2rem 0;
+  color: var(--muted-ink);
+  font-size: .9rem;
+  font-weight: 700;
+}
+.subnav button[aria-current="page"] { color: var(--brand); border-color: currentColor; }
+.subnav button:hover { color: var(--ink); }
+
+.passCover, .deckCover {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: #392447 url("/home-preview/campaign-chart.webp") center / cover;
+  color: #fff;
+}
+.passCover { padding: 1.8rem 1.35rem 1.3rem; background-position: right 43%; }
+.passCover::before, .deckCover::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #271a38df, #3524475c 75%);
+}
+.passCover h1, .deckCover h1 {
+  font-size: clamp(2rem, 3.8cqw, 3.65rem);
+  line-height: 1.1;
+  letter-spacing: -.055em;
+  font-weight: 900;
+}
+.passCover h1 { font-size: clamp(1.85rem, 2.25cqw, 2.5rem); }
+.passCover p, .coverContent p {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .65rem;
+  font-size: .85rem;
+  color: #e8dfef;
+}
+.statusDot { width: .5rem; height: .5rem; border-radius: 50%; background: #aaa0b7; }
+.statusDot[data-online="true"] { background: #79ddb1; }
+.profileGrid { display: grid; align-content: start; gap: 1rem; }
+.identity, .panel, .deckCard {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: .5rem;
+  background: var(--paper);
+}
+.identity { align-self: start; overflow: hidden; }
+.passBody { padding: 1.25rem; }
+.accountLine, .feedback {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .8rem;
+}
+.accountLine { margin-top: 1rem; color: var(--muted-ink); overflow-wrap: anywhere; }
+.favorite {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 1rem .75rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--rule);
+}
+.favorite p, .favorite small { color: var(--muted-ink); font-size: .75rem; }
+.favorite strong { display: block; margin-block: .25rem; font-size: 1.05rem; overflow-wrap: anywhere; }
+.noLeader {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  aspect-ratio: 128 / 179;
+  border: 1px dashed #aaa0b7;
+  border-radius: .4rem;
+  background: var(--wash);
+  color: var(--brand);
+}
+.feedback {
+  width: 100%;
+  min-height: 44px;
+  color: var(--brand);
+  font-weight: 700;
+}
+.feedback svg:last-child { margin-left: auto; }
+.feedback:hover { text-decoration: underline; }
+.results, .accountTools { display: grid; min-width: 0; align-content: start; gap: 1rem; }
+.results { container-type: inline-size; }
+.panel { border-top: 3px solid var(--ink); }
+.affiliation { width: fit-content; margin-top: .5rem; padding: .2rem .45rem; border-radius: .35rem; background: var(--night); color: white; font-weight: 700; }
+.sectionTitle { font-size: clamp(1.25rem, 2.5cqw, 1.7rem); font-weight: 900; letter-spacing: -.04em; }
+.metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 1rem; gap: 1px; background: var(--rule); }
+.metrics > div { padding: .9rem; background: var(--wash); }
+.metrics > div:last-child { color: var(--brand); background: #eee8f4; }
+.metricValue { margin-top: .25rem; font: 700 clamp(1.55rem, 3.5cqw, 2.4rem)/1.2 Georgia, serif; }
+@container (min-width: 540px) {
+  .metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@container (min-width: 960px) {
+  .profileGrid {
+    grid-template-columns: minmax(16rem, .38fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 1.25rem;
+  }
+  .results { grid-column: 2; grid-row: 1 / span 2; }
+  .accountTools { grid-column: 1; grid-row: 2; }
+}
+
+.deckCover { border-radius: .55rem; background-size: auto 170%; background-position: left 45%; background-repeat: repeat-x; }
+.deckCover::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 38%;
+  background: url("/home-preview/campaign-poster.webp") right 20% / 155% auto no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #000 26%);
+}
+.coverContent { position: relative; padding: clamp(1.35rem, 3cqw, 2.8rem); }
+.coverActions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.35rem; }
+.create {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: .45rem;
+  border: 1px solid #e8dfef;
+  border-radius: 2rem;
+  padding-inline: 1rem;
+  font-size: .85rem;
+  font-weight: 750;
+}
+.create { color: var(--ink); background: white; }
+.create:hover { background: #ede6f3; }
+.deckGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.deckCard { display: flex; flex-direction: column; border-top: 3px solid var(--ink); }
+.deckCard[data-selected="true"] { border-color: var(--brand); }
+.pick {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(6rem, 35%) minmax(0, 1fr);
+  width: 100%;
+  text-align: left;
+}
+.pick:hover strong { color: var(--brand); text-decoration: underline; }
+.coverWell {
+  display: grid;
+  place-items: center;
+  padding: .9rem;
+  background: #eae5ef;
+  border-radius: .3rem 0 0;
+}
+.coverWell img {
+  width: min(100%, 8rem);
+  aspect-ratio: 128 / 179;
+  border-radius: 5%;
+  object-fit: contain;
+  box-shadow: 0 3px 8px #23172b2e;
+}
+.deckInfo { min-width: 0; padding: 1rem; display: flex; flex-direction: column; align-items: flex-start; }
+.number { font: 700 .75rem/1.3 ui-monospace, monospace; color: var(--brand); letter-spacing: .04em; }
+.deckInfo strong { display: block; margin-top: .3rem; font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; }
+.leaderName { margin: .2rem 0 .7rem; font-size: .82rem; color: var(--muted-ink); overflow-wrap: anywhere; }
+.counts { display: flex; gap: .8rem; flex-wrap: wrap; margin-top: auto; }
+.counts span { display: grid; min-width: 1.85rem; color: var(--muted-ink); font-size: .68rem; }
+.counts b { font: bold 1.25rem/1.2 Georgia, serif; color: var(--ink); }
+.pickState { display: inline-flex; gap: .3rem; align-items: center; margin-top: .8rem; font-size: .72rem; font-weight: 700; color: var(--brand); }
+.deckCard[data-selected="true"] .pickState { background: var(--brand); color: white; border-radius: 2rem; padding: .12rem .55rem; }
+.deckTools { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--rule); padding-inline: .6rem; }
+.deckTools :is(button, a) { display: flex; min-height: 44px; align-items: center; gap: .4rem; padding-inline: .45rem; color: var(--muted-ink); font-size: .78rem; }
+.deckTools :is(button, a):hover { color: var(--brand); text-decoration: underline; }
+.deckTools button:last-child:hover { color: #a22e41; }
+.empty { display: grid; justify-items: center; gap: .55rem; margin-top: 1.25rem; padding: 3rem 1rem; border: 1px dashed #bcb4c6; background: var(--paper); text-align: center; }
+.empty svg { color: var(--brand); }
+.empty h2 { font-weight: 800; }
+.empty p { color: var(--muted-ink); font-size: .85rem; }
+@container (max-width: 620px) {
+  .deckCover::after { inset-inline-start: 34%; opacity: .46; background-size: auto 120%; }
+}

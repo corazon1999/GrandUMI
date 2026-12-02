@@ -7,7 +7,7 @@ const source = await readFile(
   "utf8",
 );
 
-const rankedInfo = source.match(/<article\s+data-testid="profile-ranked-info"([\s\S]*?)<div className="mt-5 flex flex-col/)?.[1] ?? "";
+const rankedInfo = source.match(/<article\s+data-testid="profile-ranked-info"([\s\S]*?)<\/article>/)?.[1] ?? "";
 
 test("个人详情展示当前赛季排位信息", () => {
   assert.match(source, /const rankProfile = useNetStore\(\(state\) => state\.rankProfile\)/);
