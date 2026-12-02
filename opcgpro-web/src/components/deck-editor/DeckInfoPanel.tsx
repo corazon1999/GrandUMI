@@ -11,7 +11,7 @@ import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import { downloadGeneratedDeckImage, generateDeckImage } from "@/lib/deckImageExport";
 import CardHoverPreview, { type HoverInfo } from "./CardHoverPreview";
 import SimulatePanel from "./SimulatePanel";
-import { BarChart3, ChevronDown, Copy, Images, Printer, Share2, ShipWheel, ArrowDownUp } from "lucide-react";
+import { BarChart3, ChevronDown, Copy, Download, Eye, Images, X, Printer, Share2, ShipWheel, ArrowDownUp } from "lucide-react";
 import { ArtworkPicker, DeckArt, DeckBreakdown, ProxySheets } from "./DeckTools";
 import { formatIssues, shareDeckUrl, type CardLanguage } from "./builderRules";
 import ui from "./Builder.module.css";
@@ -54,6 +54,8 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
   const [copied, setCopied]         = useState(false);
   const [imageExportState, setImageExportState] = useState<ImageExportState>("idle");
   const [imagePreview, setImagePreview] = useState<DeckImagePreview | null>(null);
+  const previewDialog = useRef<HTMLDialogElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
   const imagePreviewUrl             = useRef<string | null>(null);
   const noticeTimer                 = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hover, setHover]           = useState<HoverInfo | null>(null);
@@ -100,6 +102,10 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
   useEffect(() => () => {
     if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current);
   }, []);
+
+  useEffect(() => {
+    if (imagePreview && !previewDialog.current?.open) previewDialog.current?.showModal();
+  }, [imagePreview]);
 
   const handleNew = () => {
     clearDeck();
@@ -181,6 +187,7 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
     setImageExportState("exporting");
     try {
       const generated = await generateDeckImage({ deckName, leader, entries });
+      if (!previewButton.current) return;
       const url = URL.createObjectURL(generated.blob);
       if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current);
       imagePreviewUrl.current = url;
@@ -202,6 +209,7 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
     if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current);
     imagePreviewUrl.current = null;
     setImagePreview(null);
+    previewButton.current?.focus();
   };
 
   const handleImageDownload = () => {
@@ -255,12 +263,16 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
       <div data-deck-toolbar-actions className={ui.toolbar}>
         <input type="text" maxLength={80} aria-label="卡组名称" placeholder="未命名卡组" value={deckName} onChange={e => setDeckName(e.target.value)}/>
         <b aria-live="polite">{total}/{mainSize}</b>
-        <span className={ui.status} data-valid={valid}>{valid ? (extended ? "✓ 扩展" : "✓ 标准") : "× 无效卡组"}</span>
+        <span className={ui.status} data-valid={valid}>{valid ? (extended ? "✓ 超限" : "✓ 标准") : "× 无效卡组"}</span>
         <button onClick={() => toggle("art")} aria-pressed={tool === "art"}><Images/>卡面异画</button>
         <button onClick={() => toggle("stats")} aria-pressed={tool === "stats"}><BarChart3/>构筑统计</button>
         <button onClick={() => toggle("io")} aria-expanded={tool === "io"}><ArrowDownUp/>导入/导出</button>
         <button onClick={() => toggle("share")} disabled={!leader || total === 0 || total > mainSize}><Share2/>分享</button>
         <button onClick={() => setPrintOpen(true)} disabled={!leader || total === 0 || total > mainSize}><Printer/>打印</button>
+        <button ref={previewButton} onClick={handleImageExport} aria-haspopup="dialog" aria-busy={imageExportState === "exporting"}
+          disabled={!leader || entries.length === 0 || imageExportState === "exporting"}>
+          <Eye/>{imageExportState === "exporting" ? "正在生成预览…" : imageExportState === "error" ? "生成失败，请重试" : "预览"}
+        </button>
         <button className={ui.save} onClick={handleSave} disabled={!valid} title={loggedIn ? "保存到账号" : "保存到此浏览器"}>
           {saveState === "saved" ? "✓ 已保存" : saveState === "error" ? "保存失败" : "保存卡组"}
         </button>
@@ -282,9 +294,6 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
         <button onClick={() => { clearDeck(); setTool(null); }}>清空</button>
         <button onClick={() => { setShowImport(!showImport); setShowLoad(false); setShowExport(false); setImportMsg(null); }}>导入</button>
         <button onClick={handleExport}>导出</button>
-        <button onClick={handleImageExport} disabled={!leader || entries.length === 0 || imageExportState === "exporting"}>
-          {imageExportState === "exporting" ? "正在生成预览…" : imageExportState === "error" ? "生成失败，请重试" : "▦ 导出一图流"}
-        </button>
         {!valid && isValid() && <button onClick={handleSave}>保存私人对战卡组</button>}
       </div>}
 
@@ -390,70 +399,30 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
         </div>
       )}
 
-      {/* 一图流预览弹窗 */}
       {imagePreview && (
-        <div
-          className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/85 p-3 sm:p-6"
-          onClick={closeImagePreview}
-          data-testid="deck-image-preview-backdrop"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="deck-image-preview-title"
-            className="flex h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-gray-700 bg-gray-950 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-            data-testid="deck-image-preview"
-          >
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-800 px-4 py-3">
-              <div className="min-w-0">
-                <h2 id="deck-image-preview-title" className="truncate text-sm font-bold text-white">
-                  一图流预览 · {deckName.trim() || "未命名卡组"}
-                </h2>
-                <p className="mt-0.5 text-[10px] text-gray-500">
-                  {imagePreview.width} × {imagePreview.height} PNG
-                </p>
-              </div>
-              <button
-                onClick={closeImagePreview}
-                aria-label="关闭一图流预览"
-                className="mr-12 grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-gray-900 text-gray-400 transition-colors hover:bg-gray-800 hover:text-white sm:mr-0"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-hidden bg-black/40 p-3 sm:p-5">
-              <div className="relative h-full w-full">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={imagePreview.url}
-                  alt={`${deckName.trim() || "未命名卡组"} 一图流预览`}
-                  className="absolute inset-0 m-auto block h-auto max-h-full w-auto max-w-full rounded-lg object-contain shadow-xl"
-                />
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-gray-800 bg-gray-950 px-4 py-3">
-              <p className="hidden text-[11px] text-gray-500 sm:block">预览不会自动下载，确认后可保存 PNG</p>
-              <div className="ml-auto flex gap-2">
-                <button
-                  onClick={closeImagePreview}
-                  className="min-h-11 rounded-lg bg-gray-800 px-4 py-2 text-xs text-gray-300 transition-colors hover:bg-gray-700"
-                >
-                  关闭
-                </button>
-                <button
-                  onClick={handleImageDownload}
-                  className="min-h-11 rounded-lg bg-orange-500 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-orange-400"
-                  data-testid="deck-image-download"
-                >
-                  下载 PNG
-                </button>
-              </div>
-            </div>
+        <dialog ref={previewDialog} className={ui.previewDialog} aria-labelledby="deck-image-preview-title"
+          data-testid="deck-image-preview" onClose={closeImagePreview}
+          onClick={event => {
+            if (event.target !== event.currentTarget) return;
+            const bounds = event.currentTarget.getBoundingClientRect();
+            if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+              event.currentTarget.close();
+            }
+          }}>
+          <header className={ui.previewHeader}>
+            <h2 id="deck-image-preview-title">卡组预览</h2>
+            <button type="button" autoFocus aria-label="关闭一图流预览" onClick={() => previewDialog.current?.close()}><X size={20}/></button>
+          </header>
+          <div className={ui.previewStage}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={imagePreview.url} width={imagePreview.width} height={imagePreview.height}
+              alt={`${deckName.trim() || "未命名卡组"} · 卡组预览`}/>
           </div>
-        </div>
+          <footer className={ui.previewFooter}>
+            <span>PNG · {imagePreview.width} × {imagePreview.height}</span>
+            <button type="button" onClick={handleImageDownload} data-testid="deck-image-download"><Download size={16}/>下载 PNG</button>
+          </footer>
+        </dialog>
       )}
 
       {/* 删除确认弹窗 */}

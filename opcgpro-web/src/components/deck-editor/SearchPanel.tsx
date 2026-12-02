@@ -91,12 +91,12 @@ export default function SearchPanel({ filters, setFilters, options, leaderMode, 
   }
   return <>
     <div className={styles.poolBar}>
-      {leader ? <button className={styles.leaderLink} onClick={() => onLeaderMode(!leaderMode)} title={leaderMode ? "返回主卡牌池" : "更换领袖"}>
-        <img src={thumbSrc(leader.sprite)} alt=""/><span><small>领袖</small><strong>{leader.name}</strong></span><ChevronDown size={12}/>
+      {leader ? <button className={styles.leaderLink} onClick={() => onLeaderMode(!leaderMode)} aria-pressed={leaderMode} title={leaderMode ? "返回主卡牌池" : "更换领袖"}>
+        <img src={thumbSrc(leader.sprite)} alt=""/><span><small>领袖</small><strong title={leader.name}>{leader.name}</strong></span><ChevronDown size={15}/>
       </button> : <span>选择一位领袖开始构建卡组。</span>}
       <div className={styles.segment} aria-label="构筑赛制">
         <button aria-pressed={!filterShowSub1} onClick={() => setFilterShowSub1(false)}>标准</button>
-        <button aria-pressed={filterShowSub1} onClick={() => setFilterShowSub1(true)}>扩展</button>
+        <button aria-pressed={filterShowSub1} onClick={() => setFilterShowSub1(true)}>超限</button>
       </div>
     </div>
     <div ref={root} className={styles.filters} data-deck-search-panel>

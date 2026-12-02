@@ -2,52 +2,34 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
+const readSource = path => readFile(new URL(path, import.meta.url), "utf8");
 const [exporter, panel] = await Promise.all([
   readSource("../src/lib/deckImageExport.ts"),
   readSource("../src/components/deck-editor/DeckInfoPanel.tsx"),
 ]);
 
-test("一图流按五列生成主卡组与领袖分区", () => {
-  assert.match(exporter, /DECK_IMAGE_COLUMNS = 5/);
-  assert.match(exporter, /"MAIN DECK", "主卡组"/);
-  assert.match(exporter, /"LEADER", "领袖"/);
+test("领袖进入图首，主卡组按行展示卡号与持有数量", () => {
+  assert.match(exporter, /drawHeader\(context, deckName, leader, leaderImage\)[\s\S]+entries\.forEach/);
+  assert.match(exporter, /Math\.ceil\(entries\.length \/ DECK_IMAGE_COLUMNS\)/);
   assert.match(exporter, /entry\.count/);
-  assert.match(exporter, /card\.number/);
+  assert.match(exporter, /fillText\(card\.number/);
+  assert.match(exporter, /fitText\(context, deckName/);
 });
 
-test("一图流等待卡图加载并生成可预览的 PNG", () => {
+test("生成 PNG 前等待全部所选卡图加载", () => {
   assert.match(exporter, /displaySrc\(rawSprite\)/);
   assert.match(exporter, /Promise\.all\(entries\.map/);
   assert.match(exporter, /canvas\.toBlob/);
   assert.match(exporter, /"image\/png"/);
-  assert.match(exporter, /export async function generateDeckImage/);
   assert.match(exporter, /filename: safeFilename/);
 });
 
-test("卡组编辑器先显示一图流弹窗，再由玩家主动下载", () => {
-  assert.match(panel, /generateDeckImage/);
-  assert.match(panel, /"▦ 导出一图流"/);
-  assert.match(panel, /正在生成预览/);
-  assert.match(panel, /data-testid="deck-image-preview"/);
-  assert.match(panel, /预览不会自动下载/);
-  assert.match(panel, />\s*下载 PNG\s*</);
+test("预览紧接打印，仅下载按钮保存当前预览图", () => {
+  const toolbar = panel.slice(panel.indexOf("data-deck-toolbar-actions"), panel.indexOf("{issues.length > 0"));
+  assert.match(toolbar, /打印<\/button>\s*<button[^>]*onClick=\{handleImageExport\}[\s\S]*?"预览"[\s\S]*?ui\.save/);
+  assert.equal(panel.match(/onClick=\{handleImageExport\}/g)?.length, 1);
+  assert.match(toolbar, /!leader \|\| entries\.length === 0/);
+  assert.match(panel, /src=\{imagePreview\.url\}/);
   assert.match(panel, /downloadGeneratedDeckImage\(imagePreview\.url, imagePreview\.filename\)/);
-  assert.match(panel, /!leader \|\| entries\.length === 0/);
-});
-
-test("一图流预览同时受可视区域宽高约束", () => {
-  assert.match(panel, /fixed inset-0 z-\[10010\]/);
-  assert.match(panel, /min-h-0 flex-1 overflow-hidden/);
-  assert.match(panel, /relative h-full w-full/);
-  assert.match(panel, /absolute inset-0 m-auto block h-auto max-h-full w-auto max-w-full/);
-  assert.match(panel, /object-contain/);
-  assert.doesNotMatch(panel, /w-full max-w-\[1440px\]/);
-});
-
-test("一图流预览操作按钮满足手机触控尺寸", () => {
-  assert.match(panel, /mr-12 grid h-11 w-11 shrink-0/);
-  assert.match(panel, /sm:mr-0/);
-  assert.match(panel, /min-h-11 rounded-lg bg-gray-800/);
-  assert.match(panel, /min-h-11 rounded-lg bg-orange-500/);
+  assert.match(panel, /onClick=\{handleImageDownload\} data-testid="deck-image-download"/);
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {installMetaStatsFixture} from "./meta-stats-browser-fixture.mjs";
 
 const requireFromFrontend = createRequire(new URL("../opcgpro-web/package.json", import.meta.url));
@@ -198,8 +199,8 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const editor = page.locator("[data-deck-editor-panel]");
         await page.locator("[data-deck-workspace]").waitFor({ state: "visible" });
         assert.equal(await page.locator("[data-deck-mobile-nav]").isVisible(), mobileDeckEditor);
-        // 这份旧卡组包含已轮换的 OP01 卡，按扩展赛制验证游客导入与保存。
-        await page.getByRole("button", { name: "扩展", exact: true }).click();
+        // 这份旧卡组包含已轮换的 OP01 卡，按超限赛制验证游客导入与保存。
+        await page.getByRole("button", { name: "超限", exact: true }).click();
         if (mobileDeckEditor) {
           const deckTab = page.locator("[data-deck-mobile-nav]").getByRole("button", { name: /^卡组/ });
           await assertVisibleTouchTarget(deckTab);
@@ -218,6 +219,31 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await editor.getByRole("button", { name: "导入", exact: true }).last().click();
         const deckName = editor.getByRole("textbox", { name: "卡组名称" });
         await deckName.fill("访客测试卡组");
+        if (!mobileDeckEditor) {
+          // 固定卡图，层级与键盘回归可在只含 Git 资源的验证副本中运行。
+          const artRoute = "**/cards-webp/**";
+          await page.route(artRoute, route => route.fulfill({
+            path: fileURLToPath(new URL("../opcgpro-web/public/deck-builder/don-1.webp", import.meta.url)),
+            contentType: "image/webp",
+          }));
+          try {
+            const filter = page.locator("[data-deck-search-panel]").getByRole("button", { name: "颜色" });
+            await filter.click();
+            const point = await filter.boundingBox();
+            const preview = editor.getByRole("button", { name: "预览", exact: true });
+            await preview.click();
+            const dialog = page.getByRole("dialog", { name: "卡组预览" });
+            await dialog.waitFor();
+            assert.ok(await dialog.evaluate((node, box) => node.contains(document.elementFromPoint(
+              box.x + box.width / 2, box.y + box.height / 2,
+            )), point), "筛选栏必须在预览及其遮罩之下");
+            await page.keyboard.press("Escape");
+            await dialog.waitFor({ state: "detached" });
+            assert.ok(await preview.evaluate(node => node === document.activeElement));
+          } finally {
+            await page.unroute(artRoute);
+          }
+        }
         const save = editor.getByRole("button", { name: "保存卡组", exact: true });
         await assertVisibleTouchTarget(save);
         await save.click();
