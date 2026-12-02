@@ -24,6 +24,7 @@
 .donut svg { display: block; width: 100%; }
 .donut path { cursor: help; }
 .donut path:is(:hover, :focus-visible) { stroke-width: 40; filter: brightness(1.12); }
+.donut path[data-selected="true"] { stroke-width: 42; }
 .donut path:focus-visible { outline: none; stroke-dasharray: 4 1; }
 .center {
   position: absolute;
@@ -82,5 +83,6 @@ button.row[aria-pressed="true"] { color: white; background: var(--ink); }
 .dot { width: .58rem; height: .58rem; display: inline-block; border-radius: 50%; flex: none; }
 .rank { min-width: .85rem; text-align: center; font-weight: 800; font-size: .75rem; }
 .result { min-width: 0; }
+.note { margin-top: .35rem; color: var(--muted-ink); font-size: .72rem; text-align: center; }
 .record { display: flex; justify-content: center; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .35rem; font-size: .77rem; }
 .record span { display: inline-flex; align-items: center; gap: .3rem; }
