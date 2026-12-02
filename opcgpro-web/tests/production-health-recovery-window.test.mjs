@@ -294,7 +294,8 @@ const createBehaviorFixture = async ({
         MUTATE_ON_SLEEP_CALL: String(mutateOnSleepCall),
         SLEEP_ADVANCE_SECONDS: String(sleepAdvanceSeconds),
       },
-      timeout: 10_000,
+      // 恢复窗口由夹具的模拟时钟推进。Windows 的 Git Bash 子进程在并行测试时启动较慢。
+      timeout: process.platform === "win32" ? 30_000 : 10_000,
     },
   );
 
