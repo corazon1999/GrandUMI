@@ -11,8 +11,7 @@ const [chooser, plaza, protocol, types] = await Promise.all([
 ]);
 
 test("卡组页以内部分页承载我的卡组和卡组广场", () => {
-  assert.match(chooser, />我的卡组</);
-  assert.match(chooser, />卡组广场</);
+  assert.match(chooser, /\["editor", "编辑卡组"\], \["mine", "我的卡组"\], \["plaza", "卡组广场"\]/);
   assert.match(chooser, /<DeckPlazaPanel/);
   assert.match(chooser, /onPublishDeck\(name\)/);
 });

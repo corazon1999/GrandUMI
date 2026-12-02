@@ -17,6 +17,7 @@ export interface HomeCatalogFilters {
 }
 
 export interface DeckDraft {
+  edit?: string;
   shared?: string;
   title?: string;
   extended?: boolean;
@@ -28,6 +29,7 @@ export interface DeckDraft {
 
 export function builderHref(draft: DeckDraft = {}) {
   const search = new URLSearchParams({ view: "builder" });
+  if (draft.edit) search.set("edit", draft.edit);
   if (draft.fresh) search.set("new", "1");
   if (draft.leader) search.set("leader", draft.leader);
   if (draft.template) search.set("template", draft.template);
@@ -44,7 +46,7 @@ export interface HomeLocation {
 }
 
 const VIEWS: readonly HomeView[] = ["home", "catalog", "stats", "lobby", "tournaments", "deck", "leaderboard", "profile", "history", "admin", "builder"];
-const QUERY_KEYS = ["view", "q", "set", "color", "type", "card", "leader", "matchups", "mode", "new", "template",
+const QUERY_KEYS = ["view", "q", "set", "color", "type", "card", "leader", "matchups", "mode", "new", "template", "edit",
   "build", "title", "extended", "don", "tab", "sub", "period", "era", "queue", "format", "level", "min", "sort", "mq", "opponent", "from", "pin"];
 const CARD_NUMBER = /^[A-Z0-9]{1,8}-\d{3}$/;
 const SET_NAME = /^(?:OP|ST|EB|PRB)\d{2}$|^P$/;
@@ -82,6 +84,7 @@ export function useHomeLocation(defaultView: "home" | "lobby") {
       if (next.matchups) url.searchParams.set("matchups", "1");
     }
     if (next.view === "builder" && next.builder) {
+      if (next.builder.edit) url.searchParams.set("edit", next.builder.edit);
       if (next.builder.fresh) url.searchParams.set("new", "1");
       if (next.builder.leader) url.searchParams.set("leader", next.builder.leader);
       if (next.builder.template) url.searchParams.set("template", next.builder.template);
@@ -97,6 +100,7 @@ export function useHomeLocation(defaultView: "home" | "lobby") {
   return {
     view, catalog, open,
     builder: view === "builder" ? {
+      edit: params.get("edit") || undefined,
       shared: params.get("build") ?? undefined,
       title: params.get("title")?.slice(0, 80),
       extended: params.get("extended") === "1",

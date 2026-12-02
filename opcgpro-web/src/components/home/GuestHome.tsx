@@ -35,7 +35,8 @@ const AUTH_TITLE: Record<LoginMode | InternationalAuthView, string> = {
 
 export default function GuestHome({ updates }: { updates: HomeUpdates }) {
   const destination = useHomeLocation("home");
-  const view = destination.view === "catalog" || destination.view === "stats" || destination.view === "builder" ? destination.view : "home";
+  const requestedView = destination.view === "deck" ? "builder" : destination.view;
+  const view = requestedView === "catalog" || requestedView === "stats" || requestedView === "builder" ? requestedView : "home";
   const needsLogin = destination.view === "lobby" || destination.view === "tournaments";
   const [loginMode, setLoginMode] = useState<LoginMode | InternationalAuthView | null>(null);
   const [emailToken, setEmailToken] = useState("");

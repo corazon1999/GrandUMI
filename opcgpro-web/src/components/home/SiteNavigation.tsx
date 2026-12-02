@@ -27,7 +27,6 @@ const publicEntries = [
 
 const playerEntries = [
   ...publicEntries.map(entry => {
-    if (entry.id === "deck") return { ...entry, label: "我的卡组" };
     if (entry.id === "stats") return { ...entry, label: "排行榜" };
     return entry;
   }),

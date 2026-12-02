@@ -15,6 +15,6 @@ test("访客和已登录站内视图使用同一构筑工作区与顶栏", async
   for (const name of ["GuestHome", "MainPanel"]) {
     const page = await read("components/home/" + name + ".tsx");
     assert.match(page, /<SiteHeader/);
-    assert.match(page, /view === "builder" && <DeckEditorWorkspace draft=\{destination.builder\}/);
+    assert.match(page, /<DeckEditorWorkspace draft=\{destination.builder\}/);
   }
 });

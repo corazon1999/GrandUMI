@@ -1,7 +1,8 @@
 "use client";
 
 import port from "./Campaign.module.css";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   loadAllDecks,
   deleteDeck,
@@ -19,9 +20,30 @@ import Modal from "@/components/ui/Modal";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import DeckPlazaPanel from "./DeckPlazaPanel";
 
-export default function DeckChoosePanel({ onDeckSelected }: { onDeckSelected: () => void }) {
-  const [tab, setTab] = useState<"mine" | "plaza">("mine");
+type DeckTab = "editor" | "mine" | "plaza";
+
+export default function DeckChoosePanel({ children, onDeckSelected }: {
+  children: ReactNode;
+  onDeckSelected: () => void;
+}) {
+  const params = useSearchParams();
+  const section = params.get("tab");
+  const tab: DeckTab = section === "plaza" ? "plaza"
+    : section === "mine" || params.get("view") === "deck" ? "mine" : "editor";
+  const [keepEditor, setKeepEditor] = useState(tab === "editor");
   const [publishDeckName, setPublishDeckName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (tab === "editor") setKeepEditor(true);
+  }, [tab]);
+
+  const setTab = (next: DeckTab) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", "builder");
+    if (next === "editor") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next);
+    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+  };
 
   const openPublish = (name: string) => {
     setPublishDeckName(name);
@@ -30,13 +52,21 @@ export default function DeckChoosePanel({ onDeckSelected }: { onDeckSelected: ()
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="grid shrink-0 grid-cols-2 border-b border-gray-800 bg-gray-900/60 p-2">
-        <button type="button" onClick={() => setTab("mine")} className={`min-h-11 rounded-xl text-sm font-bold transition-colors ${tab === "mine" ? "bg-orange-500 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}>我的卡组</button>
-        <button type="button" onClick={() => setTab("plaza")} className={`min-h-11 rounded-xl text-sm font-bold transition-colors ${tab === "plaza" ? "bg-orange-500 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}>卡组广场</button>
-      </div>
-      <div className="min-h-0 flex-1">
+      <nav aria-label="构建卡组" className="flex shrink-0 gap-2 border-b border-slate-200 bg-white px-4">
+        {([["editor", "编辑卡组"], ["mine", "我的卡组"], ["plaza", "卡组广场"]] as const).map(([id, label]) => (
+          <button key={id} type="button" aria-current={tab === id ? "page" : undefined}
+            onClick={() => setTab(id)}
+            className="min-h-11 border-b-2 border-transparent px-3 text-sm font-bold text-slate-600 aria-[current=page]:border-violet-700 aria-[current=page]:text-violet-800">
+            {label}
+          </button>
+        ))}
+      </nav>
+      {(tab === "editor" || keepEditor) && (
+        <div hidden={tab !== "editor"} className="min-h-0 flex-1">{children}</div>
+      )}
+      {tab !== "editor" && <div className={"min-h-0 flex-1 " + port.sitePanel}>
         {tab === "mine" ? (
-          <MyDeckPanel onDeckSelected={onDeckSelected} onPublishDeck={openPublish} />
+          <MyDeckPanel onDeckSelected={onDeckSelected} onPublishDeck={openPublish} onOpenDraft={() => setKeepEditor(false)} />
         ) : (
           <DeckPlazaPanel
             publishDeckName={publishDeckName}
@@ -44,12 +74,16 @@ export default function DeckChoosePanel({ onDeckSelected }: { onDeckSelected: ()
             onGoMine={() => setTab("mine")}
           />
         )}
-      </div>
+      </div>}
     </div>
   );
 }
 
-function MyDeckPanel({ onDeckSelected, onPublishDeck }: { onDeckSelected: () => void; onPublishDeck: (name: string) => void }) {
+function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft }: {
+  onDeckSelected: () => void;
+  onPublishDeck: (name: string) => void;
+  onOpenDraft: () => void;
+}) {
   const [decks, setDecks] = useState<Record<string, SavedDeck>>({});
   const [selected, setSelected] = useState<string>("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -121,18 +155,12 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck }: { onDeckSelected: () => 
     <div className="flex h-full flex-col gap-3 p-3 @[640px]:p-4">
       <div className="flex flex-col gap-3 @[640px]:flex-row @[640px]:items-center @[640px]:justify-between">
         <h2 className={port.heading + " text-lg"}>我的卡组</h2>
-        <div className="grid grid-cols-2 gap-2 @[640px]:flex @[640px]:items-center">
+        <div className="flex items-center">
           <Link
-            href={builderHref({ fresh: true })}
+            href={builderHref({ fresh: true })} onNavigate={onOpenDraft}
             className="flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white transition-colors hover:bg-emerald-500"
           >
             + 新建卡组
-          </Link>
-          <Link
-            href={builderHref()}
-            className="flex min-h-11 items-center justify-center rounded-lg bg-orange-500 px-4 text-sm font-bold text-white transition-colors hover:bg-orange-400"
-          >
-            编辑卡组
           </Link>
         </div>
       </div>
@@ -179,6 +207,10 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck }: { onDeckSelected: () => 
                 </button>
 
                 <div className="flex flex-col items-center gap-1 shrink-0">
+                  <Link href={builderHref({ edit: name })} onNavigate={onOpenDraft} aria-label={`编辑卡组 ${name}`}
+                    className="min-h-10 rounded-lg px-3 py-2 text-sm font-bold text-blue-700 hover:underline">
+                    编辑
+                  </Link>
                   {isSelected && (
                     <span className="text-xs font-bold text-orange-400">
                       已选择

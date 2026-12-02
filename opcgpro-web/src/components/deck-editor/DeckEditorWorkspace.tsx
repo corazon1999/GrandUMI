@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import styles from "@/components/home/Campaign.module.css";
 import type { DeckDraft } from "@/components/home/homeLocation";
 import { getCard, loadAllCards, loadCardSet } from "@/data/CardLoader";
-import { getSelectedDeckName, loadDeck, nextDeckName } from "@/data/DeckMapper";
+import { deckExists, getSelectedDeckName, loadDeck, nextDeckName } from "@/data/DeckMapper";
 import { HOME_DECK_TEMPLATES } from "@/data/homeEditorial.mjs";
 import { publishedMetaDecks } from "@/lib/publishedMetaDeck";
 import { DEFAULT_SEARCH_SETS, ALL_SET_NAMES } from "@/data/cardSets";
@@ -21,11 +21,12 @@ type MobilePanel = "cards" | "deck";
 
 export default function DeckEditorWorkspace({ draft = {} }: { draft?: DeckDraft }) {
   const deckScope = useNetStore((s) => s.loggedIn ? `account:${s.account}` : "guest");
-  return <DeckEditor key={JSON.stringify([deckScope, draft])} draft={draft} />;
+  const edit = deckScope === "guest" ? undefined : draft.edit;
+  return <DeckEditor key={JSON.stringify([deckScope, draft])} draft={{ ...draft, edit }} />;
 }
 
 function DeckEditor({ draft }: { draft: DeckDraft }) {
-  const { fresh, leader: requestedLeader, template: templateId, shared, title, extended, don: sharedDon } = draft;
+  const { edit, fresh, leader: requestedLeader, template: templateId, shared, title, extended, don: sharedDon } = draft;
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loaded, setLoaded] = useState(0);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>("cards");
@@ -74,8 +75,8 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
         }
         const requestedDraft = templateId !== undefined || requestedLeader !== undefined;
         const isNew = requestedDraft || fresh || shared !== undefined;
-        const selectedDeck = isNew ? null : getSelectedDeckName();
-        const deck = selectedDeck ? loadDeck(selectedDeck) : null;
+        const selectedDeck = isNew ? null : edit ?? getSelectedDeckName();
+        const deck = selectedDeck && deckExists(selectedDeck) ? loadDeck(selectedDeck) : null;
         const store = useDeckStore.getState();
         store.clearDeck();
         useDeckStore.setState({ filterType: "Leader", searchQuery: "", filterHasTrigger: false, filterShowSub1: shared ? !!extended : false });
@@ -104,8 +105,12 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
             setMobilePanel(template ? "deck" : "cards");
           }
         } else if (deck) {
+          setDraftName(selectedDeck ?? "");
           store.setLeader(deck.leader);
           deck.cards.forEach((card) => store.addCard(card));
+        } else if (edit) {
+          setDraftName(nextDeckName());
+          setDraftError("这副卡组暂时无法载入，请在「我的卡组」中重新选择。");
         }
         setLoadState("done");
       } catch {
@@ -117,7 +122,7 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
       cancelled = true;
       if (temporaryFormat && useDeckStore.getState().format === "Unrestricted") useDeckStore.setState({ format: previousFormat });
     };
-  }, [fresh, requestedLeader, templateId, shared, title, extended, sharedDon]);
+  }, [edit, fresh, requestedLeader, templateId, shared, title, extended, sharedDon]);
 
   if (loadState === "loading") {
     const pct = Math.round((loaded / total) * 100);

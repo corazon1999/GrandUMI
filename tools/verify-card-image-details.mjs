@@ -66,9 +66,9 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   const nav = header.getByRole("navigation", { name: "主要导航", exact: true });
   assert.equal(await nav.getAttribute("data-site-navigation"), "header");
   assert.deepEqual(await nav.locator(":scope > button, :scope > a").allTextContents(),
-    ["主页", "卡牌图鉴", "我的卡组", "排行榜", "对战", "赛事"]);
+    ["主页", "卡牌图鉴", "构建卡组", "排行榜", "对战", "赛事"]);
   const profile = header.getByRole("button", { name: "个人中心", exact: true });
-  for (const name of ["我的卡组", "赛事", "排行榜"]) await nav.getByRole("button", { name, exact: true }).waitFor();
+  for (const name of ["构建卡组", "赛事", "排行榜"]) await nav.getByRole("button", { name, exact: true }).waitFor();
   const social = page.getByRole("complementary", { name: "好友与聊天" });
   if (mobile) await header.getByRole("button", { name: "好友与聊天" }).click();
   const socialNav = social.getByRole("navigation", { name: "社交功能" });
@@ -114,7 +114,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await social.getByRole("button", { name: "收起好友与聊天" }).click();
   assert.ok(friendActions.some(action => action.proto === "MsgInvitePlayer" && action.toAccount === "idle-mate"));
   assert.equal(friendActions.filter(action => action.proto === "MsgFriendRemove" && action.account === "away-mate").length, 1);
-  for (const [name, view] of [["我的卡组", "deck"], ["赛事", "tournaments"], ["排行榜", "leaderboard"]]) {
+  for (const [name, view] of [["构建卡组", "builder"], ["赛事", "tournaments"], ["排行榜", "leaderboard"]]) {
     const entry = nav.getByRole("button", { name, exact: true });
     await entry.click();
     await page.waitForURL(url => url.searchParams.get("view") === view);
@@ -182,7 +182,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
       await page.locator("[data-catalog-columns=\"7\"]").waitFor();
       assert.equal(await nav.getAttribute("data-site-navigation"), "header");
   assert.deepEqual(await nav.locator(":scope > button, :scope > a").allTextContents(),
-    ["主页", "卡牌图鉴", "我的卡组", "排行榜", "对战", "赛事"]);
+    ["主页", "卡牌图鉴", "构建卡组", "排行榜", "对战", "赛事"]);
     }
     await page.setViewportSize(viewport);
     await page.getByLabel("每行卡牌数量").selectOption("6");

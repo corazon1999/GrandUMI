@@ -108,6 +108,10 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
                 || account === "email-fixture" && message.authToken === "fixture-email-token"
                 || account === "google-fixture" && message.authToken === "fixture-google-token") {
                 reply = { proto: "MsgLogin", result: true, account, name: "兼容性验证玩家", decks: [] };
+                if (account === "safari16-fixture") {
+                  const saved = JSON.parse(localStorage.getItem("grandumi_guest_decks"))["访客测试卡组"];
+                  reply.decks.push({ ...saved, name: "账号构筑 & 1" });
+                }
               } else {
                 reply = { proto: "MsgLogin", result: false, account, needsPassword: true, errorCode: "invalidCredentials", logStr: "旧服务端登录错误" };
               }
@@ -197,6 +201,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await deckLink.click();
         await page.waitForURL(url => url.pathname === "/home" && url.searchParams.get("view") === "builder");
         assert.equal(await header.getAttribute("data-navigation-fixture"), "same-shell", "构筑必须复用站内导航和根会话");
+        assert.equal(await page.getByRole("navigation", { name: "构建卡组", exact: true }).count(), 0);
         const mobileDeckEditor = viewport.width < 768;
         const editor = page.locator("[data-deck-editor-panel]");
         await page.locator("[data-deck-workspace]").waitFor({ state: "visible" });
@@ -332,6 +337,31 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor({ state: "visible" });
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "safari16-fixture");
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_password:safari16-fixture")), null);
+
+        const playerNav = page.getByRole("navigation", { name: "主要导航", exact: true });
+        await playerNav.getByRole("button", { name: "构建卡组", exact: true }).click();
+        const builderNav = page.getByRole("navigation", { name: "构建卡组", exact: true });
+        const mine = builderNav.getByRole("button", { name: "我的卡组", exact: true });
+        const editorName = page.getByRole("textbox", { name: "卡组名称" });
+        if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("button", { name: /^卡组/ }).click();
+        await editorName.fill("未保存的构筑");
+        await mine.click();
+        const editAccountDeck = page.getByRole("link", { name: "编辑卡组 账号构筑 & 1", exact: true });
+        await editAccountDeck.waitFor();
+        assert.equal(await page.getByRole("link", { name: "编辑卡组 访客测试卡组" }).count(), 0);
+        await page.goBack();
+        assert.equal(await editorName.inputValue(), "未保存的构筑");
+        await mine.click();
+        await editAccountDeck.click();
+        await page.waitForURL(url => url.searchParams.get("edit") === "账号构筑 & 1");
+        await page.getByRole("button", { name: "超限", exact: true }).click();
+        if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("button", { name: /^卡组/ }).click();
+        await editor.getByText("50/50", { exact: true }).waitFor();
+        assert.equal(await editorName.inputValue(), "账号构筑 & 1");
+        await save.click();
+        await editor.getByRole("button", { name: "✓ 已保存", exact: true }).waitFor();
+        const deckRequests = await page.evaluate(() => window.guestFixtureRequests);
+        assert.ok(deckRequests.includes("MsgSaveDeck") && !deckRequests.includes("MsgSelectDeck"));
 
         await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
         await signUp.click();

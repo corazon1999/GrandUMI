@@ -350,7 +350,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
   const navigation: PrimaryActions = {
     home: () => setView("home"),
     catalog: () => setView("catalog"),
-    deck: () => setView("deck"),
+    deck: () => setView("builder"),
     tournaments: () => setView("tournaments"),
     stats: () => setView("leaderboard"),
     lobby: () => setView("lobby"),
@@ -381,7 +381,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
         </SiteHeader>
 
         <div className="relative flex min-h-0 flex-1">
-          <main data-paper-ui className={"flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
+          <main data-paper-ui className={"flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden " + (view === "home" || view === "builder" || view === "deck" ? "" : styles.sitePanel)}>
             {maintenance.enabled && !maintenance.canManage && <MaintenanceNotice />}
             <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
               {view === "home" && (
@@ -396,8 +396,11 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
               {view === "lobby" && (friendlyRoomId
                 ? <FriendlyRoomPanel />
                 : <LobbyPanel key={destination.battleMode} initialMode={destination.battleMode} onGoToDeck={() => setView("deck")} />)}
-              {view === "builder" && <DeckEditorWorkspace draft={destination.builder} />}
-              {view === "deck" && <DeckChoosePanel onDeckSelected={() => setView("lobby")} />}
+              {(view === "builder" || view === "deck") && (
+                <DeckChoosePanel onDeckSelected={() => setView("lobby")}>
+                  <DeckEditorWorkspace draft={destination.builder} />
+                </DeckChoosePanel>
+              )}
               {view === "tournaments" && <TournamentPanel />}
               {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
               {leaderboardActive && <LeaderLeaderboardPanel key={view} initialTab={view === "stats" ? "leader" : "ranked"} initialLeader={destination.leader} initialMatchups={destination.matchups} />}
