@@ -285,6 +285,7 @@ public sealed class QqAccessStoreTests : IDisposable
     public void SessionRecovery_旧令牌仍有效也不能绕过最新白名单资格()
     {
         var players = CreatePlayers();
+        players.Login("Alice");
         var authentication = new AccountAuthenticationStore(players);
         authentication.Initialize();
         var initialLogin = authentication.Authenticate("Alice", "correct horse", null);

@@ -105,7 +105,7 @@ public sealed class SharedAccountDatabaseTests : IDisposable
         var testPath = Path.Combine(_tempDirectory, "test-preactivation.db");
         var targetPath = Path.Combine(_tempDirectory, "accounts-preactivation.db");
         var formal = CreatePlayers(formalPath, "FormalOnly");
-        var test = CreatePlayers(testPath, "LegacyTest");
+        var test = CreatePlayers(testPath, "LegacyTest", "PreviewOnly");
 
         var localAccounts = new SharedAccountDatabase(testPath);
         localAccounts.Initialize(
@@ -246,18 +246,27 @@ public sealed class SharedAccountDatabaseTests : IDisposable
         using var start = new ManualResetEventSlim(false);
         var attempts = new[]
         {
-            (Store: formalAuth, Password: "formal-password"),
-            (Store: testAuth, Password: "testing-password"),
+            (Store: formalAuth, Scope: "formal", Password: "formal-password"),
+            (Store: testAuth, Scope: "test", Password: "testing-password"),
         }.Select(item => Task.Run(() =>
         {
+            var token = item.Store.BeginInternationalEmailRegistration(item.Scope, "PLAYER@EXAMPLE.TEST")!;
             start.Wait();
-            return (item.Password, Result: item.Store.Authenticate("RaceUser", item.Password, null));
+            try
+            {
+                item.Store.RegisterInternationalEmail(item.Scope, token, "RaceUser", item.Password);
+                return (item.Password, Success: true);
+            }
+            catch (PlayerDataValidationException error) when (error.Message == "该账号名不可用，请换一个账号名。")
+            {
+                return (item.Password, Success: false);
+            }
         })).ToArray();
 
         start.Set();
         var results = await Task.WhenAll(attempts);
-        var winner = Assert.Single(results, item => item.Result.Success);
-        Assert.Single(results, item => !item.Result.Success);
+        var winner = Assert.Single(results, item => item.Success);
+        Assert.Single(results, item => !item.Success);
         Assert.True(formalAuth.Authenticate("RaceUser", winner.Password, null).Success);
         Assert.True(testAuth.Authenticate("RaceUser", winner.Password, null).Success);
         Assert.Equal(1, ScalarLong(accountsPath, "SELECT COUNT(*) FROM shared_accounts;"));

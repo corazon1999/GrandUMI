@@ -101,7 +101,7 @@ public sealed partial class AccountAuthenticationStore
 
         InsertAccount(connection, transaction, key, account, Now());
         InsertCredential(connection, transaction, key, passwordHash);
-        InsertInternationalAccount(connection, transaction, scope, key, emailKey, null);
+        InsertInternationalAccount(connection, transaction, scope, key, emailKey);
         using var consume = InternationalCommand(connection, transaction, """
             DELETE FROM shared_international_email_challenges WHERE scope=$scope AND token_hash=$hash;
             """, scope);
@@ -112,31 +112,15 @@ public sealed partial class AccountAuthenticationStore
         return new InternationalSession(account, session);
     }
 
-    internal string CreateGoogleSignInTicket(string scope, string subject, string emailKey, bool mayEnroll)
+    internal string CreateGoogleSignInTicket(string scope, string subject)
     {
         if (subject.Length is < 1 or > 255)
             throw new PlayerDataValidationException("Google 登录资料无效。");
 
         using var connection = _accounts.OpenConnection();
-        var generatedAccount = "G-" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12));
-        string? passwordHash = null;
-        if (mayEnroll && FindInternationalAccount(connection, null, scope, null, subject) is null)
-            passwordHash = _passwordHasher.HashPassword(generatedAccount, CreateToken());
-
         using var transaction = connection.BeginTransaction(deferred: false);
-        var key = FindInternationalAccount(connection, transaction, scope, null, subject);
-        if (key is null)
-        {
-            if (!mayEnroll || passwordHash is null)
-                throw new PlayerDataValidationException("当前线路无法注册海外账号。");
-            if (FindInternationalAccount(connection, transaction, scope, emailKey, null) is not null)
-                throw new PlayerDataValidationException("该邮箱已注册，请使用原登录方式。");
-            key = generatedAccount.ToUpperInvariant();
-            InsertAccount(connection, transaction, key, generatedAccount, Now());
-            // Google 账号已有不可猜测的凭证，旧客户端不能将它当成未设密的账号。
-            InsertCredential(connection, transaction, key, passwordHash);
-            InsertInternationalAccount(connection, transaction, scope, key, emailKey, subject);
-        }
+        var key = FindInternationalAccount(connection, transaction, scope, null, subject)
+            ?? throw new PlayerDataValidationException("请通过邮箱验证创建账号。");
 
         var token = CreateToken();
         var now = Now();
@@ -216,15 +200,14 @@ public sealed partial class AccountAuthenticationStore
     }
 
     private static void InsertInternationalAccount(
-        SqliteConnection connection, SqliteTransaction transaction, string scope, string key, string emailKey, string? subject)
+        SqliteConnection connection, SqliteTransaction transaction, string scope, string key, string emailKey)
     {
         using var command = InternationalCommand(connection, transaction, """
-            INSERT INTO shared_international_accounts(account_key,scope,email_key,google_subject)
-            VALUES($key,$scope,$email,$subject);
+            INSERT INTO shared_international_accounts(account_key,scope,email_key)
+            VALUES($key,$scope,$email);
             """, scope);
         command.Parameters.AddWithValue("$key", key);
         command.Parameters.AddWithValue("$email", emailKey);
-        command.Parameters.AddWithValue("$subject", (object?)subject ?? DBNull.Value);
         command.ExecuteNonQuery();
     }
 

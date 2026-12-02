@@ -101,7 +101,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
             }
             if (message.proto === "MsgLogin") {
               const account = message.account;
-              if (message.intent === "register") {
+              if (account === "qq-fixture" && message.intent === "signIn" && message.password === "safari16-fixture-password") {
                 reply = { proto: "MsgLogin", result: false, account, needsQqBinding: true, authChallenge: true, authToken: "qt-fixture" };
               } else if (message.intent === "signIn" && message.password === "safari16-fixture-password"
                 || message.qq === "123456789" && message.authToken === "qt-fixture"
@@ -299,17 +299,16 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await updateButton.click();
         await page.getByRole("dialog", { name: "更新日志", exact: true }).getByRole("button", { name: "我知道了" }).click();
         await signUp.click();
-        await page.getByRole("dialog", { name: "创建 GrandUMI 账号" }).waitFor();
+        const registration = page.getByRole("dialog", { name: "邮箱注册" });
+        await registration.getByLabel("邮箱地址").waitFor();
+        assert.equal(await registration.getByLabel("玩家账号").count(), 0);
         await page.keyboard.press("Escape");
-        await panel.waitFor({ state: "hidden" });
-        await signUp.click();
-        await assertVisibleTouchTarget(panel.getByLabel("确认密码"));
-        const account = panel.getByLabel("玩家账号", { exact: true });
+        await registration.waitFor({ state: "hidden" });
+        await signIn.click();
         const password = panel.getByLabel("密码", { exact: true });
-        await account.fill("register-fixture");
+        await panel.getByLabel("账号或邮箱", { exact: true }).fill("qq-fixture");
         await password.fill("safari16-fixture-password");
-        await panel.getByLabel("确认密码").fill("safari16-fixture-password");
-        await panel.getByRole("button", { name: "创建账号", exact: true }).click();
+        await panel.getByRole("button", { name: "登录", exact: true }).click();
         await panel.getByLabel("绑定 QQ", { exact: true }).waitFor();
         await assertVisibleTouchTarget(panel.getByRole("button", { name: "绑定 QQ 并登录" }));
         await panel.getByLabel("绑定 QQ", { exact: true }).fill("123456789");
@@ -364,7 +363,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.ok(deckRequests.includes("MsgSaveDeck") && !deckRequests.includes("MsgSelectDeck"));
 
         await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
-        await signUp.click();
+        await signIn.click();
         const emailSignUp = panel.getByRole("button", { name: "邮箱注册", exact: true });
         await assertVisibleTouchTarget(emailSignUp);
         await emailSignUp.click();
@@ -375,7 +374,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await international.getByRole("status").waitFor();
         assert.equal(emailSent, true);
         await page.goto(`${baseUrl}/home#verify-email=${emailToken}`);
-        await page.getByRole("dialog", { name: "设置海外账号" }).waitFor();
+        await page.getByRole("dialog", { name: "设置玩家账号" }).waitFor();
         await international.getByLabel("玩家账号").fill("email-fixture");
         await international.getByLabel("密码", { exact: true }).fill("fixture-password");
         await international.getByLabel("确认密码").fill("fixture-password");

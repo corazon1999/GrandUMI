@@ -121,7 +121,8 @@ public sealed class FixedTestAccountsTests : IDisposable
     public void 发现已有同名共享账号时停止且保留原密码()
     {
         var auth = new AccountAuthenticationStore(_players, _shared);
-        Assert.True(auth.Authenticate("test01", "original-password", null).Success);
+        var token = auth.BeginInternationalEmailRegistration("test", "COLLISION@EXAMPLE.TEST")!;
+        auth.RegisterInternationalEmail("test", token, "test01", "original-password");
         Assert.Throws<InvalidOperationException>(() => Create());
         Assert.True(auth.Authenticate("test01", "original-password", null).Success);
         Assert.False(auth.Authenticate("test01", "123456", null).Success);

@@ -986,7 +986,7 @@ public sealed partial class QqAccessStore
             var identity = ReadAccountIdentity(connection, transaction, normalizedTarget)
                 ?? throw new QqAccessValidationException("玩家账号不存在。");
             if (ReadInternationalAccess(connection, transaction, identity.Account) is not null)
-                throw new QqAccessValidationException("海外账号使用独立准入渠道，无需绑定 QQ。");
+                throw new QqAccessValidationException("该账号已通过邮箱验证，无需绑定 QQ。");
             var status = ReadStatus(connection, transaction);
             if (!status.Initialized)
                 throw new QqAccessValidationException("QQ 群白名单尚未初始化，不能修改绑定。");
@@ -1156,8 +1156,8 @@ public sealed partial class QqAccessStore
         if (command.ExecuteScalar() is not string scope) return null;
 
         return string.Equals(scope, InternationalScope, StringComparison.Ordinal)
-            ? new QqLoginAccessResult(QqLoginAccessKind.Allowed, "海外账号准入验证通过。", UsesInternationalAccess: true)
-            : new QqLoginAccessResult(QqLoginAccessKind.InternationalUnavailable, "该海外账号不能在当前环境使用。", UsesInternationalAccess: true);
+            ? new QqLoginAccessResult(QqLoginAccessKind.Allowed, "邮箱账号准入验证通过。", UsesInternationalAccess: true)
+            : new QqLoginAccessResult(QqLoginAccessKind.InternationalUnavailable, "该账号不能在当前环境使用。", UsesInternationalAccess: true);
     }
 
     private static MutationReplay? ReadMutationReplay(

@@ -62,7 +62,7 @@ internal static class InternationalAuthEndpoints
     private const string GoogleComplete = "/home#google=complete";
     private static readonly IPNetwork[] CloudflareNetworks =
     [
-        // https://www.cloudflare.com/ips/ 列出的边缘地址。仅在 Nginx 覆写代理来源后使用地区头。
+        // https://www.cloudflare.com/ips/ 列出的边缘地址。仅在 Nginx 覆写代理来源后读取客户端 IP 用于限流。
         IPNetwork.Parse("173.245.48.0/20"), IPNetwork.Parse("103.21.244.0/22"),
         IPNetwork.Parse("103.22.200.0/22"), IPNetwork.Parse("103.31.4.0/22"),
         IPNetwork.Parse("141.101.64.0/18"), IPNetwork.Parse("108.162.192.0/18"),
@@ -84,8 +84,7 @@ internal static class InternationalAuthEndpoints
             limits.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 context.Request.Path == Prefix + "/email/start"
                 && HttpMethods.IsPost(context.Request.Method) && IsSameOrigin(context, options)
-                && ReadVerifiedClientIp(context) is { } ip && MayEnroll(context, options.OpenAccountAccess)
-                    ? RateLimitPartition.GetFixedWindowLimiter(ip.ToString(), _ => new FixedWindowRateLimiterOptions
+                    ? RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 4,
                         Window = TimeSpan.FromMinutes(15),
@@ -94,7 +93,7 @@ internal static class InternationalAuthEndpoints
                     : RateLimitPartition.GetNoLimiter("其他请求"));
             limits.AddPolicy("international-auth", context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    ReadVerifiedClientIp(context)?.ToString() ?? "未验证代理",
+                    RateLimitKey(context),
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 20,
@@ -102,7 +101,7 @@ internal static class InternationalAuthEndpoints
                         QueueLimit = 0,
                     }));
             limits.AddPolicy("international-email", context =>
-                !IsSameOrigin(context, options) || !MayEnroll(context, options.OpenAccountAccess) ? RateLimitPartition.GetNoLimiter("不可注册")
+                !IsSameOrigin(context, options) ? RateLimitPartition.GetNoLimiter("不可注册")
                 : RateLimitPartition.GetFixedWindowLimiter("验证邮件", _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = 40,
@@ -136,9 +135,7 @@ internal static class InternationalAuthEndpoints
                     {
                         var principal = context.Principal!;
                         var subject = principal.FindFirstValue(ClaimTypes.NameIdentifier)!;
-                        var email = principal.FindFirstValue(ClaimTypes.Email)!;
-                        var ticket = accounts.CreateGoogleSignInTicket(options.Scope!, subject, email,
-                            MayEnroll(context.HttpContext, options.OpenAccountAccess));
+                        var ticket = accounts.CreateGoogleSignInTicket(options.Scope!, subject);
                         context.Response.Cookies.Append(GoogleCookie, ticket, GoogleCookieOptions());
                         context.Response.Redirect(GoogleComplete);
                     }
@@ -185,19 +182,18 @@ internal static class InternationalAuthEndpoints
         if (options.Google is not null) app.UseAuthentication();
 
         var routes = app.MapGroup(Prefix);
-        routes.MapGet("/status", (HttpContext context) => Results.Json(new
+        routes.MapGet("/status", () => Results.Json(new
         {
-            email = options.Smtp is not null && MayEnroll(context, options.OpenAccountAccess),
+            email = options.Smtp is not null,
             google = options.Google is not null,
-            canEnroll = options.Origin is not null && MayEnroll(context, options.OpenAccountAccess),
+            canEnroll = options.Smtp is not null,
             qqWhitelistRequired = !options.OpenAccountAccess,
         }));
 
         routes.MapPost("/email/start", async (HttpContext context, EmailStart input) =>
         {
             if (options.Smtp is not { } smtp) return Problem(503, "邮箱注册暂未开放。");
-            if (!IsSameOrigin(context, options) || !MayEnroll(context, options.OpenAccountAccess))
-                return Problem(403, "当前线路无法注册海外账号。");
+            if (!IsSameOrigin(context, options)) return Problem(403, "无法验证请求来源。");
             var emailKey = AccountAuthenticationStore.NormalizeInternationalEmail(input.Email);
             if (emailKey is null) return Problem(400, "请输入有效的邮箱地址。");
             var token = accounts.BeginInternationalEmailRegistration(options.Scope!, emailKey);
@@ -212,7 +208,7 @@ internal static class InternationalAuthEndpoints
             catch (Exception error) when (error is SmtpException or IOException or OperationCanceledException)
             {
                 accounts.CancelInternationalEmailRegistration(options.Scope!, token);
-                Console.Error.WriteLine($"[海外注册] 验证邮件投递失败：{error.GetType().Name}。");
+                Console.Error.WriteLine($"[邮箱注册] 验证邮件投递失败：{error.GetType().Name}。");
                 return Problem(503, "暂时无法发送邮件，请稍后重试。");
             }
             return Results.NoContent();
@@ -221,8 +217,7 @@ internal static class InternationalAuthEndpoints
         routes.MapPost("/email/complete", (HttpContext context, EmailComplete input) =>
         {
             if (options.Smtp is null) return Problem(503, "邮箱注册暂未开放。");
-            if (!IsSameOrigin(context, options) || !MayEnroll(context, options.OpenAccountAccess))
-                return Problem(403, "当前线路无法注册海外账号。");
+            if (!IsSameOrigin(context, options)) return Problem(403, "无法验证请求来源。");
             try
             {
                 return Results.Json(accounts.RegisterInternationalEmail(options.Scope!, input.Token ?? "", input.Account ?? "", input.Password ?? ""));
@@ -262,13 +257,8 @@ internal static class InternationalAuthEndpoints
         context.Identity.AddClaim(new Claim(ClaimTypes.Email, email));
     }
 
-    internal static bool MayEnroll(HttpContext context, bool allowFromAllRegions = false)
-    {
-        if (ReadVerifiedClientIp(context) is null) return false;
-        if (allowFromAllRegions) return true;
-        var country = context.Request.Headers["X-GrandUMI-Country"].ToString();
-        return country.Length == 2 && country.All(char.IsAsciiLetterUpper) && country is not ("CN" or "XX");
-    }
+    private static string RateLimitKey(HttpContext context)
+        => (ReadVerifiedClientIp(context) ?? context.Connection.RemoteIpAddress)?.ToString() ?? "未知来源";
 
     private static IPAddress? ReadVerifiedClientIp(HttpContext context)
     {

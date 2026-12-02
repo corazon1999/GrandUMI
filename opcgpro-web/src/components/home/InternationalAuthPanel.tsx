@@ -127,7 +127,7 @@ export default function InternationalAuthPanel({
 
   return (
     <div data-international-auth className="space-y-4">
-      {view === "googleFailed" && <p role="alert" className="text-sm leading-6 text-red-200">Google 登录失败。请检查账号和当前注册地区后重试。</p>}
+      {view === "googleFailed" && <p role="alert" className="text-sm leading-6 text-red-200">Google 登录失败。已有 Google 账号可重试，新玩家请使用邮箱注册。</p>}
       {error && <p role="alert" className="rounded-xl border border-red-800 bg-red-950/45 px-3 py-2 text-sm leading-6 text-red-200" data-no-i18n>{authErrorText(errorCode, locale, t(error))}</p>}
       {session || (view === "google" && !error) ? (
         <div className="space-y-2" aria-live="polite">

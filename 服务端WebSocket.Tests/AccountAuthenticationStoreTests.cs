@@ -54,41 +54,26 @@ public sealed class AccountAuthenticationStoreTests : IDisposable
         Assert.DoesNotContain("correct horse", storedHash, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void NewAccount_IsOnlyCreatedAfterAValidPasswordIsSubmitted()
+    [Theory]
+    [InlineData(AccountAuthenticationIntent.Legacy)]
+    [InlineData(AccountAuthenticationIntent.SignIn)]
+    [InlineData(AccountAuthenticationIntent.Register)]
+    [InlineData(AccountAuthenticationIntent.SetUpPassword)]
+    public void 新账号必须通过邮箱验证创建(AccountAuthenticationIntent intent)
     {
         var players = CreatePlayers();
         var auth = CreateAuth(players);
-
-        var challenge = auth.Authenticate("新玩家", null, null);
-        Assert.True(challenge.NeedsPasswordSetup);
+        foreach (var password in new[] { null, "valid-password" })
+        {
+            var result = auth.Authenticate("新玩家", password, null, intent);
+            Assert.False(result.Success);
+            Assert.False(result.NeedsPasswordSetup);
+        }
         Assert.Throws<PlayerDataValidationException>(() => players.GetPlayerData("新玩家"));
-
-        var tooShort = auth.Authenticate("新玩家", "1234567", null);
-        Assert.False(tooShort.Success);
-        Assert.True(tooShort.NeedsPasswordSetup);
-        Assert.Throws<PlayerDataValidationException>(() => players.GetPlayerData("新玩家"));
-
-        var created = auth.Authenticate("新玩家", "12345678", null);
-        Assert.True(created.Success);
-        Assert.Equal("新玩家", players.GetPlayerData("新玩家").Account);
-    }
-
-    [Fact]
-    public void ExplicitSignInDoesNotCreateAccountsAndRegisterDoesNotReplaceCredentials()
-    {
-        var players = CreatePlayers();
-        var auth = CreateAuth(players);
-
-        var unknown = auth.Authenticate("Nami", "correct horse", null, AccountAuthenticationIntent.SignIn);
-        Assert.False(unknown.Success);
-        Assert.False(unknown.NeedsPasswordSetup);
-        Assert.Throws<PlayerDataValidationException>(() => players.GetPlayerData("Nami"));
-
-        Assert.True(auth.Authenticate("Nami", "correct horse", null, AccountAuthenticationIntent.Register).Success);
-        Assert.False(auth.Authenticate("nami", "replacement password", null, AccountAuthenticationIntent.Register).Success);
-        Assert.True(auth.Authenticate("nami", "correct horse", null, AccountAuthenticationIntent.SignIn).Success);
-        Assert.False(auth.Authenticate("nami", "replacement password", null, AccountAuthenticationIntent.SignIn).Success);
+        var token = auth.BeginInternationalEmailRegistration("test", "NEW@EXAMPLE.TEST")!;
+        auth.RegisterInternationalEmail("test", token, "新玩家", "valid-password");
+        Assert.False(auth.Authenticate("新玩家", "replacement-password", null, AccountAuthenticationIntent.Register).Success);
+        Assert.True(auth.Authenticate("新玩家", "valid-password", null, AccountAuthenticationIntent.SignIn).Success);
     }
 
     [Fact]
@@ -111,6 +96,7 @@ public sealed class AccountAuthenticationStoreTests : IDisposable
     public void SessionTokenSupportsReconnect_AndPasswordChangeRevokesOldCredentials()
     {
         var players = CreatePlayers();
+        players.Login("Nami");
         var auth = CreateAuth(players);
         var login = auth.Authenticate("Nami", "old-password", null);
         Assert.True(login.Success);
@@ -136,6 +122,7 @@ public sealed class AccountAuthenticationStoreTests : IDisposable
     public void 管理员重置密码会生成临时密码撤销旧凭据并写入审计()
     {
         var players = CreatePlayers();
+        players.Login("Robin");
         var auth = CreateAuth(players);
         var login = auth.Authenticate("Robin", "old-password", null);
 
@@ -161,6 +148,7 @@ public sealed class AccountAuthenticationStoreTests : IDisposable
     public void 管理员不能在当前会话重置自己的密码()
     {
         var players = CreatePlayers();
+        players.Login("释迦");
         var auth = CreateAuth(players);
         auth.Authenticate("释迦", "original-password", null);
 
@@ -179,7 +167,8 @@ public sealed class AccountAuthenticationStoreTests : IDisposable
         var testPlayers = new PlayerDataStore(testPlayersPath);
         testPlayers.Initialize();
         var accounts = new SharedAccountDatabase(_sharedDatabasePath);
-        accounts.Initialize();
+        formalPlayers.Login("SharedUser");
+        accounts.Initialize([new LegacyAccountSource("local", formalPlayers.DatabasePath, true)]);
         var formalAuth = new AccountAuthenticationStore(formalPlayers, accounts);
         var testAuth = new AccountAuthenticationStore(testPlayers, accounts);
 
@@ -209,7 +198,8 @@ public sealed class AccountAuthenticationStoreTests : IDisposable
         testPlayers.UpdateProfile("LocalOwner", "SharedName", "");
 
         var accounts = new SharedAccountDatabase(_sharedDatabasePath);
-        accounts.Initialize();
+        formalPlayers.Login("RemoteUser");
+        accounts.Initialize([new LegacyAccountSource("local", formalPlayers.DatabasePath, true)]);
         var formalAuth = new AccountAuthenticationStore(formalPlayers, accounts);
         Assert.True(formalAuth.Authenticate("RemoteUser", "shared-password", null).Success);
         formalAuth.UpdateDirectorySearchName("RemoteUser", "SharedName");

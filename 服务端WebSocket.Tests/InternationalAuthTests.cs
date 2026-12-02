@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -30,6 +29,9 @@ public sealed class InternationalAuthTests : IDisposable
         var players = new PlayerDataStore(Path.Combine(_directory, "players.db"));
         players.Initialize();
         players.Login("释迦");
+        players.Login("Mainland");
+        players.Login("Unbound");
+        players.Login("Removed");
         _database = new SharedAccountDatabase(Path.Combine(_directory, "accounts.db"));
         _accounts = new AccountAuthenticationStore(players, _database);
         _accounts.Initialize();
@@ -111,8 +113,10 @@ public sealed class InternationalAuthTests : IDisposable
             allowUnverifiedAccountClaim: false).Success);
         Assert.False(_accounts.Authenticate("test@example.test", password, null, AccountAuthenticationIntent.Register,
             allowUnverifiedAccountClaim: false).Success);
-        Assert.True(_accounts.Authenticate("Ordinary", password, null, AccountAuthenticationIntent.Register,
+        Assert.False(_accounts.Authenticate("Ordinary", password, null, AccountAuthenticationIntent.Register,
             allowUnverifiedAccountClaim: false).Success);
+        var token = _accounts.BeginInternationalEmailRegistration(Scope, "ORDINARY@EXAMPLE.TEST")!;
+        _accounts.RegisterInternationalEmail(Scope, token, "Ordinary", password);
         Assert.True(_accounts.Authenticate("Ordinary", password, null, AccountAuthenticationIntent.SignIn,
             allowUnverifiedAccountClaim: false).Success);
     }
@@ -120,43 +124,28 @@ public sealed class InternationalAuthTests : IDisposable
     [Fact]
     public void Google仅按主体登录且票据不能重放或代替口令()
     {
-        var token = _accounts.CreateGoogleSignInTicket(Scope, "google-first", "FIRST@EXAMPLE.TEST", mayEnroll: true);
+        SeedExistingGoogleAccount("google-first");
+        var token = _accounts.CreateGoogleSignInTicket(Scope, "google-first");
         Assert.Null(_accounts.RedeemGoogleSignInTicket("other", token));
         var session = Assert.IsType<InternationalSession>(_accounts.RedeemGoogleSignInTicket(Scope, token));
         Assert.Null(_accounts.RedeemGoogleSignInTicket(Scope, token));
         Assert.True(_accounts.Authenticate(session.Account, null, session.AuthToken).Success);
         Assert.False(_accounts.Authenticate(session.Account, "guessed-password", null, AccountAuthenticationIntent.SetUpPassword).Success);
         Assert.Throws<PlayerDataValidationException>(() =>
-            _accounts.CreateGoogleSignInTicket(Scope, "google-second", "FIRST@EXAMPLE.TEST", mayEnroll: true));
+            _accounts.CreateGoogleSignInTicket(Scope, "google-second"));
         Assert.Throws<PlayerDataValidationException>(() =>
-            _accounts.CreateGoogleSignInTicket(Scope, "google-second", "SECOND@EXAMPLE.TEST", mayEnroll: false));
-        var next = _accounts.CreateGoogleSignInTicket(Scope, "google-first", "NEW@EXAMPLE.TEST", mayEnroll: false);
+            _accounts.CreateGoogleSignInTicket("other", "google-first"));
+        var next = _accounts.CreateGoogleSignInTicket(Scope, "google-first");
         Assert.Equal(session.Account, _accounts.RedeemGoogleSignInTicket(Scope, next)!.Account);
     }
 
-    [Fact]
-    public void 只接受可信Cloudflare节点的海外地区信号()
+    [Theory]
+    [InlineData("CN")]
+    [InlineData("JP")]
+    [InlineData(null)]
+    public async Task 各地区均可验证邮箱且已有Google账号可继续登录(string? country)
     {
-        var context = new DefaultHttpContext();
-        context.Connection.RemoteIpAddress = IPAddress.Loopback;
-        context.Request.Headers["X-GrandUMI-Client-IP"] = "198.51.100.12";
-        context.Request.Headers["X-GrandUMI-Country"] = "JP";
-        context.Request.Headers["X-GrandUMI-Proxy-Peer"] = "192.0.2.3";
-        Assert.False(InternationalAuthEndpoints.MayEnroll(context));
-        Assert.False(InternationalAuthEndpoints.MayEnroll(context, allowFromAllRegions: true));
-        context.Request.Headers["X-GrandUMI-Proxy-Peer"] = "173.245.48.2";
-        Assert.True(InternationalAuthEndpoints.MayEnroll(context));
-        context.Request.Headers["X-GrandUMI-Country"] = "CN";
-        Assert.False(InternationalAuthEndpoints.MayEnroll(context));
-        Assert.True(InternationalAuthEndpoints.MayEnroll(context, allowFromAllRegions: true));
-        context.Request.Headers.Remove("X-GrandUMI-Country");
-        Assert.False(InternationalAuthEndpoints.MayEnroll(context));
-        Assert.True(InternationalAuthEndpoints.MayEnroll(context, allowFromAllRegions: true));
-    }
-
-    [Fact]
-    public async Task HTTP验证邮件与Google回调能签发可进入同一准入门禁的会话()
-    {
+        SeedExistingGoogleAccount("google-fixture");
         var options = new InternationalAuthOptions(Scope, new Uri(Origin),
             new InternationalSmtpOptions("smtp.example.test", 587, "test", "test", "mail@example.test"),
             new InternationalGoogleOptions("test-client", "test-secret"));
@@ -182,9 +171,15 @@ public sealed class InternationalAuthTests : IDisposable
             BaseAddress = new Uri(app.Urls.Single()),
         };
         client.DefaultRequestHeaders.Add("Origin", Origin);
-        client.DefaultRequestHeaders.Add("X-GrandUMI-Country", "JP");
-        client.DefaultRequestHeaders.Add("X-GrandUMI-Proxy-Peer", "173.245.48.2");
-        client.DefaultRequestHeaders.Add("X-GrandUMI-Client-IP", "198.51.100.25");
+        if (country is not null)
+        {
+            client.DefaultRequestHeaders.Add("X-GrandUMI-Country", country);
+            client.DefaultRequestHeaders.Add("X-GrandUMI-Proxy-Peer", "173.245.48.2");
+            client.DefaultRequestHeaders.Add("X-GrandUMI-Client-IP", "198.51.100.25");
+        }
+        var status = await client.GetFromJsonAsync<JsonElement>(AuthPath + "/status");
+        Assert.True(status.GetProperty("email").GetBoolean());
+        Assert.True(status.GetProperty("canEnroll").GetBoolean());
         using var sent = await client.PostAsJsonAsync(AuthPath + "/email/start", new { email = "player@example.test" });
         Assert.Equal(HttpStatusCode.NoContent, sent.StatusCode);
         var token = new Uri(Assert.IsType<string>(emailedLink)).Fragment["#verify-email=".Length..];
@@ -217,6 +212,17 @@ public sealed class InternationalAuthTests : IDisposable
 
         var access = new QqAccessStore(_database, internationalScope: Scope);
         Assert.Equal(2, access.ExecuteNewGameAdmission([emailSession.Account, googleSession.Account], () => 2));
+    }
+
+    private void SeedExistingGoogleAccount(string subject)
+    {
+        var token = _accounts.BeginInternationalEmailRegistration(Scope, "GOOGLE@EXAMPLE.TEST")!;
+        _accounts.RegisterInternationalEmail(Scope, token, "ExistingGoogle", Guid.NewGuid().ToString("N"));
+        using var connection = _database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE shared_international_accounts SET google_subject=$subject WHERE account_key='EXISTINGGOOGLE'";
+        command.Parameters.AddWithValue("$subject", subject);
+        Assert.Equal(1, command.ExecuteNonQuery());
     }
 
     private static string ResponseCookie(HttpResponseMessage response, string prefix)

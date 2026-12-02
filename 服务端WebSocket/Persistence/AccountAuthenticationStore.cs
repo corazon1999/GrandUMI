@@ -70,6 +70,8 @@ public sealed partial class AccountAuthenticationStore
         bool allowUnverifiedAccountClaim = true)
     {
         var normalizedAccount = NormalizeAccount(account);
+        if (intent == AccountAuthenticationIntent.Register)
+            return Failure(normalizedAccount, setup: false, "请通过邮箱验证创建账号。");
         if (_fixedTestAccounts?.Contains(normalizedAccount) == true)
             return _fixedTestAccounts.Authentication.Authenticate(normalizedAccount, password, authToken, intent, allowUnverifiedAccountClaim);
         var accountKey = normalizedAccount.ToUpperInvariant();
@@ -84,34 +86,11 @@ public sealed partial class AccountAuthenticationStore
                 using var connection = _accounts.OpenConnection();
                 var identity = FindAccount(connection, transaction: null, accountKey);
                 if (identity is null)
-                {
-                    if (intent is AccountAuthenticationIntent.SignIn or AccountAuthenticationIntent.SetUpPassword)
-                        return Failure(normalizedAccount, setup: false, "账号或密码错误。", "invalidCredentials");
-                    if (!allowUnverifiedAccountClaim && (AdministratorPolicy.IsAuthorized(normalizedAccount)
-                        || NormalizeInternationalEmail(normalizedAccount) is not null))
-                        return Failure(normalizedAccount, setup: false, "该账号名不可用，请换一个账号名。", "unavailableName");
-                    if (string.IsNullOrEmpty(password))
-                        return Challenge(normalizedAccount, setup: true, "这是新账号，请设置登录密码。");
-                    var validationError = ValidatePassword(password);
-                    if (validationError is not null)
-                        return Failure(normalizedAccount, setup: true, validationError, "passwordLength");
-                    var passwordHash = _passwordHasher.HashPassword(normalizedAccount, password);
-
-                    using var transaction = connection.BeginTransaction(deferred: false);
-                    if (FindAccount(connection, transaction, accountKey) is not null) continue;
-                    var now = Now();
-                    InsertAccount(connection, transaction, accountKey, normalizedAccount, now);
-                    InsertCredential(connection, transaction, accountKey, passwordHash);
-                    var token = IssueSession(connection, transaction, accountKey);
-                    transaction.Commit();
-                    EnsureLocalPlayer(normalizedAccount, normalizedAccount);
-                    return Success(normalizedAccount, token, "账号已创建并设置密码。");
-                }
+                    return intent == AccountAuthenticationIntent.Legacy
+                        ? Failure(normalizedAccount, setup: false, "请通过邮箱验证创建账号。")
+                        : Failure(normalizedAccount, setup: false, "账号或密码错误。", "invalidCredentials");
 
                 var canonicalAccount = identity.Value.Account;
-                if (intent == AccountAuthenticationIntent.Register)
-                    return Failure(canonicalAccount, setup: false, "该账号已存在，请登录。", "exists");
-
                 if (identity.Value.PasswordHash is null)
                 {
                     // 开放准入环境不能仅凭用户名为存量账号设密。

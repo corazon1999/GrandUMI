@@ -16,8 +16,7 @@ import {
   getSessionReplacedNotice,
 } from "@/net/sessionReplacement";
 
-export type LoginMode = "signIn" | "register";
-type AuthStep = LoginMode | "setUpPassword" | "qq" | "bootstrap";
+type AuthStep = "signIn" | "setUpPassword" | "qq" | "bootstrap";
 
 const STATE_LABEL = {
   disconnected: "未连接",
@@ -32,16 +31,14 @@ const STATE_LABEL = {
 const INPUT_CLASS = "h-12 w-full rounded-xl border border-slate-600 bg-slate-950 px-3.5 text-base text-white outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-400/25";
 
 export default function LoginPanel({
-  mode,
-  onChangeMode,
-  internationalActions,
+  onRegister,
+  googleLogin,
 }: {
-  mode: LoginMode;
-  onChangeMode: (mode: LoginMode) => void;
-  internationalActions?: ReactNode;
+  onRegister: () => void;
+  googleLogin?: ReactNode;
 }) {
   const [account, setAccount] = useState("");
-  const [authStep, setAuthStep] = useState<AuthStep>(mode);
+  const [authStep, setAuthStep] = useState<AuthStep>("signIn");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -60,21 +57,19 @@ export default function LoginPanel({
   const error = useNetStore((s) => s.error);
   const canLogin = connState === "connected";
   const canRetry = ["failed", "disconnected", "reconnecting"].includes(connState);
-  const confirmNewPassword = authStep === "register" || authStep === "setUpPassword";
+  const confirmNewPassword = authStep === "setUpPassword";
 
   useEffect(() => {
     const focus = requestAnimationFrame(() => panel.current?.closest<HTMLElement>("[data-modal-dialog]")?.focus());
-    if (mode === "signIn") {
-      try {
-        setAccount(localStorage.getItem("grandumi_account")?.trim() ?? "");
-      } catch {
-        // 禁用本地存储时可直接输入账号。
-      }
+    try {
+      setAccount(localStorage.getItem("grandumi_account")?.trim() ?? "");
+    } catch {
+      // 禁用本地存储时可直接输入账号。
     }
     const sessionReplacedNotice = getSessionReplacedNotice();
     useNetStore.getState().setError(sessionReplacedNotice);
     return () => cancelAnimationFrame(focus);
-  }, [mode]);
+  }, []);
 
   useEffect(() => {
     if (authStep === "qq") qqInput.current?.focus();
@@ -167,7 +162,6 @@ export default function LoginPanel({
     setQq("");
     setQqAuthToken("");
     useNetStore.getState().setError(getSessionReplacedNotice());
-    onChangeMode("signIn");
   };
 
   return (
@@ -299,7 +293,7 @@ export default function LoginPanel({
         <>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-slate-800">
             <button type="button" disabled={pending} onClick={() => setShowRecovery((open) => !open)} aria-expanded={showRecovery} className="min-h-11 rounded-lg px-2 text-sm text-slate-300 hover:text-white">{label("forgot")}</button>
-            <button type="button" disabled={pending} onClick={() => onChangeMode("register")} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-orange-300 hover:bg-slate-800">{label("register")}</button>
+            <button type="button" disabled={pending} onClick={onRegister} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-orange-300 hover:bg-slate-800">{t("邮箱注册")}</button>
           </div>
           {showRecovery && <p className="px-2 text-sm text-slate-400">{label("recovery")}</p>}
         </>
@@ -308,7 +302,7 @@ export default function LoginPanel({
           {label("back")}
         </button>
       )}
-      {(authStep === "signIn" || authStep === "register") && !pending && internationalActions}
+      {authStep === "signIn" && !pending && googleLogin}
     </div>
   );
 }
