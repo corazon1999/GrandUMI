@@ -69,7 +69,7 @@ function RankFactionRules({ currentFaction }: { currentFaction?: RankFaction | n
         <li>先完成 5 场定级赛；定级结果最高为各阵营第三阶 I。</li>
         <li>每个称号分 III、II、I 三个小段；悬赏金每增加 1000万贝里变化一个小段，每增加 3000万贝里进入下一称号。</li>
         <li>悬赏金未达到 1亿5000万贝里时，基础胜负会增加或减少 200万贝里；11 连胜起奖励封顶 100万贝里，6 连败起保护封顶 50万贝里。</li>
-        <li>低悬赏方每低 1000万贝里多加或少扣 10万贝里；高悬赏方每高 1000万贝里少加或多扣 10万贝里。未达到 1亿5000万贝里时，两者最多修正 50万贝里。</li>
+        <li>低悬赏方每低 1000万贝里多加或少扣 10万贝里；未达到 1亿5000万贝里时，最多修正 50万贝里。高悬赏方按本档位的基础胜负分结算。</li>
         <li>悬赏金达到 1亿5000万但未达到 3亿贝里时，基础胜负增加或减少 400万贝里；连胜奖励、连败保护和分差修正上限分别最高为 200万、100万和 100万贝里。</li>
         <li>悬赏金达到 3亿但未达到 6亿贝里时，基础胜负增加或减少 800万贝里；连胜奖励、连败保护和分差修正上限分别最高为 400万、200万和 200万贝里。</li>
         <li>悬赏金达到 6亿但未达到 10亿贝里时，基础胜负增加或减少 1500万贝里；连胜奖励最高 750万贝里，连败保护和分差修正上限均为 380万贝里。</li>
@@ -105,6 +105,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const matchQueueKind = useNetStore((s) => s.matchQueueKind);
   const rankedMode: RankedMode = matchQueueKind === "rankedWild" || matchQueueKind === "casual" ? "wild" : "standard";
   const rankProfile = useNetStore((s) => s.rankProfiles[rankedMode]);
+  const isHunterSeason = rankProfile?.seasonId === "S2";
   const playerName    = useNetStore((s) => s.playerName);
   const roomCode      = useNetStore((s) => s.roomCode);
   const roomOperation = useNetStore((s) => s.roomOperation);
@@ -152,7 +153,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const handleMatch = () => {
     if (!selectedDeck) return;
     if (isRanked && !rankProfile?.faction) {
-      showMessage("开始排位前请先选择出海海域", "error");
+      showMessage(isHunterSeason ? "开始排位前请先选择出海海域" : "开始排位前请先选择排位阵营", "error");
       return;
     }
     const sent = HomeRequest.enterMatch(selectedDeck.cards, selectedDeck.name, matchQueueKind);
@@ -348,11 +349,11 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                           </button>
                         </div>}
 
-                      {isRanked && rankProfile && (rankProfile.seasonId === "S2" ? <HunterSeasonPanel profile={rankProfile} mode={rankedMode} /> : (
+                      {isRanked && rankProfile && (isHunterSeason ? <HunterSeasonPanel profile={rankProfile} mode={rankedMode} /> : (
                         <div className="rounded-xl border border-violet-800/70 bg-violet-950/25 p-3">
                           {!rankProfile.faction ? (
                             <div>
-                              <p className="text-sm font-black text-violet-200">选择你的排位阵营</p>
+                              <p className="text-sm font-black text-violet-200">{rankProfile.seasonId} · 选择你的排位阵营</p>
                               <p className="mt-1 text-xs leading-5 text-gray-400">阵营只影响称号和阵营榜名次，不影响悬赏金结算或匹配；之后可更换，但会清空本赛季排位进度。</p>
                               <div className="mt-3 grid gap-2 @[640px]:grid-cols-3">
                                 {RANK_FACTIONS.map((faction) => (
@@ -381,7 +382,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                                 </div>
                                 <p className="mt-1 text-xs font-bold text-violet-300">悬赏金 {formatRankBounty(rankProfile.rankPoints)}</p>
                               </div>
-                              <p className="mt-2 text-xs text-gray-500">战绩 {rankProfile.wins} 胜 / {rankProfile.losses} 负 · 赛季结束 {new Date(rankProfile.seasonEndsAtUtc).toLocaleDateString("zh-CN")}</p>
+                              <p className="mt-2 text-xs text-gray-500">战绩 {rankProfile.wins} 胜 / {rankProfile.losses} 负 · 北京时间 {new Date(rankProfile.seasonEndsAtUtc).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "medium", timeStyle: "short" })} 截止</p>
                               <div className="mt-2 grid grid-cols-2 border-y border-violet-900/60" aria-label="排位阵营操作">
                                 <button
                                   type="button"

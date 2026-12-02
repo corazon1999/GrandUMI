@@ -1324,12 +1324,14 @@ public static partial class WebSocketBridge
             return;
         }
 
-        var rankedProfile = ranked
-            ? RankedStore.ForMode(rankedMode).GetMatchmakingProfile(s.Account!, s.PlayerName)
-            : null;
-        if (ranked && rankedProfile?.Faction is null)
+        var rankedStore = ranked ? RankedStore.ForMode(rankedMode) : null;
+        var rankedProfile = rankedStore?.GetMatchmakingProfile(s.Account!, s.PlayerName, validationTimeUtc);
+        if (rankedStore is not null && rankedProfile?.Faction is null)
         {
-            Send(s.SessionId, new { proto = "MsgEnterMatch", result = false, logStr = "开始排位前请先选择出海海域，本赛季海域选定后不可更改" });
+            var reason = rankedStore.IsHunterSeasonAt(validationTimeUtc)
+                ? "开始排位前请先选择出海海域，本赛季海域选定后不可更改"
+                : "开始排位前请先选择排位阵营";
+            Send(s.SessionId, new { proto = "MsgEnterMatch", result = false, logStr = reason });
             return;
         }
         var queue = QueueFor(queueKind);
@@ -1791,6 +1793,15 @@ public static partial class WebSocketBridge
                 ReleaseMatchAccountReservation(candidate);
                 continue;
             }
+            if (IsRankedQueue(candidate.MatchQueueKind)
+                && RankedStore.ForMode(RankedModeForQueue(candidate.MatchQueueKind))
+                    .HasRankedSeasonChanged(candidate.MatchEnqueuedAtUtc, nowUtc))
+            {
+                candidate.IsMatching = false;
+                ReleaseMatchAccountReservation(candidate);
+                Send(candidate.SessionId, new { proto = "MsgEnterMatch", result = false, logStr = "排位赛季已切换，请刷新排位资料后重新匹配" });
+                continue;
+            }
             if (candidate.MatchEnqueuedAtUtc < DeckValidator.NovemberBannedPairsEffectiveAtUtc
                 && nowUtc >= DeckValidator.NovemberBannedPairsEffectiveAtUtc)
             {
@@ -1928,7 +1939,8 @@ public static partial class WebSocketBridge
         try
         {
             var store = RankedStore.ForMode(mode);
-            var snapshot = store.SelectFaction(session.Account, session.PlayerName, requested,
+            var observedAtUtc = DateTime.UtcNow;
+            var snapshot = store.SelectFaction(session.Account, session.PlayerName, requested, observedAtUtc,
                 resetRankProgress: Bool(msg, "resetRankProgress"));
             if (snapshot is null)
             {
@@ -1937,7 +1949,7 @@ public static partial class WebSocketBridge
             }
             if (!string.Equals(snapshot.Profile.Faction, requested, StringComparison.OrdinalIgnoreCase))
             {
-                var logStr = store.IsHunterSeason ? "本赛季海域已锁定，猎人人头与背包余额均已保留" : store.IsBountySettlementFrozen
+                var logStr = store.IsHunterSeasonAt(observedAtUtc) ? "本赛季海域已锁定，猎人人头与背包余额均已保留" : store.IsBountyFrozenAt(observedAtUtc)
                     ? "赛季结算期间不能更换阵营，现有悬赏金和排位进度均已保留"
                     : "更换阵营会清空本赛季排位数据，请确认后重试";
                 Send(session.SessionId, new { proto = "MsgSelectRankFaction", result = false, logStr });

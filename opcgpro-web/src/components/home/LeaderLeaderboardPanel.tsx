@@ -111,17 +111,17 @@ function RankedDesktopRow({ item, pinned = false }: { item: RankLeaderboardItem;
   );
 }
 
-function RankedTable({ items, pinned = false }: { items: RankLeaderboardItem[]; pinned?: boolean }) {
+function RankedTable({ items, isHunterSeason, pinned = false }: { items: RankLeaderboardItem[]; isHunterSeason: boolean; pinned?: boolean }) {
   return (
     <table className="hidden w-full min-w-[720px] table-fixed border-collapse text-left @[1024px]:table">
       {!pinned && <thead className="sticky top-0 z-10 bg-gray-900 text-[11px] uppercase tracking-wide text-gray-500">
         <tr>
           <th className="w-20 px-4 py-3 text-center">排名</th>
           <th className="w-[22%] px-3 py-3">昵称</th>
-          <th className="w-[10%] px-3 py-3">海域</th>
+          <th className="w-[10%] px-3 py-3">{isHunterSeason ? "海域" : "阵营"}</th>
           <th className="w-[13%] px-3 py-3">段位</th>
           <th className="w-[18%] px-3 py-3">最擅长 Leader</th>
-          <th className="w-[14%] px-3 py-3 text-right"><span className="inline-flex items-center gap-1">累计 <HunterSkullIcon/><span className="sr-only">击败数量</span></span></th>
+          <th className="w-[14%] px-3 py-3 text-right">{isHunterSeason ? <span className="inline-flex items-center gap-1">累计 <HunterSkullIcon/><span className="sr-only">击败数量</span></span> : "悬赏金"}</th>
           <th className="w-[7%] px-3 py-3 text-right">场次</th>
           <th className="w-[9%] px-3 py-3 text-right">战绩</th>
           <th className="w-[8%] px-4 py-3 text-right">胜率</th>
@@ -134,7 +134,7 @@ function RankedTable({ items, pinned = false }: { items: RankLeaderboardItem[]; 
   );
 }
 
-function RankedLeaderboard({ items, standings }: { items: RankLeaderboardItem[]; standings: FactionStanding[] }) {
+function RankedLeaderboard({ items, standings, isHunterSeason }: { items: RankLeaderboardItem[]; standings: FactionStanding[]; isHunterSeason: boolean }) {
   const [selectedFaction, setSelectedFaction] = useState<RankFaction | null>(null);
   const topItems = selectedFaction
     ? items
@@ -149,7 +149,7 @@ function RankedLeaderboard({ items, standings }: { items: RankLeaderboardItem[];
     : undefined;
 
   if (topItems.length === 0 && !currentPlayer) {
-    return <p className="py-16 text-center text-sm text-gray-600">本赛季暂时还没有出海的猎人。</p>;
+    return <p className="py-16 text-center text-sm text-gray-600">{isHunterSeason ? "本赛季暂时还没有出海的猎人。" : "完成 5 场定级赛后即可上榜。"}</p>;
   }
 
   return (
@@ -176,23 +176,23 @@ function RankedLeaderboard({ items, standings }: { items: RankLeaderboardItem[];
                 className={`min-h-11 rounded-lg border px-3 py-2 text-left text-xs ${selectedFaction === standing.faction ? "border-violet-400 bg-violet-500/15 text-white" : "border-gray-800 bg-gray-900 text-gray-400"}`}
               >
                 <span className="flex items-center justify-between gap-2"><strong><AffiliationBadge faction={standing.faction} /></strong><b className="text-amber-300">#{standing.rank}</b></span>
-                <span className="mt-1 block text-[10px]"><HunterDefeatCount value={standing.totalRankPoints}/> · {standing.playerCount} 人</span>
+                <span className="mt-1 block text-[10px]">{isHunterSeason ? <HunterDefeatCount value={standing.totalRankPoints}/> : formatRankBounty(standing.totalRankPoints)} · {standing.playerCount} 人</span>
               </button>
             ))}
           </div>
-          <p className="mt-2 text-[10px] text-gray-600">海域总分为成员累计击败数量之和；击败结算前非零领先海域玩家，击败数量额外 +1。公共榜单每 10 分钟更新，奖励以实时总分为准。</p>
+          <p className="mt-2 text-[10px] text-gray-600">{isHunterSeason ? "海域总分为成员累计击败数量之和；击败结算前非零领先海域玩家，击败数量额外 +1。公共榜单每 10 分钟更新，奖励以实时总分为准。" : "阵营总赏金为已定级成员的悬赏金之和。公共榜单每 10 分钟更新。"}</p>
         </div>
         <div>
           <ul className="divide-y divide-gray-800/80 @[1024px]:hidden">
             {topItems.map((item) => <RankedMobileRow key={`${item.rank}-${item.displayName}`} item={item} />)}
           </ul>
-          <RankedTable items={topItems} />
+          <RankedTable items={topItems} isHunterSeason={isHunterSeason} />
         </div>
       </div>
       {currentPlayer && (
         <div className="shrink-0 border-t-2 border-violet-400/50 bg-gray-950 shadow-[0_-12px_28px_rgba(0,0,0,0.45)]">
           <ul className="@[1024px]:hidden"><RankedMobileRow item={currentPlayer} pinned /></ul>
-          <RankedTable items={[currentPlayer]} pinned />
+          <RankedTable items={[currentPlayer]} pinned isHunterSeason={isHunterSeason} />
         </div>
       )}
     </div>
@@ -589,7 +589,7 @@ function LegacyLeaderboardPanel({
           <p className="mt-1 text-sm leading-5 text-gray-500 @[640px]:text-xs">
             {rankingTab === "leader"
               ? "统计全部真人对局；第 7 回合及以前或因掉线结束的对局不计入数据 · 支持排行榜与对阵一图流"
-              : "展示本赛季四海猎人排名，按累计击败数量与隐藏实力排序。"}
+              : rankProfile?.seasonId === "S2" ? "四海猎人按累计击败数量排名。" : "本赛季排位按悬赏金排名。"}
           </p>
         </div>
         <div className="flex w-full flex-col gap-2 @[1200px]:flex-row @[1200px]:flex-wrap @[1200px]:items-center">
@@ -809,7 +809,7 @@ function LegacyLeaderboardPanel({
         tabIndex={matrixViewActive ? 0 : undefined}
         className={`min-h-0 flex-1 rounded-xl border border-gray-800 bg-gray-950/60 ${rankingTab === "ranked" ? "overflow-clip @[640px]:overflow-hidden" : viewMode === "matrix" ? "touch-pan-x touch-pan-y overflow-auto overscroll-contain [-webkit-overflow-scrolling:touch]" : "overflow-clip @[640px]:touch-pan-y @[640px]:overflow-auto @[640px]:overscroll-contain @[640px]:[-webkit-overflow-scrolling:touch]"}`}
       >
-        {rankingTab === "ranked" ? rankProfile ? <RankedLeaderboard items={rankLeaderboard} standings={factionStandings} /> : rankSnapshotRequest.phase === "error" ? (
+        {rankingTab === "ranked" ? rankProfile ? <RankedLeaderboard items={rankLeaderboard} standings={factionStandings} key={`${rankedMode}:${rankProfile.seasonId}`} isHunterSeason={rankProfile.seasonId === "S2"} /> : rankSnapshotRequest.phase === "error" ? (
           <div className="px-4 py-16 text-center">
             <p className="text-sm font-bold text-red-400">{rankSnapshotRequest.error ?? "排位榜暂时不可用"}</p>
             <p className="mt-2 text-xs text-gray-600">请确认网络已连接，然后重新请求。</p>

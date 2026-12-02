@@ -17,6 +17,7 @@ internal enum RankedBountySettlementMode
     Enabled,
     FrozenAtSeasonOne,
     HuntersSeasonTwo,
+    BountySeasonThree,
 }
 
 public static class ChatDecorationSlots
@@ -1593,10 +1594,12 @@ public sealed partial class RankedStore
     private const double Tau = 0.5;
     private static readonly DateTime SeasonAnchorUtc = new(2026, 8, 10, 0, 0, 0, DateTimeKind.Utc);
     private static readonly TimeSpan SeasonLength = TimeSpan.FromDays(56);
-    // 赛季结算期间由源码常量控制冻结，不能通过环境变量或客户端请求绕过。
-    // S2 使用独立人头积分，S1 赏金与背包保持存档；赛季截止后不会自动开启下一季。
+    // S3 接续 S2，于北京时间 2027 年 2 月 1 日零点截止。下一季仍需显式发布。
+    private static readonly Season BountySeason = new("S3",
+        new DateTime(2026, 11, 30, 16, 0, 0, DateTimeKind.Utc),
+        new DateTime(2027, 1, 31, 16, 0, 0, DateTimeKind.Utc));
     private const RankedBountySettlementMode ProductionBountySettlementMode =
-        RankedBountySettlementMode.HuntersSeasonTwo;
+        RankedBountySettlementMode.BountySeasonThree;
     private static readonly DateTime FrozenBountySeasonReferenceUtc =
         new(2026, 10, 4, 0, 0, 0, DateTimeKind.Utc);
     private static readonly object ProcessInitializationGate = new();
@@ -1780,7 +1783,7 @@ public sealed partial class RankedStore
                 command.ExecuteNonQuery();
                 if (_chatDecorationExchangeEnabled)
                     InitializeChatDecorationExchangeSchema(connection);
-                if (IsHunterSeason) InitializeHunterSeason(connection);
+                if (HasSeasonArchives) InitializeSeasonArchives(connection);
                 _initialized = true;
             }
         }
@@ -1826,7 +1829,7 @@ public sealed partial class RankedStore
                 profile = profile with { DisplayName = displayName ?? account };
                 Save(connection, transaction, profile);
             }
-            var faction = ReadAffiliation(connection, transaction, profile.SeasonId, profile.AccountKey);
+            var faction = ReadAffiliation(connection, transaction, season, profile.AccountKey);
             var factionRank = FactionRank(connection, season, profile, faction, transaction);
             transaction.Commit();
             return new RealtimePlayer(profile, season, faction, factionRank);
@@ -1837,12 +1840,12 @@ public sealed partial class RankedStore
     public RankSnapshot? SelectFaction(string account, string? displayName, string faction, DateTime? nowUtc = null,
         bool resetRankProgress = false)
     {
-        if (IsHunterSeason) return SelectHunterSea(account, displayName, faction, nowUtc);
+        var observedAtUtc = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
+        var season = SeasonAt(observedAtUtc);
+        if (season.IsHunter) return SelectHunterSea(account, displayName, faction, observedAtUtc);
         faction = NormalizeFaction(faction) ?? string.Empty;
         if (faction.Length == 0) return null;
 
-        var observedAtUtc = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
-        var season = SeasonAt(observedAtUtc);
         // 先确保当前赛季有可用公共快照，避免阵营已写入却因榜单失败返回整体失败。
         var publicSnapshot = GetCurrentPublicSnapshot(season, observedAtUtc);
         RealtimePlayer player;
@@ -1853,12 +1856,15 @@ public sealed partial class RankedStore
             using var connection = Open();
             using var transaction = connection.BeginTransaction(deferred: false);
             var profile = LoadOrCreate(connection, transaction, season, account, displayName ?? account);
-            var selected = ReadFaction(connection, transaction, profile.AccountKey);
+            var selected = ReadAffiliation(connection, transaction, season, profile.AccountKey);
             if (selected is null)
             {
                 using var insert = connection.CreateCommand();
                 insert.Transaction = transaction;
-                insert.CommandText = "INSERT INTO rank_factions(account_key,faction,selected_at_utc) VALUES($key,$faction,$selected);";
+                insert.CommandText = season == BountySeason
+                    ? "INSERT INTO rank_bounty_season_factions(season_id,account_key,faction) VALUES($season,$key,$faction);"
+                    : "INSERT INTO rank_factions(account_key,faction,selected_at_utc) VALUES($key,$faction,$selected);";
+                insert.Parameters.AddWithValue("$season", season.Id);
                 insert.Parameters.AddWithValue("$key", profile.AccountKey);
                 insert.Parameters.AddWithValue("$faction", faction);
                 insert.Parameters.AddWithValue("$selected", observedAtUtc.ToString("O", CultureInfo.InvariantCulture));
@@ -1869,19 +1875,18 @@ public sealed partial class RankedStore
             {
                 // 旧客户端未明确确认时保持原阵营，确保请求不会意外清空进度。
                 // 冻结期即使已确认也保持原阵营，避免沿既有重置路径清空赏金、峰值和钱包。
-                if (resetRankProgress && !IsBountySettlementFrozen)
+                if (resetRankProgress && !IsBountyFrozenAt(season, observedAtUtc))
                 {
                     profile = ResetRankProgress(profile, observedAtUtc);
                     Save(connection, transaction, profile);
-                    ResetChatDecorationWallet(
-                        connection,
-                        transaction,
-                        season.Id,
-                        profile.AccountKey,
-                        observedAtUtc);
+                    if (WalletSeasonAt(observedAtUtc) == season)
+                        ResetChatDecorationWallet(connection, transaction, season.Id, profile.AccountKey, observedAtUtc);
                     using var update = connection.CreateCommand();
                     update.Transaction = transaction;
-                    update.CommandText = "UPDATE rank_factions SET faction=$faction, selected_at_utc=$selected WHERE account_key=$key;";
+                    update.CommandText = season == BountySeason
+                        ? "UPDATE rank_bounty_season_factions SET faction=$faction WHERE season_id=$season AND account_key=$key;"
+                        : "UPDATE rank_factions SET faction=$faction, selected_at_utc=$selected WHERE account_key=$key;";
+                    update.Parameters.AddWithValue("$season", season.Id);
                     update.Parameters.AddWithValue("$key", profile.AccountKey);
                     update.Parameters.AddWithValue("$faction", faction);
                     update.Parameters.AddWithValue("$selected", observedAtUtc.ToString("O", CultureInfo.InvariantCulture));
@@ -1912,7 +1917,7 @@ public sealed partial class RankedStore
             using var connection = Open();
             using var transaction = connection.BeginTransaction();
             var profile = LoadOrCreate(connection, transaction, season, account, displayName ?? account);
-            var faction = ReadAffiliation(connection, transaction, profile.SeasonId, profile.AccountKey);
+            var faction = ReadAffiliation(connection, transaction, season, profile.AccountKey);
             transaction.Commit();
             return new RankedMatchmakingProfile(
                 profile.Rating,
@@ -1929,20 +1934,22 @@ public sealed partial class RankedStore
         string player0Name,
         string player1Account,
         string player1Name,
-        int winnerIndex)
+        int winnerIndex,
+        DateTime? startedAtUtc = null)
     {
         if (winnerIndex is not (0 or 1)) return null;
+        var season = SeasonAt(endedAtUtc);
+        if (startedAtUtc is { } startedAt && HasRankedSeasonChanged(startedAt, endedAtUtc)) return null;
         lock (_gate)
         {
             Initialize();
-            var season = SeasonAt(endedAtUtc);
             using var connection = Open();
             using var transaction = connection.BeginTransaction(deferred: false);
             if (MatchExists(connection, transaction, matchId)) return null;
 
             var before0 = LoadOrCreate(connection, transaction, season, player0Account, player0Name);
             var before1 = LoadOrCreate(connection, transaction, season, player1Account, player1Name);
-            if (IsHunterSeason)
+            if (season.IsHunter)
                 return RecordHunterMatch(connection, transaction, season, matchId, endedAtUtc,
                     before0, before1, player0Account, player1Account, winnerIndex);
             var score0 = winnerIndex == 0 ? 1d : 0d;
@@ -1963,18 +1970,19 @@ public sealed partial class RankedStore
                 : 0;
             var calculation0 = CalculateRankPoints(before0, before1, score0 > 0.5, resultStreak0, winStreakEndedBounty0);
             var calculation1 = CalculateRankPoints(before1, before0, score1 > 0.5, resultStreak1, winStreakEndedBounty1);
-            if (IsBountySettlementFrozen)
+            var freezeBounty = IsBountyFrozenAt(season, endedAtUtc);
+            if (freezeBounty)
             {
                 // 对局事实仍需落库以延续胜负、连胜与幂等边界；只冻结所有赏金公式分项。
                 calculation0 = FreezeRankPointCalculation(calculation0);
                 calculation1 = FreezeRankPointCalculation(calculation1);
             }
-            var after0 = ApplyResult(before0, afterRating0, score0, calculation0, IsBountySettlementFrozen);
-            var after1 = ApplyResult(before1, afterRating1, score1, calculation1, IsBountySettlementFrozen);
+            var after0 = ApplyResult(before0, afterRating0, score0, calculation0, freezeBounty);
+            var after1 = ApplyResult(before1, afterRating1, score1, calculation1, freezeBounty);
 
             Save(connection, transaction, after0);
             Save(connection, transaction, after1);
-            if (!IsBountySettlementFrozen)
+            if (!freezeBounty && WalletSeasonAt(endedAtUtc) == season)
             {
                 SynchronizeChatDecorationWalletPeak(
                     connection,
@@ -1992,8 +2000,8 @@ public sealed partial class RankedStore
                 after1.RankPoints - before1.RankPoints);
             InsertEvent(connection, transaction, matchId, season.Id, before0, after0, endedAtUtc);
             InsertEvent(connection, transaction, matchId, season.Id, before1, after1, endedAtUtc);
-            var faction0 = ReadFaction(connection, transaction, after0.AccountKey);
-            var faction1 = ReadFaction(connection, transaction, after1.AccountKey);
+            var faction0 = ReadAffiliation(connection, transaction, season, after0.AccountKey);
+            var faction1 = ReadAffiliation(connection, transaction, season, after1.AccountKey);
             var winStreak0 = winnerIndex == 0 ? winStreakBefore0 + 1 : 0;
             var winStreak1 = winnerIndex == 1 ? winStreakBefore1 + 1 : 0;
             transaction.Commit();
@@ -2224,7 +2232,7 @@ public sealed partial class RankedStore
     private RankProfileSnapshot ToSnapshot(Profile profile, Season season, string? faction, int? factionRank,
         string account, DateTime? nowUtc)
     {
-        var (tier, division) = IsHunterSeason && faction is null
+        var (tier, division) = season.IsHunter && faction is null
             ? ("待选择海域", (int?)null) : RankLabel(profile.RankPoints, faction, factionRank);
         IReadOnlyList<string> championLeaderNumbers;
         try
@@ -2238,7 +2246,7 @@ public sealed partial class RankedStore
         }
         var seasonTitles = ReadSeasonTitles(profile.AccountKey);
         return new RankProfileSnapshot(season.Id, season.StartsAtUtc, season.EndsAtUtc,
-            profile.PlacementGames, IsHunterSeason ? 0 : PlacementRequired, profile.RankPoints, faction, tier, division,
+            profile.PlacementGames, season.IsHunter ? 0 : PlacementRequired, profile.RankPoints, faction, tier, division,
             profile.Games, profile.Wins, profile.Losses, profile.HighestRankPoints, championLeaderNumbers)
         { SeasonTitles = seasonTitles, EquippedSeasonTitle = ReadEquippedSeasonTitle(profile.AccountKey, seasonTitles) };
     }
@@ -2281,12 +2289,23 @@ public sealed partial class RankedStore
         _ => null,
     };
 
-    private Season SeasonAt(DateTime utc)
-        => IsHunterSeason
-            ? HunterSeason
-            : IsBountySettlementFrozen
-            ? NaturalSeasonAt(FrozenBountySeasonReferenceUtc)
-            : NaturalSeasonAt(utc);
+    private Season SeasonAt(DateTime utc) => _bountySettlementMode switch
+    {
+        RankedBountySettlementMode.BountySeasonThree => utc.ToUniversalTime() < BountySeason.StartsAtUtc ? HunterSeason : BountySeason,
+        RankedBountySettlementMode.HuntersSeasonTwo => HunterSeason,
+        RankedBountySettlementMode.FrozenAtSeasonOne => NaturalSeasonAt(FrozenBountySeasonReferenceUtc),
+        _ => NaturalSeasonAt(utc),
+    };
+
+    internal bool IsHunterSeasonAt(DateTime utc) => SeasonAt(utc).IsHunter;
+
+    internal bool HasRankedSeasonChanged(DateTime startedAtUtc, DateTime endedAtUtc)
+        => SeasonAt(startedAtUtc) != SeasonAt(endedAtUtc);
+
+    internal bool IsBountyFrozenAt(DateTime utc) => IsBountyFrozenAt(SeasonAt(utc), utc);
+
+    private bool IsBountyFrozenAt(Season season, DateTime utc)
+        => IsBountySettlementFrozen || (season == BountySeason && utc.ToUniversalTime() >= season.EndsAtUtc);
 
     private static Season NaturalSeasonAt(DateTime utc)
     {
@@ -2489,7 +2508,7 @@ public sealed partial class RankedStore
             ORDER BY global_rank ASC;
             """;
         command.Parameters.AddWithValue("$season", season.Id);
-        command.Parameters.AddWithValue("$placements", IsHunterSeason ? 0 : PlacementRequired);
+        command.Parameters.AddWithValue("$placements", season.IsHunter ? 0 : PlacementRequired);
         using var reader = command.ExecuteReader();
         var result = new List<RankedLeaderboardEntry>();
         while (reader.Read())
@@ -2532,7 +2551,7 @@ public sealed partial class RankedStore
             ORDER BY faction_rank;
             """;
         command.Parameters.AddWithValue("$season", season.Id);
-        command.Parameters.AddWithValue("$placements", IsHunterSeason ? 0 : PlacementRequired);
+        command.Parameters.AddWithValue("$placements", season.IsHunter ? 0 : PlacementRequired);
         using var reader = command.ExecuteReader();
         var result = new List<FactionStanding>();
         while (reader.Read())
@@ -2592,7 +2611,7 @@ public sealed partial class RankedStore
         string? faction,
         SqliteTransaction? transaction = null)
     {
-        if (faction is null || (!IsHunterSeason && profile.PlacementGames < PlacementRequired)) return null;
+        if (faction is null || (!season.IsHunter && profile.PlacementGames < PlacementRequired)) return null;
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"""
@@ -2609,21 +2628,12 @@ public sealed partial class RankedStore
             """;
         command.Parameters.AddWithValue("$season", season.Id);
         command.Parameters.AddWithValue("$faction", faction);
-        command.Parameters.AddWithValue("$placements", IsHunterSeason ? 0 : PlacementRequired);
+        command.Parameters.AddWithValue("$placements", season.IsHunter ? 0 : PlacementRequired);
         command.Parameters.AddWithValue("$points", profile.RankPoints);
         command.Parameters.AddWithValue("$conservativeRating", profile.Rating - 2 * profile.RatingDeviation);
         command.Parameters.AddWithValue("$updated", profile.UpdatedAtUtc.ToString("O", CultureInfo.InvariantCulture));
         command.Parameters.AddWithValue("$key", profile.AccountKey);
         return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
-    }
-
-    private static string? ReadFaction(SqliteConnection connection, SqliteTransaction transaction, string accountKey)
-    {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT faction FROM rank_factions WHERE account_key=$key LIMIT 1;";
-        command.Parameters.AddWithValue("$key", accountKey);
-        return command.ExecuteScalar() as string;
     }
 
     private Profile LoadOrCreate(SqliteConnection connection, SqliteTransaction transaction, Season season,
@@ -2649,9 +2659,9 @@ public sealed partial class RankedStore
         }
 
         var created = new Profile(season.Id, key, displayName, InitialRating, InitialDeviation,
-            InitialVolatility, 0, 0, 0, 0, 0, 0, DateTime.UtcNow);
-        if (IsHunterSeason && season.Id == "S2")
-            created = InheritHunterRating(connection, transaction, created);
+            InitialVolatility, 0, 0, season.IsHunter ? PlacementRequired : 0, 0, 0, 0, DateTime.UtcNow);
+        if (season.IsHunter || season == BountySeason)
+            created = InheritRating(connection, transaction, created, includeHunterSeason: season == BountySeason);
         Save(connection, transaction, created);
         return created;
     }
@@ -2794,7 +2804,7 @@ public sealed partial class RankedStore
     private static string HashAccount(string account)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(account.Trim().ToUpperInvariant()))).ToLowerInvariant();
 
-    private sealed record Season(string Id, DateTime StartsAtUtc, DateTime EndsAtUtc);
+    private sealed record Season(string Id, DateTime StartsAtUtc, DateTime EndsAtUtc, bool IsHunter = false);
     private sealed record RealtimePlayer(Profile Profile, Season Season, string? Faction, int? FactionRank);
     private sealed record RankedLeaderboardEntry(
         string AccountKey,

@@ -403,7 +403,7 @@ public static partial class GameRoomManager
                 DateTime.UtcNow.AddSeconds(OpeningPreparationTimeoutSeconds));
             engine.State.OpeningPreparationDeadlineUtc = entry.OpeningPreparation.DeadlineUtc;
         }
-        AttachRankIdentities(engine.State, matchKind, entry.PlayerAccounts, entry.PlayerDisplayNames);
+        AttachRankIdentities(engine.State, matchKind, entry.PlayerAccounts, entry.PlayerDisplayNames, entry.CreatedAt);
         if (matchKind is MatchKind.Ranked or MatchKind.RankedWild)
         {
             try { engine.State.MetaCapture.BothTopFifth = RankedStore.ForMode(RankedModeForMatch(matchKind)).BothInTopFifthAtStart(entry.PlayerAccounts); }
@@ -518,7 +518,7 @@ public static partial class GameRoomManager
                 p1 = new { account = p1Account, displayName = entry.PlayerDisplayNames[1], deckRaw = p1Deck, alwaysPrompt = p1AlwaysPrompt, cardBackId = p1CardBackId, spriteMap = engine.State.Players[1].SpriteMap, spectateMode = entry.SpectateModes[1], spectatorHandsPublic = entry.SpectatorHandsPublic[1], spectateCode = entry.SpectateCodes[1] },
                 vsBot,
                 matchKind = matchKind.ToString(),
-                createdAtUtc = DateTime.UtcNow,
+                createdAtUtc = entry.CreatedAt,
             });
             engine.OnPersistActionWithSource = (pi, act, data, requestId, source, feedbackContext) =>
                 PersistAcceptedAction(entry, pi, act, data, requestId, source, feedbackContext);
@@ -3212,7 +3212,7 @@ public static partial class GameRoomManager
             var store = RankedStore.ForMode(mode);
             // 更新前创建或恢复的 S1 对局仍然完成胜负记录，但不能计入四海人头。
             // 玩家在旧对局中尚未选择海域，直接使用 S2 结算会一直报错并阻塞房间收尾。
-            if (store.IsHunterSeason && room.Engine.State.Players.Any(p => IsBountySeasonRankIdentity(p.RankIdentity)))
+            if (store.IsHunterSeasonAt(endedAtUtc) && room.Engine.State.Players.Any(p => IsBountySeasonRankIdentity(p.RankIdentity)))
             {
                 Console.WriteLine($"[排位] 对局 {room.RoomId} 属于已存档的赏金赛季，不计入 S2 猎人人头。");
                 return true;
@@ -3224,7 +3224,8 @@ public static partial class GameRoomManager
                 room.PlayerDisplayNames[0],
                 room.PlayerAccounts[1],
                 room.PlayerDisplayNames[1],
-                room.Engine.State.WinnerIndex.GetValueOrDefault());
+                room.Engine.State.WinnerIndex.GetValueOrDefault(),
+                startedAtUtc: room.CreatedAt);
             if (settlement is null) return true;
             var players = new[] { settlement.Player0, settlement.Player1 };
             for (var i = 0; i < 2; i++)
@@ -3759,7 +3760,7 @@ public static partial class GameRoomManager
         entry.LastOperationSequences[1] = lastOperationSequences[1];
         entry.ProcessedPlayerRequests.Restore(processedRequests);
         engine.State.MatchKind = matchKind;
-        AttachRankIdentities(engine.State, matchKind, entry.PlayerAccounts, entry.PlayerDisplayNames);
+        AttachRankIdentities(engine.State, matchKind, entry.PlayerAccounts, entry.PlayerDisplayNames, entry.CreatedAt);
         engine.State.OperationClockEnabled = UsesPublicMatchClock(matchKind);
         engine.State.OperationClockRemainingMs[0] = restoredClockMs[0];
         engine.State.OperationClockRemainingMs[1] = restoredClockMs[1];
@@ -4075,7 +4076,8 @@ public static partial class GameRoomManager
         GameState state,
         MatchKind matchKind,
         IReadOnlyList<string> playerAccounts,
-        IReadOnlyList<string> playerDisplayNames)
+        IReadOnlyList<string> playerDisplayNames,
+        DateTime createdAtUtc)
     {
         var store = RankedStore.ForMode(RankedModeForMatch(matchKind));
 
@@ -4085,7 +4087,7 @@ public static partial class GameRoomManager
             {
                 state.Players[i].EquippedSeasonTitle = store.GetPublicEquippedSeasonTitle(playerAccounts[i]);
                 if (matchKind is not (MatchKind.Ranked or MatchKind.RankedWild)) continue;
-                var profile = store.GetSnapshot(playerAccounts[i], playerDisplayNames[i]).Profile;
+                var profile = store.GetProfileSnapshot(playerAccounts[i], playerDisplayNames[i], createdAtUtc);
                 if (profile.Faction is null) continue;
                 state.Players[i].RankIdentity = new PlayerRankIdentity(
                     profile.Faction,

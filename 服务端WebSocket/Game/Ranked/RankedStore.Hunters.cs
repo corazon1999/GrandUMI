@@ -11,21 +11,26 @@ public sealed partial class RankedStore
         ("易云", "云赛事冠军 I"),
     ];
 
-    // 北京时间 12 月 1 日零点截止；届时冻结 S2，下一季必须另行显式发布。
+    // 北京时间 12 月 1 日零点截止。
     private static readonly Season HunterSeason = new("S2",
         new DateTime(2026, 10, 8, 0, 0, 0, DateTimeKind.Utc),
-        new DateTime(2026, 11, 30, 16, 0, 0, DateTimeKind.Utc));
-    internal bool IsHunterSeason => _bountySettlementMode == RankedBountySettlementMode.HuntersSeasonTwo;
+        new DateTime(2026, 11, 30, 16, 0, 0, DateTimeKind.Utc), IsHunter: true);
+    private bool HasSeasonArchives => _bountySettlementMode is
+        RankedBountySettlementMode.HuntersSeasonTwo or RankedBountySettlementMode.BountySeasonThree;
     public static bool IsSea(string? value) => value is "east" or "west" or "south" or "north";
     public static string HunterTier(int heads) => heads switch
     {
         >= 10_000 => "万人斩", >= 1_000 => "千人斩", >= 100 => "百人斩", >= 10 => "十人斩", _ => "见习猎人",
     };
-    private Season WalletSeasonAt(DateTime utc) => IsHunterSeason ? NaturalSeasonAt(FrozenBountySeasonReferenceUtc) : SeasonAt(utc);
-    private string AffiliationTable(Season season) => IsHunterSeason && season.Id == "S2"
-        ? "(SELECT account_key,faction FROM hunter_regions WHERE season_id=$season)" : "rank_factions";
+    private Season WalletSeasonAt(DateTime utc) => HasSeasonArchives ? NaturalSeasonAt(FrozenBountySeasonReferenceUtc) : SeasonAt(utc);
+    private static string AffiliationTable(Season season)
+    {
+        if (season.IsHunter) return "(SELECT account_key,faction FROM hunter_regions WHERE season_id=$season)";
+        if (season == BountySeason) return "(SELECT account_key,faction FROM rank_bounty_season_factions WHERE season_id=$season)";
+        return "rank_factions";
+    }
 
-    private void InitializeHunterSeason(SqliteConnection connection)
+    private void InitializeSeasonArchives(SqliteConnection connection)
     {
         using var transaction = connection.BeginTransaction(deferred: false);
         using var schema = connection.CreateCommand();
@@ -34,6 +39,9 @@ public sealed partial class RankedStore
             CREATE TABLE IF NOT EXISTS hunter_regions (
                 season_id TEXT NOT NULL, account_key TEXT NOT NULL, faction TEXT NOT NULL
                 CHECK(faction IN ('east','west','south','north')), PRIMARY KEY(season_id,account_key));
+            CREATE TABLE IF NOT EXISTS rank_bounty_season_factions (
+                season_id TEXT NOT NULL, account_key TEXT NOT NULL, faction TEXT NOT NULL
+                CHECK(faction IN ('pirate','marine','government')), PRIMARY KEY(season_id,account_key));
             CREATE TABLE IF NOT EXISTS rank_season_honors (
                 season_id TEXT NOT NULL, account_key TEXT NOT NULL, title TEXT NOT NULL,
                 faction_rank INTEGER NOT NULL, awarded_at_utc TEXT NOT NULL,
@@ -184,19 +192,19 @@ public sealed partial class RankedStore
         transaction.Commit();
     }
 
-    private string? ReadAffiliation(SqliteConnection connection, SqliteTransaction transaction, string seasonId, string key)
+    private static string? ReadAffiliation(SqliteConnection connection, SqliteTransaction transaction, Season season, string key)
     {
-        if (!IsHunterSeason || seasonId != "S2") return ReadFaction(connection, transaction, key);
         using var read = connection.CreateCommand();
         read.Transaction = transaction;
-        read.CommandText = "SELECT faction FROM hunter_regions WHERE season_id='S2' AND account_key=$key;";
+        read.CommandText = $"SELECT faction FROM {AffiliationTable(season)} WHERE account_key=$key;";
+        read.Parameters.AddWithValue("$season", season.Id);
         read.Parameters.AddWithValue("$key", key);
         return read.ExecuteScalar() as string;
     }
 
     private IReadOnlyList<string> ReadSeasonTitles(string key)
     {
-        if (!IsHunterSeason) return Array.Empty<string>();
+        if (!HasSeasonArchives) return Array.Empty<string>();
         using var connection = Open();
         using var read = CreateSeasonTitlesCommand(connection, null, key);
         var titles = new List<string>();
@@ -239,7 +247,7 @@ public sealed partial class RankedStore
         SqliteConnection connection, SqliteTransaction transaction)
     {
         var titles = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        if (IsHunterSeason)
+        if (HasSeasonArchives)
         {
             using var read = CreateSeasonTitlesCommand(connection, transaction);
             using var reader = read.ExecuteReader();
@@ -258,11 +266,10 @@ public sealed partial class RankedStore
         return titles.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value, StringComparer.Ordinal);
     }
 
-    private RankSnapshot? SelectHunterSea(string account, string? name, string sea, DateTime? nowUtc)
+    private RankSnapshot? SelectHunterSea(string account, string? name, string sea, DateTime observedAtUtc)
     {
         sea = sea.Trim().ToLowerInvariant();
         if (!IsSea(sea)) return null;
-        var now = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
         lock (_gate)
         {
             Initialize();
@@ -278,26 +285,32 @@ public sealed partial class RankedStore
             transaction.Commit();
         }
         // 海域本赛季锁定，避免随领先海域改变归属以利用加成。
-        return GetSnapshot(account, name, now);
+        return GetSnapshot(account, name, observedAtUtc);
     }
 
-    private Profile InheritHunterRating(SqliteConnection connection, SqliteTransaction transaction, Profile profile)
+    private static Profile InheritRating(SqliteConnection connection, SqliteTransaction transaction, Profile profile,
+        bool includeHunterSeason)
     {
         using var read = connection.CreateCommand();
         read.Transaction = transaction;
-        read.CommandText = "SELECT rating,rating_deviation,volatility FROM rank_profiles WHERE season_id='S1' AND account_key=$key;";
+        read.CommandText = """
+            SELECT rating,rating_deviation,volatility FROM rank_profiles
+            WHERE account_key=$key AND (season_id='S1' OR ($includeHunter AND season_id='S2'))
+            ORDER BY season_id DESC LIMIT 1;
+            """;
         read.Parameters.AddWithValue("$key", profile.AccountKey);
+        read.Parameters.AddWithValue("$includeHunter", includeHunterSeason);
         using var reader = read.ExecuteReader();
         return reader.Read() ? profile with { Rating = reader.GetDouble(0), RatingDeviation = reader.GetDouble(1),
-            Volatility = reader.GetDouble(2), PlacementGames = PlacementRequired } : profile with { PlacementGames = PlacementRequired };
+            Volatility = reader.GetDouble(2) } : profile;
     }
 
     private RankedMatchSettlement RecordHunterMatch(SqliteConnection connection, SqliteTransaction transaction,
         Season season, string matchId, DateTime endedAt, Profile before0, Profile before1,
         string account0, string account1, int winner)
     {
-        var sea0 = ReadAffiliation(connection, transaction, season.Id, before0.AccountKey);
-        var sea1 = ReadAffiliation(connection, transaction, season.Id, before1.AccountKey);
+        var sea0 = ReadAffiliation(connection, transaction, season, before0.AccountKey);
+        var sea1 = ReadAffiliation(connection, transaction, season, before1.AccountKey);
         if (sea0 is null || sea1 is null) throw new InvalidOperationException("赏金猎人排位双方必须先选择出海海域。");
         var streak0 = CurrentWinStreak(connection, transaction, season.Id, before0.AccountKey);
         var streak1 = CurrentWinStreak(connection, transaction, season.Id, before1.AccountKey);

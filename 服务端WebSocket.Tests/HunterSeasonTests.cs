@@ -9,6 +9,7 @@ public sealed class HunterSeasonTests : IDisposable
 {
     private readonly string _path;
     private static readonly DateTime Now = new(2026, 10, 9, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime BountySeasonStart = new(2026, 11, 30, 16, 0, 0, DateTimeKind.Utc);
     public HunterSeasonTests()
     {
         var root = Environment.GetEnvironmentVariable("GRANDUMI_TEST_TEMP_ROOT")
@@ -377,15 +378,98 @@ public sealed class HunterSeasonTests : IDisposable
     [Fact]
     public void 十一月最后一天北京时间结束_之后固定S2并冻结人头()
     {
-        var store = Prepare();
+        var store = TestHonorStore(false);
+        store.SelectFaction("a", "甲", "east", Now);
+        store.SelectFaction("b", "乙", "west", Now);
         var end = store.GetProfileSnapshot("a", "甲", Now).SeasonEndsAtUtc;
         Assert.Equal(new DateTime(2026, 11, 30, 16, 0, 0, DateTimeKind.Utc), end);
         var last = store.RecordMatch("last", end.AddTicks(-1), "a", "甲", "b", "乙", 0)!;
         Assert.Equal(1, last.Player0.RankPointDelta);
         var stopped = store.RecordMatch("stopped", end, "a", "甲", "b", "乙", 0)!;
         Assert.Equal(0, stopped.Player0.RankPointDelta); Assert.False(stopped.Player0.RankPointFormulaApplied);
-        var future = Store().GetProfileSnapshot("a", "甲", end.AddYears(1));
+        var future = store.GetProfileSnapshot("a", "甲", end.AddYears(1));
         Assert.Equal("S2", future.SeasonId); Assert.Equal(1, future.RankPoints);
+    }
+
+    [Fact]
+    public void 十二月切换S3_重新选阵营并定级_跨赛季旧对局不计入赏金()
+    {
+        var store = Prepare();
+        Win(store, 1);
+        var lastHunter = BountySeasonStart.AddTicks(-1);
+        var previous = store.GetProfileSnapshot("a", "甲", lastHunter);
+
+        var initial = store.GetProfileSnapshot("a", "甲", BountySeasonStart);
+        Assert.Equal("S3", initial.SeasonId);
+        Assert.Equal(BountySeasonStart, initial.SeasonStartsAtUtc);
+        var cutoff = new DateTimeOffset(2027, 2, 1, 0, 0, 0, TimeSpan.FromHours(8)).UtcDateTime;
+        Assert.Equal(cutoff, initial.SeasonEndsAtUtc);
+        Assert.Equal((0, 0, 0, 5), (initial.RankPoints, initial.Games, initial.PlacementGames, initial.PlacementRequired));
+        Assert.Null(initial.Faction);
+        Assert.Equal(store.GetMatchRating("a", "甲", lastHunter), store.GetMatchRating("a", "甲", BountySeasonStart));
+        Assert.Null(store.SelectFaction("a", "甲", "east", BountySeasonStart));
+        Assert.Null(store.RecordMatch("late-s2", BountySeasonStart, "a", "甲", "b", "乙", 0, startedAtUtc: lastHunter));
+
+        store.SelectFaction("a", "甲", "pirate", BountySeasonStart);
+        store.SelectFaction("b", "乙", "marine", BountySeasonStart);
+        Assert.Empty(store.GetSnapshot("a", "甲", BountySeasonStart).Leaderboard);
+        for (var game = 1; game <= 6; game++)
+        {
+            var now = BountySeasonStart.AddMinutes(game);
+            var settlement = Assert.IsType<RankedMatchSettlement>(store.RecordMatch(
+                $"s3-{game}", now, "a", "甲", "b", "乙", 0, startedAtUtc: now.AddSeconds(-1)));
+            Assert.False(settlement.Player0.IsHunterSeason);
+            Assert.Equal(game == 5, settlement.Player0.PlacementCompleted);
+            Assert.Equal(game == 6, settlement.Player0.RankPointFormulaApplied);
+            if (game == 6)
+            {
+                Assert.True(settlement.Player0.RankPointDelta > 0);
+                Assert.Equal(20, settlement.Player0.BaseRankPointDelta);
+            }
+        }
+        Assert.True(store.TryRefreshLeaderboardSnapshot(BountySeasonStart.AddMinutes(7)));
+        var current = store.GetSnapshot("a", "甲", BountySeasonStart.AddMinutes(7));
+        Assert.Equal(6, current.Profile.Games);
+        Assert.Equal("pirate", current.Leaderboard.First().Faction);
+        Assert.DoesNotContain(current.FactionStandings, row => RankedStore.IsSea(row.Faction));
+
+        var last = Assert.IsType<RankedMatchSettlement>(store.RecordMatch(
+            "last-s3", cutoff.AddTicks(-1), "a", "甲", "b", "乙", 0, startedAtUtc: cutoff.AddMinutes(-1)));
+        Assert.True(last.Player0.RankPointDelta > 0);
+        var frozen = Assert.IsType<RankedMatchSettlement>(store.RecordMatch(
+            "late-s3", cutoff, "a", "甲", "b", "乙", 0, startedAtUtc: cutoff.AddMinutes(-1)));
+        Assert.Equal(0, frozen.Player0.RankPointDelta);
+        Assert.False(frozen.Player0.RankPointFormulaApplied);
+        Assert.Equal("pirate", store.SelectFaction("a", "甲", "government", cutoff, true)!.Profile.Faction);
+        var archived = store.GetProfileSnapshot("a", "甲", lastHunter);
+        Assert.Equal((previous.SeasonId, previous.Faction, previous.RankPoints, previous.Games),
+            (archived.SeasonId, archived.Faction, archived.RankPoints, archived.Games));
+    }
+
+    [Fact]
+    public void S3阵营更换只重置当季数据_继续保留S1荣誉与钱包()
+    {
+        var old = new RankedStore(_path, null, null, true, RankedBountySettlementMode.Enabled);
+        var s1 = new DateTime(2026, 10, 4, 12, 0, 0, DateTimeKind.Utc);
+        old.SelectFaction("a", "甲", "pirate", s1);
+        Sql("UPDATE rank_profiles SET placement_games=5,rank_points=1000,highest_rank_points=1000,rating=1700 WHERE season_id='S1';");
+        var wallet = old.GetChatDecorationExchangeSnapshot("a", "甲", s1);
+
+        var store = Store();
+        Assert.Equal(1700, store.GetMatchRating("a", "甲", BountySeasonStart));
+        store.EquipSeasonTitle("a", "S1 海贼王");
+        Assert.Equal("S1 海贼王", store.GetProfileSnapshot("a", "甲", BountySeasonStart).EquippedSeasonTitle);
+        store.SelectFaction("a", "甲", "marine", BountySeasonStart);
+        store.SelectFaction("b", "乙", "pirate", BountySeasonStart);
+        store.RecordMatch("s3-before-reset", BountySeasonStart.AddMinutes(1), "a", "甲", "b", "乙", 0);
+
+        var reset = store.SelectFaction("a", "甲", "government", BountySeasonStart.AddMinutes(2), true)!.Profile;
+        Assert.Equal("government", reset.Faction);
+        Assert.Equal((0, 0, 0), (reset.RankPoints, reset.Games, reset.PlacementGames));
+        Assert.Equal("S1 海贼王", reset.EquippedSeasonTitle);
+        Assert.Equal("pirate", old.GetProfileSnapshot("a", "甲", s1).Faction);
+        var archivedWallet = store.GetChatDecorationExchangeSnapshot("a", "甲", BountySeasonStart.AddMinutes(2));
+        Assert.Equal(("S1", wallet.BalanceBerries), (archivedWallet.SeasonId, archivedWallet.BalanceBerries));
     }
 
     [Fact]

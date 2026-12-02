@@ -32,7 +32,7 @@ function rankLabel(tier: string, division: number | null, placementGames: number
 
 function dateLabel(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("zh-CN");
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "medium", timeStyle: "short" });
 }
 
 function percent(value: number | null | undefined): string {
@@ -114,6 +114,7 @@ export default function ProfilePanel({
   const account = useNetStore((state) => state.account);
   const stats = useNetStore((state) => state.playerProfileStats);
   const rankProfile = useNetStore((state) => state.rankProfile);
+  const isHunterSeason = rankProfile?.seasonId === "S2";
   const onlineCount = useNetStore((state) => state.onlineCount);
   const championLeaderNumbers = useNetStore((state) => state.championLeaderNumbers);
   const equippedChampionLeaderNumber = useNetStore((state) => state.equippedChampionLeaderNumber);
@@ -283,7 +284,7 @@ export default function ProfilePanel({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="profile-rank-heading" className="text-lg font-bold text-white">排位信息</h2>
-            <p className="mt-1 text-xs text-gray-400">展示当前赛季的海域、击败数量、段位、称号与排位战绩</p>
+            <p className="mt-1 text-xs text-gray-400">{isHunterSeason ? "本赛季海域、击败数量与战绩" : "本赛季阵营、悬赏金与战绩"}</p>
           </div>
           {rankProfile && (
             <span className="rounded-full border border-violet-700/70 bg-violet-950/50 px-3 py-1 text-xs font-bold text-violet-200">
@@ -299,8 +300,8 @@ export default function ProfilePanel({
           </div>
         ) : !rankProfile.faction ? (
           <div className="mt-4 rounded-xl border border-dashed border-violet-700/60 bg-violet-950/20 px-4 py-5">
-            <p className="font-bold text-violet-100">尚未选择出海海域</p>
-            <p className="mt-1 text-xs leading-5 text-gray-400">前往大厅的排位匹配选择海域后，这里会显示你的当前段位与赛季战绩。</p>
+            <p className="font-bold text-violet-100">{isHunterSeason ? "尚未选择出海海域" : "尚未选择排位阵营"}</p>
+            <p className="mt-1 text-xs leading-5 text-gray-400">{isHunterSeason ? "前往大厅的排位匹配选择海域。" : "前往大厅选择排位阵营并完成 5 场定级赛。"}</p>
           </div>
         ) : (
           <>
@@ -315,7 +316,7 @@ export default function ProfilePanel({
                 </p>
               </section>
               <section className="rounded-xl border border-gray-800 bg-gray-950/45 p-4">
-                <p className="text-xs text-gray-500">出海海域</p>
+                <p className="text-xs text-gray-500">{isHunterSeason ? "出海海域" : "排位阵营"}</p>
                 <p className="mt-2 text-base font-black text-violet-100"><AffiliationBadge faction={rankProfile.faction} /></p>
               </section>
               <section className="rounded-xl border border-gray-800 bg-gray-950/45 p-4">
@@ -323,7 +324,7 @@ export default function ProfilePanel({
                 <p className="mt-2 text-base font-black text-white">{rankProfile.wins} 胜 / {rankProfile.losses} 负</p>
               </section>
             </div>
-            <p className="mt-3 text-xs text-gray-500">赛季结束：{rankProfile.seasonId === "S2" ? "2026 年 11 月 30 日结束（北京时间）" : dateLabel(rankProfile.seasonEndsAtUtc)}</p>
+            <p className="mt-3 text-xs text-gray-500">北京时间 {dateLabel(rankProfile.seasonEndsAtUtc)} 截止</p>
           </>
         )}
       </article>

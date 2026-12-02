@@ -14,7 +14,7 @@ public sealed partial class RankedStore
     {
         if (accounts.Count > 40) throw new SeasonTitleValidationException("每次最多查询 40 个玩家称号。");
         var result = new Dictionary<string, string?>(StringComparer.Ordinal);
-        if (!IsHunterSeason) return result;
+        if (!HasSeasonArchives) return result;
         lock (_gate)
         {
             Initialize();
@@ -69,7 +69,7 @@ public sealed partial class RankedStore
 
     private IEnumerable<(string Key, string Title)> ReadOtherSeasonTitles(string? key = null)
     {
-        if (!IsHunterSeason || _otherSeasonTitleDatabasePath is null
+        if (!HasSeasonArchives || _otherSeasonTitleDatabasePath is null
             || string.Equals(_otherSeasonTitleDatabasePath, _databasePath, StringComparison.OrdinalIgnoreCase)
             || !File.Exists(_otherSeasonTitleDatabasePath)) yield break;
         using var connection = OpenSeasonTitleDatabase(_otherSeasonTitleDatabasePath);
@@ -81,7 +81,7 @@ public sealed partial class RankedStore
 
     public void EquipSeasonTitle(string account, string? title)
     {
-        if (!IsHunterSeason) throw new SeasonTitleValidationException("当前赛季暂不支持称号佩戴。");
+        if (!HasSeasonArchives) throw new SeasonTitleValidationException("当前赛季暂不支持称号佩戴。");
         var normalized = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
         lock (_gate)
         {
@@ -119,7 +119,7 @@ public sealed partial class RankedStore
 
     private string? ReadEquippedSeasonTitle(string key, IReadOnlyList<string> owned)
     {
-        if (!IsHunterSeason || owned.Count == 0) return null;
+        if (!HasSeasonArchives || owned.Count == 0) return null;
         using var connection = OpenSeasonTitleDatabase(_seasonTitleEquipmentDatabasePath);
         using var read = connection.CreateCommand();
         read.CommandText = "SELECT title FROM rank_season_title_equipment WHERE account_key=$key;";
@@ -133,7 +133,7 @@ public sealed partial class RankedStore
     private SeasonTitleEquipment ReadSeasonTitleEquipment()
     {
         var titles = new Dictionary<string, string?>(StringComparer.Ordinal);
-        if (!IsHunterSeason) return new(0, titles);
+        if (!HasSeasonArchives) return new(0, titles);
         using var connection = OpenSeasonTitleDatabase(_seasonTitleEquipmentDatabasePath);
         using var transaction = connection.BeginTransaction(deferred: true);
         using var read = connection.CreateCommand();
@@ -154,7 +154,7 @@ public sealed partial class RankedStore
 
     private void RefreshSeasonTitleDisplay()
     {
-        if (!IsHunterSeason) return;
+        if (!HasSeasonArchives) return;
         var current = Volatile.Read(ref _publicLeaderboardSnapshot);
         if (current is null) return;
         var equipment = ReadSeasonTitleEquipment();

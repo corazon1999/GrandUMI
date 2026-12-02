@@ -66,7 +66,7 @@ test("排位卡片只显示当前段位并可展开阵营规则", async () => {
   assert.match(lobby, /11 连胜起奖励封顶 100万贝里/);
   assert.match(lobby, /6 连败起保护封顶 50万贝里/);
   assert.match(lobby, /低悬赏方每低 1000万贝里多加或少扣 10万贝里/);
-  assert.match(lobby, /高悬赏方每高 1000万贝里少加或多扣 10万贝里/);
+  assert.match(lobby, /高悬赏方按本档位的基础胜负分结算/);
   assert.match(lobby, /达到 1亿5000万但未达到 3亿贝里时/);
   assert.match(lobby, /基础胜负增加或减少 400万贝里/);
   assert.match(lobby, /分别最高为 200万、100万和 100万贝里/);

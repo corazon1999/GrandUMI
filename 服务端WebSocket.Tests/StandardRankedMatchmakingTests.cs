@@ -168,6 +168,24 @@ public sealed class StandardRankedMatchmakingTests : IDisposable
     }
 
     [Theory]
+    [InlineData("ranked")]
+    [InlineData("rankedWild")]
+    public void S3开始后释放S2队列占位_新赛季玩家仍能匹配(string queueKind)
+    {
+        var cutoff = new DateTime(2026, 11, 30, 16, 0, 0, DateTimeKind.Utc);
+        var old = Session("旧赛季", queueKind, waitedSeconds: 1, validationTimeUtc: cutoff);
+        var first = Session("新赛季甲", queueKind, waitedSeconds: 0, validationTimeUtc: cutoff);
+        var second = Session("新赛季乙", queueKind, waitedSeconds: 0, validationTimeUtc: cutoff);
+        Enqueue(old, first, second);
+
+        Assert.True(TakePair(queueKind, out var actualFirst, out var actualSecond, cutoff));
+        Assert.Same(first, actualFirst);
+        Assert.Same(second, actualSecond);
+        Assert.False(old.IsMatching);
+        Assert.False(_reservations.ContainsKey(old.Account!));
+    }
+
+    [Theory]
     [InlineData(false, null)]
     [InlineData(true, null)]
     [InlineData(false, "ST37-001")]
