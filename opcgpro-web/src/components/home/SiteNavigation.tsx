@@ -26,10 +26,7 @@ const publicEntries = [
 ] as const;
 
 const playerEntries = [
-  ...publicEntries.map(entry => {
-    if (entry.id === "stats") return { ...entry, label: "排行榜" };
-    return entry;
-  }),
+  ...publicEntries,
   { id: "tournaments", label: "赛事", path: "M8 3h8v5a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 1v6m-4 2h8" },
 ] as const;
 

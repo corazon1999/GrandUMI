@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 
 export const HOME_COLORS = ["红", "绿", "蓝", "紫", "黑", "黄"] as const;
@@ -54,7 +54,14 @@ const SET_NAME = /^(?:OP|ST|EB|PRB)\d{2}$|^P$/;
 export function useHomeLocation(defaultView: "home" | "lobby") {
   const params = useSearchParams();
   const requestedView = params.get("view") as HomeView | null;
-  const view = requestedView && VIEWS.includes(requestedView) ? requestedView : defaultView;
+  const view = requestedView === "leaderboard" ? "stats" : requestedView && VIEWS.includes(requestedView) ? requestedView : defaultView;
+  useEffect(() => {
+    if (requestedView !== "leaderboard") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", "stats");
+    url.searchParams.set("tab", "players");
+    window.history.replaceState(window.history.state, "", url);
+  }, [requestedView]);
   const selectedColor = params.get("color") as HomeColor | null;
   const selectedCard = params.get("card") ?? "";
   const leader = params.get("leader") ?? "";

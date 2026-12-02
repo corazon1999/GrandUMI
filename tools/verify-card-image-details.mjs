@@ -66,9 +66,9 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   const nav = header.getByRole("navigation", { name: "主要导航", exact: true });
   assert.equal(await nav.getAttribute("data-site-navigation"), "header");
   assert.deepEqual(await nav.locator(":scope > button, :scope > a").allTextContents(),
-    ["主页", "卡牌图鉴", "构建卡组", "排行榜", "对战", "赛事"]);
+    ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战", "赛事"]);
   const profile = header.getByRole("button", { name: "个人中心", exact: true });
-  for (const name of ["构建卡组", "赛事", "排行榜"]) await nav.getByRole("button", { name, exact: true }).waitFor();
+  for (const name of ["构建卡组", "赛事", "数据统计"]) await nav.getByRole("button", { name, exact: true }).waitFor();
   const social = page.getByRole("complementary", { name: "好友与聊天" });
   if (mobile) await header.getByRole("button", { name: "好友与聊天" }).click();
   const socialNav = social.getByRole("navigation", { name: "社交功能" });
@@ -114,16 +114,28 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await social.getByRole("button", { name: "收起好友与聊天" }).click();
   assert.ok(friendActions.some(action => action.proto === "MsgInvitePlayer" && action.toAccount === "idle-mate"));
   assert.equal(friendActions.filter(action => action.proto === "MsgFriendRemove" && action.account === "away-mate").length, 1);
-  for (const [name, view] of [["构建卡组", "builder"], ["赛事", "tournaments"], ["排行榜", "leaderboard"]]) {
+  for (const [name, view] of [["构建卡组", "builder"], ["赛事", "tournaments"], ["数据统计", "stats"]]) {
     const entry = nav.getByRole("button", { name, exact: true });
     await entry.click();
     await page.waitForURL(url => url.searchParams.get("view") === view);
     await nav.getByRole("button", { name, exact: true }).and(nav.locator('[aria-current="page"]')).waitFor();
   }
-  await page.getByRole("main").getByRole("button", { name: "数据统计", exact: true }).click();
-  await page.waitForURL(url => url.searchParams.get("view") === "stats");
-  await page.getByRole("navigation", { name: "排行榜" }).getByRole("button", { name: "排位榜" }).click();
-  await page.waitForURL(url => url.searchParams.get("view") === "leaderboard");
+  const statsNav = page.getByRole("navigation", { name: "统计栏目" });
+  await statsNav.getByRole("button", { name: "环境排行", pressed: true }).waitFor();
+  const players = statsNav.getByRole("button", { name: "排行榜", exact: true });
+  await players.click();
+  const isPlayerPage = url => url.searchParams.get("view") === "stats" && url.searchParams.get("tab") === "players";
+  await page.waitForURL(isPlayerPage);
+  await page.getByRole("button", { name: "标准", exact: true, pressed: true }).waitFor();
+  await page.getByRole("button", { name: "超限", exact: true }).click();
+  assert.equal(await nav.getByRole("button", { name: "数据统计" }).getAttribute("aria-current"), "page");
+  await page.goBack();
+  await statsNav.getByRole("button", { name: "环境排行", pressed: true }).waitFor();
+  await page.goForward();
+  await statsNav.getByRole("button", { name: "排行榜", pressed: true }).waitFor();
+  await page.goto(baseUrl + "/home?view=leaderboard");
+  await page.waitForURL(isPlayerPage);
+  await statsNav.getByRole("button", { name: "排行榜", pressed: true }).waitFor();
   await profile.click();
   const profileNav = page.getByRole("navigation", { name: "个人中心" });
   await profileNav.getByRole("button", { name: "对局记录" }).click();
@@ -181,8 +193,8 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
       await page.setViewportSize({ width, height: viewport.height });
       await page.locator("[data-catalog-columns=\"7\"]").waitFor();
       assert.equal(await nav.getAttribute("data-site-navigation"), "header");
-  assert.deepEqual(await nav.locator(":scope > button, :scope > a").allTextContents(),
-    ["主页", "卡牌图鉴", "构建卡组", "排行榜", "对战", "赛事"]);
+      assert.deepEqual(await nav.locator(":scope > button, :scope > a").allTextContents(),
+        ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战", "赛事"]);
     }
     await page.setViewportSize(viewport);
     await page.getByLabel("每行卡牌数量").selectOption("6");

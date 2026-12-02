@@ -5,22 +5,19 @@ import { calculateLayoutScale } from "../src/lib/gameLayout.ts";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("排位榜可以打开独立的数据统计页面", async () => {
-  const [panel, sidebar, types, rankedStore] = await Promise.all([
+test("玩家排行榜归在登录后的统计栏目中，并支持旧版直达链接", async () => {
+  const [panel, workspace, location, types, rankedStore] = await Promise.all([
     readSource("../src/components/home/LeaderLeaderboardPanel.tsx"),
-    readSource("../src/components/home/MainPanel.tsx"),
+    readSource("../src/components/home/MetaStatsWorkspace.tsx"),
+    readSource("../src/components/home/homeLocation.ts"),
     readSource("../src/types/net.ts"),
     readSource("../../服务端WebSocket/Game/Ranked/RankedStore.cs"),
   ]);
 
-  assert.match(panel, /<h2[^>]*>\{publicStats \|\| initialTab === "leader" \? "数据统计" : "排行榜"\}<\/h2>/);
-  assert.match(panel, /window\.history\.pushState\(null, "", "\/home\?view=stats"\)/);
-  assert.match(panel, /setRankingTab\("ranked"\)/);
-  assert.match(panel, /initialTab = "ranked"/);
-  assert.match(panel, /useState\(initialTab\)/);
-  assert.ok(panel.indexOf('setRankingTab("ranked")') < panel.indexOf('window.history.pushState(null, "", "/home?view=stats")'), "排位榜页签应位于统计入口左侧");
-  assert.match(panel, />\s*数据统计\s*</);
-  assert.match(panel, />\s*排位榜\s*</);
+  assert.match(workspace, /players: "排行榜"/);
+  assert.match(workspace, /canViewPlayers \? playerTabs : tabs/);
+  assert.match(panel, /props\.publicStats \? undefined : <PlayerLeaderboardPanel/);
+  assert.match(location, /url\.searchParams\.set\("tab", "players"\)/);
   assert.match(panel, /rankingTab === "ranked" \? rankProfile \? <RankedLeaderboard items=\{rankLeaderboard\} standings=\{factionStandings\}/);
   assert.match(panel, /useState<RankedMode>\("standard"\)/);
   assert.match(panel, /aria-label="排位榜模式"/);
@@ -31,7 +28,6 @@ test("排位榜可以打开独立的数据统计页面", async () => {
   assert.match(panel, /formatRankBounty\(item\.rankPoints\)/);
   assert.match(types, /favoriteLeader\?: string \| null/);
   assert.match(rankedStore, /GetFavoriteLeaders/);
-  assert.match(sidebar, /stats: \(\) => setView\("leaderboard"\)/);
 });
 
 test("聊天装饰交易所已从正常入口关闭，历史装饰数据保留", async () => {

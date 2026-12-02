@@ -345,17 +345,14 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
     if (joinedRoom && view !== "lobby") open({ view: "lobby", battleMode: "friend" }, true);
   }, [friendlyRoomId, open, view]);
 
-  const leaderboardActive = view === "leaderboard" || view === "stats";
-  const activePrimaryPage: PrimaryPage | undefined = leaderboardActive
-    ? "stats"
-    : view === "builder" ? "deck"
-      : view === "home" || view === "catalog" || view === "deck" || view === "lobby" || view === "tournaments" ? view : undefined;
+  const activePrimaryPage: PrimaryPage | undefined = view === "builder" ? "deck"
+    : view === "home" || view === "catalog" || view === "deck" || view === "stats" || view === "lobby" || view === "tournaments" ? view : undefined;
   const navigation: PrimaryActions = {
     home: () => setView("home"),
     catalog: () => setView("catalog"),
     deck: () => setView("builder"),
     tournaments: () => setView("tournaments"),
-    stats: () => setView("leaderboard"),
+    stats: () => setView("stats"),
     lobby: () => setView("lobby"),
   };
   const profileActive = view === "profile" || view === "history" || view === "admin";
@@ -406,7 +403,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
               )}
               {view === "tournaments" && <TournamentPanel />}
               {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
-              {leaderboardActive && <LeaderLeaderboardPanel key={view} initialTab={view === "stats" ? "leader" : "ranked"} initialLeader={destination.leader} initialMatchups={destination.matchups} />}
+              {view === "stats" && <LeaderLeaderboardPanel initialLeader={destination.leader} initialMatchups={destination.matchups} />}
               {view === "admin" && (
                 <AdminPanel
                   onOpenPlayers={() => setShowPlayerList(true)}

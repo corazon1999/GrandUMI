@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { loadAllCards } from "@/data/CardLoader";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -36,6 +36,7 @@ import styles from "./MetaStats.module.css";
 import port from "./Campaign.module.css";
 
 const tabs = { ranking: "环境排行", leader: "Leader 分析", matrix: "对阵一图流" };
+const playerTabs = { ...tabs, players: "排行榜" };
 const sorts = { usage: "使用率", rate: "总胜率", lower: "胜率下限", adjusted: "对手校正胜率" };
 const minimums = {
   all: "不限场数",
@@ -51,10 +52,12 @@ function valid<T extends Record<string, string>>(v: string | null, options: T, f
 export default function MetaStatsWorkspace({
   initialLeader,
   initialMatchups,
+  playerRankings,
   onChampionRules,
 }: {
   initialLeader?: string;
   initialMatchups?: boolean;
+  playerRankings?: ReactNode;
   onChampionRules?: () => void;
 }) {
   const loggedIn = useNetStore((s) => s.loggedIn);
@@ -82,7 +85,7 @@ export default function MetaStatsWorkspace({
   }, [refresh]);
   const scroll = useRef<HTMLElement>(null),
     positions = useRef(new Map<string, number>());
-  const tab = valid(
+  const metaTab = valid(
     params.get("tab"),
     tabs,
     initialMatchups || params.get("matchups") === "1"
@@ -91,6 +94,9 @@ export default function MetaStatsWorkspace({
         ? "leader"
         : "ranking",
   );
+  const canViewPlayers = !!playerRankings && loggedIn;
+  const viewingPlayers = canViewPlayers && (params.get("tab") === "players" || params.get("view") === "leaderboard");
+  const tab = viewingPlayers ? "players" : metaTab;
   const sub = valid(params.get("sub"), sections, "overview");
   const period = valid(params.get("period"), periods, "30d");
   const rawEra = params.get("era") ?? "current";
@@ -104,7 +110,7 @@ export default function MetaStatsWorkspace({
   const scope = new URLSearchParams({ period, era, queue, format, level }).toString();
   const boardQuery =
     scope + "&section=board&refresh=" + revision + (version ? "&version=" + encodeURIComponent(version) : "");
-  const raw = useReport<Board>(boot ? boardQuery : null, refresh);
+  const raw = useReport<Board>(boot && !viewingPlayers ? boardQuery : null, refresh);
   // 首次响应直接保留，固定版本号不会让首屏再次进入加载状态。
   const seed = useRef<{ scope: string; revision: number; report: NonNullable<typeof raw.report> } | null>(
     null,
@@ -133,7 +139,7 @@ export default function MetaStatsWorkspace({
   const opponent = params.get("opponent"),
     from = params.get("from") ?? selected?.code ?? "";
   const pair = useReport<Pair>(
-    opponent && from && board
+    !viewingPlayers && opponent && from && board
       ? query +
           "&section=pair&leader=" +
           encodeURIComponent(from) +
@@ -186,19 +192,20 @@ export default function MetaStatsWorkspace({
     }
   }
   return (
-    <section data-paper-ui className={styles.page} data-testid="leaderboard-page-scroll" ref={scroll}>
+    <section data-paper-ui className={styles.page + (viewingPlayers ? " flex flex-col" : "")}
+      data-testid={viewingPlayers ? undefined : "leaderboard-page-scroll"} ref={scroll}>
       <header className={port.paper + " " + styles.mast}>
         <div>
           <h2 className={port.heading}>数据统计</h2>
-          <p>有效公开对局 · 第 8 回合起计入，掉线结束的对局除外</p>
+          {!viewingPlayers && <p>有效公开对局 · 第 8 回合起计入，掉线结束的对局除外</p>}
         </div>
-        <div className={styles.stamp}>
+        {!viewingPlayers && <div className={styles.stamp}>
           <strong>{board?.data ? board.data.total.toLocaleString() + " 场" : "读取中…"}</strong>
           <small>{board?.since && board.since + " 至 " + board.until}</small>
           <small>{board ? "更新时间 " + snapshotTime(board.version) + "（北京时间）" : "每小时更新"}</small>
-        </div>
+        </div>}
       </header>
-      <section className={styles.controls} aria-label="公共筛选">
+      {!viewingPlayers && <section className={styles.controls} aria-label="公共筛选">
         <Select
           label="统计周期"
           value={period === "all" && era !== "all" ? "era" : period}
@@ -228,23 +235,16 @@ export default function MetaStatsWorkspace({
         <button onClick={refresh}>刷新</button>
         <button onClick={shareView}>分享当前视图</button>
         {share && <output>{share}</output>}
-        {showChampions && (
-          <>
-            <button onClick={onChampionRules}>最强使用者规则</button>
-            <a className={styles.link} href="/home?view=leaderboard">
-              玩家排位榜
-            </a>
-          </>
-        )}
-      </section>
+        {showChampions && <button onClick={onChampionRules}>最强使用者规则</button>}
+      </section>}
       <nav className={styles.tabs} aria-label="统计栏目">
-        {Object.entries(tabs).map(([k, v]) => (
+        {Object.entries(canViewPlayers ? playerTabs : tabs).map(([k, v]) => (
           <button key={k} aria-pressed={tab === k} onClick={() => go({ tab: k, opponent: null, from: null })}>
             {v}
           </button>
         ))}
       </nav>
-      <section className={styles.panel}>
+      {viewingPlayers ? <div className="min-h-0 flex-1">{playerRankings}</div> : <section className={styles.panel}>
         {raw.error ? (
           <p role="status">{raw.error}</p>
         ) : !board?.data ? (
@@ -386,7 +386,7 @@ export default function MetaStatsWorkspace({
             )}
           </>
         )}
-      </section>
+      </section>}
     </section>
   );
 }

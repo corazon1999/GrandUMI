@@ -347,25 +347,20 @@ function SortableHeader({
 }
 
 export default function LeaderLeaderboardPanel(props: {
-  publicStats?: boolean; initialTab?: "leader" | "ranked"; initialLeader?: string; initialMatchups?: boolean;
+  publicStats?: boolean; initialLeader?: string; initialMatchups?: boolean;
 }) {
-  const [rulesOpen,setRulesOpen]=useState(false);
-  if (props.publicStats || props.initialTab === "leader")
-    return (
-      <>
-        {!props.publicStats && <nav aria-label="排行榜" className="flex shrink-0 gap-2 border-b px-4">
-          <button type="button" className="min-h-11 px-3 font-bold" onClick={() => window.history.pushState(null, "", "/home?view=leaderboard")}>排位榜</button>
-          <span aria-current="page" className="inline-flex min-h-11 items-center border-b-2 border-violet-700 px-3 font-bold">数据统计</span>
-        </nav>}
-        <MetaStatsWorkspace initialLeader={props.initialLeader} initialMatchups={props.initialMatchups}
-          onChampionRules={props.publicStats ? undefined : () => setRulesOpen(true)} />
-        {!props.publicStats && <ChampionRulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />}
-      </>
-    );
-  return <LegacyLeaderboardPanel {...props}/>;
+  const [rulesOpen, setRulesOpen] = useState(false);
+  return (
+    <>
+      <MetaStatsWorkspace initialLeader={props.initialLeader} initialMatchups={props.initialMatchups}
+        playerRankings={props.publicStats ? undefined : <PlayerLeaderboardPanel />}
+        onChampionRules={props.publicStats ? undefined : () => setRulesOpen(true)} />
+      {!props.publicStats && <ChampionRulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />}
+    </>
+  );
 }
 
-function LegacyLeaderboardPanel({
+export function PlayerLeaderboardPanel({
   publicStats = false,
   initialTab = "ranked",
   initialLeader,
@@ -393,8 +388,7 @@ function LegacyLeaderboardPanel({
   const [search, setSearch] = useState(initialLeader ?? "");
   const [cardRevision, setCardRevision] = useState(0);
   const [selectedLeader, setSelectedLeader] = useState<string | null>(null);
-  const [selectedTab, setRankingTab] = useState(initialTab);
-  const rankingTab = publicStats ? "leader" : selectedTab;
+  const rankingTab = publicStats ? "leader" : initialTab;
   const [rankedMode, setRankedMode] = useState<RankedMode>("standard");
   const [viewMode, setViewMode] = useState<"ranking" | "matrix">(initialMatchups ? "matrix" : "ranking");
   const [matrixExportState, setMatrixExportState] = useState<"idle" | "preparing" | "exporting" | "error" | "success">("idle");
@@ -593,24 +587,6 @@ function LegacyLeaderboardPanel({
           </p>
         </div>
         <div className="flex w-full flex-col gap-2 @[1200px]:flex-row @[1200px]:flex-wrap @[1200px]:items-center">
-          {!publicStats && <div className="grid w-full grid-cols-2 rounded-lg border border-gray-800 bg-gray-950 p-1 @[640px]:w-auto">
-            <button
-              type="button"
-              onClick={() => setRankingTab("ranked")}
-              aria-pressed={rankingTab === "ranked"}
-              className={`min-h-11 rounded-md px-3 text-xs font-bold transition-colors @[640px]:min-h-0 @[640px]:py-1.5 ${rankingTab === "ranked" ? "bg-violet-600 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}
-            >
-              排位榜
-            </button>
-            <button
-              type="button"
-              onClick={() => window.history.pushState(null, "", "/home?view=stats")}
-              aria-pressed={rankingTab === "leader"}
-              className={`min-h-11 rounded-md px-3 text-xs font-bold transition-colors @[640px]:min-h-0 @[640px]:py-1.5 ${rankingTab === "leader" ? "bg-orange-500 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}
-            >
-              数据统计
-            </button>
-          </div>}
           {rankingTab === "ranked" && (
             <div className="grid w-full grid-cols-2 rounded-lg border border-violet-900/70 bg-gray-950 p-1 @[640px]:w-auto" aria-label="排位榜模式">
               <button

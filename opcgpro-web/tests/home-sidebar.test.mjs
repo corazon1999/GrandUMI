@@ -12,12 +12,12 @@ test("访客导航保留原入口，登录后从顶栏直达玩家功能", () =>
   assert.match(guest, /<SiteHeader active=/);
   assert.match(guest, /view: "builder"/);
   assert.match(shared, /actions.tournaments \? playerEntries : publicEntries/);
-  for (const label of ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战", "赛事", "排行榜"]) {
+  for (const label of ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战", "赛事"]) {
     assert.ok(shared.includes('label: "' + label + '"'), "缺少入口 " + label);
   }
-  assert.doesNotMatch(shared, /label: "我的卡组"/);
+  assert.doesNotMatch(shared, /label: "(我的卡组|排行榜)"/);
   assert.match(signedIn, /deck: \(\) => setView\("builder"\)/);
-  assert.match(signedIn, /stats: \(\) => setView\("leaderboard"\)/);
+  assert.match(signedIn, /stats: \(\) => setView\("stats"\)/);
   assert.match(signedIn, /tournaments: \(\) => setView\("tournaments"\)/);
   assert.match(signedIn, /好友与聊天/);
   assert.match(signedIn, /aria-label="个人中心"/);

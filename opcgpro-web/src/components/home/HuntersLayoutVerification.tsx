@@ -6,7 +6,7 @@ import type { RankProfileSnapshot, RankLeaderboardItem, FactionStanding, RankPla
 import HunterSeasonPanel from "./HunterSeasonPanel";
 import LobbyPanel from "./LobbyPanel";
 import ProfilePanel from "./ProfilePanel";
-import LeaderLeaderboardPanel from "./LeaderLeaderboardPanel";
+import { PlayerLeaderboardPanel } from "./LeaderLeaderboardPanel";
 import { SeasonHonorBadge } from "@/components/ui/HunterIdentity";
 import HexActionsLayoutVerification from "@/components/game/HexActionsLayoutVerification";
 import { registerHomeProtocols } from "@/net/HomeProtocol";
@@ -70,7 +70,7 @@ export default function HuntersLayoutVerification({ view, previewDeck = false }:
   if (view === "game" || view === "win") return <HexActionsLayoutVerification hunter showHunterResult={view === "win"} />;
   return <main data-hunters-layout-verification className="@container h-dvh w-full overflow-y-auto bg-[#050811] text-white">
     {view === "choice" || view === "lobby" || view === "lobby-zero" ? <LobbyPanel onGoToDeck={() => {}} />
-      : view === "rank" ? <LeaderLeaderboardPanel />
+      : view === "rank" ? <PlayerLeaderboardPanel />
       : view === "profile" ? <ProfilePanel profileEditor={null} onOpenPlayers={() => {}} onOpenSettings={() => {}} onOpenFeedback={() => {}} onEquipSeasonTitle={equipFixture} />
       : <div className="mx-auto max-w-4xl space-y-8 p-4 sm:p-8">
         <HunterSeasonPanel profile={useNetStore.getState().rankProfiles.standard!} mode="standard" />

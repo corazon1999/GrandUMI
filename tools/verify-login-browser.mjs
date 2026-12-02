@@ -187,7 +187,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await assertVisibleTouchTarget(matrixButton);
         await matrixButton.click();
         await stats.getByTestId("leader-matchup-matrix-scroll").getByRole("table").waitFor();
-        assert.equal(await stats.getByRole("button", { name: "排位榜", exact: true }).count(), 0);
+        assert.equal(await stats.getByRole("button", { name: "排行榜", exact: true }).count(), 0);
         assert.equal(await panel.count(), 0);
 
         // 检查页面实际引用的构建脚本是否兼容 Safari 16.0。
