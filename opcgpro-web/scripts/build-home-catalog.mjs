@@ -1,11 +1,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cardArtPaths } from "../src/lib/catalogImageVariants.mjs";
 import { HOME_CARD_BATCHES, HOME_DECK_TEMPLATES, HOME_FEATURED_LEADERS, HOME_HERO_CARDS } from "../src/data/homeEditorial.mjs";
 
 const COLORS = ["红", "绿", "蓝", "紫", "黑", "黄"];
 
-function buildHomeCatalog(root, sourceCards, pendingNumbers) {
+function buildHomeCatalog(root, sourceCards, manifest, pendingNumbers) {
   const cards = new Map(sourceCards.map((card) => [card.number, card]));
   const pending = new Set(pendingNumbers);
   const groups = new Map();
@@ -22,12 +23,15 @@ function buildHomeCatalog(root, sourceCards, pendingNumbers) {
   }
 
   function preview(card) {
+    const [image] = cardArtPaths(card.number, manifest);
+    const fallbackImage = card.image || card.sprite;
     return {
       number: card.number,
       name: card.name,
       color: card.color,
       rarity: card.rarity ?? "",
-      image: card.image ?? card.sprite ?? "",
+      image,
+      ...(fallbackImage && fallbackImage !== image.split("?")[0] && fallbackImage !== image ? { fallbackImage } : {}),
       pending: pending.has(card.number),
     };
   }
@@ -79,5 +83,5 @@ function buildHomeCatalog(root, sourceCards, pendingNumbers) {
 }
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { cards, playability } = JSON.parse(readFileSync(join(root, "public", "data", "allCards.json"), "utf8"));
-buildHomeCatalog(root, cards, playability.cards.map(({ number }) => number));
+const { cards, manifest, playability } = JSON.parse(readFileSync(join(root, "public", "data", "allCards.json"), "utf8"));
+buildHomeCatalog(root, cards, manifest, playability.cards.map(({ number }) => number));

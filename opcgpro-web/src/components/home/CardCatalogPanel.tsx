@@ -7,7 +7,7 @@ import type { CardData } from "@/types/card";
 import { getAllCachedCards, loadAllCards, type CardCatalogPreview } from "@/data/CardLoader";
 import { fetchCardData } from "@/data/fetchCardData";
 import { useVirtualList } from "@/hooks/useVirtualList";
-import { CARD_BACK_SRC, catalogImageSrcSet, nextCardImageSrc, thumbSrc } from "@/lib/sprite";
+import { CARD_BACK_SRC, catalogImageSrcSet, nextCardImageSrc, displaySrc } from "@/lib/sprite";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
 import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
 import {
@@ -532,7 +532,7 @@ function CatalogCard({ card, imageWidth, loadImage, prioritize, onClick }: {
   onClick: () => void;
 }) {
   const rawSprite = card.sprites[card.sprites.length - 1] ?? card.sprite ?? card.image ?? CARD_BACK_SRC;
-  const [imageSrc, setImageSrc] = useState(thumbSrc(rawSprite));
+  const [imageSrc, setImageSrc] = useState(displaySrc(rawSprite));
   const [imageUnavailable, setImageUnavailable] = useState(false);
   const [catalogSourceFailed, setCatalogSourceFailed] = useState(false);
   const catalogSources = catalogSourceFailed ? undefined : catalogImageSrcSet(rawSprite);
@@ -549,7 +549,7 @@ function CatalogCard({ card, imageWidth, loadImage, prioritize, onClick }: {
   }, []);
 
   useEffect(() => {
-    setImageSrc(thumbSrc(rawSprite));
+    setImageSrc(displaySrc(rawSprite));
     setImageUnavailable(false);
     setCatalogSourceFailed(false);
   }, [rawSprite]);
@@ -558,11 +558,11 @@ function CatalogCard({ card, imageWidth, loadImage, prioritize, onClick }: {
     clearLoadTimeout();
     if (catalogSources) {
       setCatalogSourceFailed(true);
-      // AVIF 请求失败时从同卡的 WebP 缩略图开始回退。若浏览器本来就在用 WebP，则直接尝试下一项。
+      // AVIF 请求失败时从同画面的高清 WebP 开始回退。若浏览器本来就在用 WebP，则直接尝试下一项。
       const image = imageRef.current;
       if (image && image.currentSrc !== image.src) return;
     }
-    const nextSrc = nextCardImageSrc(imageSrc, rawSprite, card.image, "thumb");
+    const nextSrc = nextCardImageSrc(imageSrc, rawSprite, card.image, "display");
     // 回退链包含派生图、异画默认图及原图；应走完整条有限候选链后才显示不可用。
     if (nextSrc === imageSrc || nextSrc.includes(CARD_BACK_SRC)) {
       setImageUnavailable(true);

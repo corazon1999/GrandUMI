@@ -1,4 +1,5 @@
 import type { CardData } from "@/types/card";
+import { cardArtPaths } from "../lib/catalogImageVariants.mjs";
 import { CARD_SET_PATHS } from "./cardSets";
 import { fetchCardData } from "./fetchCardData";
 
@@ -81,9 +82,7 @@ async function ensureManifest(): Promise<void> {
 }
 
 export function parseCard(raw: RawCardData, manifest = imageManifest, pending = pendingCardNumbers): CardData {
-  const setPrefix = raw.number.split("-")[0];
-  const defaultSprite = `/cards/${setPrefix.toLowerCase()}/${raw.number}.png`;
-  const sprites = manifest[raw.number] ?? [defaultSprite];
+  const sprites = cardArtPaths(raw.number, manifest);
   return {
     number: raw.number,
     name: raw.name,

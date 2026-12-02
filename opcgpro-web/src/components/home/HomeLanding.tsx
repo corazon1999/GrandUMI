@@ -46,7 +46,7 @@ function SectionHeading({ id, title, subtitle, action }: {
 function MiniCard({ card, onClick }: { card: HomeCardPreview; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-label={card.name + " " + card.number + " 详情"} className={PANEL + " group flex h-full w-full flex-col overflow-hidden text-left " + FOCUS}>
-      <HomeCardImage card={card} className="aspect-[128/179] w-full object-cover transition-[filter] group-hover:brightness-110" />
+      <HomeCardImage card={card} sizes="(min-width: 1024px) min(13vw, 15rem), (min-width: 640px) 24vw, 48vw" className="aspect-[128/179] w-full object-cover transition-[filter] group-hover:brightness-110" />
       <span className="block w-full truncate px-2.5 pt-2 text-sm font-bold" title={card.name}>{card.name}</span>
       <span className={styles.muted + " flex w-full justify-between gap-1 px-2.5 pb-2 text-xs"}>{card.number}<span className={styles.accent}>{card.rarity}</span></span>
       {card.pending && <span className={styles.accent + " mx-2.5 mb-2 line-clamp-1 text-xs"}>效果开发中</span>}
@@ -124,7 +124,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
           <div data-home-hero-art className={styles.heroArt + " relative order-1 isolate h-[10.5rem] min-w-0 overflow-hidden @[640px]:h-[13.75rem] @[820px]:order-2 @[820px]:h-auto"}>
             {homeCatalog.hero.map((card, index) => (
               <button key={card.number} type="button" aria-label={card.name + " " + card.number + " 详情"} title={card.name} onClick={() => showCard(card.number)} className={"absolute top-5 left-1/2 block w-[6.1rem] overflow-hidden rounded-lg border-2 shadow-xl shadow-black/70 transition-[filter] hover:brightness-110 @[640px]:top-7 @[640px]:w-[7.4rem] " + styles.heroCard + " " + FAN_STYLE[index] + " " + styles.cardEdge + " " + FOCUS}>
-                <HomeCardImage card={card} large eager className="aspect-[128/179] w-full object-cover" />
+                <HomeCardImage card={card} sizes="(min-width: 820px) clamp(8rem, 12.5vw, 12.7rem), (min-width: 640px) 7.4rem, 6.1rem" eager className="aspect-[128/179] w-full object-cover" />
               </button>
             ))}
           </div>
@@ -173,7 +173,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
             {homeCatalog.featured.map(({ card, approach, description }) => (
               <article key={card.number} className={PANEL + " flex flex-col overflow-hidden"}>
                 <button type="button" onClick={() => showCard(card.number)} aria-label={card.name + " " + card.number + " 领航详情"} className={"block w-full overflow-hidden " + FOCUS}>
-                  <HomeCardImage card={card} className="aspect-[128/179] w-full object-cover hover:brightness-110" />
+                  <HomeCardImage card={card} sizes="(min-width: 1100px) min(15vw, 18rem), (min-width: 640px) 32vw, 48vw" className="aspect-[128/179] w-full object-cover hover:brightness-110" />
                 </button>
                 <div className="flex flex-1 flex-col p-2.5">
                   <span className={styles.statAccent + " text-xs font-bold"}>{approach}</span>

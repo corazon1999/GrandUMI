@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import test from "node:test";
 import vm from "node:vm";
+import { cardArtPaths } from "../src/lib/catalogImageVariants.mjs";
 import ts from "typescript";
 
 const dataSource = await readFile(new URL("../src/data/fetchCardData.ts", import.meta.url), "utf8");
@@ -14,6 +15,7 @@ function fixture(fetch, hostname = "ygo.grand-umi.com") {
   const timers = new Map();
   let nextId = 0;
   const require = name => {
+    if (name === "../lib/catalogImageVariants.mjs") return { cardArtPaths };
     if (name === "./dataVersion") return { DATA_VERSION: "诊断版本" };
     if (name === "./cardSets") return { CARD_SET_PATHS: { OP16: "/data/OP16.json", P: "/data/P.json" } };
     if (name === "./fetchCardData") return dataModule.exports;

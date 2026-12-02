@@ -33,3 +33,20 @@ test("推荐卡组的预览曲线与可导入的 50 张一致", () => {
     assert.deepEqual(preview.core.map(card => card.number), template.core);
   }
 });
+
+test("所有首页卡位共用图鉴清单中的正面版本与缓存地址", () => {
+  const cards = [
+    ...compiled.hero, ...Object.values(compiled.leaders),
+    ...compiled.featured.map(item => item.card),
+    ...compiled.batches.flatMap(batch => batch.cards),
+    ...compiled.templates.flatMap(deck => [deck.leader, ...deck.core]),
+  ];
+  const records = new Map(bundle.cards.map(card => [card.number, card]));
+  for (const card of cards) {
+    const source = records.get(card.number);
+    const local = bundle.manifest[card.number]?.[0];
+    const baseArt = `/cards/${card.number.split("-")[0].toLowerCase()}/${card.number}.png`;
+    assert.equal(card.image, local || baseArt, card.number);
+    if (source.image?.startsWith("https://")) assert.equal(card.fallbackImage, source.image);
+  }
+});

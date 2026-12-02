@@ -12,6 +12,7 @@ import { downloadGeneratedDeckImage, generateDeckImage } from "@/lib/deckImageEx
 import CardHoverPreview, { type HoverInfo } from "./CardHoverPreview";
 import port from "@/components/home/OldPort.module.css";
 import SimulatePanel from "./SimulatePanel";
+import CardArtImage from "@/components/ui/CardArtImage";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
 
 const HOVER_DELAY = 180;
@@ -816,13 +817,13 @@ function DeckCardGridItem({
         title={title}
         aria-label={`${card.name}，${badge}。${title}`}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={thumbSrc(sprite)}
+        <CardArtImage
+          art={sprite}
+          fallbackImage={card.image}
+          sizes="(min-width: 820px) 10vw, 20vw"
           alt={card.name}
           className="h-full w-full select-none object-cover"
           draggable={false}
-          onError={(e) => advanceImageFallback(e.currentTarget, [card.sprite, card.image])}
         />
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/75 to-transparent" />
         <span

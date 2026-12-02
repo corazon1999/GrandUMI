@@ -1,7 +1,6 @@
 "use client";
 
-import Image from "next/image";
-import { advanceImageFallback, displaySrc, thumbSrc } from "@/lib/sprite";
+import CardArtImage from "@/components/ui/CardArtImage";
 
 export interface HomeCardPreview {
   number: string;
@@ -9,25 +8,15 @@ export interface HomeCardPreview {
   color: string;
   rarity: string;
   image: string;
+  fallbackImage?: string;
   pending: boolean;
 }
 
-export default function HomeCardImage({ card, className, large = false, eager = false }: {
+export default function HomeCardImage({ card, className, sizes, eager }: {
   card: HomeCardPreview;
   className?: string;
-  large?: boolean;
+  sizes?: string;
   eager?: boolean;
 }) {
-  return (
-    <Image
-      src={large ? displaySrc(card.image) : thumbSrc(card.image)}
-      width={256}
-      height={358}
-      alt=""
-      loading={eager ? "eager" : "lazy"}
-      sizes={large ? "(max-width: 600px) 34vw, 180px" : "(max-width: 600px) 42vw, 175px"}
-      onError={(event) => advanceImageFallback(event.currentTarget, [card.image])}
-      className={className}
-    />
-  );
+  return <CardArtImage art={card.image} fallbackImage={card.fallbackImage} alt="" className={className} sizes={sizes} eager={eager} />;
 }

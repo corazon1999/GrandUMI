@@ -34,6 +34,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
         ...msg, result: true, rows: [{ leaderNumber: leaders[0].leaderNumber, items: leaders }],
       }));
     }));
+    // 首屏图片可能先于 React 接管就返回 404，必须仍能显示同一张卡的高清 WebP。
+    await page.route("**/cards-thumb/catalog-v1/**/OP18-046.avif*", route => route.fulfill({ status: 404 }));
     await page.goto(baseUrl + "/home", { waitUntil: "load" });
     const landing = page.locator("[data-home-landing]");
     const section = name => landing.locator('[data-home-section="' + name + '"]');
@@ -78,6 +80,11 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     }
     assert.equal(await section("recent").locator("img").first().evaluate(node => node.complete && node.naturalWidth > 0) || viewport.height < 900 || mobile, true, "桌面首屏未载入最新卡图");
     assert.ok(!requests.some(request => request.proto === "MsgLeaderLeaderboard"), "环境卡片进屏前应延迟取数");
+
+    const missingVariant = section("recent").getByRole("button", { name: /OP18-046.*详情/ }).locator("img");
+    await missingVariant.scrollIntoViewIfNeeded();
+    await page.waitForFunction(image => image?.complete && image.naturalWidth > 0
+      && image.currentSrc.includes("/cards-webp/op18/OP18-046.webp"), await missingVariant.elementHandle());
 
     await hero.getByRole("button", { name: "查看蓝色卡牌" }).click();
     await page.waitForURL(url => url.searchParams.get("color") === "蓝");
