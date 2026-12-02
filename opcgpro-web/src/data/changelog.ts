@@ -2487,9 +2487,21 @@ export const CHANGELOG: ChangelogEntry[] = [
 
 export const LATEST_CHANGELOG = CHANGELOG[0];
 
-/** 首页只序列化三个摘要，完整历史在玩家打开详情时加载。 */
-export function getHomeUpdates() {
-  return CHANGELOG.slice(0, 3).map(({ id, version, date, title, sections }) => ({
+/** 发布日期按北京时间归属自然日，与玩家所在时区无关。 */
+export function getChangelogDate(now = Date.now()) {
+  return new Date(now + 8 * 3_600_000).toISOString().slice(0, 10);
+}
+
+export function getRecentChangelog(today = getChangelogDate()) {
+  const firstDay = new Date(today);
+  firstDay.setUTCDate(firstDay.getUTCDate() - 29);
+  const earliest = firstDay.toISOString().slice(0, 10);
+  return CHANGELOG.filter(({ date }) => date >= earliest && date <= today);
+}
+
+/** 首页只序列化近 30 天内最新的三个摘要。 */
+export function getHomeUpdates(today = getChangelogDate()) {
+  return getRecentChangelog(today).slice(0, 3).map(({ id, version, date, title, sections }) => ({
     id, version, date, title,
     items: sections.map(section => section.items[0]).filter(Boolean).slice(0, 2),
   }));

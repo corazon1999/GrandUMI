@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { getHomeUpdates } from "../opcgpro-web/src/data/changelog.ts";
 import {installMetaStatsFixture} from "./meta-stats-browser-fixture.mjs";
 
 const sections = ["hero", "recent", "market", "updates"];
@@ -47,7 +48,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const headerTop = (await siteHeader.boundingBox()).y;
     assert.deepEqual(await landing.locator("[data-home-section]").evaluateAll(nodes => nodes.map(node => node.dataset.homeSection)), sections);
     assert.equal(await section("recent").locator("img").count(), 7);
-    assert.equal(await section("updates").locator("article").count(), 3);
+    const expectedUpdates = getHomeUpdates();
+    assert.deepEqual(await section("updates").locator("article h3").allTextContents(), expectedUpdates.map(update => update.title));
     const first = (await section("recent").locator("img").first().boundingBox());
     const second = (await section("recent").locator("img").nth(1).boundingBox());
     assert.ok(first && second && second.x > first.x && Math.abs(first.y - second.y) <= 1);
@@ -131,12 +133,18 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await page.getByRole("heading",{name:"最常遇到"}).waitFor();
     assert.equal(await page.getByLabel("选择 Leader").inputValue(), "OP14-020");
     await nav.getByRole("button", { name: "主页", exact: true }).click();
-    const secondUpdate = section("updates").locator("article").nth(1);
-    const updateTitle = await secondUpdate.getByRole("heading").innerText();
-    await secondUpdate.getByRole("button").click();
     const log = page.getByRole("dialog", { name: "更新日志", exact: true });
-    await log.getByRole("heading", { name: updateTitle, exact: true }).waitFor();
-    assert.equal(await log.locator("section").count(), 1);
+    if (expectedUpdates.length > 0) {
+      const update = expectedUpdates[1] ?? expectedUpdates[0];
+      const card = section("updates").locator("article").filter({ has: page.getByRole("heading", { name: update.title, exact: true }) });
+      await card.getByRole("button").click();
+      await log.getByRole("heading", { name: update.title, exact: true }).waitFor();
+      assert.equal(await log.locator("section").count(), 1);
+    } else {
+      await section("updates").getByText("近 30 天暂无更新。").waitFor();
+      await section("updates").getByRole("button", { name: "近 30 天更新日志", exact: true }).click();
+      await log.getByText("近 30 天暂无更新。").waitFor();
+    }
     await log.getByRole("button", { name:"我知道了" }).click();
     await log.waitFor({ state: "hidden" });
 

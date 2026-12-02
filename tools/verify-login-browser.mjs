@@ -250,7 +250,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await cardDetail.getByRole("button", { name: "关闭弹窗" }).click();
         await cardDetail.waitFor({ state: "hidden" });
         await homeTab.click();
-        const updateButton = landing.getByRole("button", { name: "查看版本详情", exact: true });
+        const updateButton = landing.getByRole("button", { name: "近 30 天更新日志", exact: true });
         await assertVisibleTouchTarget(updateButton);
         await updateButton.click();
         await page.getByRole("dialog", { name: "更新日志", exact: true }).getByRole("button", { name: "我知道了" }).click();

@@ -129,8 +129,9 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
 
         <footer data-home-section="updates">
           <section aria-labelledby="grandumi-home-update">
-            <SectionHeading id="grandumi-home-update" title="最近更新" action={<button type="button" onClick={() => onOpenChangelog()} className={ACTION}>全部更新日志 <span aria-hidden="true">↗</span></button>} />
+            <SectionHeading id="grandumi-home-update" title="最近更新" action={<button type="button" onClick={() => onOpenChangelog()} className={ACTION}>近 30 天更新日志 <span aria-hidden="true">↗</span></button>} />
             <div className="grid gap-2 @[930px]:grid-cols-3 @[930px]:gap-3">
+              {updates.length === 0 && <p className={styles.muted + " text-sm"}>近 30 天暂无更新。</p>}
               {updates.map((entry, index) => (
                 <article key={entry.id} className={PANEL + " flex flex-col p-3 @[640px]:p-4"}>
                   {index === 0 && <span data-no-i18n className={styles.statAccent + " mb-1 select-all font-mono text-xs"}>v{entry.version}{CLIENT_BUILD_COMMIT !== "unknown" && `+${CLIENT_BUILD_COMMIT.slice(0, 8)}`}</span>}

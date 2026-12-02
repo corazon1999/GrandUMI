@@ -1,8 +1,10 @@
 "use client";
 
 import Modal from "@/components/ui/Modal";
+import { useContext } from "react";
+import { ChangelogDateContext } from "./ChangelogDateContext";
 import {
-  CHANGELOG,
+  getRecentChangelog,
   type ChangelogCategory,
 } from "@/data/changelog";
 
@@ -19,8 +21,9 @@ const CATEGORY_STYLE: Record<ChangelogCategory, string> = {
 };
 
 export default function ChangelogModal({ open, onClose, entryId }: Props) {
-  const selectedEntry = CHANGELOG.find((entry) => entry.id === entryId);
-  const entries = selectedEntry ? [selectedEntry] : CHANGELOG;
+  const today = useContext(ChangelogDateContext);
+  const recent = getRecentChangelog(today);
+  const entries = entryId ? recent.filter((entry) => entry.id === entryId) : recent;
   return (
     <Modal
       open={open}
@@ -30,6 +33,7 @@ export default function ChangelogModal({ open, onClose, entryId }: Props) {
       mobileSheet
     >
       <div className="max-h-[65cqh] space-y-6 overflow-y-auto pr-2">
+        {entries.length === 0 && <p className="text-sm text-gray-400">{entryId ? "这条更新已超出展示期限。" : "近 30 天暂无更新。"}</p>}
         {entries.map((entry, index) => (
           <section
             key={entry.id}
@@ -43,7 +47,7 @@ export default function ChangelogModal({ open, onClose, entryId }: Props) {
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold text-white">{entry.title}</h3>
-                  {entry.id === CHANGELOG[0]?.id && (
+                  {entry.id === recent[0]?.id && (
                     <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold text-white">
                       最新
                     </span>
