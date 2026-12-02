@@ -17,6 +17,10 @@ export interface HomeCatalogFilters {
 }
 
 export interface DeckDraft {
+  shared?: string;
+  title?: string;
+  extended?: boolean;
+  don?: number;
   fresh?: boolean;
   leader?: string;
   template?: string;
@@ -41,7 +45,7 @@ export interface HomeLocation {
 
 const VIEWS: readonly HomeView[] = ["home", "catalog", "stats", "lobby", "tournaments", "deck", "leaderboard", "profile", "history", "admin", "builder"];
 const QUERY_KEYS = ["view", "q", "set", "color", "type", "card", "leader", "matchups", "mode", "new", "template",
-  "tab", "sub", "period", "era", "queue", "format", "level", "min", "sort", "mq", "opponent", "from", "pin"];
+  "build", "title", "extended", "don", "tab", "sub", "period", "era", "queue", "format", "level", "min", "sort", "mq", "opponent", "from", "pin"];
 const CARD_NUMBER = /^[A-Z0-9]{1,8}-\d{3}$/;
 const SET_NAME = /^(?:OP|ST|EB|PRB)\d{2}$|^P$/;
 
@@ -93,6 +97,10 @@ export function useHomeLocation(defaultView: "home" | "lobby") {
   return {
     view, catalog, open,
     builder: view === "builder" ? {
+      shared: params.get("build") ?? undefined,
+      title: params.get("title")?.slice(0, 80),
+      extended: params.get("extended") === "1",
+      don: Number(params.get("don")),
       fresh: params.get("new") === "1",
       leader: params.get("leader") ?? undefined,
       template: params.get("template") ?? undefined,

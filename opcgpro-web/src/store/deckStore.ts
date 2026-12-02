@@ -3,6 +3,8 @@ import type { CardData } from "@/types/card";
 import { colorMatch, compareCards } from "@/lib/cardSearch";
 import { parseCardColors } from "@/lib/colorMap";
 
+import { UNLIMITED_COPY_CARDS } from "@/lib/deckCopyLimit";
+export { UNLIMITED_COPY_CARDS } from "@/lib/deckCopyLimit";
 export { colorMatch, compareCards } from "@/lib/cardSearch";
 
 // ── 对战格式 ──────────────────────────────────────────────────────────────
@@ -69,17 +71,11 @@ export function isCardAllowedByLeaderRule(
       reason: `无法加入卡组：ST37-001 路飞只能使用拥有《阿拉巴斯坦王国》特征的卡牌（${card.number}）`,
     };
   }
+  if (leader.number === "OP12-001" && card.cost >= 5) {
+    return { ok: false, reason: "雷利的卡组只能使用费用低于 5 的卡牌" };
+  }
   return { ok: true };
 }
-
-// 不受「同名卡 ≤ 4」限制的卡（卡面注明"规则上，可以将任意张数的此卡牌放入卡组"）。
-// 与服务端 DeckValidator.UnlimitedCopyCards 保持一致；新增同类卡时两处同步登记。
-export const UNLIMITED_COPY_CARDS = new Set<string>([
-  "OP01-075", // 和平主义者
-  "OP08-072", // 饼干士兵
-  "OP16-042", // 因佩尔地狱的囚犯
-  "OP18-093", // MMA
-]);
 
 const DECK_TYPE_ORDER: Record<string, number> = {
   Character: 0,
@@ -240,7 +236,7 @@ export const useDeckStore = create<DeckStore>((set, get) => ({
   setLeader: (card) => {
     if (!card) {
       // 退出/清空领航：颜色筛选复位为「全部」
-      set({ leader: null, filterColors: [], notice: null });
+      set({ leader: null, filterType: "Leader", filterColors: [], notice: null });
       return;
     }
     const fmt = get().format;
@@ -262,6 +258,7 @@ export const useDeckStore = create<DeckStore>((set, get) => ({
       const filterColors = leaderColors.length === 1 ? leaderColors : [];
       return {
         leader: card,
+        filterType: "",
         entries,
         filterColors,
         notice: removed > 0
@@ -343,7 +340,7 @@ export const useDeckStore = create<DeckStore>((set, get) => ({
       localStorage.setItem(GRID_COLS_KEY, String(clamped));
     set({ gridColumns: clamped });
   },
-  clearDeck: () => set({ leader: null, entries: [], filterColors: [] }),
+  clearDeck: () => set({ leader: null, entries: [], filterColors: [], filterType: "Leader", searchQuery: "", notice: null }),
 
   totalCards: () => get().entries.reduce((sum, e) => sum + e.count, 0),
 

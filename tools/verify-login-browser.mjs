@@ -194,14 +194,17 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const editor = page.locator("[data-deck-editor-panel]");
         await page.locator("[data-deck-workspace]").waitFor({ state: "visible" });
         assert.equal(await page.locator("[data-deck-mobile-nav]").isVisible(), mobileDeckEditor);
+        // 这份旧卡组包含已轮换的 OP01 卡，按扩展赛制验证游客导入与保存。
+        await page.getByRole("button", { name: "扩展", exact: true }).click();
         if (mobileDeckEditor) {
           const deckTab = page.locator("[data-deck-mobile-nav]").getByRole("button", { name: /^卡组/ });
           await assertVisibleTouchTarget(deckTab);
           await deckTab.click();
         }
+        await editor.getByRole("button", { name: "导入/导出", exact: true }).click();
         await editor.getByRole("button", { name: "读取", exact: true }).click();
         await editor.getByText("暂无保存的卡组").waitFor();
-        const importButton = editor.locator("[data-deck-toolbar-actions]").getByRole("button", { name: "导入" });
+        const importButton = editor.getByRole("button", { name: "导入", exact: true });
         await assertVisibleTouchTarget(importButton);
         await importButton.click();
         const deckCode = ["领航: OP01-001", ...Array.from({ length: 13 }, (_, i) => (
@@ -209,12 +212,12 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         ))].join("\n");
         await editor.getByPlaceholder(/^粘贴卡组码/).fill(deckCode);
         await editor.getByRole("button", { name: "导入", exact: true }).last().click();
-        const deckName = editor.getByPlaceholder("卡组名称");
+        const deckName = editor.getByRole("textbox", { name: "卡组名称" });
         await deckName.fill("访客测试卡组");
-        const save = editor.getByRole("button", { name: "保存到此浏览器", exact: true });
+        const save = editor.getByRole("button", { name: "保存卡组", exact: true });
         await assertVisibleTouchTarget(save);
         await save.click();
-        await editor.getByRole("button", { name: "✓ 已保存到此浏览器" }).waitFor();
+        await editor.getByRole("button", { name: "✓ 已保存", exact: true }).waitFor();
         const sent = await page.evaluate(() => window.guestFixtureRequests);
         for (const section of ["board","overview","pairs","pair","matrix"]) assert.ok(metaCalls.includes(section));
         for (const proto of ["MsgLogin", "MsgRankSnapshot", "MsgSaveDeck"]) assert.ok(!sent.includes(proto));

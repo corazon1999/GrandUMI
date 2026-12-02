@@ -7,19 +7,23 @@ import { getAllCachedCards } from "@/data/CardLoader";
 import { useDeckStore, FORMAT_RULES, UNLIMITED_COPY_CARDS, isCardAllowedByLeaderRule } from "@/store/deckStore";
 import type { CardData } from "@/types/card";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
-import CardHoverPreview, { type HoverInfo, RARITY_STYLES } from "./CardHoverPreview";
+import CardHoverPreview, { type HoverInfo } from "./CardHoverPreview";
 import { CARD_BACK_SRC, displaySrc, nextCardImageSrc, thumbSrc } from "@/lib/sprite";
 import { useVirtualList } from "@/hooks/useVirtualList";
 import { compareCatalogCards, filterAndSortCards } from "@/lib/cardSearch";
-import port from "@/components/home/Campaign.module.css";
+import SearchPanel, { facetOptions, matchesFacets, type Filters } from "./SearchPanel";
+import { localizedArt, type CardLanguage } from "./builderRules";
 import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
 
 const HOVER_DELAY  = 180;   // 悬停多少毫秒后显示（避免划过时闪烁）
 const TOUCH_LONG_PRESS_DELAY = 500;
 const TOUCH_MOVE_TOLERANCE = 10;
 const TOUCH_CLICK_SUPPRESS_DURATION = 1000;
-const CARD_WIDTH    = 72;   // w-16(64px) + gap
-const CARD_HEIGHT   = 108;  // h-24(96px) + 名称行 + gap
+const GAP = 8;
+function gridMetrics(width: number) {
+  const itemWidth = Math.max(1, (width - GAP * 3) / 4);
+  return { columns: 4, itemWidth, itemHeight: itemWidth * 1.4 };
+}
 
 // 悬停确认后再预加载高清图，快速划过卡牌不会争抢下载带宽。
 // 加载失败时移出缓存集合，后续悬停仍可重试。
@@ -36,9 +40,11 @@ function preloadSprite(src: string) {
 }
 
 // ── 主组件 ────────────────────────────────────────────────────────────────
-export default function SearchResultPanel() {
-  const { format, leader, searchQuery, setSearchQuery, filterColors, filterType, filterProperty, filterRarity, filterCost, filterSets, filterShowSub1, filterHasTrigger, gridColumns, addCard, setLeader, setFilterType, getCount, notice, clearNotice } =
-    useDeckStore();
+export default function SearchResultPanel({ language }: { language: CardLanguage }) {
+  const { format, leader, searchQuery, setSearchQuery, filterType, filterShowSub1, filterHasTrigger, setFilterHasTrigger, addCard, setLeader, setFilterType, getCount, notice, clearNotice } = useDeckStore();
+  const [filters, setFilters] = useState<Filters>({});
+  const cards = useMemo(getAllCachedCards, []);
+  const options = useMemo(() => facetOptions(cards), [cards]);
   const [modal, setModal]     = useState<CardData | null>(null);   // 右键弹窗
   const [hover, setHover]     = useState<HoverInfo | null>(null);  // 悬停预览
   const hoverTimer            = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,50 +58,35 @@ export default function SearchResultPanel() {
     return () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); };
   }, [notice, clearNotice]);
 
-  const isLeaderMode = !leader || filterType === "Leader";
+  const isLeaderMode = filterType === "Leader";
 
   const results = useMemo(() => {
     const rule = FORMAT_RULES[format];
     const whitelist = isLeaderMode ? rule.leaderSetWhitelist : rule.mainSetWhitelist;
-    const cards = getAllCachedCards();
-    const eligible = leader && !isLeaderMode ? cards.filter(card => isCardAllowedByLeaderRule(leader, card).ok) : cards;
-    return filterAndSortCards(
-      eligible,
-      {
-        searchQuery,
-        filterColors,
-        filterType: isLeaderMode ? "Leader" : filterType,
-        filterProperty,
-        filterRarity,
-        filterCost,
-        filterSets,
-        filterShowSub1,
-        filterHasTrigger,
-      },
-      {
-        allowedSets: whitelist,
-        leaderColor: isLeaderMode ? undefined : leader?.color,
-        sortComparator: filterSets.length === 1 ? compareCatalogCards : undefined,
-      },
-    );
-  }, [format, leader, searchQuery, filterColors, filterType, filterProperty, filterRarity, filterCost, filterSets, filterShowSub1, filterHasTrigger, isLeaderMode]);
+    const eligible = cards.filter(card => matchesFacets(card, filters) &&
+      (!leader || isLeaderMode || isCardAllowedByLeaderRule(leader, card).ok));
+    return filterAndSortCards(eligible, {
+      searchQuery, filterColors: [], filterType: isLeaderMode ? "Leader" : "", filterProperty: "",
+      filterRarity: "", filterCost: null, filterSets: [], filterShowSub1, filterHasTrigger,
+    }, {
+      includeLeadersWhenAllTypes: !leader, allowedSets: whitelist, leaderColor: isLeaderMode ? undefined : leader?.color,
+      sortComparator: filters.卡集?.length === 1 ? compareCatalogCards : undefined,
+    });
+  }, [cards, filters, format, leader, searchQuery, filterShowSub1, filterHasTrigger, isLeaderMode]);
 
-  // 虚拟网格列表
-  const {
-    containerRef: scrollRef,
-    totalHeight,
-    visibleItems,
-  } = useVirtualList({
-    itemCount: results.length,
-    itemHeight: CARD_HEIGHT,
-    rowWidth: CARD_WIDTH,
-    columns: gridColumns,
-    gap: 8,
-    overscan: 2,
+  const { containerRef: scrollRef, totalHeight, visibleItems, itemWidth, itemHeight, measured } = useVirtualList({
+    itemCount: results.length, itemHeight: 140, rowWidth: 100, columns: 4, gap: GAP, getGridMetrics: gridMetrics,
   });
+  useEffect(() => { scrollRef.current?.scrollTo(0, 0); }, [results, scrollRef]);
+  function selectMode(pick: boolean) {
+    setFilters({});
+    setSearchQuery("");
+    setFilterHasTrigger(false);
+    setFilterType(pick ? "Leader" : "");
+  }
 
   const handleCardClick = (card: CardData) => {
-    if (!isLeaderMode) {
+    if (card.type !== "Leader") {
       addCard(card);
       return;
     }
@@ -104,17 +95,20 @@ export default function SearchResultPanel() {
     if (useDeckStore.getState().leader?.number === card.number) {
       setSearchQuery("");
       setFilterType("");
+      setFilters({});
+      setFilterHasTrigger(false);
+      handleMouseLeave();
     }
   };
+
+  useEffect(() => () => { if (hoverTimer.current) clearTimeout(hoverTimer.current); }, []);
 
   // 延迟显示预览，鼠标快速划过时不触发
   const handleMouseEnter = useCallback((card: CardData, rect: DOMRect, currentSprite: string) => {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => {
-      // 延迟期间可能已点击异画箭头，触发时必须读取最新版本，不能使用移入时的旧闭包值。
-      const latestSprite = card.sprite ?? currentSprite;
-      preloadSprite(latestSprite);
-      setHover({ card, rect, currentSprite: latestSprite });
+      preloadSprite(currentSprite);
+      setHover({ card, rect, currentSprite });
     }, HOVER_DELAY);
   }, []);
 
@@ -125,12 +119,7 @@ export default function SearchResultPanel() {
 
   return (
     <div className="flex flex-col h-full">
-      {/* 工具栏 */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-gray-700 px-3 py-2">
-        <input type="search" aria-label="搜索构筑牌池" placeholder="搜索牌名、卡号、卡效" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} className="min-h-11 min-w-0 flex-1 px-3 text-sm" />
-        {leader && <button type="button" aria-pressed={isLeaderMode} className={port.control + " min-h-11 px-3 text-xs"} onClick={() => { setSearchQuery(""); setFilterType(isLeaderMode ? "" : "Leader"); }}>{isLeaderMode ? "返回主卡牌池" : "更换领航"}</button>}
-        <p className={port.muted + " shrink-0 text-xs"}>{isLeaderMode ? "选择领航卡" : "可选主卡"} · {results.length} 张</p>
-      </div>
+      <SearchPanel filters={filters} setFilters={setFilters} options={options} count={results.length} leaderMode={isLeaderMode} onLeaderMode={selectMode}/>
 
       {/* 颜色不符提示 */}
       <AnimatePresence>
@@ -150,7 +139,7 @@ export default function SearchResultPanel() {
       {/* 虚拟滚动卡片网格 */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto p-3"
+        className="min-h-0 flex-1 overflow-y-auto p-3" data-pool-scroll onScroll={handleMouseLeave}
       >
         {results.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 gap-2">
@@ -158,7 +147,7 @@ export default function SearchResultPanel() {
           </div>
         ) : (
           <div className="relative" style={{ height: totalHeight }}>
-            {visibleItems.map(({ index, row, col }) => {
+            {measured && visibleItems.map(({ index, row, col }) => {
               const card = results[index];
               if (!card) return null;
               return (
@@ -166,17 +155,18 @@ export default function SearchResultPanel() {
                   key={card.number}
                   className="absolute"
                   style={{
-                    top: row * (CARD_HEIGHT + 8),
-                    left: col * (CARD_WIDTH + 8),
-                    width: CARD_WIDTH,
-                    height: CARD_HEIGHT,
+                    top: row * (itemHeight + GAP),
+                    left: col * (itemWidth + GAP),
+                    width: itemWidth,
+                    height: itemHeight,
                   }}
                 >
                   <CardGridItem
                     card={card}
+                    language={language}
                     deckCount={isLeaderMode ? 0 : getCount(card.number)}
-                    isLeaderMode={isLeaderMode}
-                    onClick={() => handleCardClick(card)}
+                    isLeaderMode={card.type === "Leader"}
+                    onClick={sprite => handleCardClick({ ...card, sprite })}
                     onRightClick={(e) => { e.preventDefault(); setModal(card); }}
                     onLongPress={() => {
                       handleMouseLeave();
@@ -184,15 +174,6 @@ export default function SearchResultPanel() {
                     }}
                     onMouseEnter={handleMouseEnter}
                     onMouseLeave={handleMouseLeave}
-                    onSpriteChange={(sprite) => {
-                      preloadSprite(sprite);
-                      card.sprite = sprite;
-                      setHover((prev) =>
-                        prev?.card.number === card.number
-                          ? { ...prev, currentSprite: sprite }
-                          : prev,
-                      );
-                    }}
                   />
                 </div>
               );
@@ -218,16 +199,16 @@ interface CardGridItemProps {
   card: CardData;
   deckCount: number;
   isLeaderMode: boolean;
-  onClick: () => void;
+  language: CardLanguage;
+  onClick: (sprite: string) => void;
   onRightClick: (e: React.MouseEvent) => void;
   onLongPress: () => void;
   onMouseEnter: (card: CardData, rect: DOMRect, currentSprite: string) => void;
   onMouseLeave: () => void;
-  onSpriteChange: (sprite: string) => void;
 }
 
 function CardGridItem({
-  card, deckCount, isLeaderMode, onClick, onRightClick, onLongPress, onMouseEnter, onMouseLeave, onSpriteChange,
+  card, deckCount, isLeaderMode, onClick, onRightClick, onLongPress, onMouseEnter, onMouseLeave, language,
 }: CardGridItemProps) {
   const isFull    = !isLeaderMode && deckCount >= 4 && !UNLIMITED_COPY_CARDS.has(card.number);
   const hasInDeck = deckCount > 0;
@@ -235,8 +216,9 @@ function CardGridItem({
 
   const sprites   = card.sprites?.length ? card.sprites : [card.sprite ?? CARD_BACK_SRC];
   const hasAlts   = sprites.length > 1;
-  const [spriteIdx, setSpriteIdx] = useState(sprites.length - 1);
-  const rawSrc = sprites[spriteIdx] ?? CARD_BACK_SRC;
+  const [spriteIdx, setSpriteIdx] = useState(Math.max(0, sprites.indexOf(card.sprite ?? "")));
+  const localArt = sprites[spriteIdx] ?? CARD_BACK_SRC;
+  const rawSrc = localizedArt(card, language, localArt);
   const [currentSrc, setCurrentSrc] = useState(thumbSrc(rawSrc));
   const imageRef = useRef<HTMLImageElement>(null);
   useSlowImageFallback(imageRef, currentSrc, setCurrentSrc);
@@ -258,27 +240,17 @@ function CardGridItem({
     if (longPressTimer.current) clearTimeout(longPressTimer.current);
   }, []);
 
-  // 初始化时同步默认异画的 sprite 到 card 对象，确保添加卡牌时使用正确的异画
-  useEffect(() => {
-    const initialSprite = sprites[sprites.length - 1];
-    if (initialSprite && card.sprite !== initialSprite) {
-      card.sprite = initialSprite;
-    }
-    // 仅首次运行
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const goPrev = (e: React.MouseEvent) => {
     e.stopPropagation();
     const next = (spriteIdx - 1 + sprites.length) % sprites.length;
     setSpriteIdx(next);
-    onSpriteChange(sprites[next]);
+    onMouseLeave();
   };
   const goNext = (e: React.MouseEvent) => {
     e.stopPropagation();
     const next = (spriteIdx + 1) % sprites.length;
     setSpriteIdx(next);
-    onSpriteChange(sprites[next]);
+    onMouseLeave();
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -319,7 +291,7 @@ function CardGridItem({
       e.stopPropagation();
       return;
     }
-    onClick();
+    onClick(localArt);
   };
 
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -347,16 +319,16 @@ function CardGridItem({
       }}
     >
       <div
-        className={`relative w-16 h-24 rounded-lg overflow-hidden select-none border-2 transition-all
+        className={`relative w-full aspect-[5/7] rounded-md overflow-hidden select-none border transition-all
           ${isFull
             ? "border-red-800 opacity-50 cursor-not-allowed"
             : isPending
               ? "border-amber-500 hover:border-amber-300 cursor-pointer"
             : isLeaderMode
-              ? "border-yellow-600 hover:border-yellow-400 hover:scale-105 cursor-pointer"
+              ? "border-transparent hover:border-blue-500 cursor-pointer"
               : hasInDeck
                 ? "border-orange-500 hover:scale-105 cursor-pointer"
-                : "border-gray-700 hover:border-gray-400 hover:scale-105 cursor-pointer"
+                : "border-transparent hover:border-blue-500 cursor-pointer"
           }`}
         style={{ WebkitTouchCallout: "none" }}
         role="button"
@@ -366,7 +338,7 @@ function CardGridItem({
         onKeyDown={(event) => {
           if (isFull || event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
           event.preventDefault();
-          onClick();
+          onClick(localArt);
         }}
         onClick={isFull ? undefined : handleClick}
         onContextMenu={handleContextMenu}
@@ -380,11 +352,11 @@ function CardGridItem({
           src={currentSrc}
           alt={card.name}
           fill
-          sizes="64px"
-          className="object-cover"
+          sizes="100px"
+          className="object-contain"
           draggable={false}
           onError={() =>
-            setCurrentSrc((current) => nextCardImageSrc(current, rawSrc, card.image, "thumb"))
+            setCurrentSrc((current) => current === rawSrc && rawSrc !== localArt ? thumbSrc(localArt) : nextCardImageSrc(current, localArt, card.image, "thumb"))
           }
         />
 
@@ -419,42 +391,6 @@ function CardGridItem({
           </>
         )}
 
-        {/* 异画版本指示点 */}
-        {hasAlts && (
-          <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-0.5 pb-0.5 z-10">
-            {sprites.map((_, i) => (
-              <span
-                key={i}
-                className={`block w-1 h-1 rounded-full ${i === spriteIdx ? "bg-white" : "bg-white/40"}`}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* 费用（领袖卡不显示） */}
-        {card.type !== "Leader" && (
-          <div className="absolute top-0.5 left-0.5 bg-black/70 text-white text-[9px] font-bold px-1 rounded">
-            {card.cost}
-          </div>
-        )}
-        {/* 稀有度角标 */}
-        {card.rarity && (
-          <div className={`absolute top-0.5 right-0.5 text-[8px] font-bold px-1 rounded ${RARITY_STYLES[card.rarity] ?? "bg-gray-700 text-white"}`}>
-            {card.rarity}
-          </div>
-        )}
-        {/* 威力 */}
-        {card.power > 0 && (
-          <div className="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-[9px] font-bold px-1 rounded">
-            {(card.power / 1000).toFixed(0)}k
-          </div>
-        )}
-        {/* 角标 */}
-        {card.subscript > 0 && (
-          <div className="absolute bottom-0.5 left-0.5 bg-black/70 text-yellow-400 text-[8px] font-bold px-1 rounded">
-            {card.subscript}
-          </div>
-        )}
         {/* 数量徽章 */}
         {hasInDeck && !isLeaderMode && (
           <div className="absolute top-0.5 right-0.5 w-4 h-4 bg-orange-500 rounded-full flex items-center justify-center">
@@ -469,9 +405,6 @@ function CardGridItem({
         )}
       </div>
 
-      <p className="text-gray-400 text-[10px] text-center truncate w-full leading-tight px-0.5">
-        {card.name}
-      </p>
     </motion.div>
   );
 }

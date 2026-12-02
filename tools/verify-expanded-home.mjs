@@ -221,7 +221,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await page.goto(baseUrl + "/home?view=builder&new=1&template=green-mihawk");
     await page.waitForURL(url => url.pathname === "/home" && url.searchParams.get("view") === "builder" && url.searchParams.get("template") === "green-mihawk");
     await page.getByText("50/50", { exact: true }).waitFor();
-    assert.equal(await page.getByPlaceholder("卡组名称").inputValue(), "绿色米霍克");
+    assert.equal(await page.getByRole("textbox", { name: "卡组名称" }).inputValue(), "绿色米霍克");
     const builder = page.locator("[data-deck-workspace]");
     const minus = builder.getByRole("button", { name: /^减少一张/ }).first();
     const plusLabel = (await minus.getAttribute("aria-label")).replace("减少一张", "增加一张");
@@ -230,7 +230,10 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await builder.getByRole("button", { name: plusLabel, exact: true }).click();
     await builder.getByText("50/50", { exact: true }).waitFor();
     assert.equal(new URL(page.url()).pathname, "/home");
-    assert.ok(await page.getByRole("button", { name: "保存到此浏览器", exact: true }).isVisible());
+    await builder.getByText(/OP14-020.*仅限私人对战/).waitFor();
+    assert.ok(await builder.getByRole("button", { name: "保存卡组", exact: true }).isDisabled());
+    await builder.getByRole("button", { name: "导入/导出", exact: true }).click();
+    assert.ok(await builder.getByRole("button", { name: "保存私人对战卡组", exact: true }).isEnabled());
     assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_guest_decks")), null, "预览模板不能自行覆盖或保存卡组");
     await page.goBack();
     await hero.getByRole("button", { name: /登录开始对战/ }).click();

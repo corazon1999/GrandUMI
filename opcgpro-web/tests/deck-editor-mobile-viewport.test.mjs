@@ -10,27 +10,25 @@ test("构筑继承动态站内视口，并与顶栏共用安全区", async () =>
     readSource("../src/components/home/LayoutPreviewFrame.tsx"),
     readSource("../src/components/home/GuestHome.tsx"),
   ]);
-  assert.match(workspace, /relative flex h-full min-h-0 flex-col overflow-hidden/);
+  const css = await readSource("../src/components/deck-editor/Builder.module.css");
+  assert.match(workspace, /data-deck-editor-page className=\{ui.page\}/);
+  assert.match(css, /\.page\s*\{[^}]*height: 100%;[^}]*overflow: auto;/);
   assert.match(frame, /h-\[100dvh\]/);
   assert.match(guest, /--layout-safe-bottom/);
 });
 
 test("牌池、卡组和可折叠筛选共用同一构筑工作区", async () => {
   const source = await readSource("../src/components/deck-editor/DeckEditorWorkspace.tsx");
-  for (const marker of ["data-deck-workspace", "data-deck-mobile-nav", "data-deck-search-panel", "data-deck-card-pool", "data-deck-editor-panel"]) {
+  const search = await readSource("../src/components/deck-editor/SearchPanel.tsx");
+  for (const marker of ["data-deck-workspace", "data-deck-mobile-nav", "data-deck-card-pool", "data-deck-editor-panel"]) {
     assert.ok(source.includes(marker));
   }
-  assert.match(source, /aria-controls="deck-mobile-filters"/);
+  assert.match(search, /data-deck-search-panel/);
+  assert.match(search, /aria-controls="deck-mobile-filters"/);
   assert.match(source, /mobilePanel === "deck"/);
 });
 
-test("手机端底部主要操作按钮满足最小触控尺寸", async () => {
-  const source = await readSource("../src/components/deck-editor/DeckInfoPanel.tsx");
-  const exportButton = source.match(/onClick=\{handleImageExport\}[\s\S]*?className=\{`([^`]+)`\}/);
-  const saveButton = source.match(/onClick=\{handleSave\}[\s\S]*?className=\{`([^`]+)`\}/);
-
-  assert.ok(exportButton, "应找到一图流导出按钮");
-  assert.ok(saveButton, "应找到保存卡组按钮");
-  assert.match(exportButton[1], /\bmin-h-11\b/);
-  assert.match(saveButton[1], /\bmin-h-11\b/);
+test("手机端工具栏、加减与导入导出按钮具备触控高度", async () => {
+  const css = await readSource("../src/components/deck-editor/Builder.module.css");
+  assert.match(css, /@container \(max-width: 767px\)[\s\S]*?\.toolbar button, \.adjust, \.io button\s*\{ min-height: 44px/);
 });

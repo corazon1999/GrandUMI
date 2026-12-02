@@ -1,6 +1,7 @@
+import { UNLIMITED_COPY_CARDS } from "@/lib/deckCopyLimit";
 import type { CardData } from "@/types/card";
 import type { SavedDeck } from "@/types/deck";
-import { getCard, applyCachedSprite } from "./CardLoader";
+import { getGameCard } from "./CardLoader";
 
 export type { SavedDeck } from "@/types/deck";
 
@@ -142,19 +143,13 @@ export function loadDeck(
   const saved = decks[name];
   if (!saved) return null;
 
-  const leader = getCard(saved.leader);
+  const spriteMap = { ...saved.spriteMap };
+  if (saved.leaderSprite) spriteMap[saved.leader] = saved.leaderSprite;
+  const leader = getGameCard(saved.leader, spriteMap);
   if (!leader) return null;
-
   const cards = saved.cards
-    .map((n) => getCard(n))
-    .filter((c): c is CardData => c !== undefined);
-
-  // 还原异画选择
-  if (saved.spriteMap) {
-    for (const [num, sprite] of Object.entries(saved.spriteMap)) {
-      applyCachedSprite(num, sprite);
-    }
-  }
+    .map(number => getGameCard(number, spriteMap))
+    .filter((card): card is CardData => !!card);
 
   return { leader, cards };
 }
@@ -233,11 +228,10 @@ export function importDeckString(text: string): { leader: CardData | null; cards
     const qty = parseInt(mm[1], 10) || 1;
     const number = mm[2].toUpperCase();
     const sprite = mm[3];
-    if (sprite) applyCachedSprite(number, sprite);
-    const card = getCard(number);
+    const card = getGameCard(number, sprite ? { [number]: sprite } : undefined);
     if (!card) { skipped += qty; continue; }
     if (card.type === "Leader") { leader = card; continue; } // 领航不计入数量
-    for (let i = 0; i < Math.min(qty, 4); i++) cards.push(card);
+    for (let i = 0; i < Math.min(qty, UNLIMITED_COPY_CARDS.has(number) ? 50 : 4); i++) cards.push(card);
   }
   if (anyMult) return { leader, cards, skipped };
 
@@ -260,8 +254,7 @@ export function importDeckString(text: string): { leader: CardData | null; cards
     if (!m) continue;
     const number = m[0].toUpperCase();
 
-    if (spritePart) applyCachedSprite(number, spritePart);
-    const card = getCard(number);
+    const card = getGameCard(number, spritePart ? { [number]: spritePart } : undefined);
     if (!card) { skipped++; continue; }
 
     if (isLeaderLine || card.type === "Leader") {
@@ -271,7 +264,7 @@ export function importDeckString(text: string): { leader: CardData | null; cards
 
     const beforeNum = body.slice(0, m.index ?? 0);
     const qm = beforeNum.match(/(\d+)/);
-    const qty = qm ? Math.min(parseInt(qm[1], 10), 4) : 1;
+    const qty = qm ? Math.min(parseInt(qm[1], 10), UNLIMITED_COPY_CARDS.has(number) ? 50 : 4) : 1;
     for (let i = 0; i < qty; i++) cards.push(card);
   }
 
