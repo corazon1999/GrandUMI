@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { createLucideIcon, Flame, Leaf, Moon, Waves } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -35,7 +34,7 @@ interface HomeLandingProps {
   onOpenFeedback: () => void;
 }
 
-function ColorShortcuts({ onNavigate, showCounts = false }: Pick<HomeLandingProps, "onNavigate"> & { showCounts?: boolean }) {
+function ColorShortcuts({ onNavigate }: Pick<HomeLandingProps, "onNavigate">) {
   return HOME_COLORS.map((color) => {
     const Icon = COLOR_MARKS[color];
     const label = "查看" + color + "色卡牌";
@@ -49,27 +48,20 @@ function ColorShortcuts({ onNavigate, showCounts = false }: Pick<HomeLandingProp
         onClick={() => onNavigate({ view: "catalog", catalog: { color } })}
       >
         <Icon size={22} strokeWidth={Icon === Moon ? 1.5 : 2.3} fill={Icon === Moon ? "currentColor" : "none"} aria-hidden="true" />
-        <span aria-hidden="true" className={styles.colorHint}>
-          <span>{color}</span>
-          {showCounts && <span>{homeCatalog.colorCounts[color] + " 张"}</span>}
-        </span>
+        <span aria-hidden="true" className={styles.colorHint}>{color}</span>
       </button>
     );
   });
 }
 
-function SectionHeading({ id, title, subtitle, action }: {
+function SectionHeading({ id, title, action }: {
   id: string;
   title: string;
-  subtitle?: string;
-  action?: ReactNode;
+  action: ReactNode;
 }) {
   return (
     <div className={styles.headingRow + " mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 @[640px]:mb-4"}>
-      <div>
-        <h2 id={id} className={styles.heading + " text-2xl tracking-tight @[900px]:text-3xl"}>{title}</h2>
-        {subtitle && <p className={styles.muted + " mt-1 text-sm leading-5"}>{subtitle}</p>}
-      </div>
+      <h2 id={id} className={styles.heading + " text-2xl tracking-tight @[900px]:text-3xl"}>{title}</h2>
       {action}
     </div>
   );
@@ -86,36 +78,9 @@ function MiniCard({ card, onClick }: { card: HomeCardPreview; onClick: () => voi
   );
 }
 
-function FeeCurve({ curve }: { curve: number[] }) {
-  const highest = Math.max(1, ...curve);
-  return (
-    <figure className={styles.inset + " px-2 pt-2 pb-1.5"}>
-      <figcaption className="text-xs font-bold">费用曲线</figcaption>
-      <div className="mt-1 grid h-14 grid-cols-6 gap-1.5">
-        {curve.map((count, index) => (
-          <div key={index} title={(index === 5 ? "5+" : index) + " 费，共 " + count + " 张"} className={styles.muted + " flex min-w-0 flex-col items-center justify-end gap-1 text-[10px] tabular-nums"}>
-            <span className={styles.barTrack + " flex h-9 w-full items-end justify-center"}>
-              <span className={styles.barFill + " w-full max-w-5"} style={{ height: (count / highest) * 100 + "%" }} />
-            </span>
-            <span>{index === 5 ? "5+" : index}</span>
-          </div>
-        ))}
-      </div>
-    </figure>
-  );
-}
-
-const PLAY_MODES: readonly { title: string; description: string; destination: HomeLocation }[] = [
-  { title: "排位与休闲", description: "选好卡组，和真人对手公开匹配。", destination: { view: "lobby", battleMode: "match" } },
-  { title: "好友房", description: "创建房间或输入房间码，和好友约战。", destination: { view: "lobby", battleMode: "friend" } },
-  { title: "AI 练习", description: "用自己的卡组和 AI 对局，先练熟出牌节奏。", destination: { view: "lobby", battleMode: "bot" } },
-  { title: "赛事", description: "进入赛事区查看活动、赛程和报名。", destination: { view: "tournaments" } },
-];
-
 export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChangelog, onOpenFeedback }: HomeLandingProps) {
   const [batchIndex, setBatchIndex] = useState(0);
   const batch = homeCatalog.batches[batchIndex];
-  const browse = () => onNavigate({ view: "catalog" });
   const showCard = (number: string) => onNavigate({ view: "catalog", catalog: { query: number, card: number } });
   const play = () => onNavigate({ view: "lobby" });
 
@@ -149,32 +114,6 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
           </div>
         </section>
 
-        <section data-home-section="explore" aria-labelledby="home-explore-title" className={styles.shelf + " px-3 pt-3 pb-3 @[820px]:px-4"}>
-          <SectionHeading id="home-explore-title" title="探索卡库" action={<button type="button" aria-label="浏览卡牌图鉴" onClick={browse} className={ACTION}>打开图鉴 <span aria-hidden="true">↗</span></button>} />
-          <div className="grid grid-cols-2 gap-2 @[820px]:grid-cols-4 @[820px]:gap-3">
-            <article className={PANEL + " p-2.5 @[640px]:p-3"}>
-              <h3 className="font-bold">按卡集</h3>
-              <div className="mt-3 flex flex-wrap gap-1">
-                {["OP18", "ST37", "ST38", "EB06"].map((set) => <button key={set} type="button" onClick={() => onNavigate({ view: "catalog", catalog: { sets: [set] } })} className={CONTROL + " px-2 text-xs"}>{set}</button>)}
-              </div>
-            </article>
-            <article className={PANEL + " p-2.5 @[640px]:p-3"}>
-              <h3 className="font-bold">按颜色</h3>
-              <div className="mt-2 grid grid-cols-3 gap-1 @[1000px]:grid-cols-6">
-                <ColorShortcuts onNavigate={onNavigate} showCounts />
-              </div>
-            </article>
-            <button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { leaders: true } })} className={PANEL + " relative flex min-h-[6.8rem] items-end overflow-hidden p-2.5 text-left font-bold @[640px]:p-3 " + FOCUS}>
-              <span className={styles.inset + " relative z-10 px-2 py-1"}>按领航 <span aria-hidden="true">→</span></span>
-              <HomeCardImage card={homeCatalog.templates[0].leader} className="pointer-events-none absolute -top-2 right-4 h-32 w-[5.5rem] rotate-12 rounded-md border border-white/20 object-cover opacity-65" />
-            </button>
-            <Link href={builderHref()} className={PANEL + " relative flex min-h-[6.8rem] items-end overflow-hidden p-2.5 text-left font-bold @[640px]:p-3 " + FOCUS}>
-              <Image alt="" src="/home-preview/deck-editor.jpg" width={640} height={400} sizes="(max-width: 700px) 45vw, 300px" className="absolute inset-0 h-full w-full object-cover object-top opacity-50" />
-              <span className={styles.inset + " relative z-10 px-2 py-1"}>构建卡组 <span aria-hidden="true">→</span></span>
-            </Link>
-          </div>
-        </section>
-
         <section data-home-section="recent" aria-labelledby="home-recent-title" className={styles.shelf + " px-3 pt-3 pb-3 @[820px]:px-4"}>
           <SectionHeading id="home-recent-title" title="最近收录" action={<button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { sets: batch.sets } })} className={ACTION}>查看该批次全部卡牌 <span aria-hidden="true">↗</span></button>} />
           <div role="group" aria-label="切换收录批次" className="mb-3 flex flex-wrap gap-1.5">
@@ -186,80 +125,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
           </div>
         </section>
 
-        <section data-home-section="leaders" aria-labelledby="home-featured-title">
-          <SectionHeading id="home-featured-title" title="精选领航" subtitle="从不同颜色和打法中选择下一副牌的领航。" action={<button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { leaders: true } })} className={ACTION}>查看全部领航 <span aria-hidden="true">↗</span></button>} />
-          <div className="grid grid-cols-2 gap-2 @[640px]:grid-cols-3 @[1100px]:grid-cols-6 @[1100px]:gap-3">
-            {homeCatalog.featured.map(({ card, approach, description }) => (
-              <article key={card.number} className={PANEL + " flex flex-col overflow-hidden"}>
-                <button type="button" onClick={() => showCard(card.number)} aria-label={card.name + " " + card.number + " 领航详情"} className={"block w-full overflow-hidden " + FOCUS}>
-                  <HomeCardImage card={card} sizes="(min-width: 1100px) min(15vw, 18rem), (min-width: 640px) 32vw, 48vw" className="aspect-[128/179] w-full object-cover hover:brightness-110" />
-                </button>
-                <div className="flex flex-1 flex-col p-2.5">
-                  <span className={styles.statAccent + " text-xs font-bold"}>{approach}</span>
-                  <h3 className="mt-1 text-sm font-black">{card.name}</h3>
-                  <p className="my-2 flex-1 text-xs leading-5 opacity-90">{description}</p>
-                  <Link href={builderHref({ fresh: true, leader: card.number })} aria-label={"使用" + card.name + "组卡"} className={CONTROL + " w-full px-1 text-xs"}>以此为领航组卡</Link>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
         <HomeMarketPreview leaders={homeCatalog.leaders} onNavigate={onNavigate} />
-
-        <section data-home-section="decks" aria-labelledby="home-templates-title">
-          <SectionHeading id="home-templates-title" title="推荐卡组" subtitle="三套可直接载入的 50 张组卡示例。" />
-          <div className="grid gap-3 @[930px]:grid-cols-3">
-            {homeCatalog.templates.map((template) => (
-              <article key={template.id} className={PANEL + " flex flex-col p-3 @[640px]:p-4"}>
-                <div className="flex min-w-0 items-start gap-3">
-                  <button type="button" onClick={() => showCard(template.leader.number)} aria-label={template.leader.name + " " + template.leader.number + " 详情"} className={"w-16 shrink-0 overflow-hidden rounded border " + styles.cardEdge + " " + FOCUS}>
-                    <HomeCardImage card={template.leader} className="aspect-[128/179] w-full object-cover" />
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-lg font-black">{template.title}</h3>
-                    <p className={styles.accent + " mt-1 text-xs font-bold"}>{template.leader.color} · 主卡组 {template.total} 张</p>
-                    <p className="mt-1 text-sm leading-5 opacity-90">{template.description}</p>
-                  </div>
-                </div>
-                <div className="my-3 grid flex-1 grid-cols-2 items-end gap-2">
-                  <div>
-                    <p className={styles.muted + " mb-1 text-xs font-bold"}>核心卡</p>
-                    <div className="grid grid-cols-3 gap-1">
-                      {template.core.map((card) => <button key={card.number} type="button" onClick={() => showCard(card.number)} aria-label={card.name + " " + card.number + " 详情"} title={card.name} className={"min-h-11 min-w-0 overflow-hidden rounded border " + styles.cardEdge + " " + FOCUS}><HomeCardImage card={card} className="aspect-[128/179] w-full object-cover" /></button>)}
-                    </div>
-                  </div>
-                  <FeeCurve curve={template.curve} />
-                </div>
-                <Link href={builderHref({ fresh: true, template: template.id })} aria-label={"用" + template.title + "开始组卡"} className={PRIMARY + " w-full"}>用这套开始组卡 <span aria-hidden="true">→</span></Link>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section data-home-section="play" aria-labelledby="home-play-title">
-          <SectionHeading id="home-play-title" title="上桌对战" subtitle="选一种玩法，用自己的卡组打下一场。" />
-          <div className="grid items-stretch gap-3 @[900px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <figure className={PANEL + " overflow-hidden"}>
-              <Image src="/home-preview/battle.jpg" alt="GrandUMI 对局界面示例，展示双方区域、领航和可操作的手牌" width={1050} height={610} sizes="(max-width: 899px) 94vw, 55vw" className="aspect-[1050/610] w-full object-cover object-center" />
-              <figcaption className={styles.muted + " px-3 py-2 text-xs"}>GrandUMI 牌桌预览</figcaption>
-            </figure>
-            <div className="grid grid-cols-2 gap-2 @[900px]:gap-3">
-              {PLAY_MODES.map(({ title, description, destination }) => (
-                <button type="button" key={title} onClick={() => onNavigate(destination)} className={PANEL + " min-h-24 p-2.5 text-left @[640px]:p-3 " + FOCUS}>
-                  <span className="flex items-start justify-between gap-1 font-black">{title}<span aria-hidden="true" className={styles.accent}>↗</span></span>
-                  <span className="mt-2 block text-xs leading-5 opacity-90">{description}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className={PANEL + " mt-3 flex flex-wrap items-center gap-2 p-3 @[640px]:p-4"}>
-            <h3 className="mr-1 font-black">第一次玩？</h3>
-            <button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { leaders: true } })} className={ACTION}>选领航</button>
-            <Link href={builderHref()} className={ACTION}>组一副牌</Link>
-            <button type="button" onClick={() => onNavigate({ view: "lobby", battleMode: "bot" })} className={ACTION}>开一局 AI 练习</button>
-          </div>
-        </section>
 
         <footer data-home-section="updates">
           <section aria-labelledby="grandumi-home-update">
@@ -278,14 +144,6 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
               ))}
             </div>
           </section>
-          <div className={PANEL + " mt-7 flex flex-wrap items-center justify-between gap-3 p-3 @[640px]:mt-9 @[640px]:p-5"}>
-            <p className="font-black">准备好下一场了吗？</p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={browse} className={ACTION}>打开图鉴</button>
-              <Link href={builderHref()} className={ACTION}>构建卡组</Link>
-              <button type="button" onClick={play} className={PRIMARY}>进入对战</button>
-            </div>
-          </div>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
             <button type="button" onClick={onOpenFeedback} className={ACTION}>反馈问题</button>
             <aside aria-label="项目免责声明" className={styles.muted + " max-w-4xl grow px-1 text-xs leading-5"}>

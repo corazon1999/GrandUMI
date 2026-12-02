@@ -143,7 +143,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
           && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1,
         `首页或登录控件超出视口或不足 44×44：${JSON.stringify(box)}`);
       }
-      for (const control of [signIn, signUp, guest.getByRole("button", { name: "浏览卡牌图鉴", exact: true }),
+      for (const control of [signIn, signUp,
         homeTab, guestNav.getByRole("button", { name: "卡牌图鉴" }), deckLink, statsButton, guestNav.getByRole("button", { name: "对战", exact: true })]) {
         await assertVisibleTouchTarget(control);
       }
@@ -153,7 +153,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "首页横向溢出。");
       if (javaScriptEnabled) {
-        await guest.getByRole("button", { name: "浏览卡牌图鉴", exact: true }).click();
+        await guestNav.getByRole("button", { name: "卡牌图鉴", exact: true }).click();
         await guest.locator("main").getByText("卡牌图鉴", { exact: true }).waitFor({ state: "visible" });
         assert.equal(await panel.count(), 0);
         await statsButton.click();

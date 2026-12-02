@@ -305,13 +305,6 @@
   opacity: 1;
 }
 
-.cardEdge {
-  border-color: #947c575e;
-  background-color: var(--port-inset);
-}
-
-.cardEdge:hover { border-color: var(--port-gilt); }
-
 .panel {
   border: 1px solid var(--port-seam);
   border-radius: 2px;
@@ -382,8 +375,6 @@
 
 .accent { color: #e6bf81; }
 .statAccent { color: #adcfb6; }
-.barTrack { background: #2b3027; }
-.barFill { background: linear-gradient(90deg, #325a46, #87ac8a); }
 
 .theme :global([data-modal-dialog]) {
   border-color: var(--port-edge);

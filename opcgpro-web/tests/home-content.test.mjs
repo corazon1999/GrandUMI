@@ -11,7 +11,7 @@ test("首页的收录量、卡集和卡牌状态来自当前卡库", () => {
   assert.equal(compiled.cardCount, records.size);
   assert.equal(compiled.setCount, new Set([...records.keys()].map(number => number.split("-")[0])).size);
   const pending = new Set(bundle.playability.cards.map(card => card.number));
-  assert.equal(compiled.featured.length, 6);
+  assert.deepEqual(Object.keys(compiled).sort(), ["batches", "cardCount", "leaders", "setCount"]);
   assert.ok(compiled.batches.length >= 3 && compiled.batches[0].cards.length >= 6);
   for (const card of compiled.batches.flatMap(batch => batch.cards)) {
     assert.equal(card.name, records.get(card.number).name);
@@ -19,26 +19,19 @@ test("首页的收录量、卡集和卡牌状态来自当前卡库", () => {
   }
 });
 
-test("推荐卡组的预览曲线与可导入的 50 张一致", () => {
+test("已分享的构筑模板包含有效领航与完整的 50 张主卡", () => {
   assert.equal(HOME_DECK_TEMPLATES.length, 3);
   for (const template of HOME_DECK_TEMPLATES) {
-    const preview = compiled.templates.find(deck => deck.id === template.id);
-    assert.ok(preview);
-    const total = template.entries.reduce((count, [, quantity]) => count + quantity, 0);
-    assert.equal(total, 50);
-    assert.equal(preview.total, total);
-    assert.equal(preview.curve.reduce((count, quantity) => count + quantity, 0), total);
-    assert.equal(preview.leader.number, template.leader);
-    assert.deepEqual(preview.core.map(card => card.number), template.core);
+    assert.equal(compiled.leaders[template.leader]?.number, template.leader);
+    assert.equal(template.entries.reduce((total, [, count]) => total + count, 0), 50);
+    for (const core of template.core) assert.ok(template.entries.some(([number]) => number === core));
   }
 });
 
 test("所有首页卡位共用图鉴清单中的正面版本与缓存地址", () => {
   const cards = [
     ...Object.values(compiled.leaders),
-    ...compiled.featured.map(item => item.card),
     ...compiled.batches.flatMap(batch => batch.cards),
-    ...compiled.templates.flatMap(deck => [deck.leader, ...deck.core]),
   ];
   const records = new Map(bundle.cards.map(card => [card.number, card]));
   for (const card of cards) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const sections = ["hero", "explore", "recent", "leaders", "market", "decks", "play", "updates"];
+const sections = ["hero", "recent", "market", "updates"];
 
 /** 在发布构建中验证真实路由、页面密度和匿名组卡。 */
 export async function verifyExpandedHome(browser, baseUrl, viewport) {
@@ -43,14 +43,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await landing.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
     const siteHeader = page.locator("[data-site-header]");
     const headerTop = (await siteHeader.boundingBox()).y;
-    await landing.evaluate(element => { element.scrollTop = 480; });
-    assert.equal((await siteHeader.boundingBox()).y, headerTop, "滚动首页时主导航需要始终留在顶部");
-    await landing.evaluate(element => { element.scrollTop = 0; });
     assert.deepEqual(await landing.locator("[data-home-section]").evaluateAll(nodes => nodes.map(node => node.dataset.homeSection)), sections);
     assert.equal(await section("recent").locator("img").count(), 7);
-    assert.equal(await section("leaders").locator("article").count(), 6);
-    assert.equal(await section("decks").locator("article").count(), 3);
-    assert.equal(await section("play").locator("figure img").count(), 1);
     assert.equal(await section("updates").locator("article").count(), 3);
     const first = (await section("recent").locator("img").first().boundingBox());
     const second = (await section("recent").locator("img").nth(1).boundingBox());
@@ -68,11 +62,10 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     assert.notEqual(navigationColors.active, navigationColors.inactive, "旧港当前导航需要可辨别的选中状态");
     const hero = section("hero");
     const colorMarks = { 红: "flame", 绿: "leaf", 蓝: "waves", 紫: "moon", 黑: "twin-rocks", 黄: "starlight" };
-    for (const area of [hero, section("explore")]) {
-      for (const [color, icon] of Object.entries(colorMarks)) {
-        const button = area.getByRole("button", { name: "查看" + color + "色卡牌", exact: true });
-        assert.ok(await button.locator("svg.lucide-" + icon + "[aria-hidden=true]").isVisible(), color + "色筛选应显示对应徽记");
-      }
+    assert.equal(await landing.locator("[data-card-color]").count(), 6);
+    for (const [color, icon] of Object.entries(colorMarks)) {
+      const button = hero.getByRole("button", { name: "查看" + color + "色卡牌", exact: true });
+      assert.ok(await button.locator("svg.lucide-" + icon + "[aria-hidden=true]").isVisible(), color + "色筛选应显示对应徽记");
     }
     for (const control of [
       hero.getByRole("searchbox"),
@@ -85,8 +78,16 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       assert.ok(box && box.height >= 44 && box.width >= 44 && box.x >= -1 && box.y >= 0 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1,
         "首页首屏操作越界 " + JSON.stringify(box));
     }
-    assert.equal(await section("recent").locator("img").first().evaluate(node => node.complete && node.naturalWidth > 0) || viewport.height < 900 || mobile, true, "桌面首屏未载入最新卡图");
-    assert.ok(!requests.some(request => request.proto === "MsgLeaderLeaderboard"), "环境卡片进屏前应延迟取数");
+    if (!mobile && viewport.height >= 900) {
+      await page.waitForFunction(img => img?.complete && img.naturalWidth > 0, await section("recent").locator("img").first().elementHandle());
+    }
+    const market = await section("market").boundingBox();
+    if (market.y > viewport.height + 180) {
+      assert.ok(!requests.some(request => request.proto === "MsgLeaderLeaderboard"), "环境速览接近可视区前应延迟取数");
+    }
+    await landing.evaluate(element => { element.scrollTop = 480; });
+    assert.equal((await siteHeader.boundingBox()).y, headerTop, "滚动首页时主导航需要始终留在顶部");
+    await landing.evaluate(element => { element.scrollTop = 0; });
 
     const missingVariant = section("recent").getByRole("button", { name: /OP18-046.*详情/ }).locator("img");
     await missingVariant.scrollIntoViewIfNeeded();
@@ -98,9 +99,10 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await page.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
     assert.equal(await page.locator("main").getByText("重置筛选", { exact: true }).count(), 1);
     await page.goBack();
-    await landing.getByRole("heading", { name: "探索卡库" }).waitFor();
-    await section("explore").getByRole("button", { name: "ST37", exact: true }).click();
-    await page.waitForURL(url => url.searchParams.get("set") === "ST37");
+    await section("recent").getByRole("button", { name: "ST37 / ST38 预组" }).click();
+    await section("recent").getByRole("button", { name: /查看该批次全部卡牌/ }).click();
+    await page.waitForURL(url => url.searchParams.get("view") === "catalog");
+    assert.deepEqual(new URL(page.url()).searchParams.getAll("set"), ["ST37", "ST38"]);
     await page.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
     await nav.getByRole("button", { name: "主页", exact: true }).click();
     await section("recent").getByRole("button", { name: "ST37 / ST38 预组" }).click();
@@ -130,7 +132,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await log.getByRole("button", { name:"我知道了" }).click();
     await log.waitFor({ state: "hidden" });
 
-    await section("decks").getByRole("link", { name: "用绿色米霍克开始组卡", exact: true }).click();
+    // 旧模板分享链接仍可直接载入完整卡组。
+    await page.goto(baseUrl + "/home?view=builder&new=1&template=green-mihawk");
     await page.waitForURL(url => url.pathname === "/home" && url.searchParams.get("view") === "builder" && url.searchParams.get("template") === "green-mihawk");
     await page.getByText("50/50", { exact: true }).waitFor();
     assert.equal(await page.getByPlaceholder("卡组名称").inputValue(), "绿色米霍克");
@@ -145,8 +148,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     assert.ok(await page.getByRole("button", { name: "保存到此浏览器", exact: true }).isVisible());
     assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_guest_decks")), null, "预览模板不能自行覆盖或保存卡组");
     await page.goBack();
-    await section("play").getByRole("button", { name: /AI 练习.*用自己的卡组/ }).click();
-    await page.waitForURL(url => url.searchParams.get("mode") === "bot");
+    await hero.getByRole("button", { name: /登录开始对战/ }).click();
+    await page.waitForURL(url => url.searchParams.get("view") === "lobby");
     const login = page.getByRole("dialog", { name: "登录 GrandUMI" });
     await login.waitFor();
     if (viewport.width === 1440 || viewport.width === 390) {
@@ -154,10 +157,9 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       await login.getByLabel("密码", { exact: true }).fill("test-preview-password");
       await login.getByRole("button", { name: "登录", exact: true }).click();
       await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
-      assert.equal(await page.getByRole("button", { name: "AI", exact: true }).getAttribute("aria-pressed"), "true", "登录后应延续首页选择的玩法");
     }
     assert.deepEqual(errors, []);
-    console.log("完整首页区块、筛选直达、统计缩略、更新详情、推荐卡组和玩法入口通过 " + viewport.width + "×" + viewport.height);
+    console.log("首页四个区块、固定顶栏、批次直达、统计与更新详情、模板链接和对战入口通过 " + viewport.width + "×" + viewport.height);
   } finally {
     await context.close();
   }

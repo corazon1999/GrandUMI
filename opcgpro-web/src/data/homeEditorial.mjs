@@ -21,15 +21,6 @@ export const HOME_CARD_BATCHES = [
   },
 ];
 
-export const HOME_FEATURED_LEADERS = [
-  { number: "OP14-001", approach: "红色进攻", description: "用低费角色先站稳场面，再把资源留给连续进攻。" },
-  { number: "OP14-020", approach: "绿色剑士", description: "用佩罗娜和剑士积累场面，再让高费米霍克接管后期。" },
-  { number: "ST38-001", approach: "蓝黑巴洛克", description: "用工作室成员组织手牌，留出回合用减费和解场扭转局面。" },
-  { number: "OP18-060", approach: "紫黑构筑", description: "围绕领航效果安排资源，留足关键回合需要的咚。" },
-  { number: "OP09-081", approach: "黑色压制", description: "围绕领航对登场效果的限制，安排双方的进攻时机。" },
-  { number: "OP17-099", approach: "黄色生命", description: "围绕生命区的变化安排手牌和防守，给回合转换留出空间。" },
-];
-
 /** @type {{ id:string, title:string, leader:string, description:string, core:string[], entries:[string, number][] }[]} */
 export const HOME_DECK_TEMPLATES = [
   {
