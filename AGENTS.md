@@ -3,7 +3,7 @@
 ## 正式服域名约定
 
 - `grand-umi.com` 是正式服主域名。
-- `ygo.grand-umi.com` 是历史入口，正式切换后跳转至新主域名。
+- `ygo.grand-umi.com` 的网页入口已永久停用。后续发布使用 `grand-umi.com`，不再启用旧入口。
 
 ## Codex 模型与推理强度
 

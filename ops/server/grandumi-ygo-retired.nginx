@@ -1,0 +1,12 @@
+# 公网解析移除后仍显式拒绝旧域名，防止缓存的 DNS 或源站请求落入默认站点。
+server {
+    listen 80;
+    listen [::]:80;
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name ygo.grand-umi.com;
+
+    ssl_reject_handshake on;
+    add_header Cache-Control "no-store" always;
+    return 410;
+}

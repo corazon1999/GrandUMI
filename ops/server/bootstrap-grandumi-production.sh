@@ -90,15 +90,13 @@ install -m 0644 "$source_root/ops/server/grandumi-production.nginx" /etc/nginx/s
 install -m 0644 "$source_root/ops/server/grandumi-production-ygo.nginx" /etc/nginx/sites-available/grandumi-production-ygo
 install -m 0644 "$source_root/ops/server/grandumi-ygo-acme.nginx" /etc/nginx/sites-available/grandumi-ygo-acme-template
 install -m 0644 "$source_root/ops/server/grandumi-ygo-precut.nginx" /etc/nginx/sites-available/grandumi-ygo-precut-template
-install -m 0644 "$source_root/ops/server/grandumi-ygo-redirect.nginx" /etc/nginx/sites-available/grandumi-ygo-redirect-template
+install -m 0644 "$source_root/ops/server/grandumi-ygo-retired.nginx" /etc/nginx/sites-available/grandumi-ygo-retired-template
 install -m 0644 "$production_nginx_source" /etc/nginx/sites-available/grandumi-production
 install -m 0644 "$source_root/ops/server/grandumi-assets-acme.nginx" /etc/nginx/sites-available/grandumi-assets-acme
 install -m 0644 "$source_root/ops/server/grandumi-assets.nginx" /etc/nginx/sites-available/grandumi-assets
 ln -sfn /etc/nginx/sites-available/grandumi-production /etc/nginx/sites-enabled/grandumi-production
 if [[ "$domain_mode" == root ]]; then
-  openssl x509 -in /etc/letsencrypt/live/ygo.grand-umi.com/fullchain.pem \
-    -noout -checkhost ygo.grand-umi.com >/dev/null
-  install -m 0644 "$source_root/ops/server/grandumi-ygo-redirect.nginx" \
+  install -m 0644 "$source_root/ops/server/grandumi-ygo-retired.nginx" \
     /etc/nginx/sites-available/grandumi-ygo-precut
   ln -sfn /etc/nginx/sites-available/grandumi-ygo-precut /etc/nginx/sites-enabled/grandumi-ygo-precut
 elif [[ "$domain_mode" == legacy ]]; then

@@ -22,6 +22,9 @@ die() { echo "错误：$*" >&2; exit 1; }
 install -d -m 0755 /run/lock /etc/nginx/sites-available /etc/nginx/sites-enabled "$challenge_root"
 exec 9>/run/lock/grandumi-domain-cutover.lock
 flock -n 9 || die "已有域名准备或切换任务正在执行"
+if [[ -f /etc/grandumi/primary-domain-mode && "$(tr -d '[:space:]' < /etc/grandumi/primary-domain-mode)" == root ]]; then
+  die "旧域名已永久停用，拒绝重新部署证书和入口"
+fi
 
 apt-get -o DPkg::Lock::Timeout=300 update
 apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends certbot openssl

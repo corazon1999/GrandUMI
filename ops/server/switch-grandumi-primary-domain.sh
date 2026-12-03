@@ -40,18 +40,18 @@ root_path() {
 
 system_legacy_config="$(root_path /etc/nginx/sites-available/grandumi-production-legacy)"
 system_ygo_config="$(root_path /etc/nginx/sites-available/grandumi-production-ygo)"
-system_redirect_config="$(root_path /etc/nginx/sites-available/grandumi-ygo-redirect-template)"
+system_retired_config="$(root_path /etc/nginx/sites-available/grandumi-ygo-retired-template)"
 system_precut_config="$(root_path /etc/nginx/sites-available/grandumi-ygo-precut-template)"
 if [[ -f "$source_root/ops/server/grandumi-production.nginx" ]]; then
   legacy_config="$source_root/ops/server/grandumi-production.nginx"
   ygo_config="$source_root/ops/server/grandumi-production-ygo.nginx"
   precut_config="$source_root/ops/server/grandumi-ygo-precut.nginx"
-  redirect_config="$source_root/ops/server/grandumi-ygo-redirect.nginx"
+  retired_config="$source_root/ops/server/grandumi-ygo-retired.nginx"
 else
   legacy_config="$system_legacy_config"
   ygo_config="$system_ygo_config"
   precut_config="$system_precut_config"
-  redirect_config="$system_redirect_config"
+  retired_config="$system_retired_config"
 fi
 
 live_config="$(root_path /etc/nginx/sites-available/grandumi-production)"
@@ -133,7 +133,7 @@ mode_probe_is_stable() {
     [[ "$last_old_http_code" == 308 ]] || return 1
     is_active_site_code "$last_old_https_code" || return 1
     if [[ "$expected_mode" == root ]]; then
-      [[ "$last_new_http_code" == 308 && "$last_new_https_code" == 308 ]] || return 1
+      [[ "$last_new_http_code" == 410 && "$last_new_https_code" == 000 ]] || return 1
     elif (( has_new_domain_certificate == 1 )); then
       [[ "$last_new_http_code" == 503 && "$last_new_https_code" == 503 ]] || return 1
     fi
@@ -274,7 +274,7 @@ if [[ "$test_mode" != 1 ]]; then
 fi
 [[ -f "$legacy_config" && -f "$ygo_config" && -f "$precut_config" ]] \
   || die "缺少域名切换 Nginx 配置"
-[[ "$action" != root || -f "$redirect_config" ]] || die "缺少历史域名跳转配置"
+[[ "$action" != root || -f "$retired_config" ]] || die "缺少历史域名停用配置"
 [[ -f "$live_config" ]] || die "缺少当前正式站点配置：$live_config"
 [[ ! -L "$live_config" ]] || die "当前正式站点配置不得是符号链接：$live_config"
 command -v flock >/dev/null || die "缺少 flock，无法建立切换互斥锁"
@@ -286,6 +286,9 @@ install -d -m 0755 "$lock_dir" "$(root_path /etc/grandumi)" "$state_root" \
   "$(root_path /etc/nginx/sites-available)" "$(root_path /etc/nginx/sites-enabled)"
 exec 9>"$lock_file"
 flock -n 9 || die "已有域名准备或切换任务正在执行"
+if [[ -f "$mode_file" && "$(tr -d '[:space:]' < "$mode_file")" == root && "$action" != root ]]; then
+  die "旧域名已永久停用，正式主域只能使用 grand-umi.com"
+fi
 
 # 域名切换会改变所有新连接入口。无论切换还是回退，都必须先停止所有
 # 正式后端实例，禁止在仍有连接、房间或持久化写入时改入口。
@@ -315,7 +318,7 @@ if [[ -f "$new_certificate" ]]; then
   has_new_domain_certificate=1
   openssl x509 -in "$new_certificate" -noout -checkhost "$new_domain" >/dev/null \
     || die "新主域证书主机名校验失败"
-elif [[ "$action" == cutover || "$action" == root ]]; then
+elif [[ "$action" == cutover ]]; then
   die "缺少 ygo.grand-umi.com 证书"
 fi
 
@@ -369,7 +372,7 @@ mutations_started=1
 if [[ "$action" == cutover ]]; then
   rm -f "$precut_site_enabled"
 elif [[ "$action" == root ]]; then
-  install -m 0644 "$redirect_config" "$precut_site_available"
+  install -m 0644 "$retired_config" "$precut_site_available"
   ln -sfn "$precut_site_available" "$precut_site_enabled"
 else
   if (( has_new_domain_certificate == 1 )); then

@@ -232,8 +232,10 @@ if [[ "$response_mode" == legacy || "$response_mode" == root ]]; then
   case "$scheme|$domain" in
     "http|grand-umi.com") code=308 ;;
     "https|grand-umi.com") code=502 ;;
-    "http|ygo.grand-umi.com"|"https|ygo.grand-umi.com")
-      if [[ "$response_mode" == root ]]; then code=308; else code=503; fi ;;
+    "http|ygo.grand-umi.com")
+      if [[ "$response_mode" == root ]]; then code=410; else code=503; fi ;;
+    "https|ygo.grand-umi.com")
+      if [[ "$response_mode" == root ]]; then code=000; else code=503; fi ;;
     "https|direct.grand-umi.com") code=502 ;;
     "https|assets.grand-umi.com") code=200 ;;
   esac
@@ -529,7 +531,10 @@ test("主域名切换会等待旧 Nginx worker 收敛，并在永久失败时恢
         assert.match(await readFile(sandbox.paths.runtimeB, "utf8"), new RegExp(expectedHost.replaceAll(".", "\\.")));
         assert.equal(await pathExists(sandbox.paths.precutEnabled), action !== "cutover");
         if (action === "root") {
-          assert.match(await readFile(sandbox.paths.precutAvailable, "utf8"), /return 308 https:\/\/grand-umi\.com\$request_uri/);
+          const retiredConfig = await readFile(sandbox.paths.precutAvailable, "utf8");
+          assert.match(retiredConfig, /ssl_reject_handshake on;/);
+          assert.match(retiredConfig, /return 410;/);
+          assert.doesNotMatch(retiredConfig, /return 30[1278]|ssl_certificate/);
         }
         assert.equal(await pathExists(sandbox.paths.precutAvailable), true);
 
@@ -583,6 +588,21 @@ test("主域名切换会等待旧 Nginx worker 收敛，并在永久失败时恢
         await cleanupDomainSwitchSandbox(sandbox);
       }
     });
+  }
+});
+
+test("根域名模式拒绝重新启用旧正式入口", async () => {
+  assert.match(prepareYgoTls, /primary-domain-mode[\s\S]*== root[\s\S]*旧域名已永久停用/);
+  const sandbox = await prepareDomainSwitchSandbox({ action: "cutover", scenario: "stale-then-converge" });
+  try {
+    await writeFile(sandbox.paths.mode, "root\n", "utf8");
+    const result = runDomainSwitchSandbox(sandbox);
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /旧域名已永久停用/);
+    assert.equal(await readFile(sandbox.paths.mode, "utf8"), "root\n");
+    assert.equal(await readFile(sandbox.paths.liveConfig, "utf8"), sandbox.before.liveConfig);
+  } finally {
+    await cleanupDomainSwitchSandbox(sandbox);
   }
 });
 
