@@ -20,7 +20,8 @@ test("发布协议沿用管理员白名单并由服务端在正式发布前进�
   assert.match(bridge, /case "MsgAdminOperations": OnAdminOperations/);
   assert.match(bridge, /case "MsgAdminDeploy": OnAdminDeploy/);
   assert.match(bridge, /GlobalAnnouncementPolicy\.IsAuthorized\(session\.Account\)/);
-  assert.match(bridge, /environment == "production"[\s\S]*GameRoomManager\.SetMaintenanceMode\(true\)/);
+  assert.match(bridge, /if \(environment == "production"\)\s*\{\s*lock \(MaintenanceChangeLock\)[\s\S]*?if \(!maintenance\.Enabled\) ApplyMaintenance\(true\);\s*_adminDeploymentCoordinator\.Queue\(environment\);/);
+  assert.match(bridge, /void ApplyMaintenance\(bool enabled\)\s*\{\s*GameRoomManager\.SetMaintenanceMode\(enabled\);\s*if \(enabled\) CancelWaitingGameActivities\(\);\s*BroadcastMaintenanceState\(\);/);
   assert.match(program, /maintenance = GameRoomManager\.GetMaintenanceSnapshot\(\)\.Enabled/);
 });
 
