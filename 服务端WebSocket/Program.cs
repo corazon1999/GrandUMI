@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Concurrent;
+using System.Net;
 using System.Text.Json;
 
 if (args.Length > 0 && string.Equals(args[0], "--replay-artifact", StringComparison.Ordinal))
@@ -268,9 +269,11 @@ WebSocketBridge.Initialize(
 var builder = WebApplication.CreateSlimBuilder(Array.Empty<string>());
 builder.Services.AddHostedService<CardContentActivationService>();
 builder.Logging.ClearProviders();
-builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
+var adminSocket = Environment.GetEnvironmentVariable("GRANDUMI_GAME_ADMIN_SOCKET");
 builder.WebHost.ConfigureKestrel(options =>
 {
+    options.Listen(IPAddress.Loopback, port);
+    if (!string.IsNullOrEmpty(adminSocket)) options.ListenUnixSocket(adminSocket);
     options.AddServerHeader = false;
     options.Limits.MaxConcurrentConnections = ServerCapacity.MaxConnections + 256;
     options.Limits.MaxConcurrentUpgradedConnections = ServerCapacity.MaxConnections;
@@ -282,6 +285,7 @@ InternationalAuthEndpoints.ConfigureServices(builder.Services, internationalAuth
 
 var app = builder.Build();
 app.UseRouting();
+if (!string.IsNullOrEmpty(adminSocket)) MaintenanceControlEndpoints.Map(app);
 InternationalAuthEndpoints.Map(app, internationalAuth, accountAuthenticationStore);
 app.UseWebSockets(new WebSocketOptions
 {

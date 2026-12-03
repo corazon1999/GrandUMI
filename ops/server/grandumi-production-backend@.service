@@ -9,6 +9,10 @@ StartLimitBurst=8
 Type=simple
 User=grandumi
 Group=grandumi
+RuntimeDirectory=grandumi-game-%i
+RuntimeDirectoryMode=0700
+Environment=GRANDUMI_GAME_ADMIN_SOCKET=/run/grandumi-game-%i/admin.sock
+InaccessiblePaths=-/run/grandumi-game-test
 EnvironmentFile=-/etc/grandumi/qq-whitelist-sync.env
 EnvironmentFile=-/etc/grandumi/grandumi-production-auth.env
 EnvironmentFile=/etc/grandumi/backend-%i.env

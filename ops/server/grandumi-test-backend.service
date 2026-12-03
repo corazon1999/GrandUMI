@@ -9,6 +9,10 @@ StartLimitBurst=8
 Type=simple
 User=grandumi
 Group=grandumi
+RuntimeDirectory=grandumi-game-test
+RuntimeDirectoryMode=0700
+Environment=GRANDUMI_GAME_ADMIN_SOCKET=/run/grandumi-game-test/admin.sock
+InaccessiblePaths=-/run/grandumi-game-a -/run/grandumi-game-b
 EnvironmentFile=-/etc/grandumi/grandumi-test-replay-artifact.env
 EnvironmentFile=-/etc/grandumi/grandumi-test-international-auth.env
 WorkingDirectory=/opt/grandumi-test/服务端WebSocket/publish

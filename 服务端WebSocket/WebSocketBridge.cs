@@ -457,7 +457,7 @@ public static partial class WebSocketBridge
             case "MsgPromptResponse": OnPromptResponse(session, msg); break;
             case "MsgUpdateSettings": OnUpdateSettings(session, msg); break;
             case "MsgUpdateSpectateSettings": OnUpdateSpectateSettings(session, msg); break;
-            case "MsgRequestState": OnRequestState(session);     break;
+            case "MsgRequestState": OnRequestState(session, Bool(msg, "checkMatchQueue")); break;
             case "MsgEndByDisconnect": OnEndByDisconnect(session); break;
             case "MsgSpectateRoom": OnSpectateRoom(session, msg); break;
             case "MsgLeaveSpectate": OnLeaveSpectate(session); break;
@@ -4017,8 +4017,27 @@ public static partial class WebSocketBridge
     /// <summary>
     /// MsgRequestState — 客户端重连后请求完整游戏状态快照（服务端权威）
     /// </summary>
-    private static void OnRequestState(WsSession s)
+    private static void OnRequestState(WsSession s, bool checkMatchQueue)
     {
+        if (checkMatchQueue)
+        {
+            if (!s.IsLoggedIn) return;
+            lock (MatchQueueGate)
+            {
+                if (s.IsMatching)
+                {
+                    Send(s.SessionId, new { proto = "MsgEnterMatch", queueStatusReply = true, result = true, queueKind = s.MatchQueueKind });
+                    return;
+                }
+                if (GameRoomManager.GetRoomBySession(s.SessionId) is null)
+                {
+                    // 配对出队至房间登记期间仍持有占位，交给原建房流程回复。
+                    if (s.Account is not null && MatchAccountReservations.TryGetValue(s.Account, out var owner) && owner == s.SessionId) return;
+                    Send(s.SessionId, new { proto = "MsgEnterMatch", queueStatusReply = true, result = false, logStr = "未加入队列，请重新开始匹配" });
+                    return;
+                }
+            }
+        }
         GameRoomManager.HandleRequestState(s.SessionId);
         Log($"RequestState {s.Account ?? "?"}");
     }
@@ -4325,31 +4344,61 @@ public static partial class WebSocketBridge
         }
 
         var enabled = Bool(msg, "enabled");
-        var auditCorrelation = "";
+        var result = SetMaintenance(s.Account!, enabled, Str(msg, "requestId"), "web_admin");
+        SendMaintenanceState(s, result: result == MaintenanceChange.Applied, logStr: result == MaintenanceChange.Applied
+            ? enabled ? "维护模式已开启，新的对局已停止" : "维护模式已关闭，玩家可以开始新对局"
+            : "维护状态保存失败，请查看当前维护状态");
+    }
+
+    private static readonly object MaintenanceChangeLock = new();
+
+    internal static bool CanControlMaintenance()
+    {
+        if (!IsReady) return false;
+        if (BuildInfo.NodeId is not ("hk-production-a" or "hk-production-b")) return true;
         try
         {
-            auditCorrelation = RequirePrivilegedAuditIntent(
-                s.Account!, "maintenance_set", enabled ? "enabled" : "disabled", Str(msg, "requestId"),
-                new { enabled });
-            GameRoomManager.SetMaintenanceMode(enabled);
-            if (enabled) CancelWaitingGameActivities();
-            BroadcastMaintenanceState();
-            CompletePrivilegedAudit(
-                s.Account!, "maintenance_set", enabled ? "enabled" : "disabled", auditCorrelation, "success",
-                new { enabled });
-            SendMaintenanceState(s, result: true, logStr: enabled
-                ? "维护模式已开启，新的对局已停止"
-                : "维护模式已关闭，玩家可以开始新对局");
-            Log($"维护模式 {(enabled ? "开启" : "关闭")}：{s.Account}");
+            return File.ReadAllText("/var/lib/grandumi-ha/active-slot").Trim() == BuildInfo.NodeId[^1..];
         }
-        catch (Exception ex)
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    internal static MaintenanceChange SetMaintenance(
+        string actor, bool enabled, string? requestId, string source, bool? expected = null)
+    {
+        lock (MaintenanceChangeLock)
         {
-            CompletePrivilegedAudit(
-                s.Account!, "maintenance_set", enabled ? "enabled" : "disabled", auditCorrelation, "failed",
-                new { enabled, error = ex.Message });
-            LogErr($"维护状态持久化失败: {ex.Message}");
-            SendMaintenanceState(s, result: false, logStr: "维护状态保存失败，未执行变更");
+            if (expected is { } previous)
+            {
+                if (!CanControlMaintenance()) return MaintenanceChange.Unavailable;
+                if (GameRoomManager.GetMaintenanceSnapshot().Enabled != previous) return MaintenanceChange.Conflict;
+            }
+
+            var target = enabled ? "enabled" : "disabled";
+            var auditCorrelation = "";
+            try
+            {
+                auditCorrelation = RequirePrivilegedAuditIntent(actor, "maintenance_set", target, requestId, new { enabled }, source);
+                ApplyMaintenance(enabled);
+                CompletePrivilegedAudit(actor, "maintenance_set", target, auditCorrelation, "success", new { enabled }, source);
+                Log($"维护模式 {(enabled ? "开启" : "关闭")}：{actor}");
+                return MaintenanceChange.Applied;
+            }
+            catch (Exception ex)
+            {
+                CompletePrivilegedAudit(actor, "maintenance_set", target, auditCorrelation, "failed", new { enabled, error = ex.Message }, source);
+                LogErr($"维护状态更新失败：{ex.Message}");
+                return MaintenanceChange.Failed;
+            }
         }
+    }
+
+    private static void ApplyMaintenance(bool enabled)
+    {
+        GameRoomManager.SetMaintenanceMode(enabled);
+        if (enabled) CancelWaitingGameActivities();
+        BroadcastMaintenanceState();
     }
 
     private static bool RejectForMaintenance(WsSession s, string proto)
@@ -4845,7 +4894,8 @@ public static partial class WebSocketBridge
         string operation,
         string? target,
         string? clientRequestId,
-        object detail)
+        object detail,
+        string source = "web_admin")
     {
         var store = _operationsCenterStore
             ?? throw new OperationsCenterException("audit_unavailable", "特权审计不可用，已拒绝管理员操作。");
@@ -4854,7 +4904,7 @@ public static partial class WebSocketBridge
             : clientRequestId.Trim();
         store.AppendPrivilegedAudit(
             actorAccount,
-            "web_admin",
+            source,
             $"{operation}_intent",
             target,
             $"audit-{Guid.NewGuid():N}",
@@ -4873,14 +4923,15 @@ public static partial class WebSocketBridge
         string? target,
         string correlationId,
         string result,
-        object detail)
+        object detail,
+        string source = "web_admin")
     {
         if (string.IsNullOrWhiteSpace(correlationId)) return;
         try
         {
             _operationsCenterStore?.AppendPrivilegedAudit(
                 actorAccount,
-                "web_admin",
+                source,
                 operation,
                 target,
                 $"audit-{Guid.NewGuid():N}",
@@ -5026,17 +5077,16 @@ public static partial class WebSocketBridge
                 Str(msg, "confirmationToken") ?? "");
             if (environment == "production")
             {
-                var maintenance = GameRoomManager.GetMaintenanceSnapshot();
-                if (maintenance.ActiveRoomCount > 0)
-                    throw new InvalidOperationException($"正式发布前仍有 {maintenance.ActiveRoomCount} 个进行中房间；请先启动维护并等待对局结束。");
-                if (!maintenance.Enabled)
+                lock (MaintenanceChangeLock)
                 {
-                    GameRoomManager.SetMaintenanceMode(true);
-                    CancelWaitingGameActivities();
-                    BroadcastMaintenanceState();
+                    var maintenance = GameRoomManager.GetMaintenanceSnapshot();
+                    if (maintenance.ActiveRoomCount > 0)
+                        throw new InvalidOperationException($"正式发布前仍有 {maintenance.ActiveRoomCount} 个进行中房间；请先启动维护并等待对局结束。");
+                    if (!maintenance.Enabled) ApplyMaintenance(true);
+                    _adminDeploymentCoordinator.Queue(environment);
                 }
             }
-            _adminDeploymentCoordinator.Queue(environment);
+            else _adminDeploymentCoordinator.Queue(environment);
             _operationsCenterStore.AppendPrivilegedAudit(
                 session.Account!, "web_admin", "deploy_queue", environment,
                 requestId, "success", JsonSerializer.Serialize(new { environment }));

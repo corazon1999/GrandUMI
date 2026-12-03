@@ -17,7 +17,7 @@ const penaltyKinds = {mute:"禁言",match_ban:"禁止匹配",spectate_chat_ban:"
 function environmentName() { return identity.demo ? "本地演练库" : identity.production ? "正式服" : "已配置业务库"; }
 const eventStatuses = {pending:"待审核",approved:"开放报名",swiss:"瑞士轮",cut:"淘汰赛",completed:"已结束",cancelled:"已取消",rejected:"已驳回"};
 const tiers = {Silver:"银色",Gold:"金色",Rainbow:"棱彩"};
-const auditNames = {case_transition:"案件状态变更",admin_player_search:"查询玩家",create_case:"创建案件"};
+const auditNames = {case_transition:"案件状态变更",admin_player_search:"查询玩家",create_case:"创建案件",maintenance_set_intent:"请求变更维护模式",maintenance_set:"维护模式变更"};
 let identity = {account:null, demo:false};
 let generation = 0;
 let noticeTimer;
@@ -250,11 +250,47 @@ async function rules(q) {
     panel("海克斯目录",filtered.map(h=>'<div class="row"><div class="row-title"><b>'+esc(h.name)+'</b><small>'+esc(h.description)+'</small></div>'+badge(tiers[h.tier]??h.tier)+'</div>').join("")||blank("没有该品质的条目。"),'<small>'+filtered.length+' 项</small>');
 }
 async function operations() {
-  const [d, rt, findings] = await Promise.all([api("work/operations"), api("work/runtime"), api("work/findings")]);
-  const runtime = rt.available ? details([["活动槽位",rt.slot],["游戏连接",rt.connections],["进行中房间",rt.rooms],["维护",rt.maintenance?"已开启":"已关闭"],["卡效版本",rt.ruleset],["部署提交",rt.commit]]) : blank("当前环境未连接正式服运行实例。");
+  const [d, rt, findings, control] = await Promise.all([
+    api("work/operations"), api("work/runtime").catch(()=>({available:false})), api("work/findings"), api("work/maintenance")
+  ]);
+  const runtime = rt.available ? details([["活动槽位",rt.slot],["游戏连接",rt.connections],["进行中房间",rt.rooms],["卡效版本",rt.ruleset],["部署提交",rt.commit]]) : blank("当前环境未连接正式服运行实例。");
+  const state = control.state;
+  const enabled = state?.enabled ?? (rt.available ? rt.maintenance : null);
+  const maintenance = details([
+    ["状态", enabled === null ? "未知" : enabled ? "已开启" : "已关闭"],
+    ["进行中房间", state?.activeRoomCount ?? (rt.available ? rt.rooms : "—")],
+    ["开启时间", state?.startedAt ? date(state.startedAt) : "—"],
+  ]);
+  const action = control.available
+    ? '<p>开启后暂停新对局，清理匹配队列和等待房间。已开始的对局可以继续。</p>' +
+      '<button id="maintenance-toggle" class="btn primary" data-enabled="'+state.enabled+'" data-node="'+esc(state.nodeId)+'">'+
+      (state.enabled ? "关闭维护" : "开启维护")+'</button>'
+    : '<p>维护控制通道暂不可用。请确认游戏服务已启用独立后台维护接口。</p>';
   return title("系统运维","管理站连接状态")+'<div class="columns">'+panel("服务状态",'<div class="pane-body">'+details([["数据模式",d.mode],["案件服务","可用"],["近 30 天案件",d.cases],["赛事数据",d.eventsConnected?"已接入":"未配置"],["最近采样",date(d.sampledAt)]])+'<button id="refresh" class="btn">重新采样</button></div>')+
     panel("游戏服务",'<div class="pane-body">'+runtime+'</div>')+'</div>'+
+    panel("维护模式",'<div class="pane-body">'+maintenance+action+'</div>')+
     panel("待处理巡检项",findings.map(f=>'<div class="row"><div class="row-title"><b>'+esc(f.findingKey)+'</b><small>'+esc(f.scope)+' · '+esc(date(f.lastSeenAt))+'</small></div>'+badge(f.severity)+'</div>').join("") || blank("没有待处理巡检项。"));
+}
+function bindOperations() {
+  workspace.querySelector("#refresh").onclick=route;
+  const button=workspace.querySelector("#maintenance-toggle");
+  if (!button) return;
+  button.onclick=async ()=>{
+    const expectedEnabled=button.dataset.enabled==="true";
+    const enabled=!expectedEnabled;
+    const confirmText=enabled ? "开启维护将暂停新开对局，并取消等待中的匹配、邀请和好友房。当前对局可继续。确定开启维护？"
+      : "关闭维护后，玩家可开始新对局。确定关闭维护？";
+    if (!window.confirm(confirmText)) return;
+    button.disabled=true;
+    try {
+      const state=await api("work/maintenance",{enabled,expectedEnabled,nodeId:button.dataset.node,requestId:crypto.randomUUID()});
+      message(state.enabled ? "维护模式已开启。" : "维护模式已关闭。");
+    } catch(error) {
+      message(error.message);
+    } finally {
+      if (workspace.contains(button)) await route();
+    }
+  };
 }
 async function audit(q) {
   const offset=Math.max(0,Number(q.get("offset"))||0),rows=await api("work/audit?offset="+offset);
@@ -276,7 +312,7 @@ async function route() {
     if(page==="players")bindPlayers();
     if(page==="cases")bindCases(q);
     if(page==="notices")bindNotices();
-    if(page==="operations")workspace.querySelector("#refresh").onclick=route;
+    if(page==="operations")bindOperations();
     if(page==="audit")workspace.querySelector("#verify-audit").onclick=async e=>{
       const b=e.currentTarget; b.disabled=true;
       try { const result=await api("work/audit/verify"); message(result.valid?"审计链完整。":"审计链校验异常。"); }

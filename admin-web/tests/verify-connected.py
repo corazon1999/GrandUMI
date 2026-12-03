@@ -22,6 +22,9 @@ work.mkdir(parents=True, exist_ok=False)
 fixture = work / "data"
 origin = "https://admin.grand-umi.com"
 site = Path(__file__).resolve().parents[1]
+game_dir = work / "game"
+game_socket = work / "game.sock"
+child_env = {name: value for name, value in os.environ.items() if not name.startswith("GRANDUMI_")}
 
 
 def request(port, method, path, data=None, headers=None):
@@ -36,16 +39,23 @@ def request(port, method, path, data=None, headers=None):
         conn.close()
 
 
-@contextmanager
-def server(mode):
+def free_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    env = {**os.environ, "GRANDUMI_ADMIN_MODE": mode, "GRANDUMI_ADMIN_PORT": str(port),
-           "GRANDUMI_ADMIN_ENVIRONMENT": "production" if mode == "connected" else "local",
+        return sock.getsockname()[1]
+
+
+@contextmanager
+def server(mode, maintenance=False):
+    port = free_port()
+    env = {**child_env, "GRANDUMI_ADMIN_MODE": mode, "GRANDUMI_ADMIN_PORT": str(port),
+           "GRANDUMI_ADMIN_ENVIRONMENT": "production" if mode == "connected" and not maintenance else "local",
            "GRANDUMI_ADMIN_DEMO_DIR": str(fixture), "GRANDUMI_ADMIN_ACCOUNTS_DB": str(fixture / "demo-accounts.db"),
            "GRANDUMI_ADMIN_OPERATIONS_DB": str(fixture / "demo-operations.db"),
            "GRANDUMI_ADMIN_TOURNAMENTS_DB": str(fixture / "events.db")}
+    if maintenance:
+        env["GRANDUMI_ADMIN_GAME_SOCKET"] = str(game_socket)
+        env["GRANDUMI_ADMIN_OPERATIONS_DB"] = str(game_dir / "operations-center.db")
     proc = subprocess.Popen(["dotnet", str(dll)], cwd=site, env=env, stdout=subprocess.DEVNULL)
     try:
         for _ in range(120):
@@ -128,3 +138,65 @@ with server("connected") as port:
         db.execute("INSERT INTO shared_account_qq_bindings(account_key,qq,revision,bound_at,updated_at,updated_by) VALUES(?, '10000002',1,?,?,?)", (operator,now,now,operator))
     call("/api/work/overview", code=401)
 print("通过：独立登录、正式域名、只读账号库、案件流转、处罚与撤销、重复请求、审计、权限失效及游戏会话隔离。")
+
+
+@contextmanager
+def game():
+    port = free_port()
+    game_dir.mkdir()
+    env = {**child_env, "GRANDUMI_DATA_DIR": str(game_dir), "GRANDUMI_GAME_ADMIN_SOCKET": str(game_socket),
+           "GRANDUMI_NODE_ID": "admin-maintenance-fixture"}
+    with (work / "game.log").open("wb") as log:
+        proc = subprocess.Popen(["dotnet", str(dll.with_name("GrandUMIServer.dll")), str(port)],
+                                cwd=dll.parent, env=env, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            for _ in range(180):
+                if proc.poll() is not None:
+                    raise RuntimeError("隔离游戏服务提前退出，请查看 game.log")
+                try:
+                    if request(port, "GET", "/ready")[0] == 200:
+                        break
+                except OSError:
+                    pass
+                time.sleep(.25)
+            else:
+                raise RuntimeError("隔离游戏服务启动超时，请查看 game.log")
+            yield port
+        finally:
+            proc.terminate()
+            proc.wait(timeout=20)
+
+
+with game() as game_port, server("connected", maintenance=True) as admin_port:
+    path = "/api/work/maintenance"
+    internal = "/internal/admin/maintenance"
+    headers = {"Origin": "http://127.0.0.1:" + str(admin_port), "X-GrandUMI-Admin": "1"}
+    change = {"enabled": True, "expectedEnabled": False, "nodeId": "admin-maintenance-fixture", "requestId": str(uuid.uuid4())}
+
+    def invoke(method, url, payload=None, code=200, extra=None):
+        status, body, cookie = request(admin_port, method, url, payload, {**headers, **(extra or {})})
+        assert status == code, (method, url, status, code, body)
+        return body, cookie
+
+    assert request(game_port, "GET", internal)[0] == 404
+    assert request(game_port, "POST", internal, {**change, "actor": operator})[0] == 404
+    invoke("GET", path, code=401)
+    invoke("POST", path, change, code=401)
+    _, cookie = invoke("POST", "/api/session/login", login)
+    headers["Cookie"] = cookie.split(";", 1)[0]
+    invoke("POST", path, change, code=403, extra={"Origin": "https://grand-umi.com"})
+    initial, _ = invoke("GET", path)
+    assert initial["available"] and initial["state"]["enabled"] is False
+    invoke("POST", path, {**change, "nodeId": "旧节点"}, code=409)
+    assert invoke("POST", path, change)[0]["enabled"] is True
+    assert request(game_port, "GET", "/ready")[1]["maintenance"] is True
+    invoke("POST", path, change, code=409)
+    stopped = {**change, "enabled": False, "expectedEnabled": True, "requestId": str(uuid.uuid4())}
+    assert invoke("POST", path, stopped)[0]["enabled"] is False
+    assert request(game_port, "GET", "/ready")[1]["maintenance"] is False
+    records, _ = invoke("GET", "/api/work/audit")
+    results = [r for r in records if r["operation"] == "maintenance_set"]
+    assert {r["target"] for r in results} == {"enabled", "disabled"}
+    assert all(r["actorAccount"] == operator and r["source"] == "admin_site" and r["result"] == "success" for r in results)
+
+print("通过：Unix 套接字维护开关、TCP 拒绝、跨站拒绝、状态冲突、运行状态同步及审计。")

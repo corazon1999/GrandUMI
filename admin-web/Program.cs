@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Caching.Memory;
 
 var data = new AdminData();
+var maintenance = new AdminMaintenance(data);
 var builder = WebApplication.CreateBuilder(args);
 var port = int.Parse(Environment.GetEnvironmentVariable("GRANDUMI_ADMIN_PORT") ?? "4173");
 builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
@@ -184,6 +185,9 @@ api.MapGet("/findings", () => data.Cases.ListConsistencyFindings("open").Select(
     f.Id, f.Scope, f.FindingKey, f.Status, f.Severity, f.LastSeenAt }));
 api.MapGet("/audit/verify", () => new { valid = data.Cases.VerifyAuditChain() }).RequireRateLimiting("校验");
 api.MapGet("/runtime", () => data.Runtime());
+api.MapGet("/maintenance", (CancellationToken ct) => maintenance.Read(ct));
+api.MapPost("/maintenance", (AdminMaintenance.Change command, HttpContext c) =>
+    maintenance.Write((string)c.Items["actor"]!, command, c.RequestAborted));
 api.MapGet("/operations", () => new { mode = data.Demo ? "本地演练" : "业务库", cases = data.Cases.GetCaseMetrics().Total,
     eventsConnected = data.HasEvents, sampledAt = DateTimeOffset.UtcNow });
 api.MapGet("/audit", (int? offset) => data.Cases.ListPrivilegedAudit(Math.Max(0,offset ?? 0), 25).Select(AuditRow));
