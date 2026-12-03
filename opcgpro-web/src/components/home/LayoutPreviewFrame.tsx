@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   ContainerResponsiveProvider,
   LayoutQuarterTurnProvider,
@@ -21,6 +21,17 @@ export {
   type LayoutPreviewMode,
   type SelectableLayoutPreviewMode,
 } from "@/lib/layoutSettings";
+
+const MOBILE_VIEWPORT_QUERY = "(max-width: 767px), (max-width: 1024px) and (pointer: coarse)";
+
+function subscribeToMobileViewport(onChange: () => void) {
+  const query = window.matchMedia(MOBILE_VIEWPORT_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+const getMobileViewport = () => window.matchMedia(MOBILE_VIEWPORT_QUERY).matches;
+const getServerMobileViewport = () => false;
 
 export function useLayoutPreviewMode() {
   const [mode, setModeState] = useState<SelectableLayoutPreviewMode>("desktop");
@@ -54,20 +65,24 @@ export default function LayoutPreviewFrame({
   mode,
   rotateQuarterTurn = false,
   edgeToEdge = false,
+  fillMobileViewport = false,
   children,
 }: {
   mode: LayoutPreviewMode;
   rotateQuarterTurn?: boolean;
   edgeToEdge?: boolean;
+  fillMobileViewport?: boolean;
   children: React.ReactNode;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const option = LAYOUT_CANVAS_SIZES[mode];
-  const isDesktop = mode === "desktop";
+  const isMobileViewport = useSyncExternalStore(subscribeToMobileViewport, getMobileViewport, getServerMobileViewport);
+  const fillPortrait = fillMobileViewport && mode === "mobile-portrait" && isMobileViewport;
+  const transformed = rotateQuarterTurn || (mode !== "desktop" && !fillPortrait);
 
   useEffect(() => {
-    if (isDesktop) {
+    if (!transformed) {
       setScale(1);
       return;
     }
@@ -90,9 +105,8 @@ export default function LayoutPreviewFrame({
     const observer = new ResizeObserver(updateScale);
     observer.observe(host);
     return () => observer.disconnect();
-  }, [edgeToEdge, isDesktop, option.height, option.width, rotateQuarterTurn]);
+  }, [edgeToEdge, option.height, option.width, rotateQuarterTurn, transformed]);
 
-  const transformed = !isDesktop || rotateQuarterTurn;
   const safeAreaStyle = {
     "--layout-safe-top": rotateQuarterTurn
       ? "env(safe-area-inset-right)"

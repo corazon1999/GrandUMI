@@ -131,7 +131,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
   );
 
   return (
-    <LayoutPreviewFrame mode={mode}>
+    <LayoutPreviewFrame mode={mode} fillMobileViewport>
       <div data-guest-home className={"flex h-full min-w-0 flex-col [padding-bottom:var(--layout-safe-bottom,0px)] [padding-left:var(--layout-safe-left,0px)] [padding-right:var(--layout-safe-right,0px)] [padding-top:max(var(--layout-safe-top,0px),var(--global-announcement-height,0px))] " + styles.workbench}>
         <SiteHeader active={view === "builder" ? "deck" : view} actions={navigation} guest>
           {restoring ? (

@@ -361,7 +361,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
   const toolClass = "relative inline-flex min-h-11 items-center gap-1 px-1 text-xs font-bold @[640px]:gap-2 @[640px]:px-3 @[640px]:text-sm " + styles.control;
 
   return (
-    <LayoutPreviewFrame mode={layoutMode}>
+    <LayoutPreviewFrame mode={layoutMode} fillMobileViewport>
       <div
         ref={shellRef} className={"flex h-full flex-col overflow-hidden " + styles.workbench}
         style={{

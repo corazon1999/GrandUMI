@@ -154,6 +154,33 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       await guest.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor({ state: "visible" });
       assert.equal(await panel.count(), 0, "访客首屏不应打开登录面板。");
       const bottomNav = viewport.width < 768;
+      const mobilePortrait = javaScriptEnabled && bottomNav;
+      const settingsTrigger = page.locator("[data-layout-settings-trigger]");
+      async function assertPortraitFillsViewport() {
+        await page.waitForFunction(() => {
+          const frame = document.querySelector('[data-layout-preview="mobile-portrait"][data-layout-rotated="false"]');
+          if (!frame) return false;
+          const rect = frame.getBoundingClientRect();
+          return Math.abs(rect.left) < 1 && Math.abs(rect.top) < 1
+            && Math.abs(rect.width - innerWidth) < 1 && Math.abs(rect.height - innerHeight) < 1;
+        }, null, { timeout: 5_000 });
+      }
+      if (mobilePortrait) {
+        await settingsTrigger.click();
+        const settings = page.getByRole("dialog", { name: "设置", exact: true });
+        await settings.getByRole("button", { name: /^通用设置/ }).click();
+        const portraitOption = settings.getByRole("button", { name: /手机竖屏/ });
+        await portraitOption.click();
+        assert.equal(await portraitOption.getAttribute("aria-pressed"), "true");
+        await page.keyboard.press("Escape");
+        await settings.waitFor({ state: "hidden" });
+        await assertPortraitFillsViewport();
+        // 模拟浏览器工具栏展开后可用高度变小。
+        await page.setViewportSize({ ...viewport, height: viewport.height - 120 });
+        await assertPortraitFillsViewport();
+        await page.setViewportSize(viewport);
+        await assertPortraitFillsViewport();
+      }
       const signIn = guest.getByRole("button", { name: bottomNav ? "登录或注册" : "登录", exact: true });
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
       const guestNav = guest.getByRole("navigation", { name: "访客导航" });
@@ -178,7 +205,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       if (bottomNav) {
         assert.equal(await signUp.isVisible(), false);
         const profile = await signIn.boundingBox();
-        const gear = await page.locator("[data-layout-settings-trigger]").boundingBox();
+        const gear = await settingsTrigger.boundingBox();
         assert.ok(profile && gear && profile.x >= viewport.width / 2 && profile.x + profile.width <= gear.x + 1,
           "个人入口应位于右上角设置按钮旁");
         const bar = await guestNav.boundingBox();
@@ -383,6 +410,10 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await password.fill("safari16-fixture-password");
         await panel.getByRole("button", { name: "登录", exact: true }).click();
         await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+        if (mobilePortrait) {
+          await assertPortraitFillsViewport();
+          await assertVisibleTouchTarget(settingsTrigger);
+        }
         assert.equal(await page.getByLabel("绑定 QQ", { exact: true }).count(), 0);
         await openFreshSignIn();
         const dialog = page.getByRole("dialog", { name: "登录 GrandUMI" });
