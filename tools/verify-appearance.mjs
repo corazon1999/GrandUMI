@@ -8,7 +8,7 @@ export async function verifyAppearance(browser, baseUrl) {
     await page.goto(baseUrl + "/home", { waitUntil: "domcontentloaded" });
     const dialog = page.getByRole("dialog", { name: "设置", exact: true });
     const open = async () => {
-      await page.locator('[data-layout-settings-trigger]').click();
+      await page.locator("[data-layout-settings-trigger]").click();
       await dialog.getByRole("button", { name: /^通用设置/, expanded: false }).click();
     };
     const mode = (name) => dialog.getByRole("button", { name, exact: true });
@@ -16,6 +16,18 @@ export async function verifyAppearance(browser, baseUrl) {
     const header = page.locator("[data-site-header]");
     const gradient = (el) => getComputedStyle(el).backgroundImage;
     const picker = dialog.locator('input[type="color"]');
+    const nav = header.locator("nav");
+    const goTo = async (name) => {
+      const link = nav.getByRole("button", { name, exact: true });
+      await link.click();
+      await link.and(nav.locator('[aria-current="page"]')).waitFor();
+    };
+    const close = () => dialog.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+    const verifyHeader = async (name, expected) => {
+      await goTo(name);
+      assert.equal(await header.evaluate(gradient), expected, `${name} 顶栏应保留主题色`);
+      assert.equal(await nav.getByRole("button", { name, exact: true }).evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+    };
     await open();
     assert.equal(await mode("日间模式").getAttribute("aria-pressed"), "true");
     assert.equal(await picker.inputValue(), "#563879");
@@ -23,8 +35,22 @@ export async function verifyAppearance(browser, baseUrl) {
     const dayCover = await header.evaluate(gradient);
     await mode("海蓝").click();
     assert.equal(await picker.inputValue(), "#245d9a");
-    assert.notEqual(await header.evaluate(gradient), dayCover, "首页封面导航应采用选定的主题色");
+    const blueHome = await header.evaluate(gradient);
+    assert.notEqual(blueHome, dayCover, "首页封面导航应采用选定的主题色");
+    await close();
+    await goTo("卡牌图鉴");
+    const blueHeader = await header.evaluate(gradient);
+    assert.match(blueHeader, /^linear-gradient/, "图鉴顶栏应使用主题渐变");
+    await verifyHeader("构建卡组", blueHeader);
+    await verifyHeader("数据统计", blueHeader);
+    await verifyHeader("卡牌图鉴", blueHeader);
+    await open();
     await picker.fill("#fffeeb");
+    const customHeader = await header.evaluate(gradient);
+    assert.notEqual(customHeader, blueHeader, "在图鉴中选色时，顶栏应立即更新");
+    await close();
+    await verifyHeader("构建卡组", customHeader);
+    await open();
     const contrast = await mode("日间模式").evaluate(el => {
       const css = getComputedStyle(el);
       const canvas = document.createElement("canvas").getContext("2d");
@@ -55,6 +81,8 @@ export async function verifyAppearance(browser, baseUrl) {
     await open();
     assert.equal(await picker.inputValue(), "#fffeeb");
     await mode("经典紫").click();
+    await close();
+    await goTo("主页");
     assert.equal(await header.evaluate(gradient), dayCover);
   } finally {
     await context.close();

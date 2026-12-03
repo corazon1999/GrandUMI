@@ -53,28 +53,22 @@
 .header {
   position: sticky;
   top: 0;
-  background: var(--paper);
-  color: var(--ink);
-  border-color: var(--rule);
+  background: linear-gradient(var(--cover-deep), var(--cover));
+  color: white;
+  border-color: transparent;
 }
 .headerInner { padding-inline: clamp(.75rem, 2.6cqw, 3rem) max(4.75rem, var(--layout-safe-right, 0px)); }
 .headerInner nav > :is(button,a) { text-overflow: ellipsis; }
 .brand { font: bold clamp(1.3rem, 2.1cqw, 2.3rem)/1 Georgia, serif; letter-spacing: -.05em; }
 .brandMark { color: inherit; }
 .header .control { border-color: transparent; background: transparent; color: inherit; }
-.header .control:hover { background: var(--wash); color: var(--ink); }
-.header .control[aria-current="page"] { border-color: transparent; color: var(--brand); }
+.header .control:is(:hover,[aria-current="page"]) { background: #ffffff18; }
+.header .muted { color: #e7def3; }
+.header .control.primary { color: #241b32; background: white; }
+.header .control:focus-visible { outline-color: white; }
 .selectionMark { display: none; background: currentColor; width: 1.25rem; height: 3px; border-radius: 2px; }
 .control:is([aria-pressed="true"],[aria-current="page"]) .selectionMark { display: inline-block; }
 .navMark { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); }
-.header[data-cover="true"] {
-  background: linear-gradient(var(--cover-deep), var(--cover));
-  color: white;
-  border-color: transparent;
-}
-.header[data-cover="true"] .control:is(:hover,[aria-current="page"]) { background: #ffffff18; color: white; }
-.header[data-cover="true"] .muted { color: #e7def3; }
-.header[data-cover="true"] .primary { color: #241b32; background: white; }
 .control {
   position: relative;
   border: 1px solid var(--ink);
@@ -106,8 +100,9 @@
     color: var(--ink);
   }
   .header + :is(div, main) { margin-bottom: var(--nav-height); }
-  .header[data-cover] .siteNav .control { color: var(--ink); background: transparent; }
-  .header[data-cover] .siteNav .control[aria-current="page"] { color: var(--brand); background: var(--brand-tint); }
+  .header .siteNav .control { color: var(--ink); background: transparent; }
+  .header .siteNav .control[aria-current="page"] { color: var(--brand); background: var(--brand-tint); }
+  .header .siteNav .control:focus-visible { outline-color: var(--focus); }
 }
 .control:disabled { opacity: .55; cursor: not-allowed; }
 .focus:focus-visible, .control:focus-visible, .theme :where(button,a,input,select,textarea):focus-visible {

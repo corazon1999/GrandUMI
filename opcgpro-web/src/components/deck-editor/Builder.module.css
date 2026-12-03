@@ -130,7 +130,6 @@
 }
 @container (min-width: 1000px) {
   :global([data-site-header]):has(~ main .page) > div { max-width: 1322px; padding-inline: 12px; min-height: 58px; }
-  :global([data-site-header]):has(~ main .page) { background: var(--wash); }
 }
 @container (max-width: 767px) {
   .inner { display: flex; flex-direction: column; height: 100%; width: calc(100% - 16px); padding: 8px 0; }
