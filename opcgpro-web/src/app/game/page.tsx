@@ -33,7 +33,7 @@ import { installAltTabAutoChat, isAltTabAutoChatEligible } from "@/lib/altTabAut
 
 export default function GamePage() {
   const router = useRouter();
-  const [leaderClashComplete, setLeaderClashComplete] = useState(false);
+  const [introFinishedFor, setIntroFinishedFor] = useState<string | null>(null);
   const [feedbackOpenRequest, setFeedbackOpenRequest] = useState(0);
   const [isSoloTest, setIsSoloTest] = useState(false);
   // 只订阅页面壳实际使用的字段，避免每份完整牌桌快照都让整个页面树重新渲染。
@@ -42,6 +42,7 @@ export default function GamePage() {
   const isGameOver = useGameStore((s) => s.isGameOver);
   const preparationDeadline = useGameStore((s) => s.openingPreparationDeadlineUtc);
   const roomId = useGameStore((s) => s.roomId);
+  const hasSnapshot = useGameStore((s) => Boolean(s.my && s.opponent));
   const connState = useNetStore((s) => s.connState);
   const preparedConnection = useRef<string | null>(null);
 
@@ -49,16 +50,17 @@ export default function GamePage() {
   const isPlayback = mode === "Playback";
 
   const { ready: gameReady, loadError, retry: retryCardData } = useGameInit();
-  const handleLeaderClashComplete = useCallback(() => setLeaderClashComplete(true), []);
+  const handleLeaderClashComplete = useCallback(() => setIntroFinishedFor(roomId), [roomId]);
+  const showIntro = !hasSnapshot || Boolean(preparationDeadline && introFinishedFor !== roomId);
 
   useEffect(() => {
-    if (!isObserver && !isPlayback && !isGameOver && gameReady && leaderClashComplete
+    if (!isObserver && !isPlayback && !isGameOver && gameReady
         && preparationDeadline && roomId && connState === "connected") {
       const key = `${roomId}:${preparationDeadline}`;
       if (preparedConnection.current !== key && GameRequest.prepared(roomId)) preparedConnection.current = key;
     }
     if (connState !== "connected") preparedConnection.current = null;
-  }, [connState, gameReady, isGameOver, isObserver, isPlayback, leaderClashComplete, preparationDeadline, roomId]);
+  }, [connState, gameReady, isGameOver, isObserver, isPlayback, preparationDeadline, roomId]);
 
   useEffect(() => {
     setIsSoloTest(sessionStorage.getItem("isBotMatch") === "1");
@@ -109,11 +111,11 @@ export default function GamePage() {
       {!isObserver && !isPlayback && <OpponentDisconnectBanner />}
       {!isObserver && !isPlayback && (
         <>
-          <LeaderClashOverlay ready={gameReady} onComplete={handleLeaderClashComplete} />
-          {leaderClashComplete && <FirstPlayerOverlay />}
+          {showIntro && !isGameOver && <LeaderClashOverlay key={roomId} ready={gameReady} onComplete={handleLeaderClashComplete} />}
+          {hasSnapshot && !preparationDeadline && !isGameOver && <FirstPlayerOverlay />}
         </>
       )}
-      {!isObserver && !isPlayback && leaderClashComplete && <MulliganOverlay />}
+      {!isObserver && !isPlayback && !preparationDeadline && <MulliganOverlay />}
       {!isObserver && !isPlayback && <HexDraftOverlay />}
       {!isObserver && !isPlayback && <PromptOverlay />}
       {!isObserver && !isPlayback && <PromptSuccessFlash />}
@@ -175,11 +177,16 @@ export default function GamePage() {
       <GameCinematicController />
       {!isObserver && !isPlayback && !isGameOver && (
         <>
-          {!gameReady && loadError && (
+          {preparationDeadline && loadError && (
             <GamePreparationOverlay error={loadError} onRetry={retryCardData} />
           )}
-          {gameReady && leaderClashComplete && preparationDeadline && (
+          {gameReady && !showIntro && preparationDeadline && (
             <GamePreparationOverlay />
+          )}
+          {!preparationDeadline && loadError && (
+            <button type="button" onClick={retryCardData} className="absolute right-2 top-2 z-[160] rounded-lg bg-slate-900 px-3 py-2 text-sm">
+              卡牌资料加载失败，点击重试
+            </button>
           )}
         </>
       )}

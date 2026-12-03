@@ -176,7 +176,7 @@ export interface SelectedDeck {
   cards: string; // 卡组字符串（DeckMapper.exportDeckString 格式）
 }
 
-type MatchState = "idle" | "matching" | "matched";
+type MatchState = "idle" | "submitting" | "matching" | "matched";
 export type SpectateState = "idle" | "joining" | "watching";
 
 interface NetStore {
@@ -468,6 +468,9 @@ export const useNetStore = create<NetStore>((set) => ({
 
   setConnState: (s) => set((state) => ({
     connState: s,
+    // 排队属于当前连接；已建成的房间由重连登录恢复。
+    ...(s !== "connected" && (state.matchState === "submitting" || state.matchState === "matching")
+      ? { matchState: "idle" as const } : {}),
     connectionEpoch: nextConnectionEpoch(state.connectionEpoch, state.connState, s),
   })),
   setReconnectCountdown: (n) => set({ reconnectCountdown: n }),

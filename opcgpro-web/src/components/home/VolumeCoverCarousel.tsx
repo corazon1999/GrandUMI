@@ -15,17 +15,20 @@ const ART_SIZES = {
 };
 type Placement = keyof typeof ART_SIZES;
 const artUrl = (index: number, width: number) => `/volume-art-hd/${width}/${artwork[index].isbn}.webp`;
-const artSources = (index: number) => `${artUrl(index, 1024)} 1024w, ${artUrl(index, 2048)} 2048w`;
+const artSources = (index: number, compact: boolean) => (compact ? [480, 640] : [1024, 2048])
+  .map(width => `${artUrl(index, width)} ${width}w`).join(", ");
 
-function ArtworkSlide({ index, placement, canRotate, onNext }: {
+function ArtworkSlide({ index, placement, compact, canRotate, onNext }: {
   index: number;
   placement: Placement;
+  compact: boolean;
   canRotate: boolean;
   onNext: (index: number) => void;
 }) {
   const art = artwork[index];
   const volume = index + 1;
-  const sizes = ART_SIZES[placement];
+  const sizes = compact ? (placement === "home" ? "100vw" : "88vw") : ART_SIZES[placement];
+  const fallbackWidth = compact ? 640 : 2048;
   const Frame = placement === "home" ? "a" : "div";
   const link = placement === "home" ? {
     href: `https://one-piece.com/comics/o${volume}/index.html`,
@@ -37,9 +40,10 @@ function ArtworkSlide({ index, placement, canRotate, onNext }: {
   const [next, setNext] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!canRotate || next !== null) return;
+    if (!loaded || !canRotate || next !== null) return;
     let cancelled = false;
     let retry: number | undefined;
+    let image: HTMLImageElement | undefined;
     let candidates: number[] = [];
     async function preload() {
       if (candidates.length === 0) {
@@ -47,10 +51,11 @@ function ArtworkSlide({ index, placement, canRotate, onNext }: {
       }
       const draw = Math.floor(Math.random() * candidates.length);
       const [candidate] = candidates.splice(draw, 1);
-      const image = new Image();
+      image = new Image();
+      image.fetchPriority = "low";
       image.sizes = sizes;
-      image.srcset = artSources(candidate);
-      image.src = artUrl(candidate, 2048);
+      image.srcset = artSources(candidate, compact);
+      image.src = artUrl(candidate, fallbackWidth);
       try {
         await image.decode();
         if (!cancelled) setNext(candidate);
@@ -59,12 +64,16 @@ function ArtworkSlide({ index, placement, canRotate, onNext }: {
         if (!cancelled) retry = window.setTimeout(preload, SLIDE_MS);
       }
     }
-    void preload();
+    retry = window.setTimeout(preload, PAN_MS - 3_000);
     return () => {
       cancelled = true;
       window.clearTimeout(retry);
+      if (image && !image.complete) {
+        image.removeAttribute("src");
+        image.removeAttribute("srcset");
+      }
     };
-  }, [index, canRotate, next, sizes]);
+  }, [index, compact, fallbackWidth, loaded, canRotate, next, sizes]);
 
   return (
     <Frame className={styles.artWindow} {...link}
@@ -80,7 +89,7 @@ function ArtworkSlide({ index, placement, canRotate, onNext }: {
           if (event.target === event.currentTarget && panFinished && next !== null && canRotate) onNext(next);
         }}>
         <span className={styles.artCrop} onAnimationEnd={() => setPanFinished(true)}>
-          <img sizes={sizes} srcSet={artSources(index)} src={artUrl(index, 2048)}
+          <img sizes={sizes} srcSet={artSources(index, compact)} src={artUrl(index, fallbackWidth)} decoding="async"
             alt={`《航海王》第 ${volume} 卷插画`} draggable={false}
             onLoad={() => setLoaded(true)} onError={() => { setLoaded(true); setPanFinished(true); }} />
         </span>
@@ -89,13 +98,18 @@ function ArtworkSlide({ index, placement, canRotate, onNext }: {
   );
 }
 
-export default function VolumeCoverCarousel({ placement = "home" }: { placement?: Placement }) {
+export default function VolumeCoverCarousel({ placement = "home", paused = false }: { placement?: Placement; paused?: boolean }) {
   const [index, setIndex] = useState<number | null>(null);
   const [canRotate, setCanRotate] = useState(false);
+  const [compact, setCompact] = useState(true);
   const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setIndex(Math.floor(Math.random() * artwork.length));
+    const viewport = window.matchMedia("(max-width: 820px), (pointer: coarse) and (max-height: 520px)");
+    const updateSize = () => setCompact(viewport.matches);
+    updateSize();
+    viewport.addEventListener("change", updateSize);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let inView = false;
     const sync = () => setCanRotate(inView && !document.hidden && !motion.matches);
@@ -108,6 +122,7 @@ export default function VolumeCoverCarousel({ placement = "home" }: { placement?
     motion.addEventListener("change", sync);
     return () => {
       observer.disconnect();
+      viewport.removeEventListener("change", updateSize);
       document.removeEventListener("visibilitychange", sync);
       motion.removeEventListener("change", sync);
     };
@@ -117,8 +132,8 @@ export default function VolumeCoverCarousel({ placement = "home" }: { placement?
     <section ref={root} className={placement === "home" ? styles.coverGallery : styles.lobbyGallery}
       aria-label="航海王单行本插画" aria-roledescription="轮播" aria-hidden={placement === "lobby" || undefined}>
       {index === null
-        ? <noscript><ArtworkSlide placement={placement} index={0} canRotate={false} onNext={setIndex} /></noscript>
-        : <ArtworkSlide placement={placement} key={index} index={index} canRotate={canRotate} onNext={setIndex} />}
+        ? <noscript><ArtworkSlide placement={placement} index={0} compact canRotate={false} onNext={setIndex} /></noscript>
+        : <ArtworkSlide placement={placement} key={index} index={index} compact={compact} canRotate={canRotate && !paused} onNext={setIndex} />}
     </section>
   );
 }

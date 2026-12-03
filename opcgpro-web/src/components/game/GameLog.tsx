@@ -9,7 +9,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useGameStore } from "@/store/gameStore";
-import { getCard } from "@/data/CardLoader";
+import { getCard, loadCardSet } from "@/data/CardLoader";
+import { CARD_SET_PATHS } from "@/data/cardSets";
+import { showMessage } from "@/components/ui/MessageBox";
 import CardZoomOverlay from "@/components/ui/CardZoomOverlay";
 import GameOverlayPortal from "@/components/ui/GameOverlayPortal";
 import { CARD_BACK_SRC } from "@/lib/sprite";
@@ -24,7 +26,7 @@ function renderLogContent(content: string, onOpenCard: (number: string) => void)
     if (index > cursor) nodes.push(content.slice(cursor, index));
     const rawNumber = match[0];
     const number = rawNumber.toUpperCase();
-    if (getCard(number)) {
+    if (Object.hasOwn(CARD_SET_PATHS, number.split("-")[0])) {
       nodes.push(
         <button
           key={`${index}-${number}`}
@@ -50,7 +52,25 @@ export default function GameLog() {
   const logLines = useGameStore((s) => s.logLines);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [zoomCardNumber, setZoomCardNumber] = useState<string | null>(null);
-  const zoomCard = zoomCardNumber ? getCard(zoomCardNumber) : undefined;
+  const [zoomCard, setZoomCard] = useState<ReturnType<typeof getCard>>();
+  useEffect(() => {
+    const number = zoomCardNumber;
+    if (!number) { setZoomCard(undefined); return; }
+    let cancelled = false;
+    async function openCard(number: string) {
+      try {
+        if (!getCard(number)) await loadCardSet(number.split("-")[0]);
+        if (!cancelled) setZoomCard(getCard(number));
+      } catch {
+        if (!cancelled) {
+          setZoomCardNumber(null);
+          showMessage("卡牌资料加载失败，请检查网络后重试。", "error");
+        }
+      }
+    }
+    void openCard(number);
+    return () => { cancelled = true; };
+  }, [zoomCardNumber]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });

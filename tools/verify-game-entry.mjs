@@ -26,6 +26,11 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
     const sockets = [];
     let matched = false;
     let requests = 0;
+    const submitted = [];
+    let prepared = 0;
+    let queueChecks = 0;
+    const resources = [];
+    current.on("request", request => resources.push(new URL(request.url()).pathname));
     let blockedRoute = false;
     let reloaded = false;
     let releaseRoute;
@@ -58,10 +63,16 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
         if (message.proto === "MsgSecret") {
           socket.send(JSON.stringify({ proto: "MsgSecret", result: true }));
           socket.send(JSON.stringify({ proto: "MsgLogin", result: true, account: "entry-fixture",
-            name: "入场验证玩家", decks: [], authToken: "entry-fixture-token" }));
+            name: "入场验证玩家", selectedDeckName: "验证卡组", decks: [{ name: "验证卡组", leader: "OP15-001",
+              cards: Array(50).fill("OP15-003") }], authToken: "entry-fixture-token" }));
           if (matched) setTimeout(() => socket.send(JSON.stringify(snapshot())), 200);
         } else if (message.proto === "MsgPing") socket.send(JSON.stringify(message));
-        else if (message.proto === "MsgRequestState") {
+        else if (message.proto === "MsgEnterMatch") submitted.push(message);
+        else if (message.proto === "MsgGamePrepared") prepared++;
+        else if (message.proto === "MsgRequestState" && message.checkMatchQueue) {
+          queueChecks++;
+          socket.send(JSON.stringify({ proto: "MsgEnterMatch", result: true, queueStatusReply: true }));
+        } else if (message.proto === "MsgRequestState") {
           requests++;
           socket.send(JSON.stringify(snapshot()));
         }
@@ -72,7 +83,18 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
       await current.getByRole("heading", { name: "开始对战", exact: true }).waitFor({ state: "visible" });
       matched = true;
       const send = value => sockets.at(-1).send(JSON.stringify(value));
-      send({ proto: "MsgEnterMatch", result: true, queueKind: "casual" });
+      if (mode === "storage-failure") {
+        const start = current.getByRole("button", { name: /^开始.*匹配$/ });
+        await start.evaluate(button => { button.click(); button.click(); });
+        await current.getByText("正在提交匹配…", { exact: true }).waitFor();
+        await current.getByText(/^正在寻找.*对手/).waitFor();
+        assert.equal(submitted.length, 1, "连续触摸只能提交一次");
+        assert.equal(queueChecks, 1, "回执丢失后应核对原队列");
+        if (viewport.width < 600) {
+          const covers = resources.filter(url => url.includes("/volume-art-hd/"));
+          assert.ok(covers.length > 0 && covers.every(url => /\/(480|640)\//.test(url)), "手机仅取小图");
+        }
+      } else send({ proto: "MsgEnterMatch", result: true, queueKind: "casual" });
       send({ proto: "MsgMatchFound", queueKind: "casual", opponentName: "入场验证对手" });
       await current.getByText("正在进入牌桌…", { exact: true }).waitFor({ state: "visible" });
       if (mode !== "missing-start") {
@@ -96,6 +118,27 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
         assert.ok(sockets.length >= 2, "路由停滞后没有通过整页加载恢复对局。");
       }
       assert.deepEqual(errors, [], `${mode} 入场出现浏览器异常。`);
+      if (mode === "storage-failure") {
+        await current.waitForFunction(() => document.querySelector('[aria-label="开场领航对决动画"]'));
+        const deadline = Date.now() + 4000;
+        while (!prepared && Date.now() < deadline) await current.waitForTimeout(20);
+        assert.equal(prepared, 1, "演出中资料齐备即应发送一次准备");
+        assert.ok(await current.getByRole("dialog", { name: "开场领航对决动画" }).isVisible());
+        send({ ...snapshot(), tick: 2, openingPreparationDeadlineUtc: null, canChooseFirstPlayer: true,
+          startingDiceRolls: [{ my: 2, opponent: 2, tie: true }, { my: 6, opponent: 1, tie: false }],
+          diceWinnerIsMe: true, startingPlayerChoiceDeadlineUtc: new Date(Date.now() + 60000).toISOString() });
+        await current.getByRole("button", { name: "选择先手" }).click({ timeout: 1500 });
+        assert.equal(await current.getByRole("dialog", { name: "开场领航对决动画" }).count(), 0);
+        const later = snapshot();
+        later.opponent.fieldCards = [{ id: "mobile-field", number: "ST02-004" }];
+        send({ ...later, tick: 3, openingPreparationDeadlineUtc: null, firstPlayerChosen: true,
+          pendingPrompt: { promptId: "mobile-choice", kind: "SelectCards", text: "选择卡牌", validChoices: ["candidate"],
+            minChoose: 1, maxChoose: 1, extra: { choiceCards: [{ id: "candidate", number: "EB01-001" }] } } });
+        await current.waitForFunction(() => ["ST02", "EB01"].every(set =>
+          performance.getEntriesByType("resource").some(item => item.name.includes("/data/" + set + ".json"))));
+        await current.waitForTimeout(2100);
+        assert.ok(!resources.includes("/data/allCards.json"), "对局期间只按需加载卡集");
+      }
       if (process.env.GRANDUMI_TEST_TEMP_ROOT) {
         await current.waitForTimeout(800);
         await current.screenshot({

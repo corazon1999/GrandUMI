@@ -1,120 +1,63 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useGameStore } from "@/store/gameStore";
-import { getCard, loadCardSet, loadAllCards } from "@/data/CardLoader";
+import { useCallback, useEffect, useState } from "react";
+import { useGameStore, type PlayerView, type PromptView } from "@/store/gameStore";
+import { getCard, loadCardSet } from "@/data/CardLoader";
 import { CARD_SET_PATHS } from "@/data/cardSets";
 
-/**
- * 游戏对局初始化（新架构）
- *
- * 服务器是状态权威源。客户端只需要：
- *   1. 等首份 MsgGameState 到达（my != null）
- *   2. 按需懒加载卡集 JSON（用于显示卡面信息）
- *
- * 返回资料就绪状态、失败提示和重试入口。
- */
+/** 只读取当前视角收到的卡号，包括观战获准公开的手牌与回放补全的区域。 */
+function visibleNumbers(player: PlayerView | null) {
+  if (!player) return [];
+  return [
+    player.leaderNumber, ...player.handCardNumbers, ...player.trashNumbers, ...player.lifeNumbers,
+    ...player.fieldCards.map(card => card.number), ...player.stages.map(card => card.number),
+    ...(player.lifeFaceUp ?? []).filter(card => card.faceUp).map(card => card.number),
+  ];
+}
+
+function promptNumbers(prompt: PromptView | null) {
+  const extra = prompt?.extra;
+  if (!extra) return [];
+  const choices = Array.isArray(extra.choiceCards) ? extra.choiceCards : [];
+  const dons = Array.isArray(extra.donChoices) ? extra.donChoices : [];
+  return [extra.sourceNumber, extra.lifeCardNumber, ...choices.map(card => card?.number),
+    ...dons.map(don => don?.attachedToNumber)];
+}
+
 export function useGameInit() {
-  const [ready, setReady] = useState(false);
-  // 卡集加载完成后自增 → 强制重渲染，使新抽到/获得的卡立即刷出卡图（不再需要点击）
-  const [, bumpCardData] = useState(0);
-  const my = useGameStore((s) => s.my);
-  const opp = useGameStore((s) => s.opponent);
-  const mounted = useRef(true);
-  const kickedFullLoad = useRef(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [retryGeneration, setRetryGeneration] = useState(0);
-  const retry = useCallback(() => {
-    setLoadError(null);
-    setRetryGeneration(value => value + 1);
-  }, []);
+  const my = useGameStore(s => s.my);
+  const opponent = useGameStore(s => s.opponent);
+  const prompt = useGameStore(s => s.pendingPrompt);
+  const reveal = useGameStore(s => s.reveal);
+  const activations = useGameStore(s => s.effectActivationQueue);
+  const roomId = useGameStore(s => s.roomId);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ key: string; ok: boolean } | null>(null);
+  const retry = useCallback(() => { setResult(null); setAttempt(value => value + 1); }, []);
 
+  const missing = new Set<string>();
+  for (const number of [...visibleNumbers(my), ...visibleNumbers(opponent), ...promptNumbers(prompt),
+    ...(reveal?.cardNumbers ?? []), ...activations.map(effect => effect.cardNumber)]) {
+    if (typeof number !== "string" || !number || getCard(number)) continue;
+    const set = number.split("-")[0];
+    if (Object.hasOwn(CARD_SET_PATHS, set)) missing.add(set);
+  }
+  const sets = [...missing].sort().join(",");
+  const key = `${roomId}:${sets}`;
   useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
+    if (!sets) return;
+    let cancelled = false;
+    // 同一批卡集的连续快照复用请求；旧房间或已消失的选择框不能覆盖最新状态。
+    Promise.all(sets.split(",").map(loadCardSet)).then(
+      () => { if (!cancelled) setResult({ key, ok: true }); },
+      () => { if (!cancelled) setResult({ key, ok: false }); },
+    );
+    return () => { cancelled = true; };
+  }, [key, sets, attempt]);
 
-  useEffect(() => {
-    if (!my || !opp) return;
-
-    // 1) 收集快照中出现的卡号，按需加载对应卡集，使板面尽快就绪
-    const allNums = [
-      my.leaderNumber, opp.leaderNumber,
-      ...my.handCardNumbers,
-      ...my.fieldCards.map((c) => c.number),
-      ...opp.fieldCards.map((c) => c.number),
-      ...my.trashNumbers, ...opp.trashNumbers,
-      ...my.stages.map((stage) => stage.number),
-      ...opp.stages.map((stage) => stage.number),
-    ].filter((n): n is string => !!n);
-    // 准备阶段尚未发牌，提前读取己方已选择的卡组，避免首抽后再等待另一个卡集。
-    if (typeof window !== "undefined") {
-      try { allNums.push(...(sessionStorage.getItem("myDeck")?.match(/\b[A-Z][A-Z0-9]*-\d+\b/g) ?? [])); }
-      catch { /* 禁用会话存储时仍可按快照加载。 */ }
-    }
-
-    const missing = new Set<string>();
-    for (const n of allNums) {
-      if (!getCard(n)) {
-        const setCode = n.split("-")[0];
-        if (setCode in CARD_SET_PATHS) missing.add(setCode);
-      }
-    }
-
-    if (missing.size === 0) {
-      setReady(true);
-      setLoadError(null);
-    } else {
-      let cancelled = false;
-      Promise.all([...missing].map(loadCardSet))
-        .then(() => {
-          if (!mounted.current || cancelled) return;
-          setReady(true);
-          setLoadError(null);
-          bumpCardData((v) => v + 1);
-        })
-        .catch(() => {
-          if (mounted.current && !cancelled) setLoadError("卡牌资料加载失败，请检查网络后重试。");
-        });
-      return () => { cancelled = true; };
-    }
-
-  }, [my, opp, retryGeneration]);
-
-  // 首屏所需卡集就绪后再后台加载 1.3MB 全卡包，避免它与第一批卡图争抢带宽。
-  // 先留出 800ms 给对战界面和 WebP 小图，再利用空闲时段启动；最迟约 2 秒执行。
-  useEffect(() => {
-    if (!ready || kickedFullLoad.current) return;
-    kickedFullLoad.current = true;
-
-    let idleId: number | null = null;
-    let started = false;
-    const startFullLoad = () => {
-      started = true;
-      loadAllCards()
-        .then(() => {
-          if (!mounted.current) return;
-          bumpCardData((v) => v + 1);
-        })
-        .catch(() => { kickedFullLoad.current = false; });
-    };
-
-    const delayId = window.setTimeout(() => {
-      if ("requestIdleCallback" in window) {
-        idleId = window.requestIdleCallback(startFullLoad, { timeout: 1200 });
-      } else {
-        startFullLoad();
-      }
-    }, 800);
-
-    return () => {
-      window.clearTimeout(delayId);
-      if (idleId !== null && "cancelIdleCallback" in window) {
-        window.cancelIdleCallback(idleId);
-      }
-      if (!started) kickedFullLoad.current = false;
-    };
-  }, [ready]);
-
-  return { ready, loadError, retry };
+  return {
+    ready: Boolean(my && opponent && (!sets || (result?.key === key && result.ok))),
+    loadError: sets && result?.key === key && !result.ok ? "卡牌资料加载失败，请检查网络后重试。" : null,
+    retry,
+  };
 }

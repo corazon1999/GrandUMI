@@ -241,7 +241,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
       <div className="h-full min-w-0 overflow-y-auto px-4 py-3 [scrollbar-gutter:stable_both-edges] @[640px]:p-6">
         <div className={styles.content}>
           <header className={styles.hero}>
-            <VolumeCoverCarousel placement="lobby" />
+            <VolumeCoverCarousel placement="lobby" paused={modeLocked} />
             <div className={styles.heroIntro}>
               <h1>开始对战</h1>
             </div>
@@ -444,6 +444,9 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                         开始{matchQueueLabel}匹配
                       </button>
                     </>
+                  )}
+                  {matchState === "submitting" && (
+                    <p role="status" className="py-2 text-center font-bold text-orange-300">正在提交匹配…</p>
                   )}
                   {matchState === "matching" && (
                     <div className="flex flex-col items-center gap-3 py-2" role="status">

@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import sharp from "sharp";
 
-test("首页 90 卷高清插画的两个尺寸均与对应原画取景一致", async () => {
+test("首页和大厅 90 卷插画的四档尺寸均与原画取景一致", async () => {
   const artwork = JSON.parse(await readFile(new URL("../src/data/volumeArtwork.json", import.meta.url), "utf8"));
   assert.equal(artwork.length, 90);
   assert.equal(new Set(artwork.map(art => art.isbn)).size, 90);
@@ -23,7 +23,7 @@ test("首页 90 卷高清插画的两个尺寸均与对应原画取景一致", a
     hashes.add(createHash("sha256").update(crop).digest("hex"));
     const reference = await sharp(cover).extract({ left, top, width, height })
       .resize(32, 32, { fit: "fill" }).removeAlpha().raw().toBuffer();
-    for (const targetWidth of [1024, 2048]) {
+    for (const targetWidth of [480, 640, 1024, 2048]) {
       const hd = sharp(await readFile(new URL(`../public/volume-art-hd/${targetWidth}/${isbn}.webp`, import.meta.url)));
       const info = await hd.metadata();
       assert.equal(info.format, "webp", isbn);

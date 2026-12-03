@@ -14,6 +14,37 @@ public sealed class AccountRoomRecoveryTests
     private static readonly MethodInfo RejectForAccountRoomOccupancyMethod = typeof(WebSocketBridge).GetMethod(
         "RejectForAccountRoomOccupancy", BindingFlags.NonPublic | BindingFlags.Static)!;
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 匹配回执丢失时查询返回当前排队状态且不创建对局(bool queued)
+    {
+        var player = new WsSession { Socket = null!, Account = Guid.NewGuid().ToString("N"), IsMatching = queued };
+        var reply = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        player.StartSender(outbound =>
+        {
+            reply.TrySetResult(JsonSerializer.SerializeToElement(outbound.Data));
+            return Task.CompletedTask;
+        });
+        var sessions = Assert.IsType<ConcurrentDictionary<string, WsSession>>(SessionsField.GetValue(null));
+        Assert.True(sessions.TryAdd(player.SessionId, player));
+        try
+        {
+            typeof(WebSocketBridge).GetMethod("OnRequestState", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, [player, true]);
+            var result = await reply.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.True(result.GetProperty("queueStatusReply").GetBoolean());
+            Assert.Equal(queued, result.GetProperty("result").GetBoolean());
+            Assert.Equal(queued, player.IsMatching);
+            Assert.Null(GameRoomManager.GetRoomBySession(player.SessionId));
+        }
+        finally
+        {
+            sessions.TryRemove(player.SessionId, out _);
+            await player.StopSenderAsync();
+        }
+    }
+
     [Fact]
     public async Task 大厅匹配遇到进行中对局_同会话自动重领并补发牌桌状态()
     {

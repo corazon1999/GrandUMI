@@ -743,6 +743,8 @@ function handleUpdatePs(msg: MsgUpdatePs) {
  * MsgEnterMatch — 匹配加入回包
  */
 function handleEnterMatch(msg: MsgEnterMatch) {
+  const state = useNetStore.getState().matchState;
+  if ((msg.queueStatusReply && state !== "submitting") || state === "matched") return;
   if (msg.result === false) {
     useNetStore.getState().setMatchState("idle");
     if (handleActiveGameRecovery(msg)) return;
@@ -1052,7 +1054,7 @@ function handleMaintenanceState(msg: MsgMaintenanceState) {
     startedAt: typeof msg.startedAt === "number" ? msg.startedAt : null,
     canManage: msg.canManage === true,
   });
-  if (msg.enabled && store.matchState === "matching") store.setMatchState("idle");
+  if (msg.enabled && (store.matchState === "matching" || store.matchState === "submitting")) store.setMatchState("idle");
   if (msg.logStr) showMessage(msg.logStr, msg.result === false ? "error" : "info");
 }
 
@@ -1645,16 +1647,24 @@ export const HomeRequest = {
   },
 
   enterMatch(deck: string, deckName?: string, queueKind: MatchQueueKind = "casualStandard") {
-    void preloadDeckCards(deck).catch(() => {});
-    if (typeof window !== "undefined") sessionStorage.setItem("isBotMatch", "0");
-    useNetStore.getState().setMatchQueueKind(queueKind);
-    useNetStore.getState().setLastRankResult(null);
-    return NetManager.send({
+    const store = useNetStore.getState();
+    if (store.matchState !== "idle") return true;
+    store.setMatchState("submitting");
+    const sent = NetManager.send({
       proto: "MsgEnterMatch",
       deck,
       deckName,
       queueKind,
     } as MsgEnterMatch);
+    if (sent) {
+      store.setMatchQueueKind(queueKind);
+      store.setLastRankResult(null);
+      cacheGameEntry("isBotMatch", "0");
+      void preloadDeckCards(deck).catch(() => {});
+    } else {
+      store.setMatchState("idle");
+    }
+    return sent;
   },
 
   enterBotMatch(deck: string, goFirst: boolean = true, deckName?: string) {

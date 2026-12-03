@@ -288,6 +288,9 @@ export const GameRequest = {
   refreshStateSnapshot: () =>
     NetManager.send({ proto: "MsgRequestState" } as MsgRequestState),
 
+  checkMatchQueue: () =>
+    NetManager.send({ proto: "MsgRequestState", checkMatchQueue: true } as MsgRequestState),
+
   /** 对手断线宽限期内，主动请求即时结束对局（判对手负），不再干等后端计时器 */
   endByDisconnect: () => {
     NetManager.send({ proto: "MsgEndByDisconnect" } as MsgBase);

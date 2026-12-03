@@ -335,6 +335,7 @@ export interface MsgDeleteDeckPlaza extends MsgBase {
 // ── 匹配 ────────────────────────────────────────────────────────────────
 export interface MsgEnterMatch extends MsgBase {
   proto: "MsgEnterMatch";
+  queueStatusReply?: boolean;
   deck: string;
   deckName?: string;
   queueKind?: MatchQueueKind;
@@ -1488,6 +1489,7 @@ export interface MsgGameAction extends MsgBase {
 /** 客户端 → 服务器：重连后请求完整快照 */
 export interface MsgRequestState extends MsgBase {
   proto: "MsgRequestState";
+  checkMatchQueue?: boolean;
 }
 
 export type FeedbackCategory = "bug" | "suggestion";

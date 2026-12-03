@@ -70,6 +70,7 @@ export function registerGameProtocols() {
           typeof window !== "undefined" &&
           browserRoute() !== "/game"
         ) {
+          if (useNetStore.getState().matchState === "submitting") useNetStore.getState().setMatchState("matched");
           useGameStore.getState().setMode("Player");
           useNetStore.getState().setNavigateTo("/game");
         }

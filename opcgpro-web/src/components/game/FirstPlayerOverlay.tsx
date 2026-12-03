@@ -164,7 +164,7 @@ export default function FirstPlayerOverlay() {
 
   useEffect(() => {
     if (firstPlayerChosen || startingDiceRolls.length === 0) return;
-    if (reduced) {
+    if (reduced || canChooseFirstPlayer) {
       setRoundIndex(startingDiceRolls.length - 1);
       setSettled(true);
       setAnimationComplete(!startingDiceRolls[startingDiceRolls.length - 1].tie);
@@ -203,7 +203,7 @@ export default function FirstPlayerOverlay() {
       cancelled = true;
       timers.forEach((timer) => window.clearTimeout(timer));
     };
-  }, [firstPlayerChosen, reduced, startingDiceRolls]);
+  }, [firstPlayerChosen, reduced, canChooseFirstPlayer, startingDiceRolls]);
 
   // 开局卡效选择优先于骰子遮罩；重连快照同时带回 PendingPrompt 时必须让选择框接管画面。
   if (!my || firstPlayerChosen || pendingPrompt) return null;
@@ -285,7 +285,7 @@ export default function FirstPlayerOverlay() {
               点数相同，即将重新投掷
             </motion.p>
           )}
-          {animationComplete && !isTie && (
+          {(canChooseFirstPlayer || (animationComplete && !isTie)) && (
             <>
               <p className={`text-lg font-black ${diceWinnerIsMe ? "text-emerald-300" : "text-orange-300"}`}>
                 {diceWinnerIsMe ? "你的点数更大，请选择先后手" : "对手点数更大，获得先后手选择权"}

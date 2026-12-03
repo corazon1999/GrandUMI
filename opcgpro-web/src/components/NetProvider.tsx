@@ -49,6 +49,7 @@ export default function NetProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const navigateTo = useNetStore((s) => s.navigateTo);
   const loggedIn = useNetStore((s) => s.loggedIn);
+  const connState = useNetStore((s) => s.connState);
   const matchState = useNetStore((s) => s.matchState);
   const requiresLogin = pathname === "/game" || pathname === "/spectate";
   const enteringGame = loggedIn && pathname !== "/game"
@@ -57,6 +58,14 @@ export default function NetProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (loggedIn) router.prefetch("/game");
   }, [loggedIn, router]);
+
+  useEffect(() => {
+    if (!loggedIn || matchState !== "submitting" || connState !== "connected") return;
+    const timer = window.setInterval(() => {
+      if (useNetStore.getState().matchState === "submitting") GameRequest.checkMatchQueue();
+    }, 5_000);
+    return () => window.clearInterval(timer);
+  }, [loggedIn, matchState, connState]);
 
   useEffect(() => {
     // 整页刷新时先回大厅，登录恢复成功后可由服务端重领原对局。
