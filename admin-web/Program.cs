@@ -17,6 +17,7 @@ builder.Services.AddMemoryCache(options => options.SizeLimit = 2048);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = 429;
+    options.AddFixedWindowLimiter("校验", limiter => { limiter.PermitLimit = 3; limiter.Window = TimeSpan.FromMinutes(1); });
     options.AddFixedWindowLimiter("登录", limiter =>
     {
         limiter.PermitLimit = 20;
@@ -27,12 +28,18 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 app.Lifetime.ApplicationStopped.Register(data.Dispose);
 var sessions = app.Services.GetRequiredService<IMemoryCache>();
-const string cookie = "grandumi_admin_session";
+var production = data.Production;
+const string productionHost = "admin.grand-umi.com";
+const string productionOrigin = "https://" + productionHost;
+var cookie = production ? "__Host-grandumi_admin_session" : "grandumi_admin_session";
+var cookiePath = production ? "/" : "/api";
 app.Use(async (context, next) =>
 {
     var request = context.Request;
     var response = context.Response;
-    if (request.Host.Host is not ("127.0.0.1" or "localhost")) { response.StatusCode = 403; return; }
+    if (production ? request.Host.Value != productionHost : request.Host.Host is not ("127.0.0.1" or "localhost"))
+    { response.StatusCode = 403; return; }
+    var expectedOrigin = production ? productionOrigin : $"{request.Scheme}://{request.Host}";
     response.Headers.XContentTypeOptions = "nosniff";
     response.Headers["Referrer-Policy"] = "no-referrer";
     response.Headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'";
@@ -41,7 +48,7 @@ app.Use(async (context, next) =>
         response.Headers.CacheControl = "no-store";
         if (HttpMethods.IsPost(request.Method) &&
             (request.Headers["X-GrandUMI-Admin"] != "1" ||
-             (request.Headers.Origin.Count > 0 && request.Headers.Origin.ToString() != $"{request.Scheme}://{request.Host}")))
+             ((production || request.Headers.Origin.Count > 0) && request.Headers.Origin.ToString() != expectedOrigin)))
         { response.StatusCode = 403; return; }
     }
     try { await next(); }
@@ -49,7 +56,7 @@ app.Use(async (context, next) =>
     {
         response.StatusCode = ex switch {
             OperationsCenterException { Code: "not_found" } => 404,
-            OperationsCenterException { Code: "invalid_transition" } => 409,
+            OperationsCenterException { Code: "invalid_transition" or "request_conflict" } => 409,
             OperationsCenterException or QqAccessValidationException or BadHttpRequestException => 400,
             _ => 503 };
         await response.WriteAsJsonAsync(new { error = response.StatusCode == 503 ? "暂时无法读取业务数据，请稍后重试。" : ex is BadHttpRequestException ? "请求格式无效。" : ex.Message });
@@ -78,11 +85,12 @@ IResult StartSession(HttpContext context, string account, string stamp)
     sessions.Set(token, new AdminSession(account, stamp), new MemoryCacheEntryOptions {
         AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(4), Size = 1 });
     context.Response.Cookies.Append(cookie, token, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict,
-        Secure = context.Request.IsHttps, Path = "/api", MaxAge = TimeSpan.FromHours(4) });
-    return Results.Ok(new { account, demo = data.Demo });
+        Secure = production || context.Request.IsHttps, Path = cookiePath, MaxAge = TimeSpan.FromHours(4) });
+    return Results.Ok(new { account, demo = data.Demo, production });
 }
 
-app.MapGet("/api/session", (HttpContext c) => Results.Ok(new { account = Session(c)?.Account, demo = data.Demo }));
+app.MapGet("/api/session", (HttpContext c) => Results.Ok(new { account = Session(c)?.Account, demo = data.Demo, production }));
+app.MapGet("/internal/ready", () => data.CheckDatabases() ? Results.Ok(new { ready = true, production }) : Results.StatusCode(503));
 app.MapPost("/api/session/demo", (HttpContext c) => data.Demo ? StartSession(c, "演练管理员", "demo") : Results.NotFound()).RequireRateLimiting("登录");
 app.MapPost("/api/session/login", (Login input, HttpContext c) =>
 {
@@ -93,7 +101,7 @@ app.MapPost("/api/session/login", (Login input, HttpContext c) =>
 app.MapPost("/api/session/logout", (HttpContext c) =>
 {
     if (c.Request.Cookies.TryGetValue(cookie, out var token)) sessions.Remove(token);
-    c.Response.Cookies.Delete(cookie, new CookieOptions { Path = "/api" });
+    c.Response.Cookies.Delete(cookie, new CookieOptions { Path = cookiePath, Secure = production, HttpOnly = true, SameSite = SameSiteMode.Strict });
     return Results.NoContent();
 });
 
@@ -121,9 +129,27 @@ api.MapPost("/cases/{id}/triage", (string id, Triage input, HttpContext c) =>
     if (string.IsNullOrWhiteSpace(input.Note) || input.Note.Length > 1000 || !Guid.TryParse(input.RequestId, out _))
         return Results.BadRequest(new { error = "请填写 1 至 1000 字的分诊备注和有效请求编号。" });
     var actor = (string)c.Items["actor"]!;
-    // 业务库首版仅查询，演练库使用项目既有的事务和审计实现完成分诊。
-    if (!data.Demo) return Results.StatusCode(403);
     return Results.Ok(data.Cases.TransitionCase(actor, "admin_site", id, "triaged", actor, null, input.Note.Trim(), input.RequestId));
+});
+api.MapPost("/cases/{id}/transition", (string id, Transition input, HttpContext c) =>
+{
+    if (!Guid.TryParse(input.RequestId, out _) || string.IsNullOrWhiteSpace(input.Note))
+        return Results.BadRequest(new { error = "请填写处置备注。" });
+    return Results.Ok(data.Cases.TransitionCase((string)c.Items["actor"]!, "admin_site", id, input.Status,
+        input.Assignee, input.Disposition, input.Note, input.RequestId));
+});
+api.MapPost("/cases/{id}/penalties", (string id, PenaltyInput input, HttpContext c) =>
+{
+    if (!Guid.TryParse(input.RequestId, out _) || !DateTimeOffset.TryParse(input.ExpiresAt, out var expires))
+        return Results.BadRequest(new { error = "请核对处罚期限。" });
+    return Results.Ok(data.Cases.ApplyPenalty((string)c.Items["actor"]!, "admin_site", id,
+        input.Account, input.Kind, expires.UtcDateTime, input.Reason, input.RequestId));
+});
+api.MapPost("/cases/{id}/penalties/{penaltyId}/revoke", (string id, string penaltyId, Triage input, HttpContext c) =>
+{
+    if (!Guid.TryParse(input.RequestId, out _) || !data.Cases.GetCase(id).Penalties.Any(p => p.PenaltyId == penaltyId))
+        return Results.BadRequest(new { error = "处罚记录与当前案件不符。" });
+    return Results.Ok(data.Cases.RevokePenalty((string)c.Items["actor"]!, "admin_site", penaltyId, input.Note, input.RequestId));
 });
 api.MapPost("/players", (Search input, HttpContext c) =>
 {
@@ -149,7 +175,15 @@ api.MapPost("/players", (Search input, HttpContext c) =>
     }
 });
 api.MapGet("/events", () => new { available = data.HasEvents, items = data.Events() });
-api.MapGet("/rules", () => HexCatalog.Configurable.Select(h => new { h.Id, h.Name, tier = h.Tier.ToString(), h.Description }));
+api.MapGet("/rules", () =>
+{
+    var active = data.ActiveHex();
+    return HexCatalog.Configurable.Select(h => new { h.Id, h.Name, tier = active.TierOf(h.Id).ToString(), h.Description });
+});
+api.MapGet("/findings", () => data.Cases.ListConsistencyFindings("open").Select(f => new {
+    f.Id, f.Scope, f.FindingKey, f.Status, f.Severity, f.LastSeenAt }));
+api.MapGet("/audit/verify", () => new { valid = data.Cases.VerifyAuditChain() }).RequireRateLimiting("校验");
+api.MapGet("/runtime", () => data.Runtime());
 api.MapGet("/operations", () => new { mode = data.Demo ? "本地演练" : "业务库", cases = data.Cases.GetCaseMetrics().Total,
     eventsConnected = data.HasEvents, sampledAt = DateTimeOffset.UtcNow });
 api.MapGet("/audit", (int? offset) => data.Cases.ListPrivilegedAudit(Math.Max(0,offset ?? 0), 25).Select(AuditRow));
@@ -160,5 +194,7 @@ static object AuditRow(PrivilegedAuditEntry entry) => new { entry.Id, entry.Acto
 
 internal record Login(string Account, string Password);
 internal record Triage(string Note, string RequestId);
+internal record Transition(string Status, string? Assignee, string? Disposition, string Note, string RequestId);
+internal record PenaltyInput(string Account, string Kind, string ExpiresAt, string Reason, string RequestId);
 internal record Search(string Query, string By);
 internal record AdminSession(string Account, string Stamp);

@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using GrandUMI;
+using GrandUMI.Game.Hex;
 using GrandUMI.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
@@ -13,17 +15,22 @@ internal record Credentials(string Account, string Hash, long Revision);
 internal sealed class AdminData : IDisposable
 {
     internal bool Demo { get; }
+    internal bool Production { get; }
     internal OperationsCenterStore Cases { get; }
     internal QqAccessStore Players { get; }
     private readonly string accountsPath;
     private readonly string? eventsPath;
     private readonly PasswordHasher<string> hasher = new();
+    private static readonly HttpClient RuntimeClient = new(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
+        { Timeout = TimeSpan.FromSeconds(4) };
 
     internal AdminData()
     {
         var mode = Environment.GetEnvironmentVariable("GRANDUMI_ADMIN_MODE");
         if (mode is not ("demo" or "connected")) throw new InvalidOperationException("请选择演练或业务库模式。");
         Demo = mode == "demo";
+        Production = Environment.GetEnvironmentVariable("GRANDUMI_ADMIN_ENVIRONMENT") == "production";
+        if (Production && Demo) throw new InvalidOperationException("正式服管理站禁止演练模式。");
         string operationsPath;
         if (Demo)
         {
@@ -39,7 +46,7 @@ internal sealed class AdminData : IDisposable
             if (Environment.GetEnvironmentVariable("GRANDUMI_ADMIN_TOURNAMENTS_DB") is not null)
                 eventsPath = ExistingDatabase("GRANDUMI_ADMIN_TOURNAMENTS_DB");
         }
-        var authority = new SharedAccountDatabase(accountsPath);
+        var authority = Demo ? new SharedAccountDatabase(accountsPath) : SharedAccountDatabase.OpenReadOnly(accountsPath);
         Players = new QqAccessStore(authority, requiresWhitelist: false);
         Cases = new OperationsCenterStore(operationsPath);
         if (Demo)
@@ -112,6 +119,43 @@ internal sealed class AdminData : IDisposable
     }
 
     internal bool HasEvents => Demo || eventsPath is not null;
+
+    // 入口就绪检查仅解析真实数据库表。即使是空库，也必须具备对应业务结构。
+    internal bool CheckDatabases()
+    {
+        static void Check(string path, string sql)
+        {
+            using var db = Open(path);
+            using var query = db.CreateCommand();
+            query.CommandText = sql;
+            using var reader = query.ExecuteReader();
+        }
+        Check(accountsPath, "SELECT account_key FROM shared_accounts LIMIT 0");
+        Check(Cases.DatabasePath, "SELECT case_id FROM operations_cases LIMIT 0");
+        if (eventsPath is not null) Check(eventsPath, "SELECT id FROM tournaments LIMIT 0");
+        return !Production || eventsPath is not null;
+    }
+
+    internal HexCatalogConfiguration ActiveHex()
+    {
+        var file = Path.Combine(Path.GetDirectoryName(Cases.DatabasePath)!, "hex-catalog", "active.json");
+        return !Demo && File.Exists(file) ? HexCatalogConfiguration.ReadActiveFile(file) : HexCatalogConfiguration.BuiltIn;
+    }
+
+    internal async Task<object> Runtime()
+    {
+        if (!Production) return new { available = false };
+        var slot = (await File.ReadAllTextAsync("/var/lib/grandumi-ha/active-slot")).Trim();
+        var port = slot switch { "a" => 8080, "b" => 8082, _ => throw new InvalidDataException("活动槽位无效。") };
+        var root = $"http://127.0.0.1:{port}";
+        var ready = await RuntimeClient.GetFromJsonAsync<JsonElement>(root + "/ready");
+        var version = await RuntimeClient.GetFromJsonAsync<JsonElement>(root + "/version");
+        if (version.GetProperty("nodeId").GetString() != "hk-production-" + slot)
+            throw new InvalidDataException("响应节点与正式服活动槽位不符。");
+        return new { available = true, slot, ready = ready.GetProperty("status"), rooms = ready.GetProperty("rooms"),
+            connections = ready.GetProperty("connections"), maintenance = ready.GetProperty("maintenance"),
+            ruleset = ready.GetProperty("activeRuleset"), commit = version.GetProperty("commit") };
+    }
 
     internal Dictionary<string,int> CaseCounts()
     {

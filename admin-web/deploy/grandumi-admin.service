@@ -1,0 +1,34 @@
+[Unit]
+Description=GrandUMI 独立管理站
+After=network.target
+ConditionPathExists=/data/grandumi-shared/active
+ConditionPathExists=/data/grandumi-shared/prepared
+
+[Service]
+User=grandumi
+Group=grandumi
+WorkingDirectory=/opt/grandumi-admin/current
+ExecStart=/opt/dotnet/dotnet /opt/grandumi-admin/current/GrandUmi.Admin.dll
+Environment=GRANDUMI_ADMIN_MODE=connected
+Environment=GRANDUMI_ADMIN_ENVIRONMENT=production
+Environment=GRANDUMI_ADMIN_PORT=4173
+Environment=GRANDUMI_ADMIN_ACCOUNTS_DB=/data/grandumi-shared/accounts.db
+Environment=GRANDUMI_ADMIN_OPERATIONS_DB=/data/grandumi/operations-center.db
+Environment=GRANDUMI_ADMIN_TOURNAMENTS_DB=/data/grandumi/tournaments.db
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+Restart=on-failure
+RestartSec=3
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+# SQLite 的 WAL 模式读取需要在同目录创建共享内存文件。账号主库与激活标记保持只读。
+ReadWritePaths=/data/grandumi /data/grandumi-shared
+ReadOnlyPaths=/data/grandumi-shared/accounts.db /data/grandumi-shared/active /data/grandumi-shared/prepared /data/grandumi/tournaments.db /data/grandumi/players.db
+InaccessiblePaths=-/data/grandumi-test -/var/lib/grandumi-admin-deploy/requests
+MemoryMax=384M
+CPUQuota=100%
+
+[Install]
+WantedBy=multi-user.target

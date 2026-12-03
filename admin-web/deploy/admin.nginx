@@ -1,0 +1,27 @@
+server {
+    listen 80;
+    listen [::]:80;
+    server_name admin.grand-umi.com;
+    location ^~ /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 308 https://admin.grand-umi.com$request_uri; }
+}
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name admin.grand-umi.com;
+    ssl_certificate /etc/letsencrypt/live/admin.grand-umi.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/admin.grand-umi.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+    client_max_body_size 16k;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Cache-Control "private, no-store" always;
+    location ^~ /internal/ { return 404; }
+    location / {
+        proxy_pass http://127.0.0.1:4173;
+        proxy_set_header Host admin.grand-umi.com;
+        proxy_hide_header Cache-Control;
+        proxy_cache off;
+        access_log off;
+    }
+}

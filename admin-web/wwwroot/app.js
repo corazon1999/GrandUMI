@@ -2,12 +2,19 @@ const workspace = document.querySelector("#workspace");
 const staff = document.querySelector("#staff");
 const navigation = document.querySelector("#navigation");
 const pages = [
-  ["home", "工作台", "E80F"], ["players", "玩家与准入", "E716"], ["cases", "举报与反馈", "E8C4"],
+  ["home", "工作台", "E80F"], ["players", "玩家账号", "E716"], ["cases", "举报与反馈", "E8C4"],
   ["events", "赛事与对局", "E7C1"], ["notices", "运营公告", "E789"], ["rules", "玩法规则", "E8F1"],
   ["operations", "系统运维", "E968"], ["audit", "审计记录", "E81C"]
 ];
 const sources = {player_report:"玩家举报", bug_report:"游戏反馈", qq_event:"群反馈", manual:"人工记录", consistency_doctor:"一致性巡检"};
 const statuses = {new:"待分诊", triaged:"已分诊", investigating:"调查中", actioned:"已处置", resolved:"已解决", rejected:"已驳回", appealed:"申诉中", closed:"已关闭"};
+const nextStatuses = {
+  new:["triaged","rejected","closed"], triaged:["investigating","actioned","resolved","rejected","closed"],
+  investigating:["actioned","resolved","rejected","closed"], actioned:["resolved","appealed","closed"],
+  resolved:["appealed","closed"], rejected:["appealed","closed"], appealed:["investigating","actioned","resolved","closed"], closed:[]
+};
+const penaltyKinds = {mute:"禁言",match_ban:"禁止匹配",spectate_chat_ban:"禁止观战与聊天"};
+function environmentName() { return identity.demo ? "本地演练库" : identity.production ? "正式服" : "已配置业务库"; }
 const eventStatuses = {pending:"待审核",approved:"开放报名",swiss:"瑞士轮",cut:"淘汰赛",completed:"已结束",cancelled:"已取消",rejected:"已驳回"};
 const tiers = {Silver:"银色",Gold:"金色",Rainbow:"棱彩"};
 const auditNames = {case_transition:"案件状态变更",admin_player_search:"查询玩家",create_case:"创建案件"};
@@ -68,7 +75,7 @@ function nav(page) {
   const name=pages.find(p=>p[0]===page)?.[1] ?? "管理登录";
   document.querySelector("#location").textContent=name;
   document.title=name+" · GrandUMI 管理站";
-  document.querySelector("#environment").textContent=identity.demo ? "本地演练库" : "已配置业务库";
+  document.querySelector("#environment").textContent=environmentName();
   staff.innerHTML=identity.account ? '<span class="avatar" aria-hidden="true">'+esc([...identity.account][0])+'</span><strong>'+esc(identity.account)+'</strong><button class="quiet" data-signout>退出</button>':'';
   staff.querySelector("button")?.addEventListener("click",async()=>{
     try { await api("session/logout",{}); identity.account=null; playerSearch={by:"player",query:"",results:null,selected:null}; showLogin(); }
@@ -155,26 +162,51 @@ async function casePage(q) {
     chosen='<div class="pane-body"><div>'+badge(statuses[c.status]??c.status)+'</div><h3>'+esc(c.title)+'</h3><p class="prose">'+esc(detail.description)+'</p>'+
       details([["关联账号",c.subjectAccount],["负责人",c.assignee??"待分配"],["记录编号",c.caseId],["房间 / 回放",[c.roomId,c.replayId].filter(Boolean).join(" / ")||"未关联"]])+
       (c.subjectAccount?'<button class="btn" data-lookup="'+esc(c.subjectAccount)+'">查询关联玩家</button>':'')+
-      (identity.demo && c.status==="new"?'<form class="stack" id="triage"><label class="field">分诊备注<textarea name="note" required maxlength="1000" placeholder="记录需要核对的证据或后续处理人"></textarea></label><button class="btn primary">接手并完成分诊</button></form>':'')+
+      caseActions(detail)+
       '<h3>处置时间线</h3><ol class="timeline">'+history+'</ol></div>';
   }
   return title("举报与反馈",account?"关联账号 · "+account:"案件队列与处置时间线")+filters+'<div class="columns">'+
     panel("案件列表",list.items.map(c=>caseRow(c,{...params,id})).join("")||blank("当前条件下没有案件。"),'<small>'+list.total+' 条</small>').replace("</section>",pager("cases",params,offset,list.total>offset+25)+"</section>")+
     panel("案件详情",chosen)+'</div>';
 }
+function caseActions(detail) {
+  const c = detail.summary;
+  const next = nextStatuses[c.status] || [];
+  const options = next.map(s => '<option value="'+s+'">'+statuses[s]+'</option>').join("");
+  const evidence = detail.evidence.map(e => '<details><summary>'+esc(e.type)+' · '+esc(date(e.createdAt))+'</summary><pre class="prose">'+esc(e.payloadJson)+'</pre></details>').join("");
+  const transitions = next.length ? '<form class="stack" data-case-action="transition"><label class="field">变更状态<select name="status">'+options+'</select></label><label class="field">负责人<input name="assignee" maxlength="80" value="'+esc(c.assignee || identity.account)+'"></label><label class="field">处置备注<textarea name="note" required maxlength="1000"></textarea></label><label class="field">处置结论<input name="disposition" maxlength="1000"></label><button class="btn primary">保存案件处置</button></form>' : "";
+  const existing = detail.penalties.map(p => {
+    const active = !p.revokedAt && p.expiresAt > Date.now();
+    const revoke = active ? '<form class="stack" data-case-action="penalties/'+encodeURIComponent(p.penaltyId)+'/revoke"><label class="field">撤销原因<input name="note" required minlength="3" maxlength="1000"></label><button class="btn">撤销处罚</button></form>' : "";
+    return '<section>'+details([["处罚账号",p.account],["处罚类型",penaltyKinds[p.kind]??p.kind],["到期",date(p.expiresAt)],["原因",p.reason],["状态",p.revokedAt?"已撤销":active?"生效中":"已到期"]])+revoke+'</section>';
+  }).join("");
+  const kinds = Object.entries(penaltyKinds).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("");
+  const penalty = '<details><summary>登记限时处罚</summary><form class="stack" data-case-action="penalties"><label class="field">目标账号<input name="account" required maxlength="80" value="'+esc(c.subjectAccount)+'"></label><label class="field">处罚类型<select name="kind">'+kinds+'</select></label><label class="field">到期时间（本机时间）<input name="expiresAt" type="datetime-local" required></label><label class="field">处罚依据<textarea name="reason" required minlength="3" maxlength="1000"></textarea></label><button class="btn">核对并执行处罚</button></form></details>';
+  return evidence+transitions+existing+penalty;
+}
 function bindCases(q) {
   workspace.querySelector("[data-lookup]")?.addEventListener("click",e=>{
     playerSearch={by:"player",query:e.currentTarget.dataset.lookup,results:null,selected:null}; location.hash="players";
   });
-  const form=workspace.querySelector("#triage");
-  if(!form)return;
-  const requestId=crypto.randomUUID();
-  form.onsubmit=async(e)=>{
-    e.preventDefault();
-    const btn=form.querySelector("button"); btn.disabled=true;
-    try { await api("work/cases/"+encodeURIComponent(q.get("id"))+"/triage",{note:form.elements.note.value,requestId}); message("已完成分诊，操作已记入审计。"); route(); }
-    catch(error){message(error.message); btn.disabled=false;}
-  };
+  for (const form of workspace.querySelectorAll("[data-case-action]")) {
+    let lastPayload, requestId;
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const payload = Object.fromEntries(new FormData(form));
+      const action = form.dataset.caseAction;
+      if (action === "penalties") {
+        if (!confirm(environmentName()+"：确认对 "+payload.account+" 执行"+penaltyKinds[payload.kind]+"，至 "+payload.expiresAt.replace("T"," ")+"？")) return;
+        payload.expiresAt = new Date(payload.expiresAt).toISOString();
+      } else if (action.endsWith("/revoke") && !confirm(environmentName()+"：确认撤销这条处罚？")) return;
+      const fingerprint = JSON.stringify(payload);
+      if (lastPayload !== fingerprint) { lastPayload = fingerprint; requestId = crypto.randomUUID(); }
+      const button = form.querySelector("button"); button.disabled = true;
+      try {
+        await api("work/cases/"+encodeURIComponent(q.get("id"))+"/"+action, {...payload,requestId});
+        message("操作已保存并记入审计。"); await route();
+      } catch(error) { message(error.message); button.disabled=false; }
+    };
+  }
 }
 async function players() {
   const state=playerSearch;
@@ -183,7 +215,7 @@ async function players() {
   const tool='<form id="player-search" class="toolbar"><select name="by" aria-label="查询方式" class="by"><option value="player">账号 / 昵称</option><option value="qq" '+(state.by==="qq"?"selected":"")+'>完整 QQ 号</option></select><label class="search"><input type="search" name="query" aria-label="玩家关键词" placeholder="'+(state.by==="qq"?"输入完整 QQ 号":"输入账号或昵称")+'" maxlength="32" value="'+esc(state.query)+'" required></label><button class="btn primary">查询</button></form>';
   const rows=list?.map(p=>'<button class="row" type="button" data-player="'+esc(p.account)+'" aria-current="'+(p.account===chosen?.account)+'"><span class="row-title"><b>'+esc(p.displayName)+'</b><small>'+esc(p.account)+'</small></span>'+badge(p.qqMasked?"已绑定":"未绑定")+'</button>').join("");
   const profile=chosen?'<div class="pane-body"><h3>'+esc(chosen.displayName)+'</h3>'+details([["稳定账号",chosen.account],["绑定 QQ",chosen.qqMasked??"尚未绑定"],["绑定版本",chosen.bindingRevision],["最近登录",date(chosen.lastLoginAt)]])+link("查看关联案件","cases",{account:chosen.account})+'</div>':blank("选择查询结果查看账号与绑定状态。");
-  return title("玩家与准入","共享账号查询")+tool+'<div class="columns">'+panel("查询结果",rows||blank(list?"未找到匹配的玩家。":identity.demo?"可输入「海风」查看同名玩家。":"请输入查询条件。"),list?'<small>'+list.length+' 条</small>':"")+panel("账号详情",profile)+'</div>';
+  return title("玩家账号","共享账号查询")+tool+'<div class="columns">'+panel("查询结果",rows||blank(list?"未找到匹配的玩家。":identity.demo?"可输入「海风」查看同名玩家。":"请输入查询条件。"),list?'<small>'+list.length+' 条</small>':"")+panel("账号详情",profile)+'</div>';
 }
 function bindPlayers() {
   const form=workspace.querySelector("#player-search");
@@ -214,17 +246,19 @@ function bindNotices() {
 }
 async function rules(q) {
   const items=await api("work/rules"), tier=q.get("tier")||"", filtered=items.filter(h=>!tier||h.tier===tier);
-  return title("玩法规则","服务端内置海克斯目录 · 基础品质")+'<div class="chips">'+[["","全部"],...Object.entries(tiers)].map(([key,label])=>'<a class="chip" aria-pressed="'+(tier===key)+'" href="'+esc(href("rules",{tier:key}))+'">'+label+'</a>').join("")+'</div>'+
+  return title("玩法规则","当前数据环境使用的海克斯品质配置")+'<div class="chips">'+[["","全部"],...Object.entries(tiers)].map(([key,label])=>'<a class="chip" aria-pressed="'+(tier===key)+'" href="'+esc(href("rules",{tier:key}))+'">'+label+'</a>').join("")+'</div>'+
     panel("海克斯目录",filtered.map(h=>'<div class="row"><div class="row-title"><b>'+esc(h.name)+'</b><small>'+esc(h.description)+'</small></div>'+badge(tiers[h.tier]??h.tier)+'</div>').join("")||blank("没有该品质的条目。"),'<small>'+filtered.length+' 项</small>');
 }
 async function operations() {
-  const d=await api("work/operations");
+  const [d, rt, findings] = await Promise.all([api("work/operations"), api("work/runtime"), api("work/findings")]);
+  const runtime = rt.available ? details([["活动槽位",rt.slot],["游戏连接",rt.connections],["进行中房间",rt.rooms],["维护",rt.maintenance?"已开启":"已关闭"],["卡效版本",rt.ruleset],["部署提交",rt.commit]]) : blank("当前环境未连接正式服运行实例。");
   return title("系统运维","管理站连接状态")+'<div class="columns">'+panel("服务状态",'<div class="pane-body">'+details([["数据模式",d.mode],["案件服务","可用"],["近 30 天案件",d.cases],["赛事数据",d.eventsConnected?"已接入":"未配置"],["最近采样",date(d.sampledAt)]])+'<button id="refresh" class="btn">重新采样</button></div>')+
-    panel("管理范围",'<p class="blank">当前站点提供状态查询。维护开关、规则激活和版本部署沿用现有授权入口。</p>')+'</div>';
+    panel("游戏服务",'<div class="pane-body">'+runtime+'</div>')+'</div>'+
+    panel("待处理巡检项",findings.map(f=>'<div class="row"><div class="row-title"><b>'+esc(f.findingKey)+'</b><small>'+esc(f.scope)+' · '+esc(date(f.lastSeenAt))+'</small></div>'+badge(f.severity)+'</div>').join("") || blank("没有待处理巡检项。"));
 }
 async function audit(q) {
   const offset=Math.max(0,Number(q.get("offset"))||0),rows=await api("work/audit?offset="+offset);
-  return title("审计记录","玩家查询与特权操作记录")+panel("最近操作",rows.map(auditRow).join("")||blank("当前没有操作记录。"))+pager("audit",{},offset,rows.length===25);
+  return title("审计记录","玩家查询与特权操作记录")+panel("最近操作",rows.map(auditRow).join("")||blank("当前没有操作记录。"),'<button class="btn" id="verify-audit">校验审计链</button>')+pager("audit",{},offset,rows.length===25);
 }
 const screens={home,players,cases:casePage,events,notices,rules,operations,audit};
 async function route() {
@@ -243,6 +277,11 @@ async function route() {
     if(page==="cases")bindCases(q);
     if(page==="notices")bindNotices();
     if(page==="operations")workspace.querySelector("#refresh").onclick=route;
+    if(page==="audit")workspace.querySelector("#verify-audit").onclick=async e=>{
+      const b=e.currentTarget; b.disabled=true;
+      try { const result=await api("work/audit/verify"); message(result.valid?"审计链完整。":"审计链校验异常。"); }
+      catch(error){message(error.message);} finally{b.disabled=false;}
+    };
   } catch(error){
     if(seq!==generation)return;
     workspace.innerHTML=panel("载入失败",'<div class="pane-body"><p>'+esc(error.message)+'</p><button id="retry" class="btn">重试</button>'+link("返回工作台","home")+'</div>');

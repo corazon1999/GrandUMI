@@ -26,7 +26,11 @@ public sealed class SharedAccountDatabase
 
     private readonly string _connectionString;
 
-    public SharedAccountDatabase(string databasePath)
+    public SharedAccountDatabase(string databasePath) : this(databasePath, SqliteOpenMode.ReadWriteCreate) { }
+
+    public static SharedAccountDatabase OpenReadOnly(string databasePath) => new(databasePath, SqliteOpenMode.ReadOnly);
+
+    private SharedAccountDatabase(string databasePath, SqliteOpenMode mode)
     {
         if (string.IsNullOrWhiteSpace(databasePath))
             throw new ArgumentException("共享账号数据库路径不能为空。", nameof(databasePath));
@@ -34,7 +38,7 @@ public sealed class SharedAccountDatabase
         _connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = DatabasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
+            Mode = mode,
             Cache = SqliteCacheMode.Shared,
             ForeignKeys = true,
             Pooling = false,
