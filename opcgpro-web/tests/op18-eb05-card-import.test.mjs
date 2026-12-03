@@ -157,7 +157,7 @@ test("十月二十日五张新卡资料与触发连线正确，获得型能力�
   }
 });
 
-test("官网清单保留中文基础图，并补齐罗宾和MMA的中文异画", async () => {
+test("OP18 官网清单保留中文基础图，并收录已同步的异画", async () => {
   const manifest = JSON.parse(await readFile(path.join(webRoot, "public/data/imageManifest.json"), "utf8"));
   const expected = {"OP18-044": "37a53395c1a6", "OP18-085": "8d18774a6bc2"};
   for (const [number, digest] of Object.entries(expected))
@@ -166,9 +166,6 @@ test("官网清单保留中文基础图，并补齐罗宾和MMA的中文异画",
     assert.equal(manifest[`OP18-${suffix}`].length, 1);
   assert.equal(manifest["OP18-031"].length, 3);
   assert.equal(manifest["OP18-093"].length, 3);
-  assert.equal(manifest["EB05-014"].length, 2);
-  for (const suffix of ["001", "004", "006", "018", "021", "028", "034", "037", "043", "046", "052", "057", "061"])
-    assert.equal(manifest[`EB05-${suffix}`].length, 1);
 });
 
 test("十月十五日新卡角标属性基础能力与名称更新符合已核对卡面", async () => {
