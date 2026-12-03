@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import styles from "./Campaign.module.css";
+import AppearanceSettings from "./AppearanceSettings";
 import Modal from "@/components/ui/Modal";
 import { useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
 import { useAudio } from "@/hooks/useAudio";
@@ -145,10 +146,11 @@ export default function SettingsModal({
       >
         <SettingsCategory
           title="通用设置"
-          description="界面语言与布局"
+          description="界面外观、语言与布局"
           icon={<><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" /></>}
           bodyClassName={categoryBodyClass}
         >
+          <AppearanceSettings className={compactLandscape ? compactSectionClass + " col-span-2" : ""} />
           <section
             className={compactSectionClass}
             aria-labelledby="language-settings-title"

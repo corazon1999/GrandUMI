@@ -1,3 +1,4 @@
+import { DEFAULT_DAY_ACCENT, SETTINGS_KEY, validDayAccent, type AppearanceMode } from "./appearance";
 import { create } from "zustand";
 import { NetManager } from "@/net/NetManager";
 
@@ -15,7 +16,6 @@ import { NetManager } from "@/net/NetManager";
  *   - hideOpponentCardBack: 是否将当前主视角看到的敌方卡背统一显示为经典款
  */
 
-const KEY = "grandumi_settings";
 // 本次止损只迁移一次；迁移后玩家再次关闭特效，刷新时仍尊重其选择。
 const VISUAL_EFFECTS_DEFAULTS_VERSION = 1;
 
@@ -23,6 +23,8 @@ export type CardSizePreference = "auto" | "sm" | "md" | "lg";
 export type AnimationSpeed = "off" | "fast" | "standard";
 
 interface Settings {
+  appearanceMode: AppearanceMode;
+  dayAccent: string;
   visualEffectsEnabled: boolean;
   visualEffectsOverrideReducedMotion: boolean;
   alwaysPromptOnLifeReveal: boolean;
@@ -33,6 +35,8 @@ interface Settings {
 }
 
 const defaults: Settings = {
+  appearanceMode: "day",
+  dayAccent: DEFAULT_DAY_ACCENT,
   visualEffectsEnabled: true,
   visualEffectsOverrideReducedMotion: false,
   alwaysPromptOnLifeReveal: false,
@@ -45,7 +49,7 @@ const defaults: Settings = {
 function loadFromStorage(): Settings {
   if (typeof window === "undefined") return defaults;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<Settings> & { visualEffectsDefaultsVersion?: number };
     const migrated = parsed.visualEffectsDefaultsVersion === VISUAL_EFFECTS_DEFAULTS_VERSION;
@@ -53,6 +57,8 @@ function loadFromStorage(): Settings {
       ? parsed.animationSpeed as AnimationSpeed
       : defaults.animationSpeed;
     return {
+      appearanceMode: parsed.appearanceMode === "night" ? "night" : "day",
+      dayAccent: validDayAccent(parsed.dayAccent) ? parsed.dayAccent.toLowerCase() : DEFAULT_DAY_ACCENT,
       // 包括已保存 false 的旧浏览器也恢复开启，防止旧默认值让止损更新失效。
       visualEffectsEnabled: migrated && typeof parsed.visualEffectsEnabled === "boolean"
         ? parsed.visualEffectsEnabled
@@ -77,10 +83,14 @@ function loadFromStorage(): Settings {
 
 function saveToStorage(s: Settings) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(KEY, JSON.stringify({ ...s, visualEffectsDefaultsVersion: VISUAL_EFFECTS_DEFAULTS_VERSION }));
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...s, visualEffectsDefaultsVersion: VISUAL_EFFECTS_DEFAULTS_VERSION }));
+  } catch { /* 存储不可用时仍在当前页面应用设置。 */ }
 }
 
 interface SettingsStore extends Settings {
+  setAppearanceMode: (mode: AppearanceMode) => void;
+  setDayAccent: (color: string) => void;
   setVisualEffectsEnabled: (enabled: boolean) => void;
   toggleAlwaysPromptOnLifeReveal: () => void;
   setAlwaysPromptOnLifeReveal: (v: boolean) => void;
@@ -92,6 +102,8 @@ interface SettingsStore extends Settings {
 
 function persistCurrent() {
   const {
+    appearanceMode,
+    dayAccent,
     visualEffectsEnabled,
     visualEffectsOverrideReducedMotion,
     alwaysPromptOnLifeReveal,
@@ -101,6 +113,8 @@ function persistCurrent() {
     hideOpponentCardBack,
   } = useSettingsStore.getState();
   saveToStorage({
+    appearanceMode,
+    dayAccent,
     visualEffectsEnabled,
     visualEffectsOverrideReducedMotion,
     alwaysPromptOnLifeReveal,
@@ -113,6 +127,16 @@ function persistCurrent() {
 
 export const useSettingsStore = create<SettingsStore>((set, get) => ({
   ...loadFromStorage(),
+
+  setAppearanceMode: (appearanceMode) => {
+    set({ appearanceMode });
+    persistCurrent();
+  },
+  setDayAccent: (color) => {
+    if (!validDayAccent(color)) return;
+    set({ dayAccent: color.toLowerCase() });
+    persistCurrent();
+  },
 
   setVisualEffectsEnabled: (enabled) => {
     set({

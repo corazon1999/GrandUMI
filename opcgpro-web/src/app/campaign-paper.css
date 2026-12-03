@@ -22,35 +22,49 @@
   --color-slate-300: var(--color-gray-300);
   --color-slate-200: var(--color-gray-200);
   --color-slate-100: var(--color-gray-100);
-  --print-text: #201d29;
+  --print-text: var(--ink);
   --fill-text: initial;
   color: var(--print-text);
 }
-[data-modal-dialog][data-paper-ui] { background: white; }
+html { color-scheme: light; }
+html[data-appearance="night"], html[data-appearance="night"] [data-paper-ui] { color-scheme: dark; }
+html[data-appearance="night"] [data-paper-ui] {
+  --color-gray-950: var(--wash);
+  --color-gray-900: var(--paper);
+  --color-gray-800: #36313f;
+  --color-gray-700: #595262;
+  --color-gray-600: #aaa2b4;
+  --color-gray-500: #b4abbf;
+  --color-gray-400: var(--muted-ink);
+  --color-gray-300: #dbd3e4;
+  --color-gray-200: #ede7f2;
+  --color-gray-100: var(--ink);
+}
+[data-modal-dialog][data-paper-ui] { background: var(--paper); }
 [data-paper-ui] :where(.text-white, .text-gray-50, .text-slate-50, .text-gray-700, .text-slate-700, .text-gray-950, .text-slate-950) {
   color: var(--fill-text, var(--print-text));
 }
-[data-paper-ui] :where(input,select,textarea) { accent-color: #584171; }
+[data-paper-ui] :where(input,select,textarea) { accent-color: var(--brand); }
 [data-paper-ui] :where(.bg-black, .bg-black\/60, .bg-black\/70, .bg-black\/75, .bg-black\/80, .bg-black\/85, .bg-black\/90, .bg-black\/95) { --fill-text: white; }
 [data-paper-ui] :where(.text-slate-950,.text-gray-950) { color: #1c1623; }
 /* 带彩色标记的文本在浅色纸面使用同色系的深墨；实色按钮和卡面浮签使用反白字。 */
-[data-paper-ui] :where([class^="text-red-"],[class*=" text-red-"]) { color: var(--fill-text, #a0283d); }
-[data-paper-ui] :where([class^="text-rose-"],[class*=" text-rose-"]) { color: var(--fill-text, #a02e48); }
-[data-paper-ui] :where([class^="text-orange-"],[class*=" text-orange-"]) { color: var(--fill-text, #984216); }
-[data-paper-ui] :where([class^="text-amber-"],[class*=" text-amber-"]) { color: var(--fill-text, #865312); }
-[data-paper-ui] :where([class^="text-yellow-"],[class*=" text-yellow-"]) { color: var(--fill-text, #795c04); }
-[data-paper-ui] :where([class^="text-lime-"],[class*=" text-lime-"]) { color: var(--fill-text, #4a651b); }
-[data-paper-ui] :where([class^="text-green-"],[class*=" text-green-"]) { color: var(--fill-text, #226236); }
-[data-paper-ui] :where([class^="text-emerald-"],[class*=" text-emerald-"]) { color: var(--fill-text, #116344); }
-[data-paper-ui] :where([class^="text-teal-"],[class*=" text-teal-"]) { color: var(--fill-text, #10675f); }
-[data-paper-ui] :where([class^="text-cyan-"],[class*=" text-cyan-"]) { color: var(--fill-text, #086575); }
-[data-paper-ui] :where([class^="text-sky-"],[class*=" text-sky-"]) { color: var(--fill-text, #195d86); }
-[data-paper-ui] :where([class^="text-blue-"],[class*=" text-blue-"]) { color: var(--fill-text, #2759a1); }
-[data-paper-ui] :where([class^="text-indigo-"],[class*=" text-indigo-"]) { color: var(--fill-text, #4e4a97); }
-[data-paper-ui] :where([class^="text-violet-"],[class*=" text-violet-"]) { color: var(--fill-text, #684094); }
-[data-paper-ui] :where([class^="text-purple-"],[class*=" text-purple-"]) { color: var(--fill-text, #713996); }
-[data-paper-ui] :where([class^="text-fuchsia-"],[class*=" text-fuchsia-"]) { color: var(--fill-text, #903582); }
-[data-paper-ui] :where([class^="text-pink-"],[class*=" text-pink-"]) { color: var(--fill-text, #933566); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-red-"],[class*=" text-red-"]) { color: var(--fill-text, #a0283d); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-rose-"],[class*=" text-rose-"]) { color: var(--fill-text, #a02e48); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-orange-"],[class*=" text-orange-"]) { color: var(--fill-text, #984216); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-amber-"],[class*=" text-amber-"]) { color: var(--fill-text, #865312); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-yellow-"],[class*=" text-yellow-"]) { color: var(--fill-text, #795c04); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-lime-"],[class*=" text-lime-"]) { color: var(--fill-text, #4a651b); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-green-"],[class*=" text-green-"]) { color: var(--fill-text, #226236); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-emerald-"],[class*=" text-emerald-"]) { color: var(--fill-text, #116344); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-teal-"],[class*=" text-teal-"]) { color: var(--fill-text, #10675f); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-cyan-"],[class*=" text-cyan-"]) { color: var(--fill-text, #086575); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-sky-"],[class*=" text-sky-"]) { color: var(--fill-text, #195d86); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-blue-"],[class*=" text-blue-"]) { color: var(--fill-text, #2759a1); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-indigo-"],[class*=" text-indigo-"]) { color: var(--fill-text, #4e4a97); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-violet-"],[class*=" text-violet-"]) { color: var(--fill-text, #684094); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-purple-"],[class*=" text-purple-"]) { color: var(--fill-text, #713996); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-fuchsia-"],[class*=" text-fuchsia-"]) { color: var(--fill-text, #903582); }
+:where(html:not([data-appearance="night"])) [data-paper-ui] :where([class^="text-pink-"],[class*=" text-pink-"]) { color: var(--fill-text, #933566); }
 [data-paper-ui] :where(
   .bg-red-500, .bg-red-600, .bg-red-700, .bg-red-800, .bg-red-900, .bg-red-950,
   .bg-rose-500, .bg-rose-600, .bg-rose-700,

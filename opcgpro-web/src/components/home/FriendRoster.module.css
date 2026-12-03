@@ -5,11 +5,11 @@
 .dot[data-state="离线"] { background:#858389 }
 .dot:hover::after { content:attr(data-state); position:absolute; z-index:1; bottom:calc(100% + 3px); left:0; padding:2px 6px; background:#28232b; color:white; font-size:12px; white-space:nowrap; pointer-events:none }
 .actions { display:flex; align-items:flex-end; flex:none }
-.actions .action { display:grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:0; background:transparent; color:#504a50; box-shadow:none }
+.actions .action { display:grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:0; background:transparent; color:var(--muted-ink); box-shadow:none }
 .actions .action svg { width:18px; height:18px; stroke-width:1.7 }
 .actions .action:enabled:hover { background:linear-gradient(#eadcc2,#eadcc2) center bottom / 100% 27px no-repeat; color:#332b20 }
 .actions .action:focus-visible { outline:2px solid #493179; outline-offset:-2px }
 .actions .action:disabled { opacity:.5 }
-.confirm { margin:auto; max-width:calc(100% - 2rem); padding:20px; border:1px solid #ccc; border-radius:8px; background:white; color:#27202c }
+.confirm { margin:auto; max-width:calc(100% - 2rem); padding:20px; border:1px solid #ccc; border-radius:8px; background:var(--paper); color:var(--ink) }
 .confirm::backdrop { background:#20162966 }
 @media (pointer:coarse) { .actions .action { width:44px; height:44px } }

@@ -430,7 +430,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
           </main>
 
 
-          {socialOpen && <aside aria-label="好友与聊天" data-paper-ui className={"z-20 flex min-h-0 flex-col border-l bg-white p-3 text-slate-900 " + (wide ? "w-80 shrink-0" : "absolute inset-y-0 right-0 w-full max-w-sm shadow-xl")}>
+          {socialOpen && <aside aria-label="好友与聊天" data-paper-ui className={"z-20 flex min-h-0 flex-col border-l bg-[var(--paper)] p-3 text-[var(--ink)] " + (wide ? "w-80 shrink-0" : "absolute inset-y-0 right-0 w-full max-w-sm shadow-xl")}>
             <FriendsPanel open embedded onClose={() => setSocialOpen(false)} />
           </aside>}
         </div>

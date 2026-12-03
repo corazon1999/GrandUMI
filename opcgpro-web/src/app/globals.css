@@ -38,7 +38,7 @@ textarea {
 }
 
 .friend-chat-wallpaper {
-  background-color: #f3eff6;
+  background-color: var(--wash);
   background-image:
     radial-gradient(circle at 20% 20%, rgb(64 48 83 / 0.09) 0 1px, transparent 1.5px),
     radial-gradient(circle at 80% 65%, rgb(84 67 96 / 0.08) 0 1px, transparent 1.5px);

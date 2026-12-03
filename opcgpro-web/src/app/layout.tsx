@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import NetProvider from "@/components/NetProvider";
 import AudioProvider from "@/components/audio/AudioProvider";
 import LayoutSettingsProvider from "@/components/home/LayoutSettingsProvider";
+import AppearanceSync from "@/components/AppearanceSync";
+import { appearanceBootstrap } from "@/store/appearance";
 import LanguageProvider from "@/i18n/LanguageProvider";
 import VisualEffectsProvider from "@/components/VisualEffectsProvider";
 import "./globals.css";
@@ -22,7 +24,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  colorScheme: "dark",
+  colorScheme: "light dark",
   themeColor: "#211a30",
 };
 
@@ -33,7 +35,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN" className="h-full" data-visual-effects="off" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} /></head>
       <body className={styles.theme + " min-h-full antialiased"}>
+        <AppearanceSync />
         <LanguageProvider>
           <VisualEffectsProvider>
             <AudioProvider>

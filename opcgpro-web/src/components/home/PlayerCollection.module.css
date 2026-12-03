@@ -35,7 +35,7 @@
   isolation: isolate;
   position: relative;
   overflow: hidden;
-  background: #392447 url("/home-preview/campaign-chart.webp") center / cover;
+  background: var(--cover) url("/home-preview/campaign-chart.webp") center / cover;
   color: #fff;
 }
 .passCover { padding: 1.8rem 1.35rem 1.3rem; background-position: right 43%; }
@@ -44,7 +44,7 @@
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(90deg, #271a38df, #3524475c 75%);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cover-deep) 88%, transparent), color-mix(in srgb, var(--cover) 36%, transparent) 75%);
 }
 .passCover h1, .deckCover h1 {
   font-size: clamp(2rem, 3.8cqw, 3.65rem);
@@ -114,7 +114,7 @@
 .sectionTitle { font-size: clamp(1.25rem, 2.5cqw, 1.7rem); font-weight: 900; letter-spacing: -.04em; }
 .metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 1rem; gap: 1px; background: var(--rule); }
 .metrics > div { padding: .9rem; background: var(--wash); }
-.metrics > div:last-child { color: var(--brand); background: #eee8f4; }
+.metrics > div:last-child { color: var(--brand); background: var(--brand-tint); }
 .metricValue { margin-top: .25rem; font: 700 clamp(1.55rem, 3.5cqw, 2.4rem)/1.2 Georgia, serif; }
 @container (min-width: 540px) {
   .metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
@@ -151,8 +151,8 @@
   font-size: .85rem;
   font-weight: 750;
 }
-.create { color: var(--ink); background: white; }
-.create:hover { background: #ede6f3; }
+.create { color: var(--ink); background: var(--paper); }
+.create:hover { background: var(--brand-tint); }
 .deckGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
@@ -173,7 +173,7 @@
   display: grid;
   place-items: center;
   padding: .9rem;
-  background: #eae5ef;
+  background: var(--wash);
   border-radius: .3rem 0 0;
 }
 .coverWell img {
@@ -191,7 +191,7 @@
 .counts span { display: grid; min-width: 1.85rem; color: var(--muted-ink); font-size: .68rem; }
 .counts b { font: bold 1.25rem/1.2 Georgia, serif; color: var(--ink); }
 .pickState { display: inline-flex; gap: .3rem; align-items: center; margin-top: .8rem; font-size: .72rem; font-weight: 700; color: var(--brand); }
-.deckCard[data-selected="true"] .pickState { background: var(--brand); color: white; border-radius: 2rem; padding: .12rem .55rem; }
+.deckCard[data-selected="true"] .pickState { background: var(--brand-fill); color: white; border-radius: 2rem; padding: .12rem .55rem; }
 .deckTools { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--rule); padding-inline: .6rem; }
 .deckTools :is(button, a) { display: flex; min-height: 44px; align-items: center; gap: .4rem; padding-inline: .45rem; color: var(--muted-ink); font-size: .78rem; }
 .deckTools :is(button, a):hover { color: var(--brand); text-decoration: underline; }

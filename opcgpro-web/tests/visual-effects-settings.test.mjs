@@ -8,13 +8,19 @@ import ts from "typescript";
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL("../src/store/settingsStore.ts", import.meta.url), "utf8");
 
+const appearance = {};
+const appearanceSource = readFileSync(new URL("../src/store/appearance.ts", import.meta.url), "utf8");
+vm.runInNewContext(ts.transpileModule(appearanceSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+}).outputText, { exports: appearance });
+
 function loadSettings(saved) {
   let raw = saved;
   const exports = {};
   const context = vm.createContext({
     exports, window: {},
     localStorage: { getItem: () => raw, setItem: (_key, value) => { raw = value; } },
-    require: name => name === "@/net/NetManager" ? { NetManager: { send() {} } } : require(name),
+    require: name => name === "@/net/NetManager" ? { NetManager: { send() {} } } : name === "./appearance" ? appearance : require(name),
   });
   vm.runInContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, context);
   return { store: exports.useSettingsStore, saved: () => JSON.parse(raw) };
@@ -119,4 +125,18 @@ test("旧设置和非布尔覆盖值不会绕过系统减少动态效果", () =>
   for (const raw of [null, '{}', '{"visualEffectsOverrideReducedMotion":"true"}']) {
     assert.equal(reducedEffects(loadSettings(raw).store.getState(), true), true);
   }
+});
+
+test("日间配色独立保存，切换模式和修改对局设置后仍可恢复", () => {
+  const { store, saved } = loadSettings('{"appearanceMode":"未知","dayAccent":"错误颜色"}');
+  assert.equal(store.getState().appearanceMode, "day");
+  assert.equal(store.getState().dayAccent, "#563879");
+  store.getState().setDayAccent("#00ABCD");
+  store.getState().setAppearanceMode("night");
+  store.getState().setCardSize("lg");
+  store.getState().setDayAccent("red");
+  const restored = loadSettings(JSON.stringify(saved())).store.getState();
+  assert.equal(restored.appearanceMode, "night");
+  assert.equal(restored.dayAccent, "#00abcd");
+  assert.equal(restored.cardSize, "lg");
 });

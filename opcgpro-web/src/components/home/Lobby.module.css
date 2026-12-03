@@ -18,14 +18,14 @@
   padding: clamp(1.25rem, 3.5cqi, 2.75rem);
   border-radius: .85rem;
   color: white;
-  background: #3f275c url("/home-preview/campaign-chart.webp") left center / auto 165% no-repeat;
+  background: var(--cover) url("/home-preview/campaign-chart.webp") left center / auto 165% no-repeat;
 }
 .hero::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(98deg, #271433b8, #462960c9 47%, #5d3674);
+  background: linear-gradient(98deg, color-mix(in srgb, var(--cover-deep) 72%, transparent), color-mix(in srgb, var(--cover) 79%, transparent) 47%, var(--brand-fill));
 }
 .heroIntro h1 {
   font-weight: 900;
@@ -72,7 +72,7 @@
   font-size: .94rem;
   font-weight: 750;
 }
-.modeBar button:hover:enabled { color: var(--brand); background: #f8f5fa; }
+.modeBar button:hover:enabled { color: var(--brand); background: var(--brand-tint); }
 .modeBar button[aria-pressed="true"] { color: var(--brand); box-shadow: none; }
 .modeBar button[aria-pressed="true"]::after {
   content: "";
@@ -94,9 +94,9 @@
   border-radius: .5rem;
 }
 .choices button { display: inline-flex; justify-content: center; align-items: center; gap: .4rem; border-radius: .3rem; color: var(--muted-ink); }
-.choices button:hover:enabled { background: #eae5ee; color: var(--ink); }
+.choices button:hover:enabled { background: var(--brand-tint); color: var(--ink); }
 .choices button[aria-pressed="true"] {
-  background: var(--ink);
+  background: var(--brand-fill);
   color: white;
   box-shadow: none;
 }
@@ -113,9 +113,9 @@
   font-size: .94rem;
   font-weight: 750;
 }
-.primary { color: white; background: var(--brand); border-color: var(--brand); }
+.primary { color: white; background: var(--brand-fill); border-color: var(--brand); }
 .secondary { color: var(--ink); background: var(--paper); }
-.primary:hover:enabled { background: #412b5b; }
+.primary:hover:enabled { background: var(--cover); }
 .secondary:hover:enabled { background: var(--wash); }
 .primary:disabled, .secondary:disabled {
   background: var(--wash);
@@ -164,7 +164,7 @@
   font-weight: 700;
 }
 .permission:hover:enabled { border-color: var(--brand); }
-.permission[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: white; }
+.permission[aria-pressed="true"] { border-color: var(--ink); background: var(--brand-fill); color: white; }
 .handsToggle { justify-content: space-between; cursor: pointer; }
 .handsToggle input {
   appearance: none;
@@ -187,7 +187,7 @@
   border-radius: 50%;
   background: var(--muted-ink);
 }
-.handsToggle input:checked { background: var(--brand); border-color: var(--brand); }
+.handsToggle input:checked { background: var(--brand-fill); border-color: var(--brand); }
 .handsToggle input:checked::before { left: auto; right: 3px; background: white; }
 .handsToggle input:disabled { opacity: .6; cursor: not-allowed; }
 .codeRow { flex-wrap: wrap; }

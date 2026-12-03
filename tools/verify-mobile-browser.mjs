@@ -14,6 +14,7 @@ import { verifyNamiPlacement } from "./verify-nami-placement.mjs";
 import { verifyDonAttack } from "./verify-don-attack.mjs";
 import { verifyLifeOrder } from "./verify-life-order.mjs";
 import { verifyCardImageDetails } from "./verify-card-image-details.mjs";
+import { verifyAppearance } from "./verify-appearance.mjs";
 import { verifyVisualEffects } from "./verify-visual-effects.mjs";
 import { verifyLobbyEffects } from "./verify-lobby-effects.mjs";
 import { verifyAudioIdle } from "./verify-audio-idle.mjs";
@@ -430,6 +431,7 @@ try {
     await verifyDonDeckVisibility(await context.newPage(), baseUrl, viewport);
     await context.close();
   }
+  await verifyAppearance(browser, baseUrl);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await verifyAdminSpectating(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyCardSortActions(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
