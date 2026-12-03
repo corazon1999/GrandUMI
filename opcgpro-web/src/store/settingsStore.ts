@@ -1,4 +1,4 @@
-import { DEFAULT_DAY_ACCENT, SETTINGS_KEY, validDayAccent, type AppearanceMode } from "./appearance";
+import { DEFAULT_DAY_ACCENT, SETTINGS_KEY as KEY, validDayAccent, type AppearanceMode } from "./appearance";
 import { create } from "zustand";
 import { NetManager } from "@/net/NetManager";
 
@@ -49,7 +49,7 @@ const defaults: Settings = {
 function loadFromStorage(): Settings {
   if (typeof window === "undefined") return defaults;
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
+    const raw = localStorage.getItem(KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<Settings> & { visualEffectsDefaultsVersion?: number };
     const migrated = parsed.visualEffectsDefaultsVersion === VISUAL_EFFECTS_DEFAULTS_VERSION;
@@ -84,7 +84,7 @@ function loadFromStorage(): Settings {
 function saveToStorage(s: Settings) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...s, visualEffectsDefaultsVersion: VISUAL_EFFECTS_DEFAULTS_VERSION }));
+    localStorage.setItem(KEY, JSON.stringify({ ...s, visualEffectsDefaultsVersion: VISUAL_EFFECTS_DEFAULTS_VERSION }));
   } catch { /* 存储不可用时仍在当前页面应用设置。 */ }
 }
 
