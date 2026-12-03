@@ -112,6 +112,8 @@ public sealed class TournamentCommand
     public string Id { get; set; } = "";
     public string RequestId { get; set; } = "";
     public long? Revision { get; set; }
+    public int? KnownRoundCount { get; set; }
+    public bool CompactResponse { get; set; }
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
     public int Capacity { get; set; }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Collections.Concurrent;
+using GrandUMI.Diagnostics;
 using GrandUMI.Effects.Rules;
 using GrandUMI.Game;
 using GrandUMI.Game.Tournaments;
@@ -15,6 +16,7 @@ public static partial class WebSocketBridge
 
     private static async Task OnTournamentAsync(WsSession session, Dictionary<string, JsonElement> message)
     {
+        var started = LatencyDiagnostics.Start();
         var request = new TournamentCommand { RequestId = Str(message, "requestId") ?? "" };
         try
         {
@@ -41,15 +43,28 @@ public static partial class WebSocketBridge
             {
                 var current = store.Read(request.Id);
                 if (!TournamentStore.CanView(current, actor, admin)) throw new InvalidOperationException("没有查看本场赛事的权限。");
+                if (request.Action == "detail" && request.Revision == current.Revision)
+                {
+                    SendTournamentWire(session.SessionId, new { proto = "MsgTournament", request.RequestId, result = true,
+                        unchanged = true, serverNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+                    return;
+                }
                 if (request.Action == "previewEnd" && (!TournamentStore.CanManage(current, actor, admin) || current.CurrentRound is not { Stage: "swiss", Status: "live" }))
                     throw new InvalidOperationException("当前不能主动结束瑞士轮。");
-                SendTournament(session, current, request.RequestId, request.Action == "previewEnd" ? TournamentStore.EndToken(current, actor) : null); return;
+                var roundsFrom = 0;
+                // 已翻篇的轮次不再改变，仍重发客户端上次看到的最后一轮，以补齐推进前的结算。
+                if (request.Action == "detail" && request.KnownRoundCount is > 1 && request.KnownRoundCount <= current.Rounds.Count)
+                    roundsFrom = request.KnownRoundCount.Value - 1;
+                SendTournament(session, current, request.RequestId, request.Action == "previewEnd" ? TournamentStore.EndToken(current, actor) : null, roundsFrom);
+                return;
             }
             StoredDeck? deck = null;
+            string? validatedRegistrationFormat = null;
             if (request.Action == "register")
             {
                 deck = _playerDataStore.GetPlayerData(actor).Decks.FirstOrDefault(d => d.Name == request.DeckName) ?? throw new InvalidOperationException("云端卡组不存在，请先保存卡组。");
                 var current = store.Read(request.Id);
+                validatedRegistrationFormat = current.Format;
                 var raw = string.Join('\n', new[] { deck.Leader }.Concat(deck.Cards));
                 var validation = DeckValidator.Validate(raw, current.Format == "standard" ? DeckValidator.FormatStandard : DeckValidator.FormatPublicUnrestricted);
                 if (!validation.Ok) throw new InvalidOperationException(validation.Reason);
@@ -75,10 +90,16 @@ public static partial class WebSocketBridge
                 if (!IsCurrentAccountSession(session)) throw new InvalidOperationException("登录状态已变化，请重新登录。");
                 var content = CardContentReleases.ForNewRoom(null);
                 return store.Execute(actor, session.PlayerName ?? actor, admin, request, deck,
-                    rulesetId: content.Rules.Id, rulesetHash: content.Rules.ManifestHash, contentRelease: content.Id);
-            });
-            SendTournament(session, store.Read(changed.Id), request.RequestId);
-            SendTournamentNotice(store.Read(changed.Id), request.Action, request.TableId);
+                    rulesetId: content.Rules.Id, rulesetHash: content.Rules.ManifestHash,
+                    validatedRegistrationFormat: validatedRegistrationFormat, contentRelease: content.Id);
+            }, request.Action);
+            if (request.CompactResponse && TournamentStore.IsParticipantWrite(request.Action))
+                SendTournamentWire(session.SessionId, BuildTournamentParticipantResponse(changed, actor, request));
+            else
+                SendTournament(session, changed, request.RequestId);
+            if (request.Action == "seat" && changed.CurrentRound?.Tables.Any(table => table.Id == request.TableId && table.Status == "starting") == true)
+                TournamentRuntime.RequestRoomStarts();
+            SendTournamentNotice(changed, request.Action, request.TableId);
         }
         catch (Exception ex)
         {
@@ -86,18 +107,42 @@ public static partial class WebSocketBridge
                 logStr = ex is InvalidOperationException or ArgumentException ? ex.Message : "赛事操作暂未完成，请刷新后重试。" });
             if (ex is not (InvalidOperationException or ArgumentException)) LogErr($"赛事操作失败：{ex}");
         }
+        finally
+        {
+            var stage = request.Action switch
+            {
+                "list" => "赛事列表", "detail" => "赛事详情", "register" => "赛事报名",
+                "checkin" => "赛事签到", "seat" => "赛事落座", _ => "赛事其他请求",
+            };
+            LatencyDiagnostics.Observe(stage, started);
+        }
     }
 
-    private static void SendTournament(WsSession session, Tournament t, string requestId, string? confirmationToken = null)
+    internal static object BuildTournamentParticipantResponse(Tournament t, string actor, TournamentCommand request)
+    {
+        var own = t.Entrants.FirstOrDefault(e => e.Account.Equals(actor, StringComparison.OrdinalIgnoreCase));
+        var table = request.Action == "seat" ? t.CurrentRound?.Tables.FirstOrDefault(entry => entry.Id == request.TableId &&
+            (string.Equals(entry.Player0, actor, StringComparison.OrdinalIgnoreCase) || string.Equals(entry.Player1, actor, StringComparison.OrdinalIgnoreCase))) : null;
+        return new { proto = "MsgTournament", request.RequestId, result = true, serverNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            participant = new { t.Id, t.Revision, mine = TournamentOwnEntry(own), table } };
+    }
+
+    private static object? TournamentOwnEntry(TournamentEntrant? own)
+        => own is null ? null : new { own.Account, own.Status, own.CheckedIn, own.LeaveReason, deckName = own.Deck.Name, own.DeckRaw };
+
+    private static void SendTournament(WsSession session, Tournament t, string requestId, string? confirmationToken = null, int roundsFrom = 0)
         => Send(session.SessionId, BuildTournamentResponse(t, session.Account!, AdministratorPolicy.IsAuthorized(session.Account), requestId, confirmationToken,
             ReadTournamentContacts(t, includeAudit: TournamentStore.CanJudge(t, session.Account!, AdministratorPolicy.IsAuthorized(session.Account))
                 || t.Owner.Equals(session.Account, StringComparison.OrdinalIgnoreCase)),
-            TournamentRuntime.Store!.ReadReputation(session.Account!), TournamentRuntime.Store.ReadReputationHistory(session.Account!)));
+            TournamentRuntime.Store!.ReadReputation(session.Account!), TournamentRuntime.Store.ReadReputationHistory(session.Account!), roundsFrom));
 
-    private static IReadOnlyList<TournamentContact> ReadTournamentContacts(Tournament t, IEnumerable<WsSession>? audience = null, bool includeAudit = false)
+    private static IReadOnlyList<TournamentContact> ReadTournamentContacts(Tournament t, IEnumerable<WsSession>? audience = null,
+        bool includeAudit = false, TournamentTable? table = null)
     {
         var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [t.Owner] = t.OwnerName };
-        foreach (var entrant in t.Entrants) names[entrant.Account] = entrant.Name;
+        foreach (var entrant in t.Entrants)
+            if (table is null || entrant.Account == table.Player0 || entrant.Account == table.Player1)
+                names[entrant.Account] = entrant.Name;
         foreach (var account in t.Managers.Concat(t.Judges).Concat(includeAudit ? t.Audit.Select(a => a.Actor) : []))
             names.TryAdd(account, account == "system" ? "系统" : account);
         if (audience is not null)
@@ -148,11 +193,11 @@ public static partial class WebSocketBridge
     }
 
     internal static JsonElement BuildTournamentResponse(Tournament t, string actor, bool admin, string requestId, string? confirmationToken = null,
-        IReadOnlyList<TournamentContact>? contacts = null, int reputation = 100, IReadOnlyList<TournamentReputationEntry>? reputationHistory = null)
+        IReadOnlyList<TournamentContact>? contacts = null, int reputation = 100, IReadOnlyList<TournamentReputationEntry>? reputationHistory = null, int roundsFrom = 0)
     {
         var canManage = TournamentStore.CanManage(t, actor, admin); var canJudge = TournamentStore.CanJudge(t, actor, admin);
         var own = t.Entrants.FirstOrDefault(e => e.Account.Equals(actor, StringComparison.OrdinalIgnoreCase));
-        return JsonSerializer.SerializeToElement(new { proto = "MsgTournament", requestId, result = true, confirmationToken,
+        return JsonSerializer.SerializeToElement(new { proto = "MsgTournament", requestId, result = true, confirmationToken, roundsFrom,
             tournament = new
             {
                 t.Id, t.Revision, t.Name, t.Description, t.Owner, t.OwnerName, t.Status, t.Capacity, t.Format,
@@ -162,59 +207,132 @@ public static partial class WebSocketBridge
                 canHost = TournamentStore.CanHost(t, actor, admin), reputation, reputationHistory = reputationHistory ?? [],
                 contacts = contacts ?? [],
                 canManage, canJudge, canReview = admin, canEdit = t.Owner.Equals(actor, StringComparison.OrdinalIgnoreCase) && t.Rounds.Count == 0,
-                mine = own is null ? null : new { own.Account, own.Status, own.CheckedIn, own.LeaveReason, deckName = own.Deck.Name, own.DeckRaw },
+                mine = TournamentOwnEntry(own),
                 entrants = t.Entrants.Select(e => new { e.Account, e.Name, e.Status, e.CheckedIn, e.LeaveReason, e.LeftAt, leader = e.Deck.Leader,
                     deckRaw = canJudge ? e.DeckRaw : null }),
-                standings = TournamentStore.Standings(t), rounds = t.Rounds,
+                standings = TournamentStore.Standings(t), rounds = t.Rounds.Skip(roundsFrom),
                 appeals = t.Appeals.Where(a => canJudge || a.Account.Equals(actor, StringComparison.OrdinalIgnoreCase)),
                 audit = canJudge || t.Owner.Equals(actor, StringComparison.OrdinalIgnoreCase) ? t.Audit.TakeLast(100) : [],
             }, serverNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }, TournamentStore.JsonOptions);
     }
 
-    internal static void StartTournamentTable(string tournamentId, string tableId)
+    internal static bool CanResumeTournamentTable(TournamentTable table)
+        => table.RoomId is { } roomId && GameRoomManager.GetRoom(roomId) is not null
+            || FindTournamentSession(table.Player0) is not null && FindTournamentSession(table.Player1) is not null;
+
+    private static WsSession? FindTournamentSession(string? account)
+        => account is not null && AccountIndex.TryGetValue(account, out var id)
+            && Sessions.TryGetValue(id, out var session) && !session.IsSuperseded
+            && string.Equals(session.Account, account, StringComparison.OrdinalIgnoreCase) ? session : null;
+
+    private sealed record TournamentRoomStart(TournamentTable Table, GameRoomManager.RoomEntry? Room, string? Failure);
+
+    internal static void StartTournamentTables(TournamentStore store, Tournament tournament, TournamentRound round,
+        ReadOnlySpan<TournamentTable> tables)
     {
-        var store = TournamentRuntime.Store!;
-        var t = store.Read(tournamentId); var round = t.CurrentRound;
-        var table = round?.Tables.FirstOrDefault(m => m.Id == tableId);
-        if (round?.Status != "live" || table?.Status != "starting") return;
-        if (table.RoomId is { } existingId && GameRoomManager.GetRoom(existingId) is not null)
+        var roster = tournament.Entrants.ToDictionary(entrant => entrant.Account, StringComparer.OrdinalIgnoreCase);
+        var prepared = new List<TournamentRoomStart>(tables.Length);
+        foreach (var table in tables)
+            prepared.Add(PrepareTournamentRoom(tournament, table, roster));
+
+        var notifications = new List<(TournamentTable Table, GameRoomManager.RoomEntry Room)>(tables.Length);
+        Tournament? changed = null;
+        if (!store.SystemUpdate(tournament.Id, current =>
         {
-            store.SystemUpdate(t.Id, state => { var m = state.CurrentRound!.Tables.First(m => m.Id == tableId); m.Status = "playing"; m.StartedAt ??= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); return true; }); return;
-        }
+            if (current.CurrentRound is not { Status: "live" } latest || latest.Number != round.Number) return false;
+            var tablesById = latest.Tables.ToDictionary(table => table.Id, StringComparer.Ordinal);
+            var updated = false;
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            foreach (var start in prepared)
+            {
+                if (!tablesById.TryGetValue(start.Table.Id, out var table) || table.Status != "starting"
+                    || table.RoomId != start.Table.RoomId) continue;
+                if (start.Room is { } room)
+                {
+                    table.Status = "playing";
+                    table.Reason = "";
+                    if (room.TournamentOpeningPending)
+                    {
+                        table.StartedAt = now;
+                        notifications.Add((table, room));
+                    }
+                    else table.StartedAt ??= new DateTimeOffset(room.CreatedAt).ToUnixTimeMilliseconds();
+                }
+                else
+                {
+                    table.Status = "blocked";
+                    table.Reason = start.Failure ?? "本桌开局暂未完成，请重新落座。";
+                    table.Seated0 = table.Seated1 = false;
+                }
+                updated = true;
+            }
+            changed = current;
+            return updated;
+        })) return;
+
+        foreach (var (table, room) in notifications)
+            PublishTournamentOpening(changed!, changed!.CurrentRound!, table, room, roster);
+    }
+
+    private static TournamentRoomStart PrepareTournamentRoom(Tournament tournament, TournamentTable table,
+        IReadOnlyDictionary<string, TournamentEntrant> roster)
+    {
+        if (table.RoomId is not { } roomId)
+            return new(table, null, "缺少预分配的房间编号，请重新落座。");
+        if (GameRoomManager.GetRoom(roomId) is { } existing) return new(table, existing, null);
         try
         {
-            if (File.Exists(RoomJournal.PathOf(table.RoomId!))) throw new InvalidOperationException("对局恢复材料尚未处理，请裁判检查后重试。");
-            var p0 = t.Entrants.First(e => e.Account == table.Player0); var p1 = t.Entrants.First(e => e.Account == table.Player1);
-            var s0 = SnapshotCurrentAccountSessions().FirstOrDefault(s => string.Equals(s.Account, p0.Account, StringComparison.OrdinalIgnoreCase));
-            var s1 = SnapshotCurrentAccountSessions().FirstOrDefault(s => string.Equals(s.Account, p1.Account, StringComparison.OrdinalIgnoreCase));
+            if (File.Exists(RoomJournal.PathOf(roomId))) throw new InvalidOperationException("对局恢复材料尚未处理，请裁判检查后重试。");
+            var p0 = roster[table.Player0!];
+            var p1 = roster[table.Player1!];
+            var s0 = FindTournamentSession(p0.Account);
+            var s1 = FindTournamentSession(p1.Account);
             if (s0 is null || s1 is null) throw new InvalidOperationException("双方需保持在线，请重新落座。");
             if (s0.IsMatching || s1.IsMatching || s0.CurrentRoomCode is not null || s1.CurrentRoomCode is not null)
                 throw new InvalidOperationException("请先退出普通匹配或好友房间，再重新落座。");
-            var content = CardContentReleases.Get(string.IsNullOrEmpty(t.ContentRelease) ? t.RulesetId : t.ContentRelease);
+            var content = CardContentReleases.Get(string.IsNullOrEmpty(tournament.ContentRelease) ? tournament.RulesetId : tournament.ContentRelease);
             var ruleset = content.Rules;
-            if (ruleset.ManifestHash != t.RulesetHash) throw new InvalidOperationException("赛事锁定的规则版本不可用，请裁判处理。");
-            var room = _qqAccessStore.ExecuteNewGameAdmission(new[] { p0.Account, p1.Account }, () => GameRoomManager.CreateRoom(
-                s0.SessionId, p0.Account, p0.DeckRaw, s1.SessionId, p1.Account, p1.DeckRaw,
-                p0AlwaysPrompt: s0.AlwaysPromptOnLifeReveal, p1AlwaysPrompt: s1.AlwaysPromptOnLifeReveal,
-                p0CardBackId: s0.CardBackId, p1CardBackId: s1.CardBackId, p0SpriteMap: p0.Deck.SpriteMap, p1SpriteMap: p1.Deck.SpriteMap,
-                matchKind: MatchKind.Tournament, broadcastInitialState: false, p0DisplayName: p0.Name, p1DisplayName: p1.Name,
-                p0SpectateMode: SpectatingRules.Open, p1SpectateMode: SpectatingRules.Open,
-                openingReadinessMask: (s0.SupportsOpeningPreparation ? 1 : 0) | (s1.SupportsOpeningPreparation ? 2 : 0),
-                assignedRoomId: table.RoomId, pinnedRuleset: ruleset, pinnedContentId: content.Id));
-            var started = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            store.SystemUpdate(t.Id, state => { var m = state.CurrentRound!.Tables.First(m => m.Id == tableId); m.Status = "playing"; m.StartedAt = started; return true; });
-            GameOpponent[s0.SessionId] = s1.SessionId; GameOpponent[s1.SessionId] = s0.SessionId;
-            Send(s0.SessionId, new { proto = "MsgMatchFound", opponentName = p1.Name });
-            Send(s1.SessionId, new { proto = "MsgMatchFound", opponentName = p0.Name });
-            Send(s0.SessionId, new { proto = "MsgGameStart", MainDeck = p0.DeckRaw });
-            Send(s1.SessionId, new { proto = "MsgGameStart", MainDeck = p1.DeckRaw });
-            SendTournamentClock(t, round, store.Read(t.Id).CurrentRound!.Tables.First(m => m.Id == tableId));
-            GameRoomManager.BroadcastInitialState(room);
+            if (ruleset.ManifestHash != tournament.RulesetHash) throw new InvalidOperationException("赛事锁定的规则版本不可用，请裁判处理。");
+            var room = _qqAccessStore.ExecuteNewGameAdmission(new[] { p0.Account, p1.Account }, () =>
+            {
+                var created = GameRoomManager.CreateRoom(
+                    s0.SessionId, p0.Account, p0.DeckRaw, s1.SessionId, p1.Account, p1.DeckRaw,
+                    p0AlwaysPrompt: s0.AlwaysPromptOnLifeReveal, p1AlwaysPrompt: s1.AlwaysPromptOnLifeReveal,
+                    p0CardBackId: s0.CardBackId, p1CardBackId: s1.CardBackId, p0SpriteMap: p0.Deck.SpriteMap, p1SpriteMap: p1.Deck.SpriteMap,
+                    matchKind: MatchKind.Tournament, broadcastInitialState: false, p0DisplayName: p0.Name, p1DisplayName: p1.Name,
+                    p0SpectateMode: SpectatingRules.Open, p1SpectateMode: SpectatingRules.Open,
+                    openingReadinessMask: (s0.SupportsOpeningPreparation ? 1 : 0) | (s1.SupportsOpeningPreparation ? 2 : 0),
+                    assignedRoomId: roomId, pinnedRuleset: ruleset, pinnedContentId: content.Id);
+                // 若赛事落盘暂时失败，下一次可沿用房间并补发首个开局通知。
+                created.TournamentOpeningPending = true;
+                return created;
+            });
+            return new(table, room, null);
         }
         catch (Exception ex)
         {
-            store.SystemUpdate(t.Id, state => { var m = state.CurrentRound!.Tables.First(m => m.Id == tableId); if (state.CurrentRound.Status != "live" || m.Status != "starting") return false; m.Status = "blocked"; m.Reason = ex.Message; m.Seated0 = m.Seated1 = false; return true; });
+            Log($"赛事第 {table.Number} 桌开局暂未完成：{ex.Message}");
+            return new(table, GameRoomManager.GetRoom(roomId), ex.Message);
         }
+    }
+
+    private static void PublishTournamentOpening(Tournament tournament, TournamentRound round, TournamentTable table,
+        GameRoomManager.RoomEntry room, IReadOnlyDictionary<string, TournamentEntrant> roster)
+    {
+        var p0 = roster[table.Player0!];
+        var p1 = roster[table.Player1!];
+        var sid0 = room.PlayerSessionIds[0];
+        var sid1 = room.PlayerSessionIds[1];
+        GameOpponent[sid0] = sid1;
+        GameOpponent[sid1] = sid0;
+        Send(sid0, new { proto = "MsgMatchFound", opponentName = p1.Name });
+        Send(sid1, new { proto = "MsgMatchFound", opponentName = p0.Name });
+        Send(sid0, new { proto = "MsgGameStart", MainDeck = p0.DeckRaw });
+        Send(sid1, new { proto = "MsgGameStart", MainDeck = p1.DeckRaw });
+        GameRoomManager.BroadcastInitialState(room);
+        room.TournamentOpeningPending = false;
+        try { SendTournamentClock(tournament, round, table); }
+        catch (Exception ex) { LogErr($"赛事首次时钟推送暂未完成，稍后将重新同步：{ex.Message}"); }
     }
 
     internal static void SendTournamentClock(Tournament t, TournamentRound round, TournamentTable table)
@@ -225,10 +343,11 @@ public static partial class WebSocketBridge
         if (audience.Length == 0) return;
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var key = table.RoomId ?? table.Id;
-        var signature = t.Revision + ":" + string.Join(',', audience.Select(s => s.Account).OfType<string>().Order(StringComparer.OrdinalIgnoreCase));
+        var signature = string.Join(',', audience.Select(s => s.Account).OfType<string>()
+            .Concat(t.Managers).Concat(t.Judges).Order(StringComparer.OrdinalIgnoreCase));
         if (!TournamentContactsByRoom.TryGetValue(key, out var cached) || cached.Signature != signature || cached.ExpiresAt <= now)
         {
-            cached = new(signature, now + 10_000, ReadTournamentContacts(t, audience));
+            cached = new(signature, now + 10_000, ReadTournamentContacts(t, audience, table: table));
             TournamentContactsByRoom[key] = cached;
             if (TournamentContactsByRoom.Count > 512)
                 foreach (var entry in TournamentContactsByRoom.Where(entry => entry.Value.ExpiresAt <= now)) TournamentContactsByRoom.TryRemove(entry.Key, out _);
@@ -245,8 +364,7 @@ public static partial class WebSocketBridge
     }
 
     private static Tournament? FindChatTournament(string? roomId)
-        => roomId is null ? null : TournamentRuntime.Store?.ReadAll()
-            .FirstOrDefault(t => t.Rounds.Any(round => round.Tables.Any(table => table.RoomId == roomId)));
+        => roomId is null ? null : TournamentRuntime.Store?.FindByRoom(roomId);
 
     internal static JsonElement BuildTournamentClock(Tournament t, TournamentRound round, TournamentTable table,
         IReadOnlyList<TournamentContact> contacts, long now, string[]? chatChannels = null)

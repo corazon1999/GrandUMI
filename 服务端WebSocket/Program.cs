@@ -447,11 +447,12 @@ try
 }
 finally
 {
+    tournamentCancellation.Cancel();
     roomExpirationCancellation.Cancel();
     cloudReplayCompletionCancellation.Cancel();
     rankedLeaderboardCancellation.Cancel();
     consistencyDoctorCancellation.Cancel();
-    await roomExpirationTask;
+    await Task.WhenAll(tournamentTask, roomExpirationTask);
     await Task.WhenAll(
         cloudReplayCompletionTask,
         leaderStatsTask,

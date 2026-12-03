@@ -6,7 +6,7 @@ import { useNetStore } from "@/store/netStore";
 import { loadAllDecks, subscribeDecksUpdated } from "@/data/DeckMapper";
 import { NetManager } from "@/net/NetManager";
 import { HomeRequest } from "@/net/HomeProtocol";
-import { requestTournament } from "@/net/TournamentClient";
+import { applyTournamentParticipant, mergeTournamentRounds, requestTournament } from "@/net/TournamentClient";
 import Modal from "@/components/ui/Modal";
 import TournamentPlayerName from "@/components/ui/TournamentPlayerName";
 import { isTournamentFinal, tableClockLabel, tableDeadline, tableOverdue, tableTimeLimit } from "@/lib/tournamentClock";
@@ -28,6 +28,9 @@ Object.assign(ACTION, { removeEntrant: "调整参赛名单", reschedule: "调整
 Object.assign(ACTION, { adjustTableTime: "调整本桌计时", adjudicate: "人工判定本桌结果", timeExpired: "超时提醒" });
 const signedCount = (t: TournamentDetail) => Math.min(t.capacity, t.entrants.filter(e => e.checkedIn && ["registered", "waitlist"].includes(e.status)).length);
 const startSchedule = (t: TournamentDetail) => tournamentStartSchedule(t, signedCount(t));
+const POLL_DETAIL_INTERVAL = 4_000;
+const POLL_LOBBY_INTERVAL = 10_000;
+const FULL_DETAIL_INTERVAL = 30_000;
 
 interface Props {
   preview?: TournamentDetail;
@@ -59,7 +62,9 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
   const [removalReason, setRemovalReason] = useState("");
   const [asWithdrawal, setAsWithdrawal] = useState(false);
   const selectedRef = useRef(selected);
-  const activeRequest = useRef(0);
+  const reading = useRef<AbortController | null>(null);
+  const writing = useRef(false);
+  const fullView = useRef<{ id: string; revision: number; readAt: number; roundCount: number } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [offset, setOffset] = useState(0);
   const [deckNames, setDeckNames] = useState<string[]>([]);
@@ -74,43 +79,78 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const accept = useCallback((response: TournamentResponse) => {
     if (response.items) { setItems(response.items); setCanReview(response.canReview === true); }
-    if (response.tournament) setDetail(response.tournament);
+    if (response.tournament) {
+      const tournament = response.tournament;
+      const previous = fullView.current;
+      if (previous?.id !== tournament.id || previous.revision <= tournament.revision) {
+        const roundsFrom = response.roundsFrom ?? 0;
+        fullView.current = { id: tournament.id, revision: tournament.revision, readAt: Date.now(), roundCount: roundsFrom + tournament.rounds.length };
+        setDetail(current => mergeTournamentRounds(current, tournament, roundsFrom));
+      }
+    }
+    const participant = response.participant;
+    if (participant) setDetail(current => applyTournamentParticipant(current, participant));
     if (response.serverNow) setOffset(response.serverNow - Date.now());
   }, []);
+  const cancelRead = useCallback(() => {
+    const request = reading.current;
+    reading.current = null;
+    request?.abort();
+  }, []);
   const refresh = useCallback(async (quiet = false) => {
-    if (previewMode) return;
-    const sequence = ++activeRequest.current;
+    if (previewMode || writing.current || reading.current) return;
+    const controller = new AbortController();
+    reading.current = controller;
     const id = selectedRef.current;
+    const previous = fullView.current;
+    const known = quiet && previous?.id === id ? previous : null;
+    const revision = known && Date.now() - known.readAt < FULL_DETAIL_INTERVAL ? known.revision : undefined;
     try {
-      const response = await requestTournament(id ? "detail" : "list", id ? { id } : {});
-      if (sequence === activeRequest.current && id === selectedRef.current) accept(response);
-    } catch (error) { if (!quiet) setFeedback({ text: (error as Error).message, error: true }); }
-    finally { setLoading(false); }
+      const response = await requestTournament(id ? "detail" : "list", id ? { id, revision, knownRoundCount: known?.roundCount } : {}, controller.signal);
+      if (reading.current === controller && id === selectedRef.current) accept(response);
+    } catch (error) {
+      if (!quiet && reading.current === controller) setFeedback({ text: (error as Error).message, error: true });
+    } finally {
+      if (reading.current === controller) { reading.current = null; setLoading(false); }
+    }
   }, [accept, previewMode]);
   useEffect(() => {
     if (previewMode || !connected) return;
-    void refresh();
-    const timer = setInterval(() => { if (!document.hidden) void refresh(true); }, 4000);
-    return () => { clearInterval(timer); activeRequest.current++; };
-  }, [refresh, connected, selected, previewMode]);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const interval = selected ? POLL_DETAIL_INTERVAL : POLL_LOBBY_INTERVAL;
+    const poll = async (initial = false) => {
+      if (initial || !document.hidden) await refresh(!initial);
+      if (!cancelled) timer = setTimeout(poll, interval + Math.random() * 2_000);
+    };
+    void poll(true);
+    return () => { cancelled = true; clearTimeout(timer); cancelRead(); fullView.current = null; };
+  }, [cancelRead, refresh, connected, selected, previewMode]);
 
   const mutate = async (action: string, values: Record<string, unknown> = {}) => {
     if (previewMode) { setFeedback({ text: "布局预览不执行赛事操作。", error: false }); return; }
-    setBusy(true); setFeedback(null); activeRequest.current++;
+    if (writing.current) return;
+    writing.current = true;
+    cancelRead();
+    setBusy(true); setFeedback(null);
+    let failed = false;
     try {
-      const response = await requestTournament(action, { id: detail?.id, revision: detail?.revision, ...values });
+      const response = await requestTournament(action, { id: detail?.id, revision: detail?.revision, compactResponse: true, ...values });
       accept(response);
       if (response.tournament) { selectedRef.current = response.tournament.id; setSelected(response.tournament.id); }
       setFeedback({ text: `${ACTION[action] || "操作"}成功。`, error: false });
       return response;
-    } catch (error) { setFeedback({ text: (error as Error).message, error: true }); void refresh(true); }
-    finally { setBusy(false); }
+    } catch (error) { failed = true; setFeedback({ text: (error as Error).message, error: true }); }
+    finally { writing.current = false; setBusy(false); if (failed) void refresh(true); }
   };
 
-  const choose = (id: string | null) => { activeRequest.current++; selectedRef.current = id; setSelected(id); setDetail(null); setLoading(true); setSection("overview"); setFeedback(null); setCheckinOpen(false); setWithdrawOpen(false); };
+  const choose = (id: string | null) => { cancelRead(); fullView.current = null; selectedRef.current = id; setSelected(id); setDetail(null); setLoading(true); setSection("overview"); setFeedback(null); setCheckinOpen(false); setWithdrawOpen(false); };
   const prepareEnd = async () => {
     if (!detail) return;
     if (previewMode) { setEndReason(""); setEndConfirmation({ token: "layout-preview", tournament: detail }); return; }
+    if (writing.current) return;
+    writing.current = true;
+    cancelRead();
     setBusy(true);
     try {
       const response = await requestTournament("previewEnd", { id: detail.id });
@@ -118,7 +158,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
         accept(response); setEndReason(""); setEndConfirmation({ token: response.confirmationToken, tournament: response.tournament });
       }
     } catch (error) { setFeedback({ text: (error as Error).message, error: true }); }
-    finally { setBusy(false); }
+    finally { writing.current = false; setBusy(false); }
   };
   const current = detail?.rounds.at(-1);
   const ownTable = current?.tables.find(m => m.player0 === account || m.player1 === account);

@@ -208,7 +208,7 @@ public sealed class TournamentRoomTests
                 await TournamentRuntime.ExecuteAsync(() => store.Execute("manager", "管理者", false, new() {
                     Id = tournament.Id, Action = "adjudicate", RequestId = "final-double-loss", Revision = store.Read(tournament.Id).Revision,
                     TableId = tournament.CurrentRound!.Tables[0].Id, Outcome = "doubleLoss", Reason = "人工判定双方违规",
-                }));
+                }), "adjudicate");
                 Assert.True(first.Engine.State.IsGameOver); Assert.True(first.Engine.State.IsDraw);
                 Assert.Null(first.Engine.State.WinnerIndex); Assert.False(second.Engine.State.IsGameOver);
                 Assert.Equal("completed", store.Read(tournament.Id).Status); Assert.Null(store.Read(tournament.Id).Champion);

@@ -21,6 +21,7 @@ public sealed class TournamentStore
         command.CommandText = """
             PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS tournaments (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, document TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS tournament_status ON tournaments(json_extract(document, '$.status'));
             CREATE TABLE IF NOT EXISTS tournament_commands (actor TEXT NOT NULL, request_id TEXT NOT NULL, tournament_id TEXT NOT NULL,
               PRIMARY KEY(actor,request_id));
             CREATE TABLE IF NOT EXISTS tournament_disconnect_grace (room_id TEXT PRIMARY KEY, p0 INTEGER NOT NULL, p1 INTEGER NOT NULL);
@@ -56,18 +57,56 @@ public sealed class TournamentStore
     }
     public IReadOnlyList<Tournament> ReadAll()
     {
-        lock (_gate) { using var connection = Open(); return ReadAll(connection, null); }
+        using var connection = Open();
+        return ReadMany(connection, null, "SELECT document FROM tournaments ORDER BY rowid DESC");
     }
-    private static List<Tournament> ReadAll(SqliteConnection connection, SqliteTransaction? transaction)
+
+    internal IReadOnlyList<Tournament> ReadOpen()
+    {
+        using var connection = Open();
+        return ReadMany(connection, null, "SELECT document FROM tournaments WHERE json_extract(document, '$.status') IN ('approved','swiss','cut') ORDER BY rowid");
+    }
+
+    private static List<Tournament> ReadMany(SqliteConnection connection, SqliteTransaction? transaction, string sql)
     {
         using var command = connection.CreateCommand(); command.Transaction = transaction;
-        command.CommandText = "SELECT document FROM tournaments ORDER BY rowid DESC";
+        command.CommandText = sql;
         using var reader = command.ExecuteReader();
         var result = new List<Tournament>();
         while (reader.Read()) result.Add(JsonSerializer.Deserialize<Tournament>(reader.GetString(0), JsonOptions)!);
         return result;
     }
-    public Tournament Read(string id) => ReadAll().FirstOrDefault(t => t.Id == id) ?? throw new InvalidOperationException("赛事不存在。");
+    private static Tournament? ReadById(SqliteConnection connection, SqliteTransaction? transaction, string id)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT document FROM tournaments WHERE id=$id";
+        command.Parameters.AddWithValue("$id", id);
+        return command.ExecuteScalar() is string document ? JsonSerializer.Deserialize<Tournament>(document, JsonOptions) : null;
+    }
+
+    public Tournament Read(string id)
+    {
+        using var connection = Open();
+        return ReadById(connection, null, id) ?? throw new InvalidOperationException("赛事不存在。");
+    }
+
+    internal Tournament? FindByRoom(string roomId)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT t.document FROM tournaments t
+            WHERE EXISTS (
+                SELECT 1 FROM json_each(t.document, '$.rounds') r, json_each(r.value, '$.tables') m
+                WHERE json_extract(m.value, '$.roomId')=$room
+            ) ORDER BY t.rowid DESC LIMIT 1
+            """;
+        command.Parameters.AddWithValue("$room", roomId);
+        return command.ExecuteScalar() is string document ? JsonSerializer.Deserialize<Tournament>(document, JsonOptions) : null;
+    }
+
+    internal static bool IsParticipantWrite(string action) => action is "register" or "checkin" or "seat";
     public static bool IsCapacityValid(int value) => value is >= 8 and <= 256 && (value & (value - 1)) == 0;
     public static bool CanManage(Tournament t, string actor, bool admin) => admin || t.Managers.Contains(actor, StringComparer.OrdinalIgnoreCase);
     public static bool CanHost(Tournament t, string actor, bool admin) => Same(t.Owner, actor) || CanManage(t, actor, admin);
@@ -85,7 +124,7 @@ public sealed class TournamentStore
     }
 
     public Tournament Execute(string actor, string displayName, bool admin, TournamentCommand request,
-        StoredDeck? deck = null, long? now = null, string rulesetId = "", string rulesetHash = "", string contentRelease = "")
+        StoredDeck? deck = null, long? now = null, string rulesetId = "", string rulesetHash = "", string? validatedRegistrationFormat = null, string contentRelease = "")
     {
         actor = actor.Trim(); Require(actor.Length > 0, "请先登录。");
         var at = now ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -93,29 +132,31 @@ public sealed class TournamentStore
         lock (_gate)
         {
             using var connection = Open(); using var tx = connection.BeginTransaction();
-            var all = ReadAll(connection, tx);
             using var duplicate = connection.CreateCommand(); duplicate.Transaction = tx;
             duplicate.CommandText = "SELECT tournament_id FROM tournament_commands WHERE actor=$actor AND request_id=$request";
             duplicate.Parameters.AddWithValue("$actor", actor.ToUpperInvariant()); duplicate.Parameters.AddWithValue("$request", request.RequestId);
             if (duplicate.ExecuteScalar() is string prior)
             {
-                var previous = all.First(t => t.Id == prior);
+                var previous = ReadById(connection, tx, prior) ?? throw new InvalidOperationException("赛事不存在。");
                 Require(CanView(previous, actor, admin), "没有查看本场赛事的权限。");
                 return previous;
             }
             Tournament t;
+            var changed = true;
             string? penaltyAccount = null;
             if (request.Action == "apply")
             {
-                Require(all.Count(t => Same(t.Owner, actor) && t.Status == "pending") < 3, "最多同时保留3份待审核申请。");
+                var pending = ReadMany(connection, tx, "SELECT document FROM tournaments WHERE json_extract(document, '$.status')='pending'");
+                Require(pending.Count(t => Same(t.Owner, actor)) < 3, "最多同时保留3份待审核申请。");
                 t = new Tournament { Owner = actor, OwnerName = displayName, CreatedAt = at };
                 Configure(t, request, at);
             }
             else
             {
-                t = all.FirstOrDefault(t => t.Id == request.Id) ?? throw new InvalidOperationException("赛事不存在。");
+                t = ReadById(connection, tx, request.Id) ?? throw new InvalidOperationException("赛事不存在。");
                 Require(CanView(t, actor, admin), "没有查看本场赛事的权限。");
-                Require(request.Revision == t.Revision, "赛事状态已更新，请查看最新信息后重试。");
+                if (!IsParticipantWrite(request.Action))
+                    Require(request.Revision == t.Revision, "赛事状态已更新，请查看最新信息后重试。");
                 var round = t.CurrentRound;
                 var manager = CanManage(t, actor, admin);
                 switch (request.Action)
@@ -144,6 +185,7 @@ public sealed class TournamentStore
                         Require(t.Status == "approved" && at >= t.RegistrationOpensAt && at < t.RegistrationClosesAt && at < t.StartsAt - 300_000, "当前不在报名或卡组修改时间内。");
                         Require(!CanJudge(t, actor, false), "赛事管理员和裁判不能参加自己管理的赛事，请安排独立人员。");
                         Require(deck is not null, "请选择已保存的云端卡组。");
+                        Require(validatedRegistrationFormat is null || t.Format == validatedRegistrationFormat, "赛事卡池已变化，请刷新后重新提交卡组。");
                         var member = t.Entrants.FirstOrDefault(e => Same(e.Account, actor));
                         Require(member?.Status != "disqualified", "你已被移出本场赛事，不能重新报名。");
                         if (member is null) { member = new() { Account = actor, Name = displayName, Order = t.Entrants.Count, RegisteredAt = at }; t.Entrants.Add(member); }
@@ -157,7 +199,8 @@ public sealed class TournamentStore
                         Require(request.ConfirmCheckin, "请先确认：签到后退赛会扣15信誉分。");
                         var checkedMember = t.Entrants.FirstOrDefault(e => Same(e.Account, actor) && e.Status is "registered" or "waitlist");
                         Require(checkedMember is not null, "请先报名；正式名额逾期未签到已被释放。");
-                        checkedMember!.CheckedIn = true;
+                        if (checkedMember!.CheckedIn) { changed = false; break; }
+                        checkedMember.CheckedIn = true;
                         Allocate(t, at >= t.StartsAt - 300_000);
                         break;
                     case "withdraw":
@@ -199,7 +242,9 @@ public sealed class TournamentStore
                             var roster = t.Entrants.Where(e => e.Status == "registered" && e.CheckedIn).ToArray();
                             Require(roster.Length >= 2, $"至少需要2名有效签到选手才能开赛，当前{roster.Length}人。");
                             Require(request.ConfirmStart, "请二次确认实际签到人数、提前或未满员开赛及赛程。");
-                            Require(!all.Any(other => other.Id != t.Id && other.Status is "swiss" or "cut" && other.Entrants.Any(e => e.Status == "active" && roster.Any(r => Same(r.Account, e.Account)))), "部分选手正在参加其他赛事，暂不能开赛。");
+                            var activeAccounts = roster.Select(e => e.Account).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                            var ongoing = ReadMany(connection, tx, "SELECT document FROM tournaments WHERE json_extract(document, '$.status') IN ('swiss','cut')");
+                            Require(!ongoing.Any(other => other.Id != t.Id && other.Entrants.Any(e => e.Status == "active" && activeAccounts.Contains(e.Account))), "部分选手正在参加其他赛事，暂不能开赛。");
                             foreach (var entrant in roster) entrant.Status = "active";
                             foreach (var entrant in t.Entrants.Where(e => e.Status == "waitlist"))
                             { entrant.Status = "removed"; entrant.CheckedIn = false; entrant.LeaveReason = "开赛时未递补，未纳入参赛名单"; }
@@ -211,12 +256,15 @@ public sealed class TournamentStore
                     case "seat":
                         Require(round is { Status: "live" } && t.Status is "swiss" or "cut", "本轮当前不能落座。");
                         var seat = round!.Tables.FirstOrDefault(m => m.Id == request.TableId);
-                        Require(seat is not null && (Same(seat.Player0, actor) || Same(seat.Player1, actor)), "你不是本桌参赛者。");
-                        Require(seat!.Status == "blocked" || seat.Status == "waiting" && at <= round.PublishedAt + 300_000, "本桌已开始、已结束或超过落座时间。");
+                        Require(seat?.Player1 is not null && (Same(seat.Player0, actor) || Same(seat.Player1, actor)), "你不是本桌参赛者。");
                         var seatedEntrant = t.Entrants.FirstOrDefault(e => Same(e.Account, actor) && e.Status == "active");
                         Require(seatedEntrant is not null, "你已退出赛事。");
+                        var isFirstSeat = Same(seat!.Player0, actor);
+                        if (seat.Status is "waiting" or "blocked" or "starting" or "playing" && (isFirstSeat ? seat.Seated0 : seat.Seated1))
+                        { changed = false; break; }
+                        Require(seat.Status == "blocked" || seat.Status == "waiting" && at <= round.PublishedAt + 300_000, "本桌已开始、已结束或超过落座时间。");
                         seatedEntrant!.MissedRounds = 0;
-                        if (Same(seat.Player0, actor)) seat.Seated0 = true; else seat.Seated1 = true;
+                        if (isFirstSeat) seat.Seated0 = true; else seat.Seated1 = true;
                         if (seat.Seated0 && seat.Seated1) { seat.Status = "starting"; seat.RoomId ??= Guid.NewGuid().ToString("N")[..12]; seat.StartedAt = at; seat.DeadlineAt = null; seat.TimeoutNotifiedAt = null; seat.Reason = ""; }
                         break;
                     case "adjustTableTime":
@@ -291,16 +339,19 @@ public sealed class TournamentStore
                     default: throw new InvalidOperationException("未知赛事操作。");
                 }
             }
-            t.Revision++;
-            t.Audit.Add(new(at, actor, request.Action, request.Action switch {
-                "settle" or "correct" or "adjudicate" => $"{request.TableId} {request.Outcome} {request.Reason}",
-                "adjustTableTime" => $"{request.TableId} 剩余{request.RemainingSeconds}秒（0为不限时） {request.Reason}",
-                "removeEntrant" => $"{request.TargetAccount} {(request.WithdrawEntrant ? "代办退赛" : "移出赛事")} {request.Reason}",
-                "reschedule" => $"开赛{t.StartsAt} 报名截止{t.RegistrationClosesAt} {request.Reason}",
-                "openRound" when t.Rounds.Count == 1 => $"实际{t.StartedEntrantCount}人，{t.SwissRounds}轮瑞士轮，{t.CutSize}强",
-                _ => request.Reason }));
-            if (penaltyAccount is not null) ChangeReputation(connection, tx, penaltyAccount, t.Id, "withdraw", actor.ToUpperInvariant() + ":" + request.RequestId, -15, "签到后退赛", at);
-            Save(connection, tx, t);
+            if (changed)
+            {
+                t.Revision++;
+                t.Audit.Add(new(at, actor, request.Action, request.Action switch {
+                    "settle" or "correct" or "adjudicate" => $"{request.TableId} {request.Outcome} {request.Reason}",
+                    "adjustTableTime" => $"{request.TableId} 剩余{request.RemainingSeconds}秒（0为不限时） {request.Reason}",
+                    "removeEntrant" => $"{request.TargetAccount} {(request.WithdrawEntrant ? "代办退赛" : "移出赛事")} {request.Reason}",
+                    "reschedule" => $"开赛{t.StartsAt} 报名截止{t.RegistrationClosesAt} {request.Reason}",
+                    "openRound" when t.Rounds.Count == 1 => $"实际{t.StartedEntrantCount}人，{t.SwissRounds}轮瑞士轮，{t.CutSize}强",
+                    _ => request.Reason }));
+                if (penaltyAccount is not null) ChangeReputation(connection, tx, penaltyAccount, t.Id, "withdraw", actor.ToUpperInvariant() + ":" + request.RequestId, -15, "签到后退赛", at);
+                Save(connection, tx, t);
+            }
             using var receipt = connection.CreateCommand(); receipt.Transaction = tx;
             receipt.CommandText = "INSERT INTO tournament_commands(actor,request_id,tournament_id) VALUES($actor,$request,$id)";
             receipt.Parameters.AddWithValue("$actor", actor.ToUpperInvariant()); receipt.Parameters.AddWithValue("$request", request.RequestId); receipt.Parameters.AddWithValue("$id", t.Id); receipt.ExecuteNonQuery();
@@ -367,7 +418,8 @@ public sealed class TournamentStore
     }
     public int ReadReputation(string account)
     {
-        lock (_gate) { using var c = Open(); return ReadReputation(c, null, account); }
+        using var c = Open();
+        return ReadReputation(c, null, account);
     }
     private static int ReadReputation(SqliteConnection c, SqliteTransaction? tx, string account)
     {
@@ -378,15 +430,12 @@ public sealed class TournamentStore
     }
     public IReadOnlyList<TournamentReputationEntry> ReadReputationHistory(string account)
     {
-        lock (_gate)
-        {
-            using var c = Open(); using var command = c.CreateCommand();
-            command.CommandText = "SELECT tournament_id,delta,score,reason,at FROM tournament_reputation_ledger WHERE account=$account ORDER BY id DESC LIMIT 20";
-            command.Parameters.AddWithValue("$account", account.Trim().ToUpperInvariant()); using var reader = command.ExecuteReader();
-            var result = new List<TournamentReputationEntry>();
-            while (reader.Read()) result.Add(new(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetString(3), reader.GetInt64(4)));
-            return result;
-        }
+        using var c = Open(); using var command = c.CreateCommand();
+        command.CommandText = "SELECT tournament_id,delta,score,reason,at FROM tournament_reputation_ledger WHERE account=$account ORDER BY id DESC LIMIT 20";
+        command.Parameters.AddWithValue("$account", account.Trim().ToUpperInvariant()); using var reader = command.ExecuteReader();
+        var result = new List<TournamentReputationEntry>();
+        while (reader.Read()) result.Add(new(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetString(3), reader.GetInt64(4)));
+        return result;
     }
     private static void ChangeReputation(SqliteConnection c, SqliteTransaction tx, string account, string id, string kind, string operationId, int delta, string reason, long at)
     {
@@ -407,7 +456,7 @@ public sealed class TournamentStore
         lock (_gate)
         {
             using var c = Open(); using var tx = c.BeginTransaction();
-            var t = ReadAll(c, tx).FirstOrDefault(t => t.Id == id);
+            var t = ReadById(c, tx, id);
             if (t is null || !update(t)) return false;
             t.Revision++; Save(c, tx, t); tx.Commit(); return true;
         }

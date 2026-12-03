@@ -161,6 +161,7 @@ public static partial class GameRoomManager
         internal object SpectatorGate { get; } = new();
         internal Dictionary<string, SpectatorHandRequest> PendingHandRequests { get; } = new(StringComparer.Ordinal);
         public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
+        internal bool TournamentOpeningPending { get; set; }
         private long _lastActivityUtcTicks = DateTime.UtcNow.Ticks;
         public DateTime LastActivityUtc
             => new(Interlocked.Read(ref _lastActivityUtcTicks), DateTimeKind.Utc);

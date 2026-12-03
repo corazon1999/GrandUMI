@@ -44,6 +44,14 @@ export interface TournamentResponse {
   proto: "MsgTournament"; requestId: string; result: boolean; logStr?: string;
   items?: TournamentSummary[]; canReview?: boolean; tournament?: TournamentDetail;
   confirmationToken?: string | null; serverNow?: number;
+  unchanged?: boolean;
+  roundsFrom?: number;
+  participant?: TournamentParticipantUpdate;
+}
+export interface TournamentParticipantUpdate {
+  id: string; revision: number;
+  mine: TournamentDetail["mine"];
+  table: TournamentTable | null;
 }
 export interface TournamentClock {
   proto: "MsgTournamentClock"; tournamentId: string; name: string; round: number;

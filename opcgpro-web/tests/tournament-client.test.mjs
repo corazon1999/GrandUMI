@@ -88,3 +88,46 @@ test("断线立即释放并发请求，旧回包无法完成新请求", async ()
   f.bus.emit("message", { proto: "MsgTournament", result: true, requestId: f.sent[2].requestId });
   await fresh;
 });
+
+test("切换详情撤销旧请求，延迟返回的旧快照不会占用监听器", async () => {
+  const f = fixture();
+  const controller = new AbortController();
+  const first = f.api.requestTournament("detail", { id: "甲赛", revision: 7 }, controller.signal);
+  assert.equal(f.sent[0].revision, 7);
+  controller.abort();
+  const next = f.api.requestTournament("detail", { id: "乙赛" });
+  f.bus.emit("message", { proto: "MsgTournament", requestId: f.sent[0].requestId, result: true });
+  f.bus.emit("message", { proto: "MsgTournament", requestId: f.sent[1].requestId, result: true, unchanged: true });
+  await assert.rejects(first, /赛事读取已取消/);
+  assert.equal((await next).unchanged, true);
+  assert.equal(f.handlers.get("message").size, 1);
+  assert.equal(f.timers.size, 0);
+});
+
+test("玩家简短回执只合并本桌和自己的状态，完整详情版本仍用于下一次刷新", () => {
+  const f = fixture();
+  const otherTable = { id: "另一桌", seated0: false };
+  const detail = { id: "甲赛", revision: 7, mine: null, rounds: [{ tables: [{ id: "本桌", seated0: false }, otherTable] }] };
+  const update = { id: "甲赛", revision: 9, mine: { checkedIn: true }, table: { id: "本桌", seated0: true } };
+  const merged = f.api.applyTournamentParticipant(detail, update);
+  assert.equal(merged.revision, 7);
+  assert.equal(merged.mine.checkedIn, true);
+  assert.equal(merged.rounds[0].tables[0].seated0, true);
+  assert.equal(merged.rounds[0].tables[1], otherTable);
+  assert.equal(f.api.applyTournamentParticipant(detail, { ...update, id: "乙赛" }), detail);
+  const newer = { ...detail, revision: 10 };
+  assert.equal(f.api.applyTournamentParticipant(newer, update), newer);
+});
+
+test("轮次推进会替换上一轮的旧状态并追加新轮次，已缓存的历史轮次继续可见", () => {
+  const f = fixture();
+  const archived = { number: 1, status: "settled" };
+  const detail = { id: "甲赛", revision: 7, rounds: [archived, { number: 2, status: "live" }] };
+  const update = { id: "甲赛", revision: 9, rounds: [{ number: 2, status: "settled" }, { number: 3, status: "live" }] };
+  const merged = f.api.mergeTournamentRounds(detail, update, 1);
+  assert.equal(merged.revision, 9);
+  assert.equal(merged.rounds[0], archived);
+  assert.equal(merged.rounds[1].status, "settled");
+  assert.equal(merged.rounds[2].number, 3);
+  assert.equal(f.api.mergeTournamentRounds(detail, { ...update, id: "乙赛" }, 1), detail);
+});

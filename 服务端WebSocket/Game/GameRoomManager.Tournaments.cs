@@ -5,11 +5,15 @@ namespace GrandUMI.Game;
 
 public static partial class GameRoomManager
 {
-    internal static void PersistTournamentDisconnectGrace(RoomEntry room)
+    internal static IEnumerable<string> GetTournamentRoomIds()
+        => _rooms.Where(entry => entry.Value.MatchKind == MatchKind.Tournament).Select(entry => entry.Key);
+
+    internal static void PersistTournamentDisconnectGrace(RoomEntry room, bool onlyWhileDisconnected = false)
     {
         if (room.MatchKind != MatchKind.Tournament || TournamentRuntime.Store is not { } store) return;
         lock (room.ClockGate)
         {
+            if (onlyWhileDisconnected && !room.DisconnectedPlayers[0] && !room.DisconnectedPlayers[1]) return;
             long Remaining(int player) => Math.Max(0, room.DisconnectGraceRemainingMs[player] -
                 (room.DisconnectedPlayers[player] && room.DisconnectStartedAt[player] > 0 ? (long)Math.Ceiling(Stopwatch.GetElapsedTime(room.DisconnectStartedAt[player]).TotalMilliseconds) : 0));
             store.SaveDisconnectGrace(room.RoomId, Remaining(0), Remaining(1));
