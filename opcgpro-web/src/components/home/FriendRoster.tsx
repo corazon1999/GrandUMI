@@ -18,7 +18,10 @@ export default function FriendRoster({ friends, onChat }: { friends: FriendInfo[
     <>
       {friends.length === 0 && <p className="py-4 text-sm text-gray-500">暂无好友，可在申请页添加好友。</p>}
       <ul aria-label="好友列表">
-        {friends.map(friend => {
+        {[...friends].sort((a, b) =>
+          (!a.online ? 2 : a.status === "playing" ? 1 : 0) -
+          (!b.online ? 2 : b.status === "playing" ? 1 : 0),
+        ).map(friend => {
           const status = !friend.online ? "离线" : friend.status === "playing" ? "对战中" : "在线";
           return <li key={friend.account} className={styles.friend}>
             <div className={styles.identity}>
