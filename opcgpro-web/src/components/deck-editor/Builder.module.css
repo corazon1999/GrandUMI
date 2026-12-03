@@ -73,10 +73,10 @@
 .specialRow { display: flex; align-items: start; gap: 16px; padding: 11px; }
 .specialRow section { width: min(104px, 28%); }
 .specialRow h3, .cardList h3, .artworks h3 { margin: 0 0 3px; color: var(--muted); font-weight: 700; font-size: 11px; }
-.specialRow :is(.emptyLeader,.don,.leaderTile) { display: grid; position: relative; width: 100%; aspect-ratio: 5/7; border-radius: 6px; overflow: hidden; }
+.specialRow :is(.emptyLeader,.leaderTile) { display: grid; position: relative; width: 100%; aspect-ratio: 5/7; border-radius: 6px; overflow: hidden; }
 .emptyLeader { border: 1px dashed #e7a09b; align-items: center; color: #ad3832; font-size: 11px; }
 .specialRow img, .deckGrid img { width: 100%; height: 100%; object-fit: contain; }
-.don svg, .leaderTile button:nth-child(2) { position: absolute; right: 4px; bottom: 4px; border-radius: 50%; background: var(--paper); color: var(--muted); padding: 3px; width: 20px; height: 20px; }
+.leaderTile button:nth-child(2) { position: absolute; right: 4px; bottom: 4px; border-radius: 50%; background: var(--paper); color: var(--muted); padding: 3px; width: 20px; height: 20px; }
 .cardList { padding: 0 11px 14px; }
 .cardList section { margin-top: 12px; }
 .deckGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }

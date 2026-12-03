@@ -47,9 +47,11 @@ test("卡组条目手机轻点只减卡，长按才打开详情", async () => {
   assert.match(source, /<CardInfoPanel card=\{modal\} onClose=\{\(\) => setModal\(null\)\} compactMobile \/>/);
 });
 
-test("领袖与 DON!! 并排，主卡按类型归组并标注张数", async () => {
+test("领袖独立展示，主卡按类型归组并标注张数", async () => {
   const source = await readSource("../src/components/deck-editor/DeckInfoPanel.tsx");
-  assert.match(source, /data-deck-leader-placeholder[\s\S]*?更换 DON!! 卡面[\s\S]*?data-deck-card-list/);
+  assert.match(source, /data-deck-leader-placeholder[\s\S]*?data-deck-card-list/);
+  const artwork = await readSource("../src/components/deck-editor/DeckTools.tsx");
+  assert.doesNotMatch(source + artwork, /DON!!|\/deck-builder\/don-/);
   assert.match(source, /\["Character", "Event", "Stage"\][\s\S]*?entries.filter\(e => e.card.type === type\)/);
   assert.match(source, /data-deck-card-grid[\s\S]*?entry.count/);
   assert.match(source, /data-deck-card-grid-item/);

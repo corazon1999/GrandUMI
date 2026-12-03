@@ -21,7 +21,6 @@ export interface DeckDraft {
   shared?: string;
   title?: string;
   extended?: boolean;
-  don?: number;
   fresh?: boolean;
   leader?: string;
   template?: string;
@@ -111,7 +110,6 @@ export function useHomeLocation(defaultView: "home" | "lobby") {
       shared: params.get("build") ?? undefined,
       title: params.get("title")?.slice(0, 80),
       extended: params.get("extended") === "1",
-      don: Number(params.get("don")),
       fresh: params.get("new") === "1",
       leader: params.get("leader") ?? undefined,
       template: params.get("template") ?? undefined,

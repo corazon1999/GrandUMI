@@ -26,12 +26,11 @@ export default function DeckEditorWorkspace({ draft = {} }: { draft?: DeckDraft 
 }
 
 function DeckEditor({ draft }: { draft: DeckDraft }) {
-  const { edit, fresh, leader: requestedLeader, template: templateId, shared, title, extended, don: sharedDon } = draft;
+  const { edit, fresh, leader: requestedLeader, template: templateId, shared, title, extended } = draft;
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loaded, setLoaded] = useState(0);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>("cards");
   const [language, setLanguage] = useState<CardLanguage>("zh");
-  const [don, setDon] = useState(1);
   const [draftName, setDraftName] = useState("");
   const [draftError, setDraftError] = useState("");
   const total = DEFAULT_SEARCH_SETS.length;
@@ -45,8 +44,7 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
     let temporaryFormat = false;
     const savedLanguage = localStorage.getItem("deckEditor_cardLanguage");
     if (savedLanguage === "ja" || savedLanguage === "en") setLanguage(savedLanguage);
-    const savedDon = shared ? sharedDon : Number(localStorage.getItem("deckEditor_don"));
-    setDon(savedDon === 2 || savedDon === 3 ? savedDon : 1);
+
 
     async function load() {
       try {
@@ -122,7 +120,7 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
       cancelled = true;
       if (temporaryFormat && useDeckStore.getState().format === "Unrestricted") useDeckStore.setState({ format: previousFormat });
     };
-  }, [edit, fresh, requestedLeader, templateId, shared, title, extended, sharedDon]);
+  }, [edit, fresh, requestedLeader, templateId, shared, title, extended]);
 
   if (loadState === "loading") {
     const pct = Math.round((loaded / total) * 100);
@@ -164,10 +162,7 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
             <SearchResultPanel key={JSON.stringify([leaderNumber, poolRevision])} language={language}/>
           </section>
           <aside data-deck-editor-panel aria-label="卡组" className={ui.panel} data-mobile={mobilePanel === "deck"}>
-            <DeckInfoPanel initialName={draftName || undefined} language={language} don={don} onDon={value => {
-              setDon(value);
-              localStorage.setItem("deckEditor_don", String(value));
-            }} onPickLeader={() => { setMobilePanel("cards"); setPoolRevision(n => n + 1); useDeckStore.setState({ filterType: "Leader", searchQuery: "", filterHasTrigger: false }); }}/>
+            <DeckInfoPanel initialName={draftName || undefined} language={language} onPickLeader={() => { setMobilePanel("cards"); setPoolRevision(n => n + 1); useDeckStore.setState({ filterType: "Leader", searchQuery: "", filterHasTrigger: false }); }}/>
           </aside>
         </div>
       </div>

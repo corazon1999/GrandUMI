@@ -20,8 +20,8 @@ export function DeckArt({ card, language, art = card.sprite ?? CARD_BACK_SRC, la
     onError={e => advanceImageFallback(e.currentTarget, [local, art, card.image])}/>;
 }
 
-export function ArtworkPicker({ leader, entries, don, onDon, onlyDon }: {
-  leader: CardData | null; entries: DeckEntry[]; don: number; onDon: (value: number) => void; onlyDon: boolean;
+export function ArtworkPicker({ leader, entries }: {
+  leader: CardData | null; entries: DeckEntry[];
 }) {
   useCardArtVersion();
   const cards = [...(leader ? [leader] : []), ...entries.map(entry => entry.card)].map(withContentArtwork).filter(card => card.sprites.length > 1);
@@ -31,16 +31,12 @@ export function ArtworkPicker({ leader, entries, don, onDon, onlyDon }: {
       { entries: state.entries.map(entry => entry.card.number === card.number ? { ...entry, card: next } : entry) });
   }
   return <div className={styles.artworks}>
-    <h3>DON!! 卡面</h3>
-    <div>{[1, 2, 3].map(id => <button key={id} aria-label={`选择 DON!! 卡面 ${id}`} aria-pressed={don === id} onClick={() => onDon(id)}>
-      <img src={`/deck-builder/don-${id}.webp`} alt={`DON!! ${id}`}/>
-    </button>)}</div>
-    {!onlyDon && cards.map(card => <section key={card.number}><h3>{card.name} · {card.number}</h3><div>
+    {cards.map(card => <section key={card.number}><h3>{card.name} · {card.number}</h3><div>
       {card.sprites.map((sprite, i) => <button key={sprite} aria-pressed={sprite === card.sprite} aria-label={`${card.name} 卡面 ${i + 1}`} onClick={() => choose(card, sprite)}>
         <DeckArt card={card} language="zh" art={sprite}/>
       </button>)}
     </div></section>)}
-    {!onlyDon && !cards.length && <p>加入有异画的卡牌后，可在这里更换卡面。</p>}
+    {!cards.length && <p>加入有异画的卡牌后，可在这里更换卡面。</p>}
   </div>;
 }
 

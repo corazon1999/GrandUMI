@@ -24,7 +24,7 @@ export function formatIssues(leader: CardData | null, entries: DeckEntry[], exte
   return issues;
 }
 
-export function shareDeckUrl(name: string, leader: CardData, entries: DeckEntry[], extended: boolean, don: number) {
+export function shareDeckUrl(name: string, leader: CardData, entries: DeckEntry[], extended: boolean) {
   function encode(card: CardData, count: number) {
     const art = card.sprites.indexOf(card.sprite ?? "");
     return [card.number, count, Math.max(0, art)].join(".");
@@ -34,7 +34,6 @@ export function shareDeckUrl(name: string, leader: CardData, entries: DeckEntry[
   url.searchParams.set("build", [encode(leader, 1), ...entries.map(e => encode(e.card, e.count))].join(","));
   url.searchParams.set("title", name.slice(0, 80));
   if (extended) url.searchParams.set("extended", "1");
-  url.searchParams.set("don", String(don));
   return url.href;
 }
 

@@ -33,11 +33,11 @@ interface DeckImagePreview {
   height: number;
 }
 
-export default function DeckInfoPanel({ initialName, language, don, onDon, onPickLeader }: {
-  initialName?: string; language: CardLanguage; don: number; onDon: (id: number) => void; onPickLeader: () => void;
+export default function DeckInfoPanel({ initialName, language, onPickLeader }: {
+  initialName?: string; language: CardLanguage; onPickLeader: () => void;
 }) {
   useCardArtVersion();
-  const [tool, setTool] = useState<"art" | "don" | "io" | "stats" | "share" | null>(null);
+  const [tool, setTool] = useState<"art" | "io" | "stats" | "share" | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const extended = useDeckStore(state => state.filterShowSub1);
   const loggedIn = useNetStore((s) => s.loggedIn);
@@ -253,7 +253,7 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
   if (!leader) issues.unshift("请选择一位领袖。");
   if (total !== mainSize) issues.push("主卡组有 " + total + "/" + mainSize + " 张牌。");
   const valid = isValid() && issues.length === 0;
-  const shareUrl = tool === "share" && leader ? shareDeckUrl(deckName, leader, entries, extended, don) : "";
+  const shareUrl = tool === "share" && leader ? shareDeckUrl(deckName, leader, entries, extended) : "";
   const toggle = (next: typeof tool) => {
     handleMouseLeave();
     setTool(tool === next ? null : next);
@@ -289,7 +289,7 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
         <CostCurve entries={entries}/><DeckBreakdown entries={entries}/>
         {leader && total > 0 && <details><summary>同页试抽</summary><SimulatePanel key={entries.map(e => e.card.number + ":" + e.count).join(",")}/></details>}
       </section>}
-      {(tool === "art" || tool === "don") && <ArtworkPicker leader={leader} entries={entries} don={don} onDon={onDon} onlyDon={tool === "don"}/>}
+      {tool === "art" && <ArtworkPicker leader={leader} entries={entries}/>}
       {tool === "share" && <div className={ui.share}><label>卡组分享链接<input aria-label="卡组分享链接" readOnly value={shareUrl} onFocus={e => e.target.select()}/></label>
         <button onClick={async () => { try { await navigator.clipboard.writeText(shareUrl); setCopied(true); } catch { document.querySelector<HTMLInputElement>('[aria-label="卡组分享链接"]')?.select(); } }}><Copy size={14}/>{copied ? "已复制" : "复制链接"}</button>
       </div>}
@@ -462,9 +462,6 @@ export default function DeckInfoPanel({ initialName, language, don, onDon, onPic
             <button aria-label="更换领袖" onClick={onPickLeader}><ChevronDown size={13}/></button>
           </div> : <button data-deck-leader-placeholder className={ui.emptyLeader} onClick={onPickLeader}>选择一位领袖。</button>}
         </section>
-        <section><h3>DON!!</h3><button className={ui.don} onClick={() => toggle("don")} title="更换 DON!! 卡面">
-          <img src={`/deck-builder/don-${don}.webp`} alt="DON!!"/><Copy size={15}/>
-        </button></section>
       </div>
       <div data-deck-card-list className={ui.cardList}>
         {(["Character", "Event", "Stage"] as const).map(type => {
