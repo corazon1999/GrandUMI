@@ -101,6 +101,19 @@ test("令牌失效后清除会话凭据，再次刷新停留在访客状态", ()
   assert.deepEqual(reloaded.sent, []);
 });
 
+test("临时限流和数据库繁忙均保留原会话，下次连接可以继续恢复", () => {
+  for (const errorCode of ["loginLimited", "databaseBusy", "accountChanging"]) {
+    const session = savedSession();
+    const fixture = loginFixture(session);
+    fixture.receive({ proto: "MsgSecret", result: true });
+    fixture.receive({ proto: "MsgLogin", result: false, account: "已登录玩家", needsPassword: errorCode !== "databaseBusy", errorCode });
+    const reloaded = loginFixture(session);
+    reloaded.receive({ proto: "MsgSecret", result: true });
+    assert.deepEqual(reloaded.sent, fixture.sent);
+    assert.equal(reloaded.sent[0].authToken, "测试会话令牌");
+  }
+});
+
 test("异地登录替代时清除会话令牌，刷新也不会自动抢回登录", () => {
   const session = savedSession();
   const fixture = loginFixture(session);

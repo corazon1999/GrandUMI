@@ -4,7 +4,9 @@ import dynamic from "next/dynamic";
 import { UserRound } from "lucide-react";
 import type { HomeUpdates } from "@/data/changelog";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { getSavedLoginAccount } from "@/net/HomeProtocol";
+import { useNetStore } from "@/store/netStore";
 import Modal from "@/components/ui/Modal";
 import HomeLanding from "./HomeLanding";
 import { useHomeLocation, type HomeLocation } from "./homeLocation";
@@ -33,6 +35,16 @@ const AUTH_TITLE: Record<"signIn" | InternationalAuthView, string> = {
 };
 
 export default function GuestHome({ updates }: { updates: HomeUpdates }) {
+  const restoring = Boolean(useSyncExternalStore(useNetStore.subscribe, getSavedLoginAccount, () => null));
+  const connectionState = useNetStore((s) => s.connState);
+  const error = useNetStore((s) => s.error);
+  const [slowRecovery, setSlowRecovery] = useState(false);
+  useEffect(() => {
+    if (!restoring) return;
+    const timer = window.setTimeout(() => setSlowRecovery(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, [restoring]);
+  const canRetry = slowRecovery || error || connectionState === "reconnecting" || connectionState === "failed";
   const destination = useHomeLocation("home");
   const requestedView = destination.view === "deck" ? "builder" : destination.view;
   const view = requestedView === "catalog" || requestedView === "stats" || requestedView === "builder" ? requestedView : "home";
@@ -43,7 +55,8 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
   const [changelogId, setChangelogId] = useState<string | null>(null);
   const showChangelog = changelogId !== null;
   const { mode, suppressSettingsTrigger } = useLayoutSettings();
-  const modalOpen = loginMode !== null || showChangelog;
+  const authModalOpen = loginMode !== null && !(restoring && loginMode === "signIn");
+  const modalOpen = authModalOpen || showChangelog;
 
   const openDestination = (next: HomeLocation) => {
     destination.open(next);
@@ -121,19 +134,28 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
     <LayoutPreviewFrame mode={mode}>
       <div data-guest-home className={"flex h-full min-w-0 flex-col [padding-bottom:var(--layout-safe-bottom,0px)] [padding-left:var(--layout-safe-left,0px)] [padding-right:var(--layout-safe-right,0px)] [padding-top:max(var(--layout-safe-top,0px),var(--global-announcement-height,0px))] " + styles.workbench}>
         <SiteHeader active={view === "builder" ? "deck" : view} actions={navigation} guest>
-          <button type="button" aria-haspopup="dialog" onClick={() => setLoginMode("signIn")} className={PORT_BUTTON}>
-            <UserRound size={20} aria-hidden="true" className="@[768px]:hidden" />
-            <span className="sr-only @[768px]:hidden">登录或注册</span>
-            <span className="hidden @[768px]:inline">登录</span>
-          </button>
-          <button type="button" onClick={() => setLoginMode("email")} className={PORT_BUTTON + " " + styles.desktopRegister + " " + styles.primary}>注册</button>
+          {restoring ? (
+            <div className="flex items-center gap-2 text-sm font-bold">
+              <span role="status">{canRetry ? "登录恢复待重试" : "正在恢复登录…"}</span>
+              {canRetry && <button type="button" className={PORT_BUTTON} onClick={() => window.location.reload()}>重新连接</button>}
+            </div>
+          ) : (
+            <>
+              <button type="button" aria-haspopup="dialog" onClick={() => setLoginMode("signIn")} className={PORT_BUTTON}>
+                <UserRound size={20} aria-hidden="true" className="@[768px]:hidden" />
+                <span className="sr-only @[768px]:hidden">登录或注册</span>
+                <span className="hidden @[768px]:inline">登录</span>
+              </button>
+              <button type="button" onClick={() => setLoginMode("email")} className={PORT_BUTTON + " " + styles.desktopRegister + " " + styles.primary}>注册</button>
+            </>
+          )}
         </SiteHeader>
 
         <main data-paper-ui className={"min-h-0 min-w-0 flex-1 overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
           {view === "home" && (
             <HomeLanding
               updates={updates}
-              playLabel="登录开始对战"
+              playLabel={restoring ? "开始对战" : "登录开始对战"}
               onNavigate={openDestination}
               onOpenChangelog={(id) => setChangelogId(id ?? "")}
               onOpenFeedback={() => setLoginMode("signIn")}
@@ -144,7 +166,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
           {view === "stats" && <LeaderLeaderboardPanel publicStats initialLeader={destination.leader} initialMatchups={destination.matchups} />}
         </main>
         <Modal
-          open={loginMode !== null}
+          open={authModalOpen}
           onClose={() => { setLoginMode(null); setEmailToken(""); if (needsLogin) destination.open({ view: "home" }, true); }}
           title={loginMode ? AUTH_TITLE[loginMode] : undefined}
           maxWidthClass="max-w-md"

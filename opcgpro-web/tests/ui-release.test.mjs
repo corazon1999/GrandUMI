@@ -124,8 +124,18 @@ test("连续发布与回退仅切换新入口，已打开的版本仍处理页�
     const recover = await fetch(origin + "/recover", { redirect: "manual" });
     assert.equal(recover.headers.get("location"), "/ui/" + id + "/recover");
     assert.equal((await (await fetch(origin + "/ui-version.json")).json()).active, id);
+    const documentHeaders = { "sec-fetch-dest": "document", accept: "text/html" };
+    const oldHome = "/ui/" + "4".repeat(40) + "/home?view=lobby";
+    const bookmark = await fetch(origin + oldHome, { redirect: "manual", headers: documentHeaders });
+    assert.equal(bookmark.status, 307);
+    assert.equal(bookmark.headers.get("location"), "/ui/" + id + "/home?view=lobby");
+    assert.match(bookmark.headers.get("cache-control"), /no-store/);
+    const home = "/ui/" + a + "/home";
+    assert.equal(await (await fetch(origin + home, { headers: { rsc: "1" } })).text(), a + home);
+    assert.equal((await fetch(origin + "/ui/" + id + "/home", { redirect: "manual", headers: documentHeaders })).status, 200);
     for (const pinned of [a, b, c]) {
       const route = "/ui/" + pinned + "/game?_rsc=abc";
+      assert.equal((await fetch(origin + route, { redirect: "manual", headers: documentHeaders })).status, 200);
       assert.equal(await (await fetch(origin + route, { headers: { rsc: "1" } })).text(), pinned + route);
       const chunk = "/ui/" + pinned + "/_next/static/chunks/lazy.js";
       assert.equal(await (await fetch(origin + chunk)).text(), pinned + chunk);

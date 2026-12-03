@@ -48,6 +48,18 @@ function gateway({ baseline, state, socketFor, render }) {
       if (pathname.startsWith("/ui/")) {
         const version = pathname.split("/")[2];
         if (!versionPattern.test(version)) { res.writeHead(404, noCache); return res.end(); }
+        // 刷新或打开收藏的首页时使用当前版本，即使旧构建已经回收。
+        // 站内导航、预取和对局继续使用原版本的组件与资源。
+        if (req.method === "GET" && /^\/ui\/[a-f0-9]{40}\/home\/?$/.test(pathname)
+            && !req.headers.rsc && !req.headers["next-router-prefetch"]
+            && (req.headers["sec-fetch-dest"] === "document"
+              || (!req.headers["sec-fetch-dest"] && req.headers.accept?.includes("text/html")))) {
+          const current = active();
+          if (version !== current) {
+            res.writeHead(307, { ...noCache, Location: req.url.replace(version, current) });
+            return res.end();
+          }
+        }
         if (version !== baseline) {
           if (!fs.existsSync(path.join(state, "available", version))) { res.writeHead(404, noCache); return res.end(); }
           return forward(socketFor(version), req, res);

@@ -229,6 +229,16 @@ function readAuthToken(account: string): string | undefined {
   return sessionStorage.getItem(AUTH_TOKEN_KEY) || undefined;
 }
 
+export function getSavedLoginAccount(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    if (getSessionReplacedNotice() || !sessionStorage.getItem(AUTH_TOKEN_KEY)) return null;
+    return sessionStorage.getItem(AUTH_ACCOUNT_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function saveAuthToken(account: string, token?: string) {
   if (typeof window === "undefined" || !token) return;
   sessionStorage.setItem(AUTH_ACCOUNT_KEY, account);
@@ -574,8 +584,8 @@ function handleSecret(msg: MsgSecret) {
   if (typeof window !== "undefined" && !getSessionReplacedNotice()) {
     store.setError(null);
     // 刷新前的登录态只取本标签页的会话凭据。断线重连仍沿用当前账号。
-    const account = store.loggedIn ? store.account : sessionStorage.getItem(AUTH_ACCOUNT_KEY);
-    if (account && (store.loggedIn || readAuthToken(account)) && HomeRequest.login(account, undefined, true)) return;
+    const account = store.loggedIn ? store.account : getSavedLoginAccount();
+    if (account && HomeRequest.login(account, undefined, true)) return;
   }
   NetManager.finishRecovery();
 }
@@ -590,6 +600,8 @@ function handleLogin(msg: MsgLogin) {
   if (msg.result === true) {
     const account = msg.account ?? "";
     const displayName = msg.name || account;
+    // 优先保存会话，以免卡组缓存或账号预填写入失败后刷新丢失登录。
+    saveAuthToken(account, msg.authToken);
     const legacyDecks = loadLegacyDecksForMigration(account);
     const legacySelectedDeck = typeof window !== "undefined"
       ? localStorage.getItem("grandumi_selected_deck")
@@ -614,7 +626,6 @@ function handleLogin(msg: MsgLogin) {
     if (typeof window !== "undefined" && account) {
       localStorage.setItem("grandumi_account", account);
     }
-    saveAuthToken(account, msg.authToken);
     if (legacyDecks.length > 0) {
       pendingLegacyImport = { account, selectedDeckName: legacySelectedDeck };
       if (!HomeRequest.importDecks(legacyDecks)) pendingLegacyImport = null;
@@ -624,10 +635,10 @@ function handleLogin(msg: MsgLogin) {
     if (msg.logStr) showMessage(msg.logStr, "info");
   } else {
     NetManager.finishRecovery();
-    if (msg.needsPassword) {
+    // 服务端限流和认证资料变更也可能带 needsPassword，只有认证被拒绝才清除凭据。
+    const retryable = ["loginLimited", "databaseBusy", "accountChanging"].includes(msg.errorCode ?? "");
+    if (msg.needsPassword && !retryable) {
       clearAuthToken(msg.account ?? "");
-    }
-    if (msg.needsPassword) {
       setDeckStorageAccount("");
       store.setLoggedIn(false);
       if (typeof window !== "undefined" && browserRoute() === "/game") {

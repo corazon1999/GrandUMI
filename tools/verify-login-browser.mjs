@@ -64,6 +64,13 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         }
       });
       await context.addInitScript(() => {
+        if ("PasswordCredential" in window) {
+          window.fixtureSavedAccounts = [];
+          navigator.credentials.store = async credential => {
+            window.fixtureSavedAccounts.push(credential.id);
+            throw new DOMException("玩家选择不保存密码", "NotAllowedError");
+          };
+        }
         localStorage.setItem("grandumi_password:safari16-fixture", "旧版测试密码");
         const rememberedAccount = "remembered-guest-fixture";
         if (!localStorage.getItem("grandumi_account")) localStorage.setItem("grandumi_account", rememberedAccount);
@@ -109,10 +116,12 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
               const account = message.account;
               if ("qq" in message) throw new Error("新版登录不得提交 QQ 号。");
               if (message.intent === "signIn" && message.password === "safari16-fixture-password"
+                || account === "safari16-fixture" && message.resume && message.authToken === "fixture-session" && !("password" in message)
                 || account === "email-fixture" && message.authToken === "fixture-email-token"
                 || account === "google-fixture" && message.authToken === "fixture-google-token") {
                 reply = { proto: "MsgLogin", result: true, account, name: "兼容性验证玩家", decks: [] };
                 if (account === "safari16-fixture") {
+                  reply.authToken = "fixture-session";
                   const saved = JSON.parse(localStorage.getItem("grandumi_guest_decks"))["访客测试卡组"];
                   reply.decks.push({ ...saved, name: "账号构筑 & 1" });
                 }
@@ -395,15 +404,31 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await page.getByRole("button", { name: "设置新密码" }).click();
         await page.getByText("密码已更新，请使用新密码登录。").waitFor();
         await page.getByRole("link", { name: "返回登录" }).click();
-        await signInAccount.fill("safari16-fixture");
+        await signInAccount.fill("other-fixture");
         await password.fill("invalid-password");
         await panel.getByRole("button", { name: "登录", exact: true }).click();
         await panel.getByRole("alert").filter({ hasText: "账号或密码错误。" }).waitFor();
-        await password.fill("safari16-fixture-password");
+        assert.deepEqual(await page.evaluate(() => window.fixtureSavedAccounts ?? []), []);
+        // 模拟密码管理器只写入 DOM、没有触发 React 输入事件的情况。
+        await signInAccount.evaluate(input => { input.value = "safari16-fixture"; });
+        await password.evaluate(input => { input.value = "safari16-fixture-password"; });
         await password.press("Enter");
         await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor({ state: "visible" });
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "safari16-fixture");
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_password:safari16-fixture")), null);
+        if (await page.evaluate(() => "PasswordCredential" in window)) {
+          await page.waitForFunction(() => window.fixtureSavedAccounts.includes("safari16-fixture"));
+        }
+
+        for (let i = 0; i < 3; i++) {
+          await page.evaluate(() => sessionStorage.removeItem("guest-fixture-handshake"));
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page.getByRole("status").filter({ hasText: "正在恢复登录" }).waitFor();
+          assert.equal(await signIn.count(), 0);
+          assert.equal(await panel.count(), 0);
+          await page.evaluate(() => window.releaseGuestHandshake());
+          await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+        }
 
         const playerNav = page.getByRole("navigation", { name: "主要导航", exact: true });
         await playerNav.getByRole("button", { name: "构建卡组", exact: true }).click();

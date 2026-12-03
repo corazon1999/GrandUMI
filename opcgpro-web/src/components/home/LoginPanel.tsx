@@ -15,6 +15,18 @@ import {
 } from "@/net/sessionReplacement";
 
 type AuthStep = "signIn" | "setUpPassword";
+type SubmittedLogin = { id: string; password: string };
+
+async function offerToSavePassword(login: SubmittedLogin) {
+  if (!("PasswordCredential" in window) || !navigator.credentials?.store) return;
+  try {
+    const options: CredentialCreationOptions & { password: SubmittedLogin } = { password: login };
+    const credential = await navigator.credentials.create(options);
+    if (credential) await navigator.credentials.store(credential);
+  } catch {
+    // 浏览器或玩家可禁用密码保存，登录已经成功。
+  }
+}
 
 const STATE_LABEL = {
   disconnected: "未连接",
@@ -37,12 +49,11 @@ export default function LoginPanel({
 }) {
   const [account, setAccount] = useState("");
   const [authStep, setAuthStep] = useState<AuthStep>("signIn");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
-  const submittedAccount = useRef<string | null>(null);
+  const submittedLogin = useRef<SubmittedLogin | null>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const accountInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
   const connState = useNetStore((s) => s.connState);
   const { locale, t } = useLanguage();
@@ -56,7 +67,9 @@ export default function LoginPanel({
   useEffect(() => {
     const focus = requestAnimationFrame(() => panel.current?.closest<HTMLElement>("[data-modal-dialog]")?.focus());
     try {
-      setAccount(localStorage.getItem("grandumi_account")?.trim() ?? "");
+      if (accountInput.current && !accountInput.current.value) {
+        accountInput.current.value = localStorage.getItem("grandumi_account")?.trim() ?? "";
+      }
     } catch {
       // 禁用本地存储时可直接输入账号。
     }
@@ -71,23 +84,24 @@ export default function LoginPanel({
 
   useEffect(() => {
     const onMessage = (message: { proto: string }) => {
-      if (message.proto !== "MsgLogin" || submittedAccount.current === null) return;
+      if (message.proto !== "MsgLogin" || submittedLogin.current === null) return;
       const login = message as MsgLogin;
-      const requestedAccount = submittedAccount.current;
-      submittedAccount.current = null;
+      const submitted = submittedLogin.current;
+      submittedLogin.current = null;
       setPending(false);
-      if (login.result) return;
+      if (login.result) {
+        void offerToSavePassword(submitted);
+        return;
+      }
 
       if (login.authChallenge && login.needsPasswordSetup) {
-        setAccount(login.account || requestedAccount);
+        setAccount(login.account || submitted.id);
         setAuthStep("setUpPassword");
-        setPassword("");
-        setConfirmPassword("");
         setShowPassword(false);
       }
     };
     const onClose = () => {
-      submittedAccount.current = null;
+      submittedLogin.current = null;
       setPending(false);
     };
     eventBus.on("message", onMessage);
@@ -100,19 +114,22 @@ export default function LoginPanel({
 
   const handleLogin = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const normalizedAccount = account.trim();
-    if (!canLogin || submittedAccount.current || !normalizedAccount) return;
+    // 密码管理器可能直接填入表单而不触发输入事件，提交时读取浏览器中的实际值。
+    const fields = new FormData(event.currentTarget);
+    const normalizedAccount = String(fields.get("username") ?? "").trim();
+    const password = String(fields.get("password") ?? "");
+    if (!canLogin || submittedLogin.current || !normalizedAccount) return;
     clearSessionReplacedNotice();
     const store = useNetStore.getState();
     store.setError(null);
-    if (confirmNewPassword && password !== confirmPassword) {
+    if (confirmNewPassword && password !== fields.get("password-confirmation")) {
       store.setError("两次输入的密码不一致。", "passwordMismatch");
       return;
     }
 
     const sent = HomeRequest.login(normalizedAccount, password, false, undefined, authStep);
     if (sent) {
-      submittedAccount.current = normalizedAccount;
+      submittedLogin.current = { id: normalizedAccount, password };
       setPending(true);
     }
   };
@@ -125,15 +142,13 @@ export default function LoginPanel({
 
   const resetToSignIn = () => {
     setAuthStep("signIn");
-    setPassword("");
-    setConfirmPassword("");
     setShowPassword(false);
     useNetStore.getState().setError(getSessionReplacedNotice());
   };
 
   return (
     <div ref={panel} data-login-panel className="pb-1">
-      <form data-no-i18n onSubmit={handleLogin} className="space-y-4" aria-busy={pending}>
+      <form key={authStep} id="grandumi-login" method="post" data-no-i18n onSubmit={handleLogin} className="space-y-4" aria-busy={pending}>
         <div className="space-y-1.5">
           <label htmlFor="login-account" className="block text-sm font-semibold text-slate-200">
             {label(authStep === "signIn" ? "accountOrEmail" : "account")}
@@ -142,8 +157,8 @@ export default function LoginPanel({
             id="login-account"
             name="username"
             className={INPUT_CLASS}
-            value={account}
-            onChange={(event) => setAccount(event.target.value)}
+            ref={accountInput}
+            defaultValue={account}
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
@@ -164,8 +179,6 @@ export default function LoginPanel({
               autoComplete={confirmNewPassword ? "new-password" : "current-password"}
               minLength={confirmNewPassword ? 8 : undefined}
               maxLength={128}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
               required
             />
             <button
@@ -194,8 +207,6 @@ export default function LoginPanel({
               autoComplete="new-password"
               minLength={8}
               maxLength={128}
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
               required
             />
             <p className="text-xs leading-5 text-slate-400">{label("passwordLength")}</p>
