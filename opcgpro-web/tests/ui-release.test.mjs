@@ -17,19 +17,24 @@ function scratch(t) {
   return dir;
 }
 
-test("纯展示门禁按完整树比较，覆盖协议依赖、混合提交和回退分叉", t => {
+function scopeRepo(t) {
   const repo = scratch(t);
   const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
   git("init", "-q");
   git("config", "user.name", "网页发布测试");
   git("config", "user.email", "test@localhost");
-  const component = "opcgpro-web/src/components/Button.tsx";
   const write = (file, value) => {
     fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
     fs.writeFileSync(path.join(repo, file), value);
     git("add", "--", file);
   };
   const commit = () => { git("commit", "-qm", "测试"); return git("rev-parse", "HEAD"); };
+  return { repo, git, write, commit };
+}
+
+test("纯展示门禁按完整树比较，覆盖协议依赖、混合提交和回退分叉", t => {
+  const { repo, git, write, commit } = scopeRepo(t);
+  const component = "opcgpro-web/src/components/Button.tsx";
   write(component, 'export const Button = () => <button className="a">出牌</button>');
   const base = commit();
   write(component, 'export const Button = () => <button className="b">确认出牌</button>');
@@ -46,6 +51,49 @@ test("纯展示门禁按完整树比较，覆盖协议依赖、混合提交和�
   const mixed = commit();
   assert.throws(() => scope.inspect(repo, base, mixed), /protocol\/contracts/);
   assert.throws(() => scope.inspect(repo, click, mixed));
+});
+
+test("纯展示门禁仅允许原生列表中按同一条件对本地副本排序", t => {
+  const { repo, write, commit } = scopeRepo(t);
+  const component = "opcgpro-web/src/components/Roster.tsx";
+  const row = 'friend => <li key={friend.id}><button onClick={() => chat(friend.id)}>私聊</button></li>';
+  const render = (items, renderRow = row, tag = "ul") =>
+    `export const Roster = ({ friends, other, chat }) => <${tag}>{${items}.map(${renderRow})}</${tag}>;`;
+  const rank = item => `(!${item}.online ? 2 : ${item}.status === "playing" ? 1 : 0)`;
+  const compare = `(a, b) => ${rank("a")} - ${rank("b")}`;
+  const sorted = `[...friends].sort(${compare})`;
+  write(component, render("friends"));
+  const base = commit();
+  write(component, render(sorted, row.replace("私聊", "打开私聊")));
+  const active = commit();
+  scope.inspect(repo, base, active);
+  write(component, render(sorted.replaceAll("? 2", "? 3")));
+  const reordered = commit();
+  scope.inspect(repo, base, reordered);
+  scope.inspect(repo, active, reordered);
+
+  for (const source of [
+    render(`friends.sort(${compare})`),
+    render(`[...friends].sort((a, b) => ${rank("a")} - ${rank("b").replace("b.online", "a.online")})`),
+    render(`[...friends].sort((a, b) => ${rank("a")} - ${rank("b").replace("? 2", "? 4")})`),
+    render(`[...friends].sort((a, b) => (fetch("/api"), ${rank("a")} - ${rank("b")}))`),
+    render(`[...friends].sort((a, b) => ((a.online = false), ${rank("a")} - ${rank("b")}))`),
+    render(sorted.replace("...friends", "...other")),
+    render(sorted, row.replace("friend =>", "(friend, index) =>").replace("chat(friend.id)", "chat(index)")),
+    render(sorted, row.replace("chat(friend.id)", "fetch(friend.id)")),
+  ]) {
+    write(component, source);
+    assert.throws(() => scope.inspect(repo, base, commit()), /Roster\.tsx/);
+  }
+  write(component, render("friends", row, "div"));
+  const divBase = commit();
+  write(component, render(sorted, row, "div"));
+  assert.throws(() => scope.inspect(repo, divBase, commit()), /Roster\.tsx/);
+
+  write(component, render(sorted));
+  const policy = "opcgpro-web/scripts/ui-release-scope.cjs";
+  write(policy, "module.exports.inspect = () => {};");
+  assert.throws(() => scope.inspect(repo, base, commit()), /ui-release-scope\.cjs/);
 });
 
 test("连续发布与回退仅切换新入口，已打开的版本仍处理页面和分块请求", async t => {

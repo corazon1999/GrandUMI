@@ -11,6 +11,66 @@ function literalData(expr) {
 
 const textTags = new Set(["p", "span", "div", "strong", "em", "small", "h1", "h2", "h3", "h4", "label", "li", "td", "th", "button", "a"]);
 
+function methodCall(node, method) {
+  return ts.isCallExpression(node) && !node.questionDotToken && !node.typeArguments
+    && ts.isPropertyAccessExpression(node.expression) && !node.expression.questionDotToken
+    && node.expression.name.text === method;
+}
+
+function simpleArrow(node, count) {
+  return ts.isArrowFunction(node) && !node.modifiers && !node.typeParameters
+    && node.parameters.length === count && node.parameters.every(parameter =>
+      ts.isIdentifier(parameter.name) && !parameter.dotDotDotToken && !parameter.initializer);
+}
+
+function rankShape(node, parameter) {
+  node = ts.skipParentheses(node);
+  if (ts.isNumericLiteral(node) && Number.isSafeInteger(Number(node.text))) return Number(node.text);
+  if (!ts.isConditionalExpression(node)) return undefined;
+  const condition = ts.skipParentheses(node.condition);
+  let field;
+  let comparison;
+  if (ts.isPrefixUnaryExpression(condition) && condition.operator === ts.SyntaxKind.ExclamationToken) {
+    field = ts.skipParentheses(condition.operand);
+    comparison = ["!"];
+  } else if (ts.isBinaryExpression(condition) && condition.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken
+      && ts.isStringLiteral(condition.right)) {
+    field = ts.skipParentheses(condition.left);
+    comparison = ["===", condition.right.text];
+  } else {
+    field = condition;
+    comparison = [];
+  }
+  if (!ts.isPropertyAccessExpression(field) || field.questionDotToken
+      || !ts.isIdentifier(field.expression) || field.expression.text !== parameter) return undefined;
+  const yes = rankShape(node.whenTrue, parameter);
+  const no = rankShape(node.whenFalse, parameter);
+  if (yes === undefined || no === undefined) return undefined;
+  return [field.name.text, comparison, yes, no];
+}
+
+// 仅比较原生列表中的直接渲染。允许可证明仅对数组副本排序的形式。
+function localListSort(node) {
+  if (!methodCall(node, "map") || node.arguments.length !== 1 || !simpleArrow(node.arguments[0], 1)
+      || !ts.isJsxExpression(node.parent) || !ts.isJsxElement(node.parent.parent)) return undefined;
+  const tag = node.parent.parent.openingElement.tagName;
+  if (!ts.isIdentifier(tag) || !["ul", "ol"].includes(tag.text)) return undefined;
+  const sort = node.expression.expression;
+  if (!methodCall(sort, "sort") || sort.arguments.length !== 1 || !simpleArrow(sort.arguments[0], 2)) return undefined;
+  const copy = sort.expression.expression;
+  if (!ts.isArrayLiteralExpression(copy) || copy.elements.length !== 1) return undefined;
+  const [spread] = copy.elements;
+  if (!ts.isSpreadElement(spread) || !ts.isIdentifier(spread.expression)) return undefined;
+  const comparator = sort.arguments[0];
+  const body = ts.skipParentheses(comparator.body);
+  const [left, right] = comparator.parameters.map(parameter => parameter.name.text);
+  if (left === right || !ts.isBinaryExpression(body) || body.operatorToken.kind !== ts.SyntaxKind.MinusToken) return undefined;
+  const leftRank = rankShape(body.left, left);
+  const rightRank = rankShape(body.right, right);
+  if (!Array.isArray(leftRank) || JSON.stringify(leftRank) !== JSON.stringify(rightRank)) return undefined;
+  return [sort.getStart(), sort.end, spread.expression.getText()];
+}
+
 function comparable(source, name, changelog) {
   const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   if (file.parseDiagnostics.length) throw new Error("组件语法无法验证");
@@ -27,17 +87,27 @@ function comparable(source, name, changelog) {
       && ["className", "title", "aria-label", "alt"].includes(node.name.getText(file))
       && /^[a-z][a-z0-9]*$/.test(node.parent.parent.tagName.getText(file))) {
       spans.push([node.initializer.getStart(file), node.initializer.end]);
+    } else {
+      const sort = localListSort(node);
+      if (sort) spans.push(sort);
     }
     ts.forEachChild(node, visit);
   }
   visit(file);
   let start = 0;
+  let part = "";
   const parts = [];
-  for (const [left, right] of spans) {
-    parts.push(source.slice(start, left));
+  for (const [left, right, replacement] of spans) {
+    part += source.slice(start, left);
+    if (replacement === undefined) {
+      parts.push(part);
+      part = "";
+    } else {
+      part += replacement;
+    }
     start = right;
   }
-  parts.push(source.slice(start));
+  parts.push(part + source.slice(start));
   return JSON.stringify(parts);
 }
 
