@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#412955">
+  <title>管理中心 · GrandUMI</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <a class="brand" href="#home" aria-label="GrandUMI 工作台"><strong>GrandUMI</strong><span>管理中心</span></a>
+      <nav id="navigation" aria-label="管理导航"></nav>
+      <div class="staff" id="staff"></div>
+    </aside>
+    <main>
+      <header class="topline"><div>管理中心 <span class="slash">/</span> <strong id="location">工作台</strong></div><span class="environment" id="environment">连接中</span></header>
+      <div id="workspace" class="workspace" aria-busy="true"><p class="blank">正在连接管理站…</p></div>
+    </main>
+  </div>
+  <p id="notice" role="status" aria-live="polite"></p>
+</body>
+</html>

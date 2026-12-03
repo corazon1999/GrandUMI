@@ -1,0 +1,258 @@
+const workspace = document.querySelector("#workspace");
+const staff = document.querySelector("#staff");
+const navigation = document.querySelector("#navigation");
+const pages = [
+  ["home", "工作台", "E80F"], ["players", "玩家与准入", "E716"], ["cases", "举报与反馈", "E8C4"],
+  ["events", "赛事与对局", "E7C1"], ["notices", "运营公告", "E789"], ["rules", "玩法规则", "E8F1"],
+  ["operations", "系统运维", "E968"], ["audit", "审计记录", "E81C"]
+];
+const sources = {player_report:"玩家举报", bug_report:"游戏反馈", qq_event:"群反馈", manual:"人工记录", consistency_doctor:"一致性巡检"};
+const statuses = {new:"待分诊", triaged:"已分诊", investigating:"调查中", actioned:"已处置", resolved:"已解决", rejected:"已驳回", appealed:"申诉中", closed:"已关闭"};
+const eventStatuses = {pending:"待审核",approved:"开放报名",swiss:"瑞士轮",cut:"淘汰赛",completed:"已结束",cancelled:"已取消",rejected:"已驳回"};
+const tiers = {Silver:"银色",Gold:"金色",Rainbow:"棱彩"};
+const auditNames = {case_transition:"案件状态变更",admin_player_search:"查询玩家",create_case:"创建案件"};
+let identity = {account:null, demo:false};
+let generation = 0;
+let noticeTimer;
+let playerSearch = {by:"player", query:"", results:null, selected:null};
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function date(value) {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Shanghai"}).format(new Date(value));
+}
+function href(page, values = {}) {
+  const query = new URLSearchParams(Object.entries(values).filter(([,v])=>v !== null && v !== undefined && v !== ""));
+  return "#"+page+(query.size ? "?"+query : "");
+}
+function link(label, page, values = {}) {
+  return '<a class="link" href="'+esc(href(page,values))+'">'+esc(label)+'</a>';
+}
+function panel(title, contents, tail = "") {
+  return '<section class="panel"><header class="panel-head"><h2>'+esc(title)+'</h2>'+tail+'</header>'+contents+'</section>';
+}
+function title(name, sub = "") {
+  return '<header class="title-row"><div><h1>'+esc(name)+'</h1>'+(sub ? '<p>'+esc(sub)+'</p>' : '')+'</div></header>';
+}
+function blank(message) { return '<p class="blank">'+esc(message)+'</p>'; }
+function badge(name, tone = "") { return '<span class="badge '+tone+'">'+esc(name)+'</span>'; }
+function details(pairs) {
+  return '<dl>'+pairs.map(([key,value])=>'<div class="kv"><dt>'+esc(key)+'</dt><dd>'+esc(value ?? "—")+'</dd></div>').join("")+'</dl>';
+}
+function record(text, sub, state, url, selected = false) {
+  return '<a class="row" href="'+esc(url)+'"'+(selected?' aria-current="true"':'')+'><span class="row-title"><b>'+esc(text)+'</b><small>'+esc(sub)+'</small></span>'+state+'</a>';
+}
+function message(text) {
+  const box = document.querySelector("#notice");
+  box.textContent = text;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(()=>box.textContent="",3700);
+}
+async function api(path, payload) {
+  const options = {credentials:"same-origin",cache:"no-store"};
+  if (payload !== undefined) Object.assign(options,{method:"POST",headers:{"Content-Type":"application/json","X-GrandUMI-Admin":"1"},body:JSON.stringify(payload)});
+  const res = await fetch("/api/"+path,options);
+  if (!res.ok) {
+    if (res.status===401 && path.startsWith("work/")) { identity.account=null; playerSearch.results=null; showLogin(); }
+    const body = await res.json().catch(()=>({}));
+    throw new Error(body.error || ({401:"身份验证未通过，请重新登录。",403:"当前身份无权执行此操作。",429:"请求过于频繁，请稍后再试。"}[res.status]) || "请求失败，请重试。");
+  }
+  return res.status===204 ? null : res.json();
+}
+function nav(page) {
+  navigation.innerHTML=pages.map(([id,name,icon],i)=>
+    (i===0?'<p class="nav-title">值班工作区</p>':i===6?'<p class="nav-title">系统</p>':'')+
+    '<a class="nav-item" href="#'+id+'"'+(id===page?' aria-current="page"':'')+'><span class="symbol" aria-hidden="true">&#x'+icon+';</span>'+name+'</a>').join("");
+  const name=pages.find(p=>p[0]===page)?.[1] ?? "管理登录";
+  document.querySelector("#location").textContent=name;
+  document.title=name+" · GrandUMI 管理站";
+  document.querySelector("#environment").textContent=identity.demo ? "本地演练库" : "已配置业务库";
+  staff.innerHTML=identity.account ? '<span class="avatar" aria-hidden="true">'+esc([...identity.account][0])+'</span><strong>'+esc(identity.account)+'</strong><button class="quiet" data-signout>退出</button>':'';
+  staff.querySelector("button")?.addEventListener("click",async()=>{
+    try { await api("session/logout",{}); identity.account=null; playerSearch={by:"player",query:"",results:null,selected:null}; showLogin(); }
+    catch(error){message(error.message);}
+  });
+}
+function showLogin() {
+  generation++;
+  nav("");
+  navigation.hidden=true;
+  workspace.setAttribute("aria-busy","false");
+  workspace.innerHTML='<section class="panel login"><div class="pane-body"><h1>登录管理中心</h1>'+
+    (identity.demo ? '<p>当前为独立的本地演练库。</p><button class="btn primary" id="demo">进入演练工作台</button>' :
+      '<form id="login" class="stack"><label class="field">管理员账号<input name="account" autocomplete="username" required maxlength="80"></label><label class="field">密码<input type="password" name="password" autocomplete="current-password" required maxlength="128"></label><button class="btn primary">登录</button></form>')+'</div></section>';
+  const enter=async(e)=>{
+    e.preventDefault();
+    const button=workspace.querySelector("button");
+    button.disabled=true;
+    try {
+      identity=identity.demo ? await api("session/demo",{}) : await api("session/login",Object.fromEntries(new FormData(e.target)));
+      route();
+    } catch(error){message(error.message); button.disabled=false;}
+  };
+  document.querySelector("#demo")?.addEventListener("click",enter);
+  document.querySelector("#login")?.addEventListener("submit",enter);
+}
+function caseRow(c,params={}) {
+  return record(c.title,(sources[c.source]??c.source)+" · "+(c.subjectAccount??"未关联账号"),
+    badge(c.priority==="high" || c.priority==="critical" ? "优先" : statuses[c.status]??c.status,c.priority==="high"?"hot":""),
+    href("cases",{...params,id:c.caseId}),c.caseId===params.id);
+}
+function eventRow(e,selected,pending=false) {
+  return record(e.name,e.owner+" · "+e.capacity+" 人赛",badge(eventStatuses[e.status]??e.status,e.status==="pending"?"hot":"good"),href("events",{id:e.id,status:pending?"pending":null}),e.id===selected);
+}
+function auditRow(a) {
+  const text = auditNames[a.operation] ?? a.operation;
+  const subtitle = [a.actorAccount, date(a.createdAt)].join(" · ");
+  const state = badge(({success:"成功",requested:"已请求",failed:"失败"}[a.result]) ?? a.result);
+  if (a.operation === "case_transition" && a.target) {
+    return record(text, subtitle, state, href("cases", {id:a.target}));
+  }
+  return '<div class="row"><span class="row-title"><b>'+esc(text)+'</b><small>'+esc(subtitle)+'</small></span>'+state+'</div>';
+}
+async function home() {
+  const d=await api("work/overview");
+  const nums=[
+    ["待分诊",d.metrics.byStatus.new??0,"尚未分诊的案件","cases",{status:"new"}],
+    ["待审赛事",d.pendingEvents,"当前赛事申请","events",{status:"pending"}],
+    ["调查中",d.metrics.byStatus.investigating??0,"已进入调查","cases",{status:"investigating"}],
+    ["案件总量",d.metrics.total,"全部状态","cases",{}]
+  ];
+  const metrics=nums.map(([label,value,sub,p,q])=>'<a class="metric" href="'+esc(href(p,q))+'"><span>'+label+'</span><b>'+(value??"—")+'</b><small>'+sub+'</small></a>').join("");
+  const hero='<header class="hero"><h1>值班工作台</h1><p>'+esc(new Intl.DateTimeFormat("zh-CN",{month:"long",day:"numeric",weekday:"long",timeZone:"Asia/Shanghai"}).format(new Date(d.sampledAt)))+' · '+(identity.demo?"演练环境":"业务环境")+'</p></header>';
+  return hero+'<div class="metrics">'+metrics+'</div><div class="columns"><div class="stack">'+
+    panel("待处理案件",d.queue.map(c=>caseRow(c)).join("")||blank("待分诊队列已清空。"),link("查看全部","cases",{status:"new"}))+
+    panel("待审赛事",d.events.map(e=>eventRow(e)).join("")||blank(d.pendingEvents===null?"赛事库尚未接入。":"当前没有待审核赛事。"),link("赛事与对局","events"))+
+    '</div><div class="stack">'+panel("最近操作",d.audit.map(auditRow).join("")||blank("还没有特权操作记录。查询玩家或处理案件后可在这里追溯。"),link("审计记录","audit"))+
+    panel("玩家快查",'<form class="pane-body" id="quick"><label class="field">账号或昵称<input type="search" name="query" required maxlength="32" placeholder="'+(identity.demo?'例如：海风':'输入账号或昵称')+'"></label><button class="btn">查询玩家</button></form>')+
+    '</div></div>';
+}
+function bindHome() {
+  workspace.querySelector("#quick").onsubmit=e=>{
+    e.preventDefault();
+    playerSearch={by:"player",query:new FormData(e.target).get("query").trim(),results:null,selected:null};
+    location.hash="players";
+  };
+}
+function pager(page, params, offset, hasNext) {
+  if (!offset && !hasNext) return "";
+  return '<div class="paging">'+(offset?link("上一页",page,{...params,id:null,offset:Math.max(0,offset-25)}):"<span></span>")+
+    '<small>第 '+(Math.floor(offset/25)+1)+' 页</small>'+(hasNext?link("下一页",page,{...params,id:null,offset:offset+25}):"<span></span>")+'</div>';
+}
+async function casePage(q) {
+  const offset=Math.max(0,Number(q.get("offset"))||0), status=q.get("status")||"", account=q.get("account")||"", id=q.get("id");
+  const params={status,account,offset};
+  const query=new URLSearchParams({status,account,offset});
+  const [list,detail]=await Promise.all([api("work/cases?"+query),id?api("work/cases/"+encodeURIComponent(id)):null]);
+  const filters='<div class="chips" aria-label="案件状态">'+[["","全部"],...Object.entries(statuses)].map(([k,v])=>
+    '<a class="chip" aria-pressed="'+(k===status)+'" href="'+esc(href("cases",{status:k,account}))+'">'+v+'</a>').join("")+'</div>';
+  let chosen=blank("选择一条案件，查看描述、负责人和处置记录。");
+  if(detail){
+    const c=detail.summary;
+    const history=detail.events.map(e=>'<li><b>'+esc(e.actorAccount)+'</b> · '+esc(statuses[e.toStatus]??"创建记录")+'<time>'+esc(date(e.createdAt))+'</time>'+esc(e.note)+'</li>').join("");
+    chosen='<div class="pane-body"><div>'+badge(statuses[c.status]??c.status)+'</div><h3>'+esc(c.title)+'</h3><p class="prose">'+esc(detail.description)+'</p>'+
+      details([["关联账号",c.subjectAccount],["负责人",c.assignee??"待分配"],["记录编号",c.caseId],["房间 / 回放",[c.roomId,c.replayId].filter(Boolean).join(" / ")||"未关联"]])+
+      (c.subjectAccount?'<button class="btn" data-lookup="'+esc(c.subjectAccount)+'">查询关联玩家</button>':'')+
+      (identity.demo && c.status==="new"?'<form class="stack" id="triage"><label class="field">分诊备注<textarea name="note" required maxlength="1000" placeholder="记录需要核对的证据或后续处理人"></textarea></label><button class="btn primary">接手并完成分诊</button></form>':'')+
+      '<h3>处置时间线</h3><ol class="timeline">'+history+'</ol></div>';
+  }
+  return title("举报与反馈",account?"关联账号 · "+account:"案件队列与处置时间线")+filters+'<div class="columns">'+
+    panel("案件列表",list.items.map(c=>caseRow(c,{...params,id})).join("")||blank("当前条件下没有案件。"),'<small>'+list.total+' 条</small>').replace("</section>",pager("cases",params,offset,list.total>offset+25)+"</section>")+
+    panel("案件详情",chosen)+'</div>';
+}
+function bindCases(q) {
+  workspace.querySelector("[data-lookup]")?.addEventListener("click",e=>{
+    playerSearch={by:"player",query:e.currentTarget.dataset.lookup,results:null,selected:null}; location.hash="players";
+  });
+  const form=workspace.querySelector("#triage");
+  if(!form)return;
+  const requestId=crypto.randomUUID();
+  form.onsubmit=async(e)=>{
+    e.preventDefault();
+    const btn=form.querySelector("button"); btn.disabled=true;
+    try { await api("work/cases/"+encodeURIComponent(q.get("id"))+"/triage",{note:form.elements.note.value,requestId}); message("已完成分诊，操作已记入审计。"); route(); }
+    catch(error){message(error.message); btn.disabled=false;}
+  };
+}
+async function players() {
+  const state=playerSearch;
+  if(state.query && state.results===null) state.results=await api("work/players",{by:state.by,query:state.query});
+  const list=state.results, chosen=list?.find(p=>p.account===state.selected)??list?.[0];
+  const tool='<form id="player-search" class="toolbar"><select name="by" aria-label="查询方式" class="by"><option value="player">账号 / 昵称</option><option value="qq" '+(state.by==="qq"?"selected":"")+'>完整 QQ 号</option></select><label class="search"><input type="search" name="query" aria-label="玩家关键词" placeholder="'+(state.by==="qq"?"输入完整 QQ 号":"输入账号或昵称")+'" maxlength="32" value="'+esc(state.query)+'" required></label><button class="btn primary">查询</button></form>';
+  const rows=list?.map(p=>'<button class="row" type="button" data-player="'+esc(p.account)+'" aria-current="'+(p.account===chosen?.account)+'"><span class="row-title"><b>'+esc(p.displayName)+'</b><small>'+esc(p.account)+'</small></span>'+badge(p.qqMasked?"已绑定":"未绑定")+'</button>').join("");
+  const profile=chosen?'<div class="pane-body"><h3>'+esc(chosen.displayName)+'</h3>'+details([["稳定账号",chosen.account],["绑定 QQ",chosen.qqMasked??"尚未绑定"],["绑定版本",chosen.bindingRevision],["最近登录",date(chosen.lastLoginAt)]])+link("查看关联案件","cases",{account:chosen.account})+'</div>':blank("选择查询结果查看账号与绑定状态。");
+  return title("玩家与准入","共享账号查询")+tool+'<div class="columns">'+panel("查询结果",rows||blank(list?"未找到匹配的玩家。":identity.demo?"可输入「海风」查看同名玩家。":"请输入查询条件。"),list?'<small>'+list.length+' 条</small>':"")+panel("账号详情",profile)+'</div>';
+}
+function bindPlayers() {
+  const form=workspace.querySelector("#player-search");
+  form.onsubmit=e=>{ e.preventDefault(); playerSearch={by:form.elements.by.value,query:form.elements.query.value.trim(),results:null,selected:null}; route(); };
+  form.elements.by.onchange=()=>{form.elements.query.value="";form.elements.query.placeholder=form.elements.by.value==="qq"?"输入完整 QQ 号":"输入账号或昵称";form.elements.query.focus();};
+  workspace.querySelectorAll("[data-player]").forEach(b=>b.onclick=()=>{playerSearch.selected=b.dataset.player;route();});
+}
+async function events(q) {
+  const d=await api("work/events");
+  const pending = q.get("status") === "pending";
+  const items = pending ? d.items.filter(e => e.status === "pending") : d.items;
+  const selected=items.find(e=>e.id===q.get("id"))??items[0];
+  const filter = '<div class="chips"><a class="chip" aria-pressed="'+!pending+'" href="#events">全部赛事</a><a class="chip" aria-pressed="'+pending+'" href="#events?status=pending">待审核</a></div>';
+  return title("赛事与对局","赛事名单与报名概况")+filter+'<div class="columns">'+panel("赛事列表",items.map(e=>eventRow(e,selected?.id,pending)).join("")||blank(d.available?"暂无赛事。":"本环境尚未配置赛事库。"))+
+    panel("赛事详情",selected?'<div class="pane-body"><h3>'+esc(selected.name)+'</h3>'+details([["赛事编号",selected.id],["举办者",selected.owner],["状态",eventStatuses[selected.status]??selected.status],["参赛人数",selected.entrants+" / "+selected.capacity],["开赛时间",date(selected.startsAt)]])+'</div>':blank("暂无可查看赛事。"))+'</div>';
+}
+function draftKey() { return "grandumi.admin.notice."+String(identity.demo)+"."+identity.account; }
+function notices() {
+  const draft=localStorage.getItem(draftKey())??"";
+  return title("运营公告","本机草稿与玩家端滚动公告预览")+'<div class="columns">'+panel("编辑草稿",'<form class="pane-body" id="draft"><label class="field">公告内容<textarea required maxlength="200" name="content">'+esc(draft)+'</textarea></label><div class="actions"><small id="counter"></small><button class="btn primary">保存本机草稿</button></div></form>')+
+    panel("玩家端预览",'<div class="pane-body"><div class="broadcast" id="preview"></div><small>首版开放草稿编辑，发布仍使用现有管理中心。</small></div>')+'</div>';
+}
+function bindNotices() {
+  const f=workspace.querySelector("#draft"), input=f.elements.content;
+  function refresh(){workspace.querySelector("#counter").textContent=input.value.length+" / 200";workspace.querySelector("#preview").textContent=input.value||"公告预览";}
+  refresh(); input.oninput=refresh;
+  f.onsubmit=e=>{e.preventDefault();localStorage.setItem(draftKey(),input.value);message("草稿已保存在本机。");};
+}
+async function rules(q) {
+  const items=await api("work/rules"), tier=q.get("tier")||"", filtered=items.filter(h=>!tier||h.tier===tier);
+  return title("玩法规则","服务端内置海克斯目录 · 基础品质")+'<div class="chips">'+[["","全部"],...Object.entries(tiers)].map(([key,label])=>'<a class="chip" aria-pressed="'+(tier===key)+'" href="'+esc(href("rules",{tier:key}))+'">'+label+'</a>').join("")+'</div>'+
+    panel("海克斯目录",filtered.map(h=>'<div class="row"><div class="row-title"><b>'+esc(h.name)+'</b><small>'+esc(h.description)+'</small></div>'+badge(tiers[h.tier]??h.tier)+'</div>').join("")||blank("没有该品质的条目。"),'<small>'+filtered.length+' 项</small>');
+}
+async function operations() {
+  const d=await api("work/operations");
+  return title("系统运维","管理站连接状态")+'<div class="columns">'+panel("服务状态",'<div class="pane-body">'+details([["数据模式",d.mode],["案件服务","可用"],["近 30 天案件",d.cases],["赛事数据",d.eventsConnected?"已接入":"未配置"],["最近采样",date(d.sampledAt)]])+'<button id="refresh" class="btn">重新采样</button></div>')+
+    panel("管理范围",'<p class="blank">当前站点提供状态查询。维护开关、规则激活和版本部署沿用现有授权入口。</p>')+'</div>';
+}
+async function audit(q) {
+  const offset=Math.max(0,Number(q.get("offset"))||0),rows=await api("work/audit?offset="+offset);
+  return title("审计记录","玩家查询与特权操作记录")+panel("最近操作",rows.map(auditRow).join("")||blank("当前没有操作记录。"))+pager("audit",{},offset,rows.length===25);
+}
+const screens={home,players,cases:casePage,events,notices,rules,operations,audit};
+async function route() {
+  if(!identity.account){showLogin();return;}
+  const seq=++generation;
+  const [requested,search]=location.hash.slice(1).split("?");
+  const page=Object.hasOwn(screens,requested)?requested:"home", q=new URLSearchParams(search);
+  nav(page); navigation.hidden=false;
+  workspace.setAttribute("aria-busy","true");
+  try {
+    const html=await screens[page](q);
+    if(seq!==generation)return;
+    workspace.innerHTML=html;
+    if(page==="home")bindHome();
+    if(page==="players")bindPlayers();
+    if(page==="cases")bindCases(q);
+    if(page==="notices")bindNotices();
+    if(page==="operations")workspace.querySelector("#refresh").onclick=route;
+  } catch(error){
+    if(seq!==generation)return;
+    workspace.innerHTML=panel("载入失败",'<div class="pane-body"><p>'+esc(error.message)+'</p><button id="retry" class="btn">重试</button>'+link("返回工作台","home")+'</div>');
+    workspace.querySelector("#retry").onclick=route;
+    if(page==="players")playerSearch={by:"player",query:"",results:null,selected:null};
+  } finally {if(seq===generation)workspace.setAttribute("aria-busy","false");}
+}
+window.addEventListener("hashchange",route);
+try {
+  identity=await api("session");
+  if(identity.demo && !identity.account) identity=await api("session/demo",{});
+  await route();
+} catch(error){workspace.innerHTML=blank(error.message);workspace.setAttribute("aria-busy","false");}
