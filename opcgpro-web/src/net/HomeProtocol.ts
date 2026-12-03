@@ -177,8 +177,6 @@ let pendingHomeLeaderboard: { id: string; response: Promise<MsgLeaderLeaderboard
 let pendingLeaderMatchupMatrixRequestId: string | null = null;
 const pendingLeaderMatchupRequestIds = new Map<string, string>();
 let pendingLegacyImport: { account: string; selectedDeckName: string | null } | null = null;
-const GAME_REFRESH_RESUME_KEY = "grandumi_resume_game_after_refresh";
-const HOME_REFRESH_RESUME_KEY = "grandumi_resume_home_after_refresh";
 const AUTH_ACCOUNT_KEY = "grandumi_auth_account";
 const AUTH_TOKEN_KEY = "grandumi_auth_token";
 const RANK_SNAPSHOT_REQUEST_TIMEOUT_MS = 8_000;
@@ -240,9 +238,9 @@ function saveAuthToken(account: string, token?: string) {
   sessionStorage.setItem(AUTH_TOKEN_KEY, token);
 }
 
-function clearAuthToken(account: string) {
+function clearAuthToken(account?: string) {
   if (typeof window === "undefined") return;
-  if (sessionStorage.getItem(AUTH_ACCOUNT_KEY)?.toLocaleLowerCase("zh-CN") !== account.toLocaleLowerCase("zh-CN")) return;
+  if (account !== undefined && sessionStorage.getItem(AUTH_ACCOUNT_KEY)?.toLocaleLowerCase("zh-CN") !== account.toLocaleLowerCase("zh-CN")) return;
   sessionStorage.removeItem(AUTH_ACCOUNT_KEY);
   sessionStorage.removeItem(AUTH_TOKEN_KEY);
 }
@@ -527,34 +525,9 @@ export function registerHomeProtocols() {
     }
   });
 
-  // 对局页整页刷新会以全新 SessionId 首次握手；只消费一次性恢复标记，
-  // 避免普通首页访问静默登录，同时让服务端 TryReclaim 能自动找回原房间。
-  eventBus.on("connectSucc", () => {
-    if (typeof window === "undefined") return;
-    const resumeGame = sessionStorage.getItem(GAME_REFRESH_RESUME_KEY) === "1";
-    const resumeHome = sessionStorage.getItem(HOME_REFRESH_RESUME_KEY) === "1";
-    if (!resumeGame && !resumeHome) return;
-    const savedAccount = localStorage.getItem("grandumi_account")?.trim();
-    if (savedAccount) HomeRequest.login(savedAccount, undefined, true);
-    else {
-      sessionStorage.removeItem(GAME_REFRESH_RESUME_KEY);
-      sessionStorage.removeItem(HOME_REFRESH_RESUME_KEY);
-    }
-  });
-
-  // 已登录会话发生普通网络断线时继续沿用当前账号自动恢复。
-  eventBus.on("reconnected", () => {
-    const { loggedIn, account } = useNetStore.getState();
-    if (loggedIn && account) HomeRequest.login(account, undefined, true);
-    else NetManager.finishRecovery();
-  });
-
   eventBus.on("sessionReplaced", ({ reason }) => {
     const notice = rememberSessionReplacedNotice(reason);
-    if (typeof window !== "undefined") {
-      sessionStorage.removeItem(GAME_REFRESH_RESUME_KEY);
-      sessionStorage.removeItem(HOME_REFRESH_RESUME_KEY);
-    }
+    clearAuthToken();
     clearRoomRequestTimer();
     clearSpectateRequestTimer();
     for (const mode of ["standard", "wild"] as const) clearRankSnapshotRequestTimer(mode);
@@ -609,8 +582,14 @@ function handleSecret(msg: MsgSecret) {
     useNetStore.getState().setError("版本不一致，请下载最新版本");
     return;
   }
-  // 版本匹配，握手成功，UI 可以展示登录界面
-  if (!getSessionReplacedNotice()) useNetStore.getState().setError(null);
+  const store = useNetStore.getState();
+  if (typeof window !== "undefined" && !getSessionReplacedNotice()) {
+    store.setError(null);
+    // 刷新前的登录态只取本标签页的会话凭据。断线重连仍沿用当前账号。
+    const account = store.loggedIn ? store.account : sessionStorage.getItem(AUTH_ACCOUNT_KEY);
+    if (account && (store.loggedIn || readAuthToken(account)) && HomeRequest.login(account, undefined, true)) return;
+  }
+  NetManager.finishRecovery();
 }
 
 /**
@@ -620,11 +599,6 @@ function handleSecret(msg: MsgSecret) {
 function handleLogin(msg: MsgLogin) {
   if (msg.result === true) usePlayerIdentityStore.getState().reset();
   const store = useNetStore.getState();
-  // 收到明确登录结果后才消费标记；若握手后、回包前再次断线，下一次连接仍可继续恢复。
-  if (typeof window !== "undefined") {
-    sessionStorage.removeItem(GAME_REFRESH_RESUME_KEY);
-    sessionStorage.removeItem(HOME_REFRESH_RESUME_KEY);
-  }
   if (msg.result === true) {
     const account = msg.account ?? "";
     const displayName = msg.name || account;
@@ -648,7 +622,7 @@ function handleLogin(msg: MsgLogin) {
     store.setError(null);
     clearSessionReplacedNotice();
     NetManager.finishRecovery();
-    // 持久化账号用于登录页预填，以及对局页刷新时的一次性自动恢复。
+    // 持久化账号用于登录页预填。本标签页用会话令牌恢复登录。
     if (typeof window !== "undefined" && account) {
       localStorage.setItem("grandumi_account", account);
     }
@@ -1568,14 +1542,6 @@ function sendChatDecorationExchangeRequest(
 // 对应 C# HomeProtocol.cs 中的各 Request 静态方法
 
 export const HomeRequest = {
-  /** 原生返回大厅会整页刷新；刷新前留下单次恢复标记，握手后使用会话令牌恢复登录态。 */
-  prepareHomeReload() {
-    if (typeof window === "undefined") return;
-    const { loggedIn, account } = useNetStore.getState();
-    if (!loggedIn || !account) return;
-    sessionStorage.setItem(HOME_REFRESH_RESUME_KEY, "1");
-  },
-
   login(
     account: string,
     password?: string,
