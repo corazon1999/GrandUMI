@@ -480,10 +480,13 @@ class DeployFileTests(unittest.TestCase):
         environment_example = (
             repo / "ops/server/grandumi-qq-whitelist-sync.env.example"
         ).read_text(encoding="utf-8")
+        test_service = (
+            repo / "ops/server/grandumi-test-backend.service"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn(
+            "EnvironmentFile=-/etc/grandumi/qq-whitelist-sync.env", test_service
+        )
         services = [
-            (repo / "ops/server/grandumi-test-backend.service").read_text(
-                encoding="utf-8"
-            ),
             (repo / "ops/server/grandumi-production-backend.service").read_text(
                 encoding="utf-8"
             ),

@@ -65,7 +65,7 @@ export default function InternationalAuthPanel({
 
   useEffect(() => {
     if (!session || connState !== "connected" || loginSent.current) return;
-    loginSent.current = HomeRequest.login(session.account, undefined, false, undefined, session.authToken);
+    loginSent.current = HomeRequest.login(session.account, undefined, false, session.authToken);
   }, [session, connState]);
 
   useEffect(() => {

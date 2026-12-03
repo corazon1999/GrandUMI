@@ -42,7 +42,6 @@ import type {
   DailyActivePlayerPoint,
   AdminStorageSnapshot,
   AdminPlayerSummary,
-  MsgQqWhitelistStatus,
   OperationsCaseSummary,
   OperationsCaseDetail,
   OperationsCaseMetrics,
@@ -224,7 +223,6 @@ interface NetStore {
   adminPlayerSearchResults: AdminPlayerSummary[];
   adminTemporaryPassword: { account: string; password: string } | null;
   operationsWorkbench: OperationsWorkbenchState;
-  qqWhitelistStatus: MsgQqWhitelistStatus | null;
   // 在线玩家列表（点击在线人数时拉取）
   playerList: PlayerInfo[];
   friends: FriendInfo[];
@@ -318,7 +316,6 @@ interface NetStore {
   setPrivilegedAudit: (entries: PrivilegedAuditEntry[], chainValid: boolean) => void;
   setConsistencyDoctor: (snapshot: ConsistencyDoctorSnapshot | null, findings: ConsistencyFinding[]) => void;
   setAdminApproval: (approval: OperationsWorkbenchState["approval"]) => void;
-  setQqWhitelistStatus: (status: MsgQqWhitelistStatus | null) => void;
   setPlayerList: (list: PlayerInfo[]) => void;
   setFriendData: (friends: FriendInfo[], incoming: FriendRequestInfo[], outgoing: FriendRequestInfo[]) => void;
   setFriendSearchResults: (players: FriendSearchPlayer[]) => void;
@@ -432,7 +429,6 @@ const initialState = {
     doctorSnapshot: null,
     approval: null,
   } as OperationsWorkbenchState,
-  qqWhitelistStatus: null as MsgQqWhitelistStatus | null,
   playerList: [] as PlayerInfo[],
   friends: [] as FriendInfo[],
   incomingFriendRequests: [] as FriendRequestInfo[],
@@ -641,7 +637,6 @@ export const useNetStore = create<NetStore>((set) => ({
   setAdminApproval: (approval) => set((state) => ({
     operationsWorkbench: { ...state.operationsWorkbench, approval },
   })),
-  setQqWhitelistStatus: (qqWhitelistStatus) => set({ qqWhitelistStatus }),
 
   setPlayerList: (list) => set({ playerList: list }),
 

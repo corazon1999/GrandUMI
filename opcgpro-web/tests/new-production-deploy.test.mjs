@@ -375,7 +375,8 @@ function runDomainSwitchSandbox(sandbox) {
         GRANDUMI_DOMAIN_CUTOVER_PROBE_TIMEOUT_SECONDS: "10",
         GRANDUMI_DOMAIN_CUTOVER_PROBE_INTERVAL_SECONDS: "1",
       },
-      timeout: 30_000,
+      // Windows 的 Bash 启动开销由外层测试吸收，脚本内的 10 秒探测期限保持不变。
+      timeout: process.platform === "win32" ? 75_000 : 30_000,
     },
   );
   return { ...result, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };

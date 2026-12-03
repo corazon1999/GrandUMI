@@ -6,7 +6,7 @@ import PlayerName from "@/components/ui/PlayerName";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { showMessage } from "@/components/ui/MessageBox";
 import { positionLineChartTooltip } from "@/lib/lineChartTooltip";
-import { normalizeQq } from "@/lib/qqWhitelist.mjs";
+import { normalizeQq } from "@/lib/qqNumber.mjs";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { useNetStore } from "@/store/netStore";
 import type {
@@ -18,7 +18,6 @@ import type {
 } from "@/types/net";
 import RulesetControlPanel from "./RulesetControlPanel";
 import AdminHexCatalogPanel from "./AdminHexCatalogPanel";
-import QqWhitelistImportPanel from "./QqWhitelistImportPanel";
 import OperationsWorkbench from "./OperationsWorkbench";
 
 type AdminPanelProps = {
@@ -424,7 +423,6 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
     HomeRequest.requestMaintenanceState();
     HomeRequest.requestRulesetState();
     HomeRequest.requestAdminOperations();
-    HomeRequest.requestQqWhitelistStatus();
     setLastRefreshAt(new Date());
   }, [connected, maintenance.canManage]);
 
@@ -467,7 +465,6 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
     HomeRequest.requestMaintenanceState();
     HomeRequest.requestRulesetState();
     HomeRequest.requestAdminOperations();
-    HomeRequest.requestQqWhitelistStatus();
     setLastRefreshAt(new Date());
   };
 
@@ -571,7 +568,7 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
     if (!selectedPlayer?.qqBound) return;
     const revision = selectedPlayer.bindingRevision ?? 0;
     if (!window.confirm(
-      `确认解绑“${selectedPlayer.displayName}”（账号 ${selectedPlayer.account}）当前 QQ ${selectedPlayer.qq ?? selectedPlayer.qqMasked ?? ""}？玩家需要重新绑定后才能进入大厅或新对局。`,
+      `确认解绑“${selectedPlayer.displayName}”（账号 ${selectedPlayer.account}）当前 QQ ${selectedPlayer.qq ?? selectedPlayer.qqMasked ?? ""}？玩家将无法通过这个 QQ 号找回密码。`,
     )) return;
     const requestId = qqMutationRequestId(`unbind:${selectedPlayer.account}:${revision}`);
     if (!HomeRequest.unbindAdminPlayerQq(selectedPlayer.account, revision, requestId)) {
@@ -906,9 +903,6 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
           </section>
         </div>
 
-        <div className="mt-6">
-          <QqWhitelistImportPanel previewOnly={layoutVerification} />
-        </div>
         </div>
 
         <div
@@ -1030,8 +1024,8 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
                       <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${selectedPlayer.online ? "bg-emerald-500/15 text-emerald-300" : "bg-gray-800 text-gray-400"}`}>{selectedPlayer.online ? "当前在线" : "当前离线"}</span>
                     </div>
                     <p className="mt-2 text-[11px] text-gray-600">最近登录 {formatTimestamp(selectedPlayer.lastLoginAt)} · {selectedPlayer.hasPassword ? "已设置密码" : "尚未设置密码"}</p>
-                    <p className={`mt-1 text-xs font-bold ${selectedPlayer.qqCurrentlyWhitelisted ? "text-emerald-300" : selectedPlayer.qqBound ? "text-red-300" : "text-amber-300"}`}>
-                      QQ：{selectedPlayer.qqBound ? `${selectedPlayer.qq ?? selectedPlayer.qqMasked ?? "已绑定"}${selectedPlayer.qqCurrentlyWhitelisted ? " · 当前在白名单" : " · 当前已移出白名单"}` : "尚未绑定"} · 绑定版本 {selectedPlayer.bindingRevision ?? 0}
+                    <p className={`mt-1 text-xs font-bold ${selectedPlayer.qqBound ? "text-emerald-300" : "text-amber-300"}`}>
+                      QQ：{selectedPlayer.qqBound ? (selectedPlayer.qq ?? selectedPlayer.qqMasked ?? "已绑定") : "尚未绑定"} · 绑定版本 {selectedPlayer.bindingRevision ?? 0}
                     </p>
                     <div className="mt-4 rounded-xl border border-cyan-900/70 bg-cyan-950/15 p-3">
                       <label htmlFor="admin-player-qq" className="text-xs font-bold text-cyan-200">修改绑定 QQ</label>
@@ -1049,7 +1043,7 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
                         <button type="button" onClick={setPlayerQq} disabled={!qqBindingValue.trim()} className="min-h-11 rounded-xl bg-cyan-500 px-4 text-sm font-black text-gray-950 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-600">{selectedPlayer.qqBound ? "确认改绑" : "确认绑定"}</button>
                       </div>
                       <button type="button" onClick={unbindPlayerQq} disabled={!selectedPlayer.qqBound} className="mt-2 min-h-11 w-full rounded-xl border border-red-800 px-4 text-sm font-bold text-red-300 hover:bg-red-950/40 disabled:cursor-not-allowed disabled:border-gray-800 disabled:text-gray-600">解绑当前 QQ</button>
-                      <p className="mt-2 text-[11px] leading-5 text-gray-500">只允许绑定当前白名单内且未被其他账号使用的 QQ。更新采用绑定版本校验；页面数据过期时服务端会拒绝覆盖。改绑或解绑会同时注销测试服与正式服旧登录令牌。</p>
+                      <p className="mt-2 text-[11px] leading-5 text-gray-500">每个 QQ 只能绑定一个账号。更新采用绑定版本校验；页面数据过期时服务端会拒绝覆盖。改绑或解绑会同时注销测试服与正式服旧登录令牌。</p>
                     </div>
                     <div className="mt-4">
                       <label htmlFor="admin-player-name" className="text-xs font-bold text-gray-400">修改昵称</label>

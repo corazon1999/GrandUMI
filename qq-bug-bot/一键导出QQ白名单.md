@@ -12,7 +12,7 @@
 
 只有前置群信息、成员列表、后置群信息的群号、群名和人数完全一致，且两个固定群名分别精确为 `UMI网咖` 与 `UMI网咖2店`、全部成员均为目标群内唯一的 5–12 位纯数字 QQ 时才接受。拉取期间人数变化会有限重试；错误群、群名漂移、空名单、重复 QQ、无效 QQ、串群记录、SSH/容器/NapCat/OneBot 不可用均直接失败，绝不回退到旧导出。
 
-远端 JSON 先写入由 `ops/windows/GrandUmiTemp.ps1` 分配的 `E:\GrandUMI-Temp` 中转文件，再由游戏实际使用的 `qqWhitelist.mjs` 解析器校验；复制到仓库根目录后会再次校验并比对 SHA-256。成功或失败都会清理中转文件，校验未完成时不交付最终文件。
+远端 JSON 先写入由 `ops/windows/GrandUmiTemp.ps1` 分配的 `E:\GrandUMI-Temp` 中转文件，再由导出工具校验三群成员、去重结果和摘要；复制到仓库根目录后会再次校验并比对 SHA-256。成功或失败都会清理中转文件，校验未完成时不交付最终文件。
 
 需要替换 SSH 主机或远端安装目录时，可在 PowerShell 中显式调用；目标群仍不可修改：
 
@@ -27,4 +27,4 @@
 - `../一键导出QQ白名单.cmd`：Windows 双击入口。
 - `export-live-qq-whitelist.ps1`：SSH 拉取、E 盘中转、双重本地校验、最终交付与资源管理器定位。
 - `export_live_qq_whitelist.py`：容器内只读 OneBot 三段实时采样与严格成员校验。
-- `verify_qq_whitelist_export.mjs`：复用游戏解析逻辑校验导出并计算 SHA-256。
+- `verify_qq_whitelist_export.mjs`：独立校验导出并计算 SHA-256。

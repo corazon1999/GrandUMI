@@ -16,18 +16,16 @@ using Microsoft.Extensions.DependencyInjection;
 namespace GrandUMI;
 
 internal sealed record InternationalAuthOptions(
-    string? Scope, Uri? Origin, InternationalSmtpOptions? Smtp, InternationalGoogleOptions? Google,
-    bool OpenAccountAccess = false)
+    string? Scope, Uri? Origin, InternationalSmtpOptions? Smtp, InternationalGoogleOptions? Google)
 {
     internal static InternationalAuthOptions Read()
     {
-        var openAccountAccess = Environment.GetEnvironmentVariable("GRANDUMI_TEST_OPEN_ACCOUNT_ACCESS") == "1";
         var scope = Value("SCOPE");
         var originText = Value("ORIGIN");
         if (scope is null || !Uri.TryCreate(originText, UriKind.Absolute, out var origin)
             || origin.Scheme != Uri.UriSchemeHttps || origin.PathAndQuery != "/"
             || origin.UserInfo.Length != 0 || origin.Fragment.Length != 0)
-            return new(scope, null, null, null, openAccountAccess);
+            return new(scope, null, null, null);
 
         var host = Value("SMTP_HOST");
         var username = Value("SMTP_USERNAME");
@@ -42,7 +40,7 @@ internal sealed record InternationalAuthOptions(
         var id = Value("GOOGLE_CLIENT_ID");
         var secret = Value("GOOGLE_CLIENT_SECRET");
         var google = id is not null && secret is not null ? new InternationalGoogleOptions(id, secret) : null;
-        return new(scope, origin, smtp, google, openAccountAccess);
+        return new(scope, origin, smtp, google);
     }
 
     private static string? Value(string key)
@@ -187,7 +185,7 @@ internal static class InternationalAuthEndpoints
             email = options.Smtp is not null,
             google = options.Google is not null,
             canEnroll = options.Smtp is not null,
-            qqWhitelistRequired = !options.OpenAccountAccess,
+            qqWhitelistRequired = false,
         }));
 
         routes.MapPost("/email/start", async (HttpContext context, EmailStart input) =>

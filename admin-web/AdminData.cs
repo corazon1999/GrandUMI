@@ -40,7 +40,7 @@ internal sealed class AdminData : IDisposable
                 eventsPath = ExistingDatabase("GRANDUMI_ADMIN_TOURNAMENTS_DB");
         }
         var authority = new SharedAccountDatabase(accountsPath);
-        Players = new QqAccessStore(authority);
+        Players = new QqAccessStore(authority, requiresWhitelist: false);
         Cases = new OperationsCenterStore(operationsPath);
         if (Demo)
         {
@@ -76,7 +76,7 @@ internal sealed class AdminData : IDisposable
             """;
         cmd.Parameters.AddWithValue("$account", account.ToUpperInvariant());
         using var reader = cmd.ExecuteReader();
-        if (!reader.Read() || !Players.CheckNewGameAccess(account).Allowed) return null;
+        if (!reader.Read()) return null;
         return new(reader.GetString(0), reader.GetString(1), reader.GetInt64(2));
     }
 
@@ -146,9 +146,8 @@ internal sealed class AdminData : IDisposable
         {
             sample.Transaction = tx;
             sample.CommandText = """
-                INSERT OR IGNORE INTO shared_qq_whitelist_members(qq,version) VALUES('10000001',1);
-                INSERT OR IGNORE INTO shared_account_qq_bindings(account_key,qq,revision,bound_at,whitelist_version,updated_at,updated_by)
-                VALUES('SAIL_021','10000001',1,unixepoch()*1000,1,unixepoch()*1000,'演练管理员');
+                INSERT OR IGNORE INTO shared_account_qq_bindings(account_key,qq,revision,bound_at,updated_at,updated_by)
+                VALUES('SAIL_021','10000001',1,unixepoch()*1000,unixepoch()*1000,'演练管理员');
                 """;
             sample.ExecuteNonQuery();
         }

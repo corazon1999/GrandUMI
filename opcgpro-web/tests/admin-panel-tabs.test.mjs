@@ -3,9 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [panel, qqWhitelist, layoutPage, layoutFixture] = await Promise.all([
+const [panel, layoutPage, layoutFixture] = await Promise.all([
   read("../src/components/home/AdminPanel.tsx"),
-  read("../src/components/home/QqWhitelistImportPanel.tsx"),
   read("../src/app/layout-verification/admin-panel/page.tsx"),
   read("../src/components/home/AdminPanelLayoutVerification.tsx"),
 ]);
@@ -33,7 +32,7 @@ test("管理员面板按四类完整且唯一归档现有功能", () => {
   assert.match(overview, /daily-match-panel/);
   assert.match(content, /全服滚动公告/);
   assert.match(content, /在线玩家/);
-  assert.match(content, /<QqWhitelistImportPanel previewOnly=\{layoutVerification\} \/>/);
+  assert.doesNotMatch(content, /QqWhitelistImportPanel/);
   assert.match(operations, /<OperationsWorkbench previewState=/);
   assert.match(operations, /服务器磁盘空间/);
   assert.match(operations, /玩家账号管理/);
@@ -41,7 +40,7 @@ test("管理员面板按四类完整且唯一归档现有功能", () => {
   assert.match(rules, /<AdminHexCatalogPanel previewState=/);
   assert.match(rules, /版本发布/);
 
-  for (const marker of ["QqWhitelistImportPanel", "OperationsWorkbench", "RulesetControlPanel", "AdminHexCatalogPanel"]) {
+  for (const marker of ["OperationsWorkbench", "RulesetControlPanel", "AdminHexCatalogPanel"]) {
     assert.equal([...panel.matchAll(new RegExp(`<${marker}(?:\\s|\\/)`, "g"))].length, 1, `${marker} 必须只挂载一次`);
   }
 });
@@ -84,9 +83,6 @@ test("布局验证夹具只使用断开连接的假状态且生产默认返回40
   assert.match(layoutFixture, /deploymentAvailable: false/);
   assert.match(layoutFixture, /layoutVerification/);
   assert.doesNotMatch(layoutFixture, /HomeRequest/);
-  assert.match(panel, /QqWhitelistImportPanel previewOnly=\{layoutVerification\}/);
   assert.match(panel, /OperationsWorkbench previewState=\{layoutVerification/);
   assert.match(panel, /AdminHexCatalogPanel previewState=\{layoutVerification/);
-  assert.match(qqWhitelist, /if \(previewOnly\) return;/);
-  assert.match(qqWhitelist, /disabled=\{previewOnly \|\| !preview/);
 });

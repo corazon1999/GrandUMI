@@ -228,7 +228,8 @@ test("管理员改绑强制重新认证，已注册对局仅续到本局结束",
   assert.match(bridge, /SupersedeSession\(session, "QQ 绑定已被管理员更新/);
   assert.match(bridge, /session\.IsQqAccessRevoked && !IsRegisteredPlayerSession\(session\)/);
   assert.match(session, /TryStartQqRevokedCloseMonitor/);
-  assert.match(bridge, /restrictedGameRecovery = GameRoomManager\.HasActivePlayerAccount/);
+  assert.doesNotMatch(bridge, /whitelist_replaced|重新登录并完成 QQ 绑定/);
+  assert.doesNotMatch(bridge, /ApplyQqBindingSecurityMutation\(string account\)\s*\{\s*if \(!_qqAccessStore\.RequiresWhitelist/);
 });
 
 test("共享数据库对 QQ 唯一性、审计和安全事件建立持久化约束", () => {

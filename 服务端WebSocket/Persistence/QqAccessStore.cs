@@ -642,7 +642,11 @@ public sealed partial class QqAccessStore
     {
         var normalizedAccount = NormalizeAccount(account);
         if (_fixedTestAccounts?.Contains(normalizedAccount) == true) return FixedTestAccounts.Allowed();
-        if (!RequiresWhitelist) return OpenAccess;
+        if (!RequiresWhitelist)
+        {
+            using var connection = _accounts.OpenConnection();
+            return ReadInternationalAccess(connection, transaction: null, normalizedAccount) ?? OpenAccess;
+        }
         var normalizedQq = submittedQq is null ? null : NormalizeQq(submittedQq);
 
         _gate.EnterUpgradeableReadLock();
@@ -844,7 +848,7 @@ public sealed partial class QqAccessStore
             return binding is null || binding.Qq is null
                 ? new QqAccountBindingStatus(false, null, false, null, binding?.Revision ?? 0)
                 : new QqAccountBindingStatus(true, MaskQq(binding.Qq),
-                    IsWhitelisted(connection, transaction: null, binding.Qq),
+                    RequiresWhitelist && IsWhitelisted(connection, transaction: null, binding.Qq),
                     binding.BoundAt, binding.Revision);
         }
         finally { _gate.ExitReadLock(); }
@@ -866,13 +870,15 @@ public sealed partial class QqAccessStore
         {
             using var connection = _accounts.OpenConnection();
             using var command = connection.CreateCommand();
+            const string whitelistLookup = "EXISTS(SELECT 1 FROM shared_qq_whitelist_members w WHERE w.qq=b.qq)";
+            var whitelistColumn = RequiresWhitelist ? whitelistLookup : "0";
             if (normalizedSearchBy == "qq")
             {
-                command.CommandText = """
+                command.CommandText = $"""
                     SELECT a.account, a.display_name, a.created_at, a.last_login_at,
                            EXISTS(SELECT 1 FROM shared_player_credentials c WHERE c.account_key=a.account_key),
                            b.qq, b.bound_at, b.revision,
-                           EXISTS(SELECT 1 FROM shared_qq_whitelist_members w WHERE w.qq=b.qq)
+                           {whitelistColumn}
                     FROM shared_account_qq_bindings b
                     JOIN shared_accounts a ON a.account_key=b.account_key
                     WHERE b.qq=$qq
@@ -882,11 +888,11 @@ public sealed partial class QqAccessStore
             }
             else
             {
-                command.CommandText = """
+                command.CommandText = $"""
                     SELECT a.account, a.display_name, a.created_at, a.last_login_at,
                            EXISTS(SELECT 1 FROM shared_player_credentials c WHERE c.account_key=a.account_key),
                            b.qq, b.bound_at, COALESCE(b.revision, 0),
-                           EXISTS(SELECT 1 FROM shared_qq_whitelist_members w WHERE w.qq=b.qq)
+                           {whitelistColumn}
                     FROM shared_accounts a
                     LEFT JOIN shared_account_qq_bindings b ON b.account_key=a.account_key
                     WHERE a.account_key LIKE $pattern ESCAPE '\' COLLATE NOCASE
@@ -987,11 +993,16 @@ public sealed partial class QqAccessStore
                 ?? throw new QqAccessValidationException("玩家账号不存在。");
             if (ReadInternationalAccess(connection, transaction, identity.Account) is not null)
                 throw new QqAccessValidationException("该账号已通过邮箱验证，无需绑定 QQ。");
-            var status = ReadStatus(connection, transaction);
-            if (!status.Initialized)
-                throw new QqAccessValidationException("QQ 群白名单尚未初始化，不能修改绑定。");
-            if (normalizedQq is not null && !IsWhitelisted(connection, transaction, normalizedQq))
-                throw new QqAccessValidationException("目标 QQ 不在当前群白名单内，不能绑定。");
+            long? whitelistVersion = null;
+            if (RequiresWhitelist)
+            {
+                var status = ReadStatus(connection, transaction);
+                if (!status.Initialized)
+                    throw new QqAccessValidationException("QQ 群白名单尚未初始化，不能修改绑定。");
+                if (normalizedQq is not null && !IsWhitelisted(connection, transaction, normalizedQq))
+                    throw new QqAccessValidationException("目标 QQ 不在当前群白名单内，不能绑定。");
+                whitelistVersion = status.Version;
+            }
 
             var current = ReadBinding(connection, transaction, identity.Account);
             var currentRevision = current?.Revision ?? 0;
@@ -1025,7 +1036,8 @@ public sealed partial class QqAccessStore
                 update.Parameters.AddWithValue("$qq", (object?)normalizedQq ?? DBNull.Value);
                 update.Parameters.AddWithValue("$revision", nextRevision);
                 update.Parameters.AddWithValue("$boundAt", normalizedQq is null ? DBNull.Value : now);
-                update.Parameters.AddWithValue("$whitelistVersion", normalizedQq is null ? DBNull.Value : status.Version);
+                update.Parameters.AddWithValue("$whitelistVersion",
+                    normalizedQq is null ? DBNull.Value : (object?)whitelistVersion ?? DBNull.Value);
                 update.Parameters.AddWithValue("$updatedAt", now);
                 update.Parameters.AddWithValue("$updatedBy", normalizedAdmin);
                 update.Parameters.AddWithValue("$expectedRevision", expectedRevision);
@@ -1077,7 +1089,7 @@ public sealed partial class QqAccessStore
                 remember.Parameters.AddWithValue("$revision", nextRevision);
                 remember.Parameters.AddWithValue("$qqMasked",
                     normalizedQq is null ? DBNull.Value : MaskQq(normalizedQq));
-                remember.Parameters.AddWithValue("$whitelisted", normalizedQq is null ? 0 : 1);
+                remember.Parameters.AddWithValue("$whitelisted", RequiresWhitelist && normalizedQq is not null ? 1 : 0);
                 remember.Parameters.AddWithValue("$createdAt", now);
                 remember.ExecuteNonQuery();
             }
@@ -1086,7 +1098,7 @@ public sealed partial class QqAccessStore
             return new AdminQqBindingMutationResult(
                 identity.Account, identity.DisplayName, normalizedQq,
                 normalizedQq is null ? null : MaskQq(normalizedQq),
-                normalizedQq is not null, normalizedQq is null ? null : now,
+                RequiresWhitelist && normalizedQq is not null, normalizedQq is null ? null : now,
                 nextRevision, Replayed: false);
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode is 5 or 6)

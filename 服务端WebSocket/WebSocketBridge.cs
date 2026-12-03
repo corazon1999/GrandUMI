@@ -42,7 +42,7 @@ public static partial class WebSocketBridge
         "MsgRulesetState", "MsgRulesetUpdated", "MsgAdminOperations", "MsgAdminHexCatalog", "MsgAdminPlayerSearch", "MsgAdminPlayerUpdate",
         "MsgOperationsCases", "MsgOperationsCaseDetail", "MsgOperationsCaseUpdate", "MsgOperationsCaseAppeal", "MsgOperationsPenalty",
         "MsgPrivilegedAudit", "MsgConsistencyDoctor", "MsgAdminApproval",
-        "MsgQqWhitelistStatus", "MsgQqWhitelistImport", "MsgQqAccessDenied", "MsgQqBindingChanged",
+        "MsgQqAccessDenied",
     };
     private static readonly HashSet<string> BestEffortOutboundProtocols = new(StringComparer.Ordinal)
     {
@@ -333,19 +333,6 @@ public static partial class WebSocketBridge
         var proto = Str(msg, "proto");
         if (proto is null) return;
 
-        if (session.QqBootstrapAccount is not null
-            && proto is not ("MsgSecret" or "MsgPing" or "MsgNetworkDiagnostics" or "MsgLogin"
-                or "MsgQqWhitelistStatus" or "MsgQqWhitelistImport"))
-        {
-            Send(session.SessionId, new
-            {
-                proto = "MsgQqAccessDenied",
-                result = false,
-                logStr = "当前仅可初始化 QQ 群白名单；导入后请先完成 QQ 绑定。",
-            });
-            return;
-        }
-
         if (session.IsQqAccessRevoked && !RevokedQqGameProtocols.Contains(proto))
         {
             Send(session.SessionId, new
@@ -353,7 +340,7 @@ public static partial class WebSocketBridge
                 proto = "MsgQqAccessDenied",
                 result = false,
                 currentGameContinues = true,
-                logStr = "QQ 绑定资格已变化；当前已注册对局可继续，其他操作需要重新登录并完成绑定。",
+                logStr = "QQ 绑定已更新。当前对局可继续，其他操作需要重新登录。",
             });
             return;
         }
@@ -377,8 +364,6 @@ public static partial class WebSocketBridge
             case "MsgPing":        OnPing(session, msg);         break;
             case "MsgNetworkDiagnostics": OnNetworkDiagnostics(session, msg); break;
             case "MsgLogin":       OnLogin(session, msg);        break;
-            case "MsgQqWhitelistStatus": OnQqWhitelistStatus(session); break;
-            case "MsgQqWhitelistImport": OnQqWhitelistImport(session, msg); break;
             case "MsgAddAccount":  OnAddAccount(session, msg);   break;
             case "MsgUpdatePs":    OnUpdatePs(session, msg);     break;
             case "MsgSaveDeck":    OnSaveDeck(session, msg);     break;
@@ -558,7 +543,6 @@ public static partial class WebSocketBridge
                 result = false,
                 needsPassword = true,
                 needsPasswordSetup = false,
-                needsQqBinding = false,
                 authChallenge = false,
                 errorCode = "loginLimited",
                 logStr = "登录尝试过于频繁，请稍后再试。",
@@ -585,7 +569,7 @@ public static partial class WebSocketBridge
                     Str(msg, "password"),
                     Str(msg, "authToken"),
                     intent,
-                    allowUnverifiedAccountClaim: _qqAccessStore.RequiresWhitelist);
+                    allowUnverifiedAccountClaim: false);
             if (!authentication.Success)
             {
                 Send(s.SessionId, new
@@ -595,7 +579,6 @@ public static partial class WebSocketBridge
                     result = false,
                     needsPassword = authentication.NeedsPassword,
                     needsPasswordSetup = authentication.NeedsPasswordSetup,
-                    needsQqBinding = false,
                     authChallenge = authentication.IsChallenge,
                     errorCode = authentication.ErrorCode,
                     logStr = authentication.Message,
@@ -603,87 +586,18 @@ public static partial class WebSocketBridge
                 return;
             }
 
-            string? submittedQq = null;
-            if (_qqAccessStore.RequiresWhitelist && msg.TryGetValue("qq", out var qqElement))
+            var access = _qqAccessStore.EvaluateLogin(authentication.Account, submittedQq: null);
+            if (!access.Allowed)
             {
-                if (qqElement.ValueKind != JsonValueKind.String)
-                    throw new QqAccessValidationException("QQ 必须以字符串提交，不能使用 JSON number。");
-                submittedQq = qqElement.GetString();
-            }
-
-            // 密码或会话令牌验证后，按当前环境的准入策略决定是否进入账号索引或恢复房间。
-            var qqAccess = _qqAccessStore.EvaluateLogin(authentication.Account, submittedQq);
-            var restrictedGameRecovery = false;
-            if (qqAccess.Kind == QqLoginAccessKind.WhitelistUninitialized)
-            {
-                if (AdministratorPolicy.IsAuthorized(authentication.Account)
-                    && _qqAccessStore.IsBootstrapAdministrator(authentication.Account))
+                Send(s.SessionId, new
                 {
-                    s.QqBootstrapAccount = authentication.Account;
-                    Send(s.SessionId, new
-                    {
-                        proto = "MsgLogin",
-                        account = authentication.Account,
-                        result = false,
-                        needsPassword = false,
-                        needsPasswordSetup = false,
-                        needsQqBinding = false,
-                        needsQqWhitelistInitialization = true,
-                        canInitializeQqWhitelist = true,
-                        authChallenge = true,
-                        authToken = authentication.AuthToken,
-                        logStr = "QQ 群白名单尚未初始化。当前会话仅可导入首份名单；导入后仍需绑定名单内 QQ。",
-                    });
-                }
-                else
-                {
-                    s.QqBootstrapAccount = null;
-                    Send(s.SessionId, new
-                    {
-                        proto = "MsgLogin",
-                        account = authentication.Account,
-                        result = false,
-                        needsPassword = false,
-                        needsPasswordSetup = false,
-                        needsQqBinding = false,
-                        needsQqWhitelistInitialization = true,
-                        canInitializeQqWhitelist = false,
-                        authChallenge = false,
-                        logStr = qqAccess.Message,
-                    });
-                }
+                    proto = "MsgLogin",
+                    account = authentication.Account,
+                    result = false,
+                    logStr = access.Message,
+                });
                 return;
             }
-
-            if (!qqAccess.Allowed)
-            {
-                // 管理员解绑或白名单变化不打断已经注册的对局。网络中断后允许玩家凭密码
-                // 只恢复该局；恢复会话仍被标记为受限，不能进入大厅或发起下一局。
-                restrictedGameRecovery = GameRoomManager.HasActivePlayerAccount(authentication.Account);
-                if (!restrictedGameRecovery)
-                {
-                    s.QqBootstrapAccount = null;
-                    Send(s.SessionId, new
-                    {
-                        proto = "MsgLogin",
-                        account = authentication.Account,
-                        result = false,
-                        needsPassword = false,
-                        needsPasswordSetup = false,
-                        needsQqBinding = qqAccess.NeedsBinding,
-                        needsQqWhitelistInitialization = false,
-                        canInitializeQqWhitelist = false,
-                        authChallenge = qqAccess.NeedsBinding,
-                        authToken = qqAccess.NeedsBinding ? authentication.AuthToken : null,
-                        qqWhitelistVersion = qqAccess.WhitelistVersion,
-                        qqMasked = qqAccess.MaskedQq,
-                        logStr = qqAccess.Message,
-                    });
-                    return;
-                }
-            }
-
-            s.QqBootstrapAccount = null;
 
             if (isResume && IsSupersededClientInstance(clientInstanceId))
             {
@@ -700,8 +614,6 @@ public static partial class WebSocketBridge
 
             s.PlayerName = playerData.DisplayName;
             s.CardBackId = PlayerDataStore.DefaultCardBackId;
-            if (restrictedGameRecovery) s.MarkQqAccessRevoked();
-            else s.ClearQqAccessRevoked();
             if (!TryBindAccountSession(
                     s,
                     playerData.Account,
@@ -736,21 +648,13 @@ public static partial class WebSocketBridge
                 equippedChampionLeaderNumber,
                 decks = playerData.Decks,
                 authToken = authentication.AuthToken,
-                qqMasked = qqAccess.MaskedQq,
-                qqWhitelistVersion = qqAccess.WhitelistVersion,
-                qqAccessRestricted = restrictedGameRecovery,
                 result = true,
-                logStr = restrictedGameRecovery
-                    ? "QQ 资格已变化，本次只恢复正在进行的对局；对局结束后需重新绑定。"
-                    : submittedQq is null ? authentication.Message : qqAccess.Message,
+                logStr = authentication.Message,
             });
-            if (!restrictedGameRecovery)
-            {
-                SendFriendData(s, _playerDataStore.GetFriendData(playerData.Account));
-                PushQueuedFriendMessages(s);
-                SendRankSnapshot(s);
-                SendMaintenanceState(s);
-            }
+            SendFriendData(s, _playerDataStore.GetFriendData(playerData.Account));
+            PushQueuedFriendMessages(s);
+            SendRankSnapshot(s);
+            SendMaintenanceState(s);
             Log($"登录 ✅ {playerData.Account}");
 
             // 两个登录请求并发时，只有当前账号索引指向的最新连接有权恢复房间。
@@ -760,12 +664,6 @@ public static partial class WebSocketBridge
             if (GameRoomManager.TryReclaim(s.SessionId, playerData.Account, s.CardBackId))
             {
                 Log($"断线重连成功 {playerData.Account}");
-                if (restrictedGameRecovery) ScheduleQqRevokedSessionClose(s);
-            }
-            else if (restrictedGameRecovery)
-            {
-                SupersedeSession(s, "原对局已经结束，请重新登录并完成 QQ 绑定。");
-                return;
             }
             else if (isResume && GameRoomManager.TryDeliverRecentTerminal(s.SessionId, playerData.Account))
             {
@@ -781,22 +679,6 @@ public static partial class WebSocketBridge
         {
             Send(s.SessionId, new { proto = "MsgLogin", account = requestedAccount, name = "", result = false, logStr = ex.Message });
             Log($"登录 ❌ {requestedAccount}: {ex.Message}");
-        }
-        catch (QqAccessValidationException ex)
-        {
-            Send(s.SessionId, new
-            {
-                proto = "MsgLogin",
-                account = requestedAccount,
-                name = "",
-                result = false,
-                needsPassword = false,
-                needsPasswordSetup = false,
-                needsQqBinding = true,
-                authChallenge = false,
-                logStr = ex.Message,
-            });
-            Log($"QQ 准入拒绝 {requestedAccount}: {ex.Message}");
         }
         catch (Exception ex)
         {
@@ -4499,58 +4381,6 @@ public static partial class WebSocketBridge
     /// 白名单整表替换提交后清理所有尚未注册为正式对局的等待路径。
     /// 已经出现在 GameRoomManager 中的对局保持运行；结束回到赛前房间时会再次复核并关闭。
     /// </summary>
-    private static void EvictIneligibleWaitingActivities()
-    {
-        foreach (var session in Sessions.Values)
-        {
-            if (!session.IsMatching || HasNewGameAccess(session.Account)) continue;
-            RebuildMatchQueue(session);
-            Send(session.SessionId, new
-            {
-                proto = "MsgEnterMatch",
-                result = false,
-                logStr = QqAccessStore.NewGameDeniedMessage,
-            });
-        }
-
-        foreach (var entry in PendingInvites.ToArray())
-        {
-            var invite = entry.Value;
-            Sessions.TryGetValue(invite.ToSid, out var target);
-            if (HasNewGameAccess(invite.FromAccount) && HasNewGameAccess(target?.Account)) continue;
-            if (!PendingInvites.TryRemove(entry.Key, out _)) continue;
-            Send(invite.FromSid, new
-            {
-                proto = "MsgInviteResult",
-                accepted = false,
-                logStr = QqAccessStore.NewGameDeniedMessage,
-            });
-            Send(invite.ToSid, new
-            {
-                proto = "MsgInviteResult",
-                accepted = false,
-                logStr = QqAccessStore.NewGameDeniedMessage,
-            });
-        }
-
-        foreach (var room in FriendlyRooms.Values.Distinct().ToArray())
-        {
-            string state;
-            string?[] accounts;
-            lock (room.Gate)
-            {
-                state = room.State;
-                accounts = room.Accounts.ToArray();
-            }
-            if (state is "closed" or "playing" || HasRegisteredGame(accounts)) continue;
-            if (accounts.Where(static account => account is not null).All(HasNewGameAccess)) continue;
-            DisbandFriendlyRoom(
-                room,
-                leaverAccount: null,
-                otherMessage: "QQ 群白名单资格已变化，赛前房间已关闭。");
-        }
-    }
-
     private static bool HasNewGameAccess(string? account)
     {
         if (string.IsNullOrWhiteSpace(account)) return false;
@@ -4715,191 +4545,6 @@ public static partial class WebSocketBridge
                 && session.IsLoggedIn
                 && GlobalAnnouncementPolicy.IsAuthorized(session.Account))
                 SendRulesetState(session);
-    }
-
-    private static void OnQqWhitelistStatus(WsSession session)
-    {
-        if (!TryResolveQqAdministrator(session, out _, out _))
-        {
-            Send(session.SessionId, new
-            {
-                proto = "MsgQqWhitelistStatus",
-                result = false,
-                logStr = "没有查看 QQ 白名单状态的权限。",
-            });
-            return;
-        }
-        SendQqWhitelistStatus(session);
-    }
-
-    private static void OnQqWhitelistImport(WsSession session, IReadOnlyDictionary<string, JsonElement> msg)
-    {
-        if (!TryResolveQqAdministrator(session, out var adminAccount, out var bootstrapOnly))
-        {
-            Send(session.SessionId, new
-            {
-                proto = "MsgQqWhitelistImport",
-                result = false,
-                logStr = "没有导入 QQ 白名单的权限。",
-            });
-            return;
-        }
-        if (!session.TryConsumeRateLimit("admin-qq-whitelist-import", capacity: 3, refillPerSecond: 1d / 60d))
-        {
-            Send(session.SessionId, new
-            {
-                proto = "MsgQqWhitelistImport",
-                result = false,
-                logStr = "白名单导入请求过于频繁，请稍后再试。",
-            });
-            return;
-        }
-        if (!msg.TryGetValue("json", out var jsonElement) || jsonElement.ValueKind != JsonValueKind.String)
-        {
-            Send(session.SessionId, new
-            {
-                proto = "MsgQqWhitelistImport",
-                result = false,
-                logStr = "请选择有效的 .json 文件，QQ 必须按字符串语义处理。",
-            });
-            return;
-        }
-
-        var rawJson = jsonElement.GetString() ?? "";
-        var auditCorrelation = "";
-        try
-        {
-            var payloadHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawJson))).ToLowerInvariant();
-            auditCorrelation = RequirePrivilegedAuditIntent(
-                adminAccount, "qq_whitelist_import", "shared_qq_whitelist", Str(msg, "requestId"),
-                new { bootstrapOnly, payloadBytes = Encoding.UTF8.GetByteCount(rawJson), payloadHash });
-            var result = _qqAccessStore.Import(
-                adminAccount,
-                rawJson,
-                initializationOnly: bootstrapOnly);
-            EvictIneligibleWaitingActivities();
-            CompletePrivilegedAudit(
-                adminAccount, "qq_whitelist_import", "shared_qq_whitelist", auditCorrelation, "success",
-                new { result.Version, result.MemberCount, result.DuplicateCount, result.AddedCount, result.RemovedCount, result.RemovedBoundCount, bootstrapOnly });
-            Send(session.SessionId, new
-            {
-                proto = "MsgQqWhitelistImport",
-                result = true,
-                version = result.Version,
-                importedAt = result.ImportedAt,
-                memberCount = result.MemberCount,
-                duplicateCount = result.DuplicateCount,
-                addedCount = result.AddedCount,
-                removedCount = result.RemovedCount,
-                removedBoundCount = result.RemovedBoundCount,
-                requiresQqBinding = bootstrapOnly,
-                logStr = bootstrapOnly
-                    ? "首份 QQ 白名单已导入。请立即绑定名单内 QQ，完成后才能正常登录。"
-                    : "QQ 白名单已原子替换。",
-            });
-            foreach (var current in Sessions.Values)
-                if (TryResolveQqAdministrator(current, out _, out _))
-                    SendQqWhitelistStatus(current);
-            Log($"QQ 白名单导入完成：操作者={adminAccount}，版本={result.Version}，人数={result.MemberCount}，新增={result.AddedCount}，移除={result.RemovedCount}");
-        }
-        catch (Exception ex) when (ex is QqAccessValidationException or SqliteException or InvalidOperationException or OperationsCenterException)
-        {
-            var message = ex is QqAccessValidationException or OperationsCenterException
-                ? ex.Message
-                : "QQ 白名单导入失败，请稍后重试。";
-            CompletePrivilegedAudit(
-                adminAccount, "qq_whitelist_import", "shared_qq_whitelist", auditCorrelation, "failed",
-                new { bootstrapOnly, error = ex.Message });
-            try
-            {
-                _qqAccessStore.RecordManualWhitelistFailure(adminAccount, message);
-            }
-            catch (Exception eventException)
-            {
-                LogErr($"QQ 白名单失败事件落库失败：操作者={adminAccount}，原因={eventException.Message}");
-            }
-            Send(session.SessionId, new { proto = "MsgQqWhitelistImport", result = false, logStr = message });
-            foreach (var current in Sessions.Values)
-                if (TryResolveQqAdministrator(current, out _, out _))
-                    SendQqWhitelistStatus(current);
-            LogErr($"QQ 白名单导入失败：操作者={adminAccount}，原因={ex.Message}");
-        }
-    }
-
-    private static bool TryResolveQqAdministrator(
-        WsSession session,
-        out string adminAccount,
-        out bool bootstrapOnly)
-    {
-        adminAccount = "";
-        bootstrapOnly = false;
-        if (session.QqBootstrapAccount is { Length: > 0 } bootstrapAccount
-            && AdministratorPolicy.IsAuthorized(bootstrapAccount)
-            && _qqAccessStore.IsBootstrapAdministrator(bootstrapAccount))
-        {
-            adminAccount = bootstrapAccount;
-            bootstrapOnly = true;
-            return true;
-        }
-        if (session.Account is { Length: > 0 } account
-            && IsCurrentAccountSession(session)
-            && AdministratorPolicy.IsAuthorized(account))
-        {
-            adminAccount = account;
-            return true;
-        }
-        return false;
-    }
-
-    private static void SendQqWhitelistStatus(WsSession session)
-    {
-        if (!TryResolveQqAdministrator(session, out var account, out var bootstrapOnly)) return;
-        var status = _qqAccessStore.GetStatus();
-        var recentUpdates = _qqAccessStore.GetRecentWhitelistUpdateEvents()
-            .Select(update => new
-            {
-                id = update.Id,
-                eventKey = update.EventKey,
-                outcome = update.Outcome,
-                source = update.Source,
-                operationKey = update.OperationKey,
-                occurredAt = update.OccurredAt,
-                scheduledHour = update.ScheduledHour,
-                version = update.Version,
-                memberCount = update.MemberCount,
-                addedCount = update.AddedCount,
-                removedCount = update.RemovedCount,
-                removedBoundCount = update.RemovedBoundCount,
-                error = update.Error,
-            })
-            .ToArray();
-        var binding = _qqAccessStore.GetAccountBindingStatus(account);
-        Send(session.SessionId, new
-        {
-            proto = "MsgQqWhitelistStatus",
-            result = true,
-            initialized = status.Initialized,
-            version = status.Version,
-            memberCount = status.MemberCount,
-            importedAt = status.ImportedAt,
-            importedBy = status.ImportedBy,
-            duplicateCount = status.DuplicateCount,
-            addedCount = status.AddedCount,
-            removedCount = status.RemovedCount,
-            removedBoundCount = status.RemovedBoundCount,
-            maxImportBytes = QqAccessStore.MaxImportBytes,
-            maxImportMembers = QqAccessStore.MaxImportMembers,
-            bootstrapOnly,
-            canImport = !bootstrapOnly || !status.Initialized,
-            recentUpdates,
-            accountBinding = new
-            {
-                bound = binding.Bound,
-                maskedQq = binding.MaskedQq,
-                currentlyWhitelisted = binding.CurrentlyWhitelisted,
-                boundAt = binding.BoundAt,
-            },
-        });
     }
 
     private static void OnOperationsCases(WsSession session, IReadOnlyDictionary<string, JsonElement> msg)
@@ -5998,7 +5643,6 @@ public static partial class WebSocketBridge
             online = presence.Online,
             qqBound = qqBinding.Bound,
             qqMasked = qqBinding.MaskedQq,
-            qqCurrentlyWhitelisted = qqBinding.CurrentlyWhitelisted,
             qqBoundAt = qqBinding.BoundAt,
             bindingRevision = qqBinding.Revision,
         };
@@ -6018,7 +5662,6 @@ public static partial class WebSocketBridge
             qqBound = player.Qq is not null,
             qq = player.Qq,
             qqMasked = player.QqMasked,
-            qqCurrentlyWhitelisted = player.QqCurrentlyWhitelisted,
             qqBoundAt = player.QqBoundAt,
             bindingRevision = player.BindingRevision,
             matchKind = player.MatchKind,
@@ -6675,15 +6318,6 @@ public static partial class WebSocketBridge
             return;
         }
 
-        if (string.Equals(securityEvent.EventType, "whitelist_replaced", StringComparison.Ordinal))
-        {
-            if (!_qqAccessStore.RequiresWhitelist) return;
-            EvictIneligibleWaitingActivities();
-            foreach (var currentSession in Sessions.Values.Where(IsCurrentAccountSession).ToArray())
-                ReconcileQqAccessForSession(currentSession);
-            return;
-        }
-
         if (string.Equals(securityEvent.EventType, "qq_binding_changed", StringComparison.Ordinal)
             && securityEvent.TargetAccount is { Length: > 0 } account)
         {
@@ -6693,8 +6327,6 @@ public static partial class WebSocketBridge
 
     private static void ApplyQqBindingSecurityMutation(string account)
     {
-        if (!_qqAccessStore.RequiresWhitelist) return;
-        EvictIneligibleWaitingActivities();
         if (!TryGetActiveSession(account, out var session)) return;
         if (IsRegisteredPlayerSession(session))
         {
@@ -6704,57 +6336,13 @@ public static partial class WebSocketBridge
                 proto = "MsgQqAccessDenied",
                 result = false,
                 currentGameContinues = true,
-                logStr = "QQ 绑定已被管理员更新。当前对局不会中断；对局结束后请重新认证。",
+                logStr = "QQ 绑定已被管理员更新。当前对局可继续，对局结束后请重新认证。",
             });
             ScheduleQqRevokedSessionClose(session);
             return;
         }
 
         SupersedeSession(session, "QQ 绑定已被管理员更新，请重新登录认证。");
-    }
-
-    private static void ReconcileQqAccessForSession(WsSession session)
-    {
-        if (session.Account is null || !IsCurrentAccountSession(session)) return;
-        QqLoginAccessResult access;
-        try { access = _qqAccessStore.CheckNewGameAccess(session.Account); }
-        catch (Exception ex)
-        {
-            LogErr($"同步会话 QQ 资格失败 {session.Account}: {ex.Message}");
-            return;
-        }
-
-        if (access.Allowed)
-        {
-            session.ClearQqAccessRevoked();
-            if (access.UsesInternationalAccess) return;
-            Send(session.SessionId, new
-            {
-                proto = "MsgQqBindingChanged",
-                result = true,
-                bound = true,
-                qqMasked = access.MaskedQq,
-                currentlyWhitelisted = true,
-                logStr = "管理员已更新 QQ 绑定；当前会话可继续使用，后续重连需要重新认证。",
-            });
-            return;
-        }
-
-        if (IsRegisteredPlayerSession(session))
-        {
-            session.MarkQqAccessRevoked();
-            Send(session.SessionId, new
-            {
-                proto = "MsgQqAccessDenied",
-                result = false,
-                currentGameContinues = true,
-                logStr = "QQ 绑定资格已变化。当前对局不会被中断；对局结束后请重新登录并完成绑定。",
-            });
-            ScheduleQqRevokedSessionClose(session);
-            return;
-        }
-
-        SupersedeSession(session, "QQ 绑定资格已变化，请重新登录并完成绑定。");
     }
 
     private static bool IsRegisteredPlayerSession(WsSession session)
@@ -6772,7 +6360,7 @@ public static partial class WebSocketBridge
             {
                 if (session.IsQqAccessRevoked && !IsRegisteredPlayerSession(session))
                 {
-                    SupersedeSession(session, "当前对局已结束；请重新登录并完成 QQ 绑定。");
+                    SupersedeSession(session, "当前对局已结束，请重新登录。");
                     return;
                 }
                 try { await Task.Delay(TimeSpan.FromSeconds(1), _cts.Token); }

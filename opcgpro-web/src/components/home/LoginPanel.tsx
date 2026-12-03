@@ -9,14 +9,12 @@ import { NetManager } from "@/net/NetManager";
 import { eventBus } from "@/net/eventBus";
 import { getWebSocketEndpoints } from "@/net/wsEndpoint";
 import type { MsgLogin } from "@/types/net";
-import { normalizeQq } from "@/lib/qqWhitelist.mjs";
-import QqWhitelistImportPanel from "./QqWhitelistImportPanel";
 import {
   clearSessionReplacedNotice,
   getSessionReplacedNotice,
 } from "@/net/sessionReplacement";
 
-type AuthStep = "signIn" | "setUpPassword" | "qq" | "bootstrap";
+type AuthStep = "signIn" | "setUpPassword";
 
 const STATE_LABEL = {
   disconnected: "未连接",
@@ -42,13 +40,10 @@ export default function LoginPanel({
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [qq, setQq] = useState("");
-  const [qqAuthToken, setQqAuthToken] = useState("");
   const [pending, setPending] = useState(false);
   const submittedAccount = useRef<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
-  const qqInput = useRef<HTMLInputElement>(null);
   const connState = useNetStore((s) => s.connState);
   const { locale, t } = useLanguage();
   const label = (key: AuthMessageKey) => authText(key, locale);
@@ -71,7 +66,6 @@ export default function LoginPanel({
   }, []);
 
   useEffect(() => {
-    if (authStep === "qq") qqInput.current?.focus();
     if (authStep === "setUpPassword") passwordInput.current?.focus();
   }, [authStep]);
 
@@ -84,20 +78,7 @@ export default function LoginPanel({
       setPending(false);
       if (login.result) return;
 
-      if (login.needsQqWhitelistInitialization && login.canInitializeQqWhitelist) {
-        setAccount(login.account || requestedAccount);
-        setQqAuthToken(login.authToken ?? "");
-        setAuthStep("bootstrap");
-        setPassword("");
-        setConfirmPassword("");
-        HomeRequest.requestQqWhitelistStatus();
-      } else if (login.needsQqBinding && login.authToken) {
-        setAccount(login.account || requestedAccount);
-        setQqAuthToken(login.authToken);
-        setAuthStep("qq");
-        setPassword("");
-        setConfirmPassword("");
-      } else if (login.authChallenge && login.needsPasswordSetup) {
+      if (login.authChallenge && login.needsPasswordSetup) {
         setAccount(login.account || requestedAccount);
         setAuthStep("setUpPassword");
         setPassword("");
@@ -120,7 +101,7 @@ export default function LoginPanel({
   const handleLogin = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalizedAccount = account.trim();
-    if (!canLogin || submittedAccount.current || !normalizedAccount || authStep === "bootstrap") return;
+    if (!canLogin || submittedAccount.current || !normalizedAccount) return;
     clearSessionReplacedNotice();
     const store = useNetStore.getState();
     store.setError(null);
@@ -129,18 +110,7 @@ export default function LoginPanel({
       return;
     }
 
-    let sent: boolean;
-    if (authStep === "qq") {
-      let normalizedQq: string;
-      try { normalizedQq = normalizeQq(qq); }
-      catch (validationError) {
-        store.setError(validationError instanceof Error ? validationError.message : "QQ 格式无效。");
-        return;
-      }
-      sent = HomeRequest.login(normalizedAccount, undefined, false, normalizedQq, qqAuthToken);
-    } else {
-      sent = HomeRequest.login(normalizedAccount, password, false, undefined, undefined, authStep);
-    }
+    const sent = HomeRequest.login(normalizedAccount, password, false, undefined, authStep);
     if (sent) {
       submittedAccount.current = normalizedAccount;
       setPending(true);
@@ -158,126 +128,92 @@ export default function LoginPanel({
     setPassword("");
     setConfirmPassword("");
     setShowPassword(false);
-    setQq("");
-    setQqAuthToken("");
     useNetStore.getState().setError(getSessionReplacedNotice());
   };
 
   return (
     <div ref={panel} data-login-panel className="pb-1">
-      {authStep === "bootstrap" ? (
-        <div className="space-y-4">
-          <p className="rounded-xl border border-amber-800/70 bg-amber-950/25 px-3 py-2 text-sm leading-6 text-amber-100">
-            当前会话只能导入首份 QQ 白名单。导入完成后，你也必须绑定名单内 QQ 才能进入大厅或对局。
-          </p>
-          <QqWhitelistImportPanel bootstrap onImported={() => setAuthStep("qq")} />
-          <button type="button" onClick={resetToSignIn} className="min-h-11 w-full text-sm text-orange-300">{label("back")}</button>
+      <form data-no-i18n onSubmit={handleLogin} className="space-y-4" aria-busy={pending}>
+        <div className="space-y-1.5">
+          <label htmlFor="login-account" className="block text-sm font-semibold text-slate-200">
+            {label(authStep === "signIn" ? "accountOrEmail" : "account")}
+          </label>
+          <input
+            id="login-account"
+            name="username"
+            className={INPUT_CLASS}
+            value={account}
+            onChange={(event) => setAccount(event.target.value)}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={authStep === "signIn" ? 254 : 32}
+            readOnly={authStep === "setUpPassword"}
+            required
+          />
         </div>
-      ) : (
-        <form data-no-i18n onSubmit={handleLogin} className="space-y-4" aria-busy={pending}>
-          {authStep === "qq" ? (
-            <div className="space-y-3">
-              <p className="break-words text-sm text-slate-300">{label("verifiedAccount")} <strong data-no-i18n className="text-white">{account}</strong></p>
-              <label htmlFor="login-qq" className="block text-sm font-semibold text-slate-200">{label("bindQq")}</label>
-              <input
-                ref={qqInput}
-                id="login-qq"
-                className={INPUT_CLASS}
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                value={qq}
-                onChange={(event) => setQq(event.target.value.normalize("NFKC").replace(/[^0-9]/g, "").slice(0, 12))}
-                maxLength={12}
-                required
-              />
-              <p className="text-sm leading-6 text-slate-400">{label("qqInfo")}</p>
-            </div>
-          ) : (
-            <>
-              <div className="space-y-1.5">
-                <label htmlFor="login-account" className="block text-sm font-semibold text-slate-200">
-                  {label(authStep === "signIn" ? "accountOrEmail" : "account")}
-                </label>
-                <input
-                  id="login-account"
-                  name="username"
-                  className={INPUT_CLASS}
-                  value={account}
-                  onChange={(event) => setAccount(event.target.value)}
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  maxLength={authStep === "signIn" ? 254 : 32}
-                  readOnly={authStep === "setUpPassword"}
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="login-password" className="block text-sm font-semibold text-slate-200">{label("password")}</label>
-                <div className="relative">
-                  <input
-                    ref={passwordInput}
-                    id="login-password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    className={`${INPUT_CLASS} pr-14`}
-                    autoComplete={confirmNewPassword ? "new-password" : "current-password"}
-                    minLength={confirmNewPassword ? 8 : undefined}
-                    maxLength={128}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((visible) => !visible)}
-                    aria-label={label(showPassword ? "hidePassword" : "showPassword")}
-                    aria-pressed={showPassword}
-                    className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8">
-                      <path d="M3 12c2-4.5 5-7 9-7s7 2.5 9 7c-2 4.5-5 7-9 7s-7-2.5-9-7Z" />
-                      <circle cx="12" cy="12" r="2.5" />
-                      {showPassword && <path d="m3 3 18 18" strokeLinecap="round" />}
-                    </svg>
-                  </button>
-                </div>
-              </div>
-              {confirmNewPassword && (
-                <div className="space-y-1.5">
-                  <label htmlFor="login-password-confirm" className="block text-sm font-semibold text-slate-200">{label("confirmPassword")}</label>
-                  <input
-                    id="login-password-confirm"
-                    name="password-confirmation"
-                    type={showPassword ? "text" : "password"}
-                    className={INPUT_CLASS}
-                    autoComplete="new-password"
-                    minLength={8}
-                    maxLength={128}
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    required
-                  />
-                  <p className="text-xs leading-5 text-slate-400">{label("passwordLength")}</p>
-                </div>
-              )}
-            </>
-          )}
-          {error && (
-            <p role="alert" className="rounded-xl border border-red-800 bg-red-950/45 px-3 py-2 text-sm leading-5 text-red-200">
-              {authErrorText(errorCode, locale, t(error))}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={!canLogin || pending}
-            className="h-12 w-full rounded-xl bg-orange-400 font-bold text-slate-950 transition-colors hover:bg-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400"
-          >
-            {label(pending ? "verifying" : authStep)}
-          </button>
-        </form>
-      )}
+        <div className="space-y-1.5">
+          <label htmlFor="login-password" className="block text-sm font-semibold text-slate-200">{label("password")}</label>
+          <div className="relative">
+            <input
+              ref={passwordInput}
+              id="login-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              className={`${INPUT_CLASS} pr-14`}
+              autoComplete={confirmNewPassword ? "new-password" : "current-password"}
+              minLength={confirmNewPassword ? 8 : undefined}
+              maxLength={128}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={label(showPassword ? "hidePassword" : "showPassword")}
+              aria-pressed={showPassword}
+              className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8">
+                <path d="M3 12c2-4.5 5-7 9-7s7 2.5 9 7c-2 4.5-5 7-9 7s-7-2.5-9-7Z" />
+                <circle cx="12" cy="12" r="2.5" />
+                {showPassword && <path d="m3 3 18 18" strokeLinecap="round" />}
+              </svg>
+            </button>
+          </div>
+        </div>
+        {confirmNewPassword && (
+          <div className="space-y-1.5">
+            <label htmlFor="login-password-confirm" className="block text-sm font-semibold text-slate-200">{label("confirmPassword")}</label>
+            <input
+              id="login-password-confirm"
+              name="password-confirmation"
+              type={showPassword ? "text" : "password"}
+              className={INPUT_CLASS}
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={128}
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              required
+            />
+            <p className="text-xs leading-5 text-slate-400">{label("passwordLength")}</p>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="rounded-xl border border-red-800 bg-red-950/45 px-3 py-2 text-sm leading-5 text-red-200">
+            {authErrorText(errorCode, locale, t(error))}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={!canLogin || pending}
+          className="h-12 w-full rounded-xl bg-orange-400 font-bold text-slate-950 transition-colors hover:bg-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400"
+        >
+          {label(pending ? "verifying" : authStep)}
+        </button>
+      </form>
       {!canLogin && (
         <div className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-2 text-sm text-slate-300" aria-live="polite">
           <span>{STATE_LABEL[connState]}</span>
@@ -295,7 +231,7 @@ export default function LoginPanel({
             <button type="button" disabled={pending} onClick={onRegister} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-orange-300 hover:bg-slate-800">{t("邮箱注册")}</button>
           </div>
         </>
-      ) : authStep !== "bootstrap" && (
+      ) : (
         <button type="button" disabled={pending} onClick={resetToSignIn} className="mt-2 min-h-11 w-full rounded-lg text-sm font-semibold text-orange-300 hover:bg-slate-800">
           {label("back")}
         </button>

@@ -107,10 +107,8 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
             }
             if (message.proto === "MsgLogin") {
               const account = message.account;
-              if (account === "qq-fixture" && message.intent === "signIn" && message.password === "safari16-fixture-password") {
-                reply = { proto: "MsgLogin", result: false, account, needsQqBinding: true, authChallenge: true, authToken: "qt-fixture" };
-              } else if (message.intent === "signIn" && message.password === "safari16-fixture-password"
-                || message.qq === "123456789" && message.authToken === "qt-fixture"
+              if ("qq" in message) throw new Error("新版登录不得提交 QQ 号。");
+              if (message.intent === "signIn" && message.password === "safari16-fixture-password"
                 || account === "email-fixture" && message.authToken === "fixture-email-token"
                 || account === "google-fixture" && message.authToken === "fixture-google-token") {
                 reply = { proto: "MsgLogin", result: true, account, name: "兼容性验证玩家", decks: [] };
@@ -135,6 +133,15 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
       const guest = page.locator("[data-guest-home]");
       const panel = page.locator("[data-login-panel]");
+      async function openFreshSignIn() {
+        // 后面的用例从访客状态开始，清除上一段留下的同标签页会话。
+        await page.evaluate(() => {
+          sessionStorage.removeItem("grandumi_auth_account");
+          sessionStorage.removeItem("grandumi_auth_token");
+        });
+        await page.goto(new URL("/home?view=lobby", baseUrl).href);
+        await panel.waitFor();
+      }
       await guest.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor({ state: "visible" });
       assert.equal(await panel.count(), 0, "访客首屏不应打开登录面板。");
       const bottomNav = viewport.width < 768;
@@ -363,16 +370,12 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await registration.waitFor({ state: "hidden" });
         await signIn.click();
         const password = panel.getByLabel("密码", { exact: true });
-        await panel.getByLabel("账号或邮箱", { exact: true }).fill("qq-fixture");
+        await panel.getByLabel("账号或邮箱", { exact: true }).fill("unbound-fixture");
         await password.fill("safari16-fixture-password");
         await panel.getByRole("button", { name: "登录", exact: true }).click();
-        await panel.getByLabel("绑定 QQ", { exact: true }).waitFor();
-        await assertVisibleTouchTarget(panel.getByRole("button", { name: "绑定 QQ 并登录" }));
-        await panel.getByLabel("绑定 QQ", { exact: true }).fill("123456789");
-        await panel.getByRole("button", { name: "绑定 QQ 并登录" }).click();
         await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
-        await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
-        await signIn.click();
+        assert.equal(await page.getByLabel("绑定 QQ", { exact: true }).count(), 0);
+        await openFreshSignIn();
         const dialog = page.getByRole("dialog", { name: "登录 GrandUMI" });
         await dialog.waitFor();
         const signInAccount = panel.getByLabel("账号或邮箱", { exact: true });
@@ -427,8 +430,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const deckRequests = await page.evaluate(() => window.guestFixtureRequests);
         assert.ok(deckRequests.includes("MsgSaveDeck") && !deckRequests.includes("MsgSelectDeck"));
 
-        await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
-        await signIn.click();
+        await openFreshSignIn();
         const emailSignUp = panel.getByRole("button", { name: "邮箱注册", exact: true });
         await assertVisibleTouchTarget(emailSignUp);
         await emailSignUp.click();
@@ -449,8 +451,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "email-fixture");
         assert.equal(new URL(page.url()).hash, "", "邮箱验证票据应从地址栏清除。");
 
-        await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
-        await signIn.click();
+        await openFreshSignIn();
         const googleSignIn = panel.getByRole("link", { name: "使用 Google 登录" });
         await assertVisibleTouchTarget(googleSignIn);
         await googleSignIn.click();
@@ -469,7 +470,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
           ["ja", "アカウントまたはメールアドレス", "アカウントまたはパスワードが正しくありません。"],
         ]) {
           await page.evaluate(value => localStorage.setItem("grandumi_language", value), language);
-          await page.goto(new URL("/home?view=lobby", baseUrl).href);
+          await openFreshSignIn();
           await panel.getByLabel(accountLabel, { exact: true }).fill("locale-fixture");
           await panel.locator("#login-password").fill("invalid-password");
           await panel.locator("#login-password").press("Enter");

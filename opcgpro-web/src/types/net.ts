@@ -103,18 +103,11 @@ export interface MsgLogin extends MsgBase {
   intent?: "signIn" | "register" | "setUpPassword";
   password?: string;
   authToken?: string;
-  /** QQ 始终作为字符串传输，禁止用 JS number。 */
-  qq?: string;
   clientInstanceId?: string;
   resume?: boolean;
   needsPassword?: boolean;
   needsPasswordSetup?: boolean;
-  needsQqBinding?: boolean;
-  needsQqWhitelistInitialization?: boolean;
-  canInitializeQqWhitelist?: boolean;
   authChallenge?: boolean;
-  qqMasked?: string | null;
-  qqWhitelistVersion?: number | null;
   name?: string;     // 服务器返回的玩家昵称
   avatar?: string;
   cardBackId?: string;
@@ -1736,72 +1729,9 @@ export interface AdminPlayerSummary {
   /** 仅管理员协议返回；始终为字符串，禁止转为 JS number。 */
   qq?: string | null;
   qqMasked?: string | null;
-  qqCurrentlyWhitelisted?: boolean;
   qqBoundAt?: number | null;
   bindingRevision?: number;
   matchKind?: "account_exact" | "nickname_exact" | "qq_exact" | "fuzzy";
-}
-
-export interface QqAccountBindingStatus {
-  bound: boolean;
-  maskedQq?: string | null;
-  currentlyWhitelisted: boolean;
-  boundAt?: number | null;
-  revision?: number;
-}
-
-export interface QqWhitelistUpdateEvent {
-  id: number;
-  eventKey: string;
-  outcome: "success" | "failure";
-  source: string;
-  operationKey?: string | null;
-  /** Unix 毫秒，与账号、审计和导入时间字段保持一致。 */
-  occurredAt: number;
-  /** UTC+8 自然整点对应的 Unix 秒，仅用于同步任务关联。 */
-  scheduledHour?: number | null;
-  version?: number | null;
-  memberCount?: number | null;
-  addedCount?: number | null;
-  removedCount?: number | null;
-  removedBoundCount?: number | null;
-  error?: string | null;
-}
-
-export interface MsgQqWhitelistStatus extends MsgBase {
-  proto: "MsgQqWhitelistStatus";
-  result?: boolean;
-  logStr?: string;
-  initialized?: boolean;
-  version?: number;
-  memberCount?: number;
-  importedAt?: number | null;
-  importedBy?: string | null;
-  duplicateCount?: number;
-  addedCount?: number;
-  removedCount?: number;
-  removedBoundCount?: number;
-  maxImportBytes?: number;
-  maxImportMembers?: number;
-  bootstrapOnly?: boolean;
-  canImport?: boolean;
-  recentUpdates?: QqWhitelistUpdateEvent[];
-  accountBinding?: QqAccountBindingStatus;
-}
-
-export interface MsgQqWhitelistImport extends MsgBase {
-  proto: "MsgQqWhitelistImport";
-  json?: string;
-  result?: boolean;
-  logStr?: string;
-  version?: number;
-  importedAt?: number;
-  memberCount?: number;
-  duplicateCount?: number;
-  addedCount?: number;
-  removedCount?: number;
-  removedBoundCount?: number;
-  requiresQqBinding?: boolean;
 }
 
 export interface MsgQqAccessDenied extends MsgBase {
@@ -1809,15 +1739,6 @@ export interface MsgQqAccessDenied extends MsgBase {
   result?: false;
   logStr?: string;
   currentGameContinues?: boolean;
-}
-
-export interface MsgQqBindingChanged extends MsgBase {
-  proto: "MsgQqBindingChanged";
-  result?: boolean;
-  bound?: boolean;
-  qqMasked?: string | null;
-  currentlyWhitelisted?: boolean;
-  logStr?: string;
 }
 
 export interface AdminDeploymentStatus {
@@ -2154,10 +2075,7 @@ export type AnyMsg =
   | MsgSecret
   | MsgPing
   | MsgLogin
-  | MsgQqWhitelistStatus
-  | MsgQqWhitelistImport
   | MsgQqAccessDenied
-  | MsgQqBindingChanged
   | MsgAddAccount
   | MsgUpdatePs
   | MsgPlayerData

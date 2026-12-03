@@ -139,7 +139,7 @@ api.MapPost("/players", (Search input, HttpContext c) =>
         var matches = data.Players.SearchAccountsForAdmin(input.Query.Trim(), input.By);
         data.Cases.AppendPrivilegedAudit(actor, "admin_site", "admin_player_search", input.By, trace+"-result",
             "success", System.Text.Json.JsonSerializer.Serialize(new { correlation = trace, count = matches.Count }));
-        return Results.Ok(matches.Select(p => new { p.Account, p.DisplayName, p.QqMasked, p.QqCurrentlyWhitelisted, p.BindingRevision, p.LastLoginAt }));
+        return Results.Ok(matches.Select(p => new { p.Account, p.DisplayName, p.QqMasked, p.BindingRevision, p.LastLoginAt }));
     }
     catch (QqAccessValidationException)
     {

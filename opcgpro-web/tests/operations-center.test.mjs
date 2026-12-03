@@ -109,7 +109,7 @@ test("全部既有管理员写操作先写审计意图并记录最终结果", ()
   assert.match(bridge, /_operationsCenterStore\s*\?\? throw new OperationsCenterException\("audit_unavailable"/);
   for (const operation of [
     "global_announcement",
-    "maintenance_set", "ruleset_activate", "qq_whitelist_import",
+    "maintenance_set", "ruleset_activate",
     "admin_player_search",
   ]) {
     assert.match(bridge, new RegExp(`RequirePrivilegedAuditIntent\\([\\s\\S]{0,180}"${operation}`));

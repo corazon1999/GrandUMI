@@ -111,10 +111,7 @@ import type {
   MsgAdminApproval,
   OperationsCaseStatus,
   OperationsPenaltyKind,
-  MsgQqWhitelistStatus,
-  MsgQqWhitelistImport,
   MsgQqAccessDenied,
-  MsgQqBindingChanged,
   MsgRateLimited,
   MsgCloudReplayList,
   MsgCloudReplayLoad,
@@ -327,17 +324,8 @@ export function registerHomeProtocols() {
       case "MsgLogin":
         handleLogin(msg as MsgLogin);
         break;
-      case "MsgQqWhitelistStatus":
-        handleQqWhitelistStatus(msg as MsgQqWhitelistStatus);
-        break;
-      case "MsgQqWhitelistImport":
-        handleQqWhitelistImport(msg as MsgQqWhitelistImport);
-        break;
       case "MsgQqAccessDenied":
         handleQqAccessDenied(msg as MsgQqAccessDenied);
-        break;
-      case "MsgQqBindingChanged":
-        handleQqBindingChanged(msg as MsgQqBindingChanged);
         break;
       case "MsgPlayerData":
         handlePlayerData(msg as MsgPlayerData);
@@ -639,7 +627,7 @@ function handleLogin(msg: MsgLogin) {
     if (msg.needsPassword) {
       clearAuthToken(msg.account ?? "");
     }
-    if (msg.needsPassword || msg.needsQqBinding || msg.needsQqWhitelistInitialization) {
+    if (msg.needsPassword) {
       setDeckStorageAccount("");
       store.setLoggedIn(false);
       if (typeof window !== "undefined" && browserRoute() === "/game") {
@@ -658,28 +646,8 @@ function handleLogin(msg: MsgLogin) {
   }
 }
 
-function handleQqWhitelistStatus(msg: MsgQqWhitelistStatus) {
-  if (msg.result !== true) {
-    showMessage(msg.logStr ?? "QQ 白名单状态读取失败", "error");
-    return;
-  }
-  useNetStore.getState().setQqWhitelistStatus(msg);
-}
-
-function handleQqWhitelistImport(msg: MsgQqWhitelistImport) {
-  showMessage(
-    msg.logStr ?? (msg.result ? "QQ 白名单已导入" : "QQ 白名单导入失败"),
-    msg.result ? "info" : "error",
-  );
-  if (msg.result) HomeRequest.requestQqWhitelistStatus();
-}
-
 function handleQqAccessDenied(msg: MsgQqAccessDenied) {
   showMessage(msg.logStr ?? "当前会话没有执行该操作的权限", "error");
-}
-
-function handleQqBindingChanged(msg: MsgQqBindingChanged) {
-  showMessage(msg.logStr ?? "QQ 绑定状态已更新", msg.result === false ? "error" : "info");
 }
 
 function applyPlayerData(
@@ -1546,7 +1514,6 @@ export const HomeRequest = {
     account: string,
     password?: string,
     resume = false,
-    qq?: string,
     authTokenOverride?: string,
     intent?: MsgLogin["intent"],
   ) {
@@ -1558,17 +1525,8 @@ export const HomeRequest = {
       ...(password === undefined
         ? { authToken: authTokenOverride ?? readAuthToken(account) }
         : { password }),
-      ...(qq === undefined ? {} : { qq }),
       ...(intent === undefined ? {} : { intent }),
     } as MsgLogin);
-  },
-
-  requestQqWhitelistStatus() {
-    return NetManager.send({ proto: "MsgQqWhitelistStatus" } as MsgQqWhitelistStatus);
-  },
-
-  importQqWhitelist(json: string) {
-    return NetManager.send({ proto: "MsgQqWhitelistImport", json } as MsgQqWhitelistImport);
   },
 
   addAccount(id: string, password: string, name: string) {

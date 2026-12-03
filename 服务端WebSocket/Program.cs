@@ -164,9 +164,9 @@ var sharedAccountSummary = sharedAccountDatabase.Initialize(
 var fixedTestAccounts = FixedTestAccounts.FromEnvironment(playerDataStore, sharedAccountDatabase);
 var internationalAuth = InternationalAuthOptions.Read();
 var accountAuthenticationStore = new AccountAuthenticationStore(playerDataStore, sharedAccountDatabase, fixedTestAccounts);
-var qqAccessStore = new QqAccessStore(sharedAccountDatabase, AdministratorPolicy.GetAuthorizedAccounts(), fixedTestAccounts,
-    internationalAuth.Scope, requiresWhitelist: !internationalAuth.OpenAccountAccess);
-if (fixedTestAccounts is not null) Console.WriteLine($"[固定测试账号] 已启用16个测试白名单账号；凭证库：{fixedTestAccounts.DatabasePath}");
+var qqAccessStore = new QqAccessStore(sharedAccountDatabase, fixedTestAccounts: fixedTestAccounts,
+    internationalScope: internationalAuth.Scope, requiresWhitelist: false);
+if (fixedTestAccounts is not null) Console.WriteLine($"[固定测试账号] 已启用16个固定测试账号；凭证库：{fixedTestAccounts.DatabasePath}");
 var operationsCenterStore = new OperationsCenterStore(Path.Combine(
     Path.GetDirectoryName(playerDataStore.DatabasePath)!,
     "operations-center.db"));
@@ -185,19 +185,6 @@ Console.WriteLine($"[玩家数据] SQLite: {playerDataStore.DatabasePath}");
 Console.WriteLine($"[共享账号] SQLite: {sharedAccountDatabase.DatabasePath}；账号 {sharedAccountSummary.AccountCount}，绑定 {sharedAccountSummary.BindingCount}");
 Console.WriteLine($"[运营中心] SQLite: {operationsCenterStore.DatabasePath}；待处理一致性差异 {initialConsistencySnapshot.OpenFindings}");
 Console.WriteLine($"[云回放] SQLite: {cloudReplayStore.DatabasePath}；只录制功能上线后新完成的对局");
-if (qqAccessStore.RequiresWhitelist)
-{
-    var qqWhitelistStatus = qqAccessStore.GetStatus();
-    Console.WriteLine(qqWhitelistStatus.Initialized
-        ? $"[QQ 准入] 白名单 v{qqWhitelistStatus.Version}，{qqWhitelistStatus.MemberCount} 人"
-        : "[QQ 准入] 白名单尚未初始化，仅既有授权管理员可导入首份名单");
-}
-else Console.WriteLine("[QQ 准入] 测试服允许所有已验证账号登录和对局。");
-var qqWhitelistSyncOptions = QqWhitelistSyncOptions.FromEnvironment();
-Console.WriteLine(qqWhitelistSyncOptions is null
-    ? "[QQ 白名单同步] 自动整点同步安全关闭"
-    : $"[QQ 白名单同步] v1 保留群 {qqWhitelistSyncOptions.GroupName}（{qqWhitelistSyncOptions.GroupId}）；"
-      + $"v2 固定三群 {string.Join(", ", qqWhitelistSyncOptions.SourceGroupIds)}");
 var onlinePlayerHistoryStore = new OnlinePlayerHistoryStore(Path.Combine(
     Path.GetDirectoryName(playerDataStore.DatabasePath)!,
     "online-player-history.db"));
@@ -372,9 +359,6 @@ app.MapGet("/card-assets/{name}", (HttpContext context, string name) =>
     context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     return Results.File(asset, mime);
 });
-
-if (qqWhitelistSyncOptions is not null)
-    QqWhitelistSyncHttpEndpoint.Map(app, qqAccessStore, qqWhitelistSyncOptions);
 
 app.MapGet("/meta-stats", (HttpRequest request) => LeaderStatsStore.Default.ReadMetaReport(request.Query));
 app.MapGet("/meta-decks", (string leader, string? signature) =>

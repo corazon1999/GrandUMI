@@ -347,11 +347,11 @@ class OneClickEntryStaticTests(unittest.TestCase):
         self.assertIn("RemoteDir -notmatch", self.ps)
         self.assertIn("SshTarget -notmatch", self.ps)
 
-    def test本地必须调用游戏同一解析器并校验三群成员摘要(self):
-        self.assertIn(
-            "../opcgpro-web/src/lib/qqWhitelist.mjs", self.verifier
-        )
-        self.assertIn("previewQqWhitelistJson", self.verifier)
+    def test本地独立校验三群成员及摘要(self):
+        self.assertNotIn("../opcgpro-web", self.verifier)
+        self.assertIn("requireQqList(root.members", self.verifier)
+        self.assertIn("raw.length > MAX_EXPORT_BYTES", self.verifier)
+        self.assertIn("members.length > MAX_EXPORT_MEMBERS", self.verifier)
         self.assertIn('createHash("sha256")', self.verifier)
         self.assertIn("snapshot_sha256", self.verifier)
         self.assertGreaterEqual(self.ps.count("Invoke-LocalVerifier"), 3)

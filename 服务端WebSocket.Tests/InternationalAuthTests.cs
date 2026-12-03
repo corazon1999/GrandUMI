@@ -71,7 +71,7 @@ public sealed class InternationalAuthTests : IDisposable
     }
 
     [Fact]
-    public void 测试服允许未绑定与被移出名单的已验证账号登录和共同开局()
+    public void 停用白名单后已验证账号可以登录与共同开局()
     {
         var whitelistAccess = new QqAccessStore(_database, ["释迦"]);
         var openAccess = new QqAccessStore(_database, requiresWhitelist: false);
@@ -95,6 +95,24 @@ public sealed class InternationalAuthTests : IDisposable
         Assert.True(openAccess.CheckNewGameAccess(second.Account).Allowed);
         Assert.Equal(1, openAccess.ExecuteNewGameAdmission([first.Account, second.Account], () => 1));
         Assert.Throws<QqAccessDeniedException>(() => openAccess.ExecuteNewGameAdmission([null], () => 1));
+        Assert.Equal(1, whitelistAccess.GetStatus().MemberCount);
+    }
+
+    [Fact]
+    public void 停用白名单后管理绑定不需要成员名单且仍限制重复绑定()
+    {
+        var access = new QqAccessStore(_database, requiresWhitelist: false);
+        Assert.False(access.GetStatus().Initialized);
+
+        var bound = access.AdminUpdateBinding("释迦", "Unbound", "set", "12345", 0, Guid.NewGuid().ToString("N"));
+        Assert.Equal("12345", bound.Qq);
+        Assert.Equal("Unbound", Assert.Single(access.SearchAccountsForAdmin("12345", "qq")).Account);
+        Assert.True(access.GetAccountBindingStatus("Unbound").Bound);
+        Assert.Throws<QqAccessValidationException>(() =>
+            access.AdminUpdateBinding("释迦", "Removed", "set", "12345", 0, Guid.NewGuid().ToString("N")));
+        access.AdminUpdateBinding("释迦", "Unbound", "unbind", null, bound.Revision, Guid.NewGuid().ToString("N"));
+        Assert.False(access.GetAccountBindingStatus("Unbound").Bound);
+        Assert.False(access.GetStatus().Initialized);
     }
 
     [Fact]
@@ -119,6 +137,11 @@ public sealed class InternationalAuthTests : IDisposable
         _accounts.RegisterInternationalEmail(Scope, token, "Ordinary", password);
         Assert.True(_accounts.Authenticate("Ordinary", password, null, AccountAuthenticationIntent.SignIn,
             allowUnverifiedAccountClaim: false).Success);
+        Assert.True(new QqAccessStore(_database, internationalScope: Scope, requiresWhitelist: false)
+            .EvaluateLogin("Ordinary", null).Allowed);
+        Assert.Equal(QqLoginAccessKind.InternationalUnavailable,
+            new QqAccessStore(_database, internationalScope: "other", requiresWhitelist: false)
+                .EvaluateLogin("Ordinary", null).Kind);
     }
 
     [Fact]
@@ -180,6 +203,7 @@ public sealed class InternationalAuthTests : IDisposable
         var status = await client.GetFromJsonAsync<JsonElement>(AuthPath + "/status");
         Assert.True(status.GetProperty("email").GetBoolean());
         Assert.True(status.GetProperty("canEnroll").GetBoolean());
+        Assert.False(status.GetProperty("qqWhitelistRequired").GetBoolean());
         using var sent = await client.PostAsJsonAsync(AuthPath + "/email/start", new { email = "player@example.test" });
         Assert.Equal(HttpStatusCode.NoContent, sent.StatusCode);
         var token = new Uri(Assert.IsType<string>(emailedLink)).Fragment["#verify-email=".Length..];

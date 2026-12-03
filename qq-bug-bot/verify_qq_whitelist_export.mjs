@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
-import { previewQqWhitelistJson } from "../opcgpro-web/src/lib/qqWhitelist.mjs";
+
+const MAX_EXPORT_BYTES = 256 * 1024;
+const MAX_EXPORT_MEMBERS = 10_000;
 
 const TARGET_GROUPS = [
   { groupId: "297542853", expectedName: "UMI网咖" },
@@ -60,6 +62,7 @@ async function verify(fileName) {
     throw new Error("无法读取待校验的白名单文件。");
   }
   reject(!fileInfo.isFile(), "校验目标不是普通文件。");
+  reject(raw.length > MAX_EXPORT_BYTES, "导出 JSON 不能超过 256 KiB。");
   const text = raw.toString("utf8");
   let root;
   try {
@@ -126,31 +129,27 @@ async function verify(fileName) {
     });
   }
 
-  const preview = previewQqWhitelistJson(text);
-  reject(preview.totalCount !== preview.uniqueCount, "最终成员列表没有跨群去重。");
-  reject(preview.duplicateCount !== 0, "成员列表包含重复 QQ。");
-  reject(!Array.isArray(root.members), "成员列表缺失。");
-  reject(root.members.some((qq) => typeof qq !== "string" || !/^[0-9]{5,12}$/.test(qq)), "成员列表包含无效 QQ。");
-  reject(JSON.stringify(root.members) !== JSON.stringify([...root.members].sort()), "成员列表没有按 QQ 排序。");
-  reject(root.members.some((qq) => configuredExcludedBotSet.has(qq)), "成员列表仍包含已配置的机器人 QQ。");
+  const members = requireQqList(root.members, "最终成员列表", { allowEmpty: false });
+  reject(members.length > MAX_EXPORT_MEMBERS, "最终成员列表不能超过 10000 条。");
+  reject(members.some((qq) => configuredExcludedBotSet.has(qq)), "成员列表仍包含已配置的机器人 QQ。");
   const recomputedMembers = [...new Set(eligibleMembersAcrossGroups)].sort();
-  reject(JSON.stringify(root.members) !== JSON.stringify(recomputedMembers), "最终成员列表不是三个来源群的严格去重并集。");
+  reject(JSON.stringify(members) !== JSON.stringify(recomputedMembers), "最终成员列表不是三个来源群的严格去重并集。");
 
   reject(validation.original_count !== originalCount, "三群原始成员人数元数据不一致。");
   reject(validation.eligible_count !== eligibleCount, "三群排除机器人后人数元数据不一致。");
-  reject(validation.unique_count !== preview.uniqueCount, "去重成员人数元数据不一致。");
-  reject(validation.duplicate_count !== eligibleCount - preview.uniqueCount, "跨群重复成员人数元数据不一致。");
+  reject(validation.unique_count !== members.length, "去重成员人数元数据不一致。");
+  reject(validation.duplicate_count !== eligibleCount - members.length, "跨群重复成员人数元数据不一致。");
   reject(validation.excluded_bot_count !== excludedBotCount, "机器人排除人数元数据不一致。");
   reject(validation.invalid_count !== 0, "无效成员校验结果无效。");
   reject(validation.cross_group_count !== 0, "串群校验结果无效。");
   reject(JSON.stringify(validation.group_ids_seen) !== JSON.stringify(TARGET_GROUP_IDS), "成员所属群元数据无效。");
-  const canonicalMembers = root.members.map((qq) => `${qq}\n`).join("");
+  const canonicalMembers = members.map((qq) => `${qq}\n`).join("");
   const snapshotSha256 = createHash("sha256").update(canonicalMembers, "utf8").digest("hex");
   reject(root.snapshot_sha256 !== snapshotSha256, "成员并集摘要不一致。");
 
   return {
     filePath: fullPath,
-    memberCount: preview.uniqueCount,
+    memberCount: members.length,
     groupMemberCounts,
     crossGroupDuplicateCount: validation.duplicate_count,
     excludedBotCount,
