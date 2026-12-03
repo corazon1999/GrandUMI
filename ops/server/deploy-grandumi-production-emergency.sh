@@ -288,19 +288,24 @@ expected_frontend="$repo/releases/$target/frontend"
   || die "发布成功后 A/B 槽没有收敛到同一目标版本"
 
 active_frontend="$repo/slots/$active_slot/frontend"
-python3 - "$active_frontend/public/network-endpoints.json" <<'PY'
+case "$(cat /etc/grandumi/primary-domain-mode 2>/dev/null || echo legacy)" in
+  legacy|root) primary_domain=grand-umi.com ;;
+  ygo) primary_domain=ygo.grand-umi.com ;;
+  *) die "正式服主域模式无效" ;;
+esac
+python3 - "$active_frontend/public/network-endpoints.json" "$primary_domain" <<'PY'
 import json
 import sys
 
 with open(sys.argv[1], "r", encoding="utf-8") as handle:
     endpoints = json.load(handle).get("endpoints", [])
 enabled = [item.get("url") for item in endpoints if item.get("enabled")]
-expected = ["wss://direct.grand-umi.com/ws", "wss://ygo.grand-umi.com/ws"]
+expected = ["wss://direct.grand-umi.com/ws", f"wss://{sys.argv[2]}/ws"]
 if enabled != expected:
     raise SystemExit(f"正式服 WebSocket 端点顺序无效：{enabled!r}")
 PY
-curl -fsS --resolve ygo.grand-umi.com:443:127.0.0.1 \
-  https://ygo.grand-umi.com/backend/ready >/dev/null
+curl -fsS --resolve "$primary_domain:443:127.0.0.1" \
+  "https://$primary_domain/backend/ready" >/dev/null
 curl -fsS --resolve direct.grand-umi.com:443:127.0.0.1 \
   https://direct.grand-umi.com/backend/ready >/dev/null
 

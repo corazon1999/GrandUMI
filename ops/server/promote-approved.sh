@@ -124,7 +124,12 @@ if [[ "$need_front" == 1 ]]; then
   [[ "$need_npm" == 1 || ! -d node_modules ]] && npm ci
   rm -rf .next.previous
   [[ -d .next ]] && mv .next .next.previous
-  if ! NEXT_PUBLIC_WS_URL='wss://ygo.grand-umi.com/ws' \
+  case "$(cat /etc/grandumi/primary-domain-mode 2>/dev/null || echo legacy)" in
+    legacy|root) primary_domain=grand-umi.com ;;
+    ygo) primary_domain=ygo.grand-umi.com ;;
+    *) die "正式服主域模式无效" ;;
+  esac
+  if ! NEXT_PUBLIC_WS_URL="wss://$primary_domain/ws" \
       NEXT_PUBLIC_ASSET_ORIGIN='https://assets.grand-umi.com' \
       NEXT_PUBLIC_GRANDUMI_COMMIT="$approved" \
       CARD_BACK_API_URL='http://127.0.0.1:8080' npm run build; then

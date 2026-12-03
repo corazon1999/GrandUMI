@@ -22,7 +22,7 @@ flock -n 9 || { echo "主域准备、切换或其他中转任务正在执行" >&
 
 domain_mode="$(cat "$mode_file" 2>/dev/null || echo legacy)"
 case "$domain_mode" in
-  legacy) upstream_host=grand-umi.com ;;
+  legacy|root) upstream_host=grand-umi.com ;;
   ygo) upstream_host=ygo.grand-umi.com ;;
   *) echo "未知正式主域模式：$domain_mode" >&2; exit 1 ;;
 esac

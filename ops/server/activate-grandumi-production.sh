@@ -18,7 +18,7 @@ direct_release="${GRANDUMI_PRODUCTION_DIRECT:-0}"
 domain_mode="$(cat /etc/grandumi/primary-domain-mode 2>/dev/null || echo legacy)"
 
 case "$domain_mode" in
-  legacy) primary_domain=grand-umi.com ;;
+  legacy|root) primary_domain=grand-umi.com ;;
   ygo) primary_domain=ygo.grand-umi.com ;;
   *) echo "错误：未知正式主域模式：$domain_mode" >&2; exit 1 ;;
 esac

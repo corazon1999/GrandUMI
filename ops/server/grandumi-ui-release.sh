@@ -20,7 +20,12 @@ case "$environment" in
       exec 9>/run/lock/grandumi-test-deploy.lock; flock -n 9 || die "测试服正在发布"
     fi ;;
   production)
-    repo=/opt/grandumi; host=ygo.grand-umi.com; assets=https://assets.grand-umi.com
+    repo=/opt/grandumi; assets=https://assets.grand-umi.com
+    case "$(cat /etc/grandumi/primary-domain-mode 2>/dev/null || echo legacy)" in
+      legacy|root) host=grand-umi.com ;;
+      ygo) host=ygo.grand-umi.com ;;
+      *) die "正式服主域模式无效" ;;
+    esac
     exec 9>/var/lib/grandumi-ha/switch.lock; flock -n 9 || die "完整发布正在切槽"
     slot="$(cat /var/lib/grandumi-ha/active-slot)"
     case "$slot" in a) backend=8080; frontend=3000 ;; b) backend=8082; frontend=3002 ;; *) die "活动槽无效" ;; esac

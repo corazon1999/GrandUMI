@@ -10,6 +10,7 @@ Type=simple
 User=grandumi
 Group=grandumi
 EnvironmentFile=-/etc/grandumi/qq-whitelist-sync.env
+EnvironmentFile=-/etc/grandumi/grandumi-production-auth.env
 EnvironmentFile=/etc/grandumi/backend-%i.env
 WorkingDirectory=/opt/grandumi/slots/%i/backend
 ExecStart=/opt/dotnet/dotnet /opt/grandumi/slots/%i/backend/GrandUMIServer.dll ${GRANDUMI_BACKEND_PORT}

@@ -113,11 +113,16 @@ build_builtin_recovery_alias_manifest "$publish_next"
 write_drained_release_marker "$publish_next"
 
 cd "$build_root/opcgpro-web"
+case "$(cat /etc/grandumi/primary-domain-mode 2>/dev/null || echo legacy)" in
+  legacy|root) primary_domain=grand-umi.com ;;
+  ygo) primary_domain=ygo.grand-umi.com ;;
+  *) die "正式服主域模式无效" ;;
+esac
 npm ci --no-audit --no-fund
-cat > public/network-endpoints.json <<'JSON'
-{"version":1,"hosts":["ygo.grand-umi.com","direct.grand-umi.com"],"endpoints":[{"url":"wss://direct.grand-umi.com/ws","enabled":true},{"url":"wss://ygo.grand-umi.com/ws","enabled":true}]}
+cat > public/network-endpoints.json <<JSON
+{"version":1,"hosts":["$primary_domain","direct.grand-umi.com"],"endpoints":[{"url":"wss://direct.grand-umi.com/ws","enabled":true},{"url":"wss://$primary_domain/ws","enabled":true}]}
 JSON
-if ! GRANDUMI_UI_BUILD="$target" NEXT_PUBLIC_WS_URL='wss://ygo.grand-umi.com/ws' \
+if ! GRANDUMI_UI_BUILD="$target" NEXT_PUBLIC_WS_URL="wss://$primary_domain/ws" \
     NEXT_PUBLIC_ASSET_ORIGIN='https://assets.grand-umi.com' \
     NEXT_PUBLIC_GRANDUMI_COMMIT="$target" \
     CARD_BACK_API_URL=http://127.0.0.1:8080 npm run build; then

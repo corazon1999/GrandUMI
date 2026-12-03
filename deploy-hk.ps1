@@ -245,17 +245,25 @@ if ($deployedHead -ne $localHead) {
   Die "正式服版本标记不一致：期望 $localHead，实际 $deployedHead。"
 }
 
-$homeCode = & curl.exe -sS --noproxy '*' -o NUL -w "%{http_code}" -L "https://ygo.grand-umi.com/"
+$domainMode = (& $ssh -o BatchMode=yes -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 $Server "cat /etc/grandumi/primary-domain-mode").Trim()
+Assert-LastExitCode "无法读取正式服主域模式。"
+$primaryDomain = switch -Exact ($domainMode) {
+  "root" { "grand-umi.com" }
+  "legacy" { "grand-umi.com" }
+  "ygo" { "ygo.grand-umi.com" }
+  default { Die "正式服主域模式无效：$domainMode" }
+}
+$homeCode = & curl.exe -sS --noproxy '*' -o NUL -w "%{http_code}" -L "https://$primaryDomain/"
 Assert-LastExitCode "正式服首页公网请求失败。"
 if ($homeCode -ne "200") { Die "正式服首页公网验证失败：HTTP $homeCode。" }
 
-$readyRaw = & curl.exe -fsS --noproxy '*' "https://ygo.grand-umi.com/backend/ready"
+$readyRaw = & curl.exe -fsS --noproxy '*' "https://$primaryDomain/backend/ready"
 Assert-LastExitCode "正式服 /backend/ready 公网验证失败。"
-$versionRaw = & curl.exe -fsS --noproxy '*' "https://ygo.grand-umi.com/backend/version"
+$versionRaw = & curl.exe -fsS --noproxy '*' "https://$primaryDomain/backend/version"
 Assert-LastExitCode "正式服 /backend/version 公网验证失败。"
 $directReadyRaw = & curl.exe -fsS --noproxy '*' "https://direct.grand-umi.com/backend/ready"
 Assert-LastExitCode "正式服低延迟直连 /backend/ready 验证失败。"
-$endpointsRaw = & curl.exe -fsS --noproxy '*' "https://ygo.grand-umi.com/network-endpoints.json"
+$endpointsRaw = & curl.exe -fsS --noproxy '*' "https://$primaryDomain/network-endpoints.json"
 Assert-LastExitCode "正式服 WebSocket 端点清单读取失败。"
 try {
   $ready = $readyRaw | ConvertFrom-Json
@@ -277,7 +285,7 @@ if ($version.commit -ne $localHead) {
 $enabledEndpoints = @($endpoints.endpoints | Where-Object { $_.enabled } | ForEach-Object { $_.url })
 if ($enabledEndpoints.Count -ne 2 -or
     $enabledEndpoints[0] -ne "wss://direct.grand-umi.com/ws" -or
-    $enabledEndpoints[1] -ne "wss://ygo.grand-umi.com/ws") {
+    $enabledEndpoints[1] -ne "wss://$primaryDomain/ws") {
   Die "正式服 WebSocket 端点顺序不正确：$($enabledEndpoints -join ', ')。"
 }
 

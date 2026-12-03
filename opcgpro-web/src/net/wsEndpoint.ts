@@ -1,8 +1,8 @@
 import { EndpointPreferences } from "./endpointPreference";
 
 const LOCAL_WS_URL = "ws://localhost:8080/ws";
-const PRIMARY_HOST = "ygo.grand-umi.com";
-const LEGACY_HOST = "grand-umi.com";
+const PRIMARY_HOST = "grand-umi.com";
+const LEGACY_HOST = "ygo.grand-umi.com";
 const DIRECT_HOST = "direct.grand-umi.com";
 const RUNTIME_CONFIG_PATH = "/network-endpoints.json";
 const RUNTIME_CACHE_KEY = "grandumi_network_endpoints_v1";
@@ -32,7 +32,8 @@ export function buildWebSocketEndpoints(
   const directUrl = `${socketProtocol}://${DIRECT_HOST}/ws`;
   // 正式服优先香港直连，新主域的代理入口作为跨线路兜底。
   // 切换窗口仍识别旧主域，确保已打开页面不会因域名切换失去直连能力。
-  return uniqueEndpoints([directUrl, configuredUrl]);
+  const siteFallback = hostname === PRIMARY_HOST ? `${socketProtocol}://${PRIMARY_HOST}/ws` : configuredUrl;
+  return uniqueEndpoints([directUrl, siteFallback]);
 }
 
 /**

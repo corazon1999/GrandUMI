@@ -27,7 +27,7 @@ test("新正式主域、直连域和切换前旧域均优先香港直连，新�
   );
   assert.deepEqual(
     buildWebSocketEndpoints("wss://ygo.grand-umi.com/ws", "grand-umi.com", "https:"),
-    ["wss://direct.grand-umi.com/ws", "wss://ygo.grand-umi.com/ws"],
+    ["wss://direct.grand-umi.com/ws", "wss://grand-umi.com/ws"],
   );
   assert.deepEqual(
     buildWebSocketEndpoints("wss://test.grand-umi.com/ws", "test.grand-umi.com", "https:"),

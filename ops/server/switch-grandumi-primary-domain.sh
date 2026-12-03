@@ -40,15 +40,18 @@ root_path() {
 
 system_legacy_config="$(root_path /etc/nginx/sites-available/grandumi-production-legacy)"
 system_ygo_config="$(root_path /etc/nginx/sites-available/grandumi-production-ygo)"
+system_redirect_config="$(root_path /etc/nginx/sites-available/grandumi-ygo-redirect-template)"
 system_precut_config="$(root_path /etc/nginx/sites-available/grandumi-ygo-precut-template)"
 if [[ -f "$source_root/ops/server/grandumi-production.nginx" ]]; then
   legacy_config="$source_root/ops/server/grandumi-production.nginx"
   ygo_config="$source_root/ops/server/grandumi-production-ygo.nginx"
   precut_config="$source_root/ops/server/grandumi-ygo-precut.nginx"
+  redirect_config="$source_root/ops/server/grandumi-ygo-redirect.nginx"
 else
   legacy_config="$system_legacy_config"
   ygo_config="$system_ygo_config"
   precut_config="$system_precut_config"
+  redirect_config="$system_redirect_config"
 fi
 
 live_config="$(root_path /etc/nginx/sites-available/grandumi-production)"
@@ -129,7 +132,9 @@ mode_probe_is_stable() {
   else
     [[ "$last_old_http_code" == 308 ]] || return 1
     is_active_site_code "$last_old_https_code" || return 1
-    if (( has_new_domain_certificate == 1 )); then
+    if [[ "$expected_mode" == root ]]; then
+      [[ "$last_new_http_code" == 308 && "$last_new_https_code" == 308 ]] || return 1
+    elif (( has_new_domain_certificate == 1 )); then
       [[ "$last_new_http_code" == 503 && "$last_new_https_code" == 503 ]] || return 1
     fi
   fi
@@ -262,13 +267,14 @@ rollback_failed_switch() {
   exit 70
 }
 
-[[ "$action" == cutover || "$action" == rollback ]] \
-  || die "用法：$0 cutover|rollback"
+[[ "$action" == cutover || "$action" == rollback || "$action" == root ]] \
+  || die "用法：$0 cutover|rollback|root"
 if [[ "$test_mode" != 1 ]]; then
   [[ "$EUID" -eq 0 ]] || die "必须以 root 执行"
 fi
 [[ -f "$legacy_config" && -f "$ygo_config" && -f "$precut_config" ]] \
   || die "缺少域名切换 Nginx 配置"
+[[ "$action" != root || -f "$redirect_config" ]] || die "缺少历史域名跳转配置"
 [[ -f "$live_config" ]] || die "缺少当前正式站点配置：$live_config"
 [[ ! -L "$live_config" ]] || die "当前正式站点配置不得是符号链接：$live_config"
 command -v flock >/dev/null || die "缺少 flock，无法建立切换互斥锁"
@@ -309,8 +315,8 @@ if [[ -f "$new_certificate" ]]; then
   has_new_domain_certificate=1
   openssl x509 -in "$new_certificate" -noout -checkhost "$new_domain" >/dev/null \
     || die "新主域证书主机名校验失败"
-elif [[ "$action" == cutover ]]; then
-  die "缺少新主域证书：$new_domain"
+elif [[ "$action" == cutover || "$action" == root ]]; then
+  die "缺少 ygo.grand-umi.com 证书"
 fi
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)-$$"
@@ -324,7 +330,7 @@ if [[ -f "$mode_file" ]]; then
 else
   previous_mode=legacy
 fi
-[[ "$previous_mode" == legacy || "$previous_mode" == ygo ]] \
+[[ "$previous_mode" == legacy || "$previous_mode" == root || "$previous_mode" == ygo ]] \
   || die "当前主域模式文件无效：$previous_mode"
 snapshot_path_entry "$precut_site_available" precut-available
 snapshot_path_entry "$precut_site_enabled" precut-enabled
@@ -352,6 +358,7 @@ if [[ "$action" == cutover ]]; then
 else
   selected_config="$legacy_config"
   selected_mode=legacy
+  if [[ "$action" == root ]]; then selected_mode=root; fi
   runtime_json='{"version":1,"hosts":["grand-umi.com","direct.grand-umi.com"],"endpoints":[{"url":"wss://direct.grand-umi.com/ws","enabled":true},{"url":"wss://grand-umi.com/ws","enabled":true}]}'
 fi
 
@@ -361,6 +368,9 @@ mutations_started=1
 
 if [[ "$action" == cutover ]]; then
   rm -f "$precut_site_enabled"
+elif [[ "$action" == root ]]; then
+  install -m 0644 "$redirect_config" "$precut_site_available"
+  ln -sfn "$precut_site_available" "$precut_site_enabled"
 else
   if (( has_new_domain_certificate == 1 )); then
     install -m 0644 "$precut_config" "$precut_site_available"

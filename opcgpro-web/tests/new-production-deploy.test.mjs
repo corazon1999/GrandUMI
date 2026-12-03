@@ -205,6 +205,9 @@ fi
 if [[ "$GRANDUMI_DOMAIN_CUTOVER_TEST_ACTION" == cutover ]]; then
   selected_mode=ygo
   previous_mode=legacy
+elif [[ "$GRANDUMI_DOMAIN_CUTOVER_TEST_ACTION" == root ]]; then
+  selected_mode=root
+  previous_mode=ygo
 else
   selected_mode=legacy
   previous_mode=ygo
@@ -225,11 +228,12 @@ scheme="\${url%%://*}"
 remainder="\${url#*://}"
 domain="\${remainder%%/*}"
 code=000
-if [[ "$response_mode" == legacy ]]; then
+if [[ "$response_mode" == legacy || "$response_mode" == root ]]; then
   case "$scheme|$domain" in
     "http|grand-umi.com") code=308 ;;
     "https|grand-umi.com") code=502 ;;
-    "http|ygo.grand-umi.com"|"https|ygo.grand-umi.com") code=503 ;;
+    "http|ygo.grand-umi.com"|"https|ygo.grand-umi.com")
+      if [[ "$response_mode" == root ]]; then code=308; else code=503; fi ;;
     "https|direct.grand-umi.com") code=502 ;;
     "https|assets.grand-umi.com") code=200 ;;
   esac
@@ -264,7 +268,7 @@ async function prepareDomainSwitchSandbox({ action, scenario }) {
   const nativeRoot = await mkdtemp(path.join(tempBase, "domain-cutover-"));
   const bashRoot = toBashPath(bashPath, nativeRoot);
   const initialMode = action === "cutover" ? "legacy" : "ygo";
-  const modeWasPresent = action === "rollback";
+  const modeWasPresent = action !== "cutover";
   const availableWasPresent = action === "cutover";
   const enabledWasPresent = action === "cutover";
 
@@ -401,16 +405,18 @@ async function cleanupDomainSwitchSandbox(sandbox) {
 }
 
 test("新正式服预构建固定使用正式 HTTPS/WSS 域名", () => {
-  assert.match(stage, /NEXT_PUBLIC_WS_URL='wss:\/\/ygo\.grand-umi\.com\/ws'/);
+  assert.match(stage, /legacy\|root\) primary_domain=grand-umi\.com/);
+  assert.match(stage, /ygo\) primary_domain=ygo\.grand-umi\.com/);
+  assert.match(stage, /NEXT_PUBLIC_WS_URL="wss:\/\/\$primary_domain\/ws"/);
   assert.match(stage, /NEXT_PUBLIC_ASSET_ORIGIN='https:\/\/assets\.grand-umi\.com'/);
-  assert.match(stage, /"hosts":\["ygo\.grand-umi\.com","direct\.grand-umi\.com"\]/);
+  assert.match(stage, /"hosts":\["\$primary_domain","direct\.grand-umi\.com"\]/);
   assert.match(stage, /wss:\/\/direct\.grand-umi\.com\/ws/);
-  assert.match(stage, /wss:\/\/ygo\.grand-umi\.com\/ws/);
+  assert.match(stage, /wss:\/\/\$primary_domain\/ws/);
   assert.doesNotMatch(stage, /wss:\/\/candidate\.grand-umi\.com\/ws/);
   assert.match(stage, /尚未切换服务/);
   assert.match(emergencyDeploy, /deploy-grandumi-production-emergency\.sh/);
   assert.match(emergencyProduction, /stage-grandumi-production\.sh/);
-  assert.match(promoteApproved, /NEXT_PUBLIC_WS_URL='wss:\/\/ygo\.grand-umi\.com\/ws'/);
+  assert.match(promoteApproved, /NEXT_PUBLIC_WS_URL="wss:\/\/\$primary_domain\/ws"/);
   assert.doesNotMatch(
     `${stage}\n${emergencyDeploy}\n${promoteApproved}`,
     /NEXT_PUBLIC_WS_URL='wss:\/\/grand-umi\.com\/ws'/,
@@ -505,7 +511,7 @@ test("主域切换只允许停机显式执行，并带并发锁、失败回滚�
 });
 
 test("主域名切换会等待旧 Nginx worker 收敛，并在永久失败时恢复 cutover 与 rollback 的完整状态", async (t) => {
-  for (const action of ["cutover", "rollback"]) {
+  for (const action of ["cutover", "rollback", "root"]) {
     await t.test(`${action} 会容忍两轮陈旧 worker 后收敛`, async () => {
       const sandbox = await prepareDomainSwitchSandbox({ action, scenario: "stale-then-converge" });
       try {
@@ -514,14 +520,17 @@ test("主域名切换会等待旧 Nginx worker 收敛，并在永久失败时恢
         assert.equal(result.signal, null, result.output);
         assert.equal(result.status, 0, result.output);
         assert.match(result.output, /第 3 次探测/);
-        assert.match(result.output, /已收敛到 (?:ygo|legacy) 模式/);
+        assert.match(result.output, /已收敛到 (?:ygo|legacy|root) 模式/);
 
-        const expectedMode = action === "cutover" ? "ygo" : "legacy";
+        const expectedMode = action === "cutover" ? "ygo" : action === "root" ? "root" : "legacy";
         const expectedHost = action === "cutover" ? "ygo.grand-umi.com" : "grand-umi.com";
         assert.equal((await readFile(sandbox.paths.mode, "utf8")).trim(), expectedMode);
         assert.match(await readFile(sandbox.paths.runtimeA, "utf8"), new RegExp(expectedHost.replaceAll(".", "\\.")));
         assert.match(await readFile(sandbox.paths.runtimeB, "utf8"), new RegExp(expectedHost.replaceAll(".", "\\.")));
-        assert.equal(await pathExists(sandbox.paths.precutEnabled), action === "rollback");
+        assert.equal(await pathExists(sandbox.paths.precutEnabled), action !== "cutover");
+        if (action === "root") {
+          assert.match(await readFile(sandbox.paths.precutAvailable, "utf8"), /return 308 https:\/\/grand-umi\.com\$request_uri/);
+        }
         assert.equal(await pathExists(sandbox.paths.precutAvailable), true);
 
         const stateDirectory = await getOnlyStateDirectory(sandbox.paths.stateRoot);
@@ -651,7 +660,7 @@ test("应急直连中转按持久主域模式安全选择上游并保留自动�
   assert.match(emergencyDirectRelay, /tls_server_name __GRANDUMI_PRIMARY_DOMAIN__/);
   assert.doesNotMatch(emergencyDirectRelay, /header_up Host (?:grand-umi|ygo\.grand-umi)\.com/);
   assert.match(enableEmergencyDirectRelay, /primary-domain-mode/);
-  assert.match(enableEmergencyDirectRelay, /legacy\) upstream_host=grand-umi\.com/);
+  assert.match(enableEmergencyDirectRelay, /legacy\|root\) upstream_host=grand-umi\.com/);
   assert.match(enableEmergencyDirectRelay, /ygo\) upstream_host=ygo\.grand-umi\.com/);
   assert.match(enableEmergencyDirectRelay, /未知正式主域模式/);
   assert.match(enableEmergencyDirectRelay, /flock -n 9/);

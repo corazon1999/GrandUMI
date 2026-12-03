@@ -233,6 +233,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const picker = page.getByRole("combobox", { name: "选择 Leader" });
     assert.match(await picker.getAttribute("placeholder"), /OP14-020/);
     const oldUrl = page.url();
+    // 等各栏目完成首次取数，再统计搜索操作是否产生请求。
+    await page.getByText("正在读取统计快照…", { exact: true }).first().waitFor({ state: "hidden" });
     const previousCalls = statsCalls.length;
     await picker.click();
     await picker.fill("路飞");

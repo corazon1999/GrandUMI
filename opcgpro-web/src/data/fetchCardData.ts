@@ -1,7 +1,7 @@
 import { DATA_VERSION } from "./dataVersion";
 
 const ATTEMPT_TIMEOUT_MS = 5_000;
-const PRODUCTION_HOSTS = new Set(["ygo.grand-umi.com", "direct.grand-umi.com"]);
+const PRODUCTION_HOSTS = new Set(["grand-umi.com", "ygo.grand-umi.com", "direct.grand-umi.com"]);
 
 /** 卡牌资料按内容版本缓存；首选请求连同响应体均超时后，切换直连再有限重试。 */
 export async function fetchCardData<T>(path: string): Promise<T> {

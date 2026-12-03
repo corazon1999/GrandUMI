@@ -9,7 +9,7 @@ renew_hook_source="$source_root/ops/server/renew-grandumi-direct-certificate.sh"
 domain_mode="$(cat /etc/grandumi/primary-domain-mode 2>/dev/null || echo legacy)"
 
 case "$domain_mode" in
-  legacy)
+  legacy|root)
     production_nginx_source="$source_root/ops/server/grandumi-production.nginx"
     runtime_hosts='["grand-umi.com","direct.grand-umi.com"]'
     runtime_fallback=wss://grand-umi.com/ws

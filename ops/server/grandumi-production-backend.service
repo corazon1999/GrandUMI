@@ -10,6 +10,7 @@ Type=simple
 User=grandumi
 Group=grandumi
 EnvironmentFile=-/etc/grandumi/qq-whitelist-sync.env
+EnvironmentFile=-/etc/grandumi/grandumi-production-auth.env
 WorkingDirectory=/opt/grandumi/服务端WebSocket/publish
 ExecStart=/opt/dotnet/dotnet /opt/grandumi/服务端WebSocket/publish/GrandUMIServer.dll 8080
 Restart=always
