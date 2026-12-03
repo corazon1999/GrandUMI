@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ShipWheel } from "lucide-react";
+import { ShipWheel, Trophy } from "lucide-react";
 import type { ReactNode } from "react";
 import styles from "./Campaign.module.css";
 
@@ -38,13 +38,14 @@ function SiteNavigation({ active, actions, guest }: {
   const entries = actions.tournaments ? playerEntries : publicEntries;
   return (
     <nav aria-label={guest ? "访客导航" : "主要导航"} data-site-navigation="header"
-      className={(actions.tournaments ? "grid-cols-6 " : "grid-cols-5 ") + "col-span-2 row-start-2 grid min-w-0 gap-1 pb-1.5 @[1200px]:flex @[1200px]:items-center @[1200px]:self-stretch @[1200px]:pb-0"}>
+      className={styles.siteNav + (actions.tournaments ? " grid-cols-6 " : " grid-cols-5 ") + "col-span-2 row-start-2 grid min-w-0 gap-1 pb-1.5 @[1200px]:flex @[1200px]:items-center @[1200px]:self-stretch @[1200px]:pb-0"}>
       {entries.map(({ id, label, path }) => {
         const action = actions[id];
         const current = active === id ? "page" : undefined;
         const className = [
           "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-1 text-[11px] leading-tight font-bold @[1200px]:flex-row @[1200px]:gap-2 @[1200px]:px-3",
           styles.control,
+          id === "tournaments" ? styles.desktopTournament : "",
           id === "lobby" ? styles.primary : "",
         ].join(" ");
         const content = (
@@ -87,7 +88,13 @@ export function SiteHeader({ active, actions, guest = false, children }: {
           ? <Link href={actions.home} aria-label="返回首页" className={label}>{brand}</Link>
           : <button type="button" onClick={actions.home} aria-label="返回首页" className={label}>{brand}</button>}
         <SiteNavigation active={active} actions={actions} guest={guest} />
-        <div className="col-start-2 row-start-1 ml-auto flex min-h-12 shrink-0 items-center gap-1 pr-13 @[1200px]:pr-0">{children}</div>
+        <div className={styles.headerTools + " col-start-2 row-start-1 ml-auto flex min-h-12 shrink-0 items-center gap-1 pr-13 @[1200px]:pr-0"}>
+          {actions.tournaments && <button type="button" aria-label="赛事" title="赛事" aria-current={active === "tournaments" ? "page" : undefined}
+            onClick={actions.tournaments} className={styles.control + " inline-flex size-11 items-center justify-center @[768px]:hidden"}>
+            <Trophy size={18} aria-hidden="true" />
+          </button>}
+          {children}
+        </div>
       </div>
     </header>
   );

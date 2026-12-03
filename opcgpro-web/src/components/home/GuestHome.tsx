@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { UserRound } from "lucide-react";
 import type { HomeUpdates } from "@/data/changelog";
 
 import { useEffect, useState } from "react";
@@ -120,8 +121,12 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
     <LayoutPreviewFrame mode={mode}>
       <div data-guest-home className={"flex h-full min-w-0 flex-col [padding-bottom:var(--layout-safe-bottom,0px)] [padding-left:var(--layout-safe-left,0px)] [padding-right:var(--layout-safe-right,0px)] [padding-top:max(var(--layout-safe-top,0px),var(--global-announcement-height,0px))] " + styles.workbench}>
         <SiteHeader active={view === "builder" ? "deck" : view} actions={navigation} guest>
-          <button type="button" onClick={() => setLoginMode("signIn")} className={PORT_BUTTON}>登录</button>
-          <button type="button" onClick={() => setLoginMode("email")} className={PORT_BUTTON + " " + styles.primary}>注册</button>
+          <button type="button" aria-haspopup="dialog" onClick={() => setLoginMode("signIn")} className={PORT_BUTTON}>
+            <UserRound size={20} aria-hidden="true" className="@[768px]:hidden" />
+            <span className="sr-only @[768px]:hidden">登录或注册</span>
+            <span className="hidden @[768px]:inline">登录</span>
+          </button>
+          <button type="button" onClick={() => setLoginMode("email")} className={PORT_BUTTON + " " + styles.desktopRegister + " " + styles.primary}>注册</button>
         </SiteHeader>
 
         <main data-paper-ui className={"min-h-0 min-w-0 flex-1 overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>

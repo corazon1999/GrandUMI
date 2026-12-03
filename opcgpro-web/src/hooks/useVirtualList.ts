@@ -9,6 +9,7 @@ interface VirtualListOptions {
   columns: number;
   gap: number;
   overscan?: number;
+  leadingContentRef?: React.RefObject<HTMLDivElement | null>;
   getGridMetrics?: (width: number) => { columns: number; itemWidth: number; itemHeight: number };
 }
 
@@ -34,10 +35,12 @@ export function useVirtualList({
   rowWidth,
   gap,
   overscan = 2,
+  leadingContentRef,
   getGridMetrics,
 }: VirtualListOptions): VirtualListResult {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
+  const [leadingHeight, setLeadingHeight] = useState(0);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number } | null>(null);
 
   // 根据容器宽度动态计算列数
@@ -51,8 +54,9 @@ export function useVirtualList({
 
   // 计算可视行范围
   const height = containerSize?.height ?? 600;
-  const firstVisibleRow = Math.floor(scrollTop / cellHeight);
-  const endVisibleRow = Math.ceil((scrollTop + height) / cellHeight);
+  const gridScrollTop = scrollTop - leadingHeight;
+  const firstVisibleRow = Math.floor(gridScrollTop / cellHeight);
+  const endVisibleRow = Math.ceil((gridScrollTop + height) / cellHeight);
   const startRow = Math.max(0, firstVisibleRow - overscan);
   const endRow = Math.min(rowCount, endVisibleRow + overscan);
 
@@ -81,16 +85,18 @@ export function useVirtualList({
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
-        setContainerSize({ width, height });
+        if (entry.target === el) setContainerSize({ width, height });
+        else setLeadingHeight(height);
       }
     });
     ro.observe(el);
+    if (leadingContentRef?.current) ro.observe(leadingContentRef.current);
     el.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       ro.disconnect();
       el.removeEventListener("scroll", handleScroll);
     };
-  }, [handleScroll]);
+  }, [handleScroll, leadingContentRef]);
 
   return {
     containerRef,

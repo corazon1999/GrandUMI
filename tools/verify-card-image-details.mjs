@@ -65,10 +65,12 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   const mobile = viewport.width < 1200;
   const nav = header.getByRole("navigation", { name: "主要导航", exact: true });
   assert.equal(await nav.getAttribute("data-site-navigation"), "header");
-  assert.deepEqual(await nav.locator(":scope > button, :scope > a").allTextContents(),
-    ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战", "赛事"]);
+  const bottomNav = viewport.width < 768;
+  const entries = ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战"];
+  assert.deepEqual(await nav.locator(":scope > :visible").allTextContents(),
+    bottomNav ? entries : [...entries, "赛事"]);
   const profile = header.getByRole("button", { name: "个人中心", exact: true });
-  for (const name of ["构建卡组", "赛事", "数据统计"]) await nav.getByRole("button", { name, exact: true }).waitFor();
+  for (const name of ["构建卡组", "赛事", "数据统计"]) await header.getByRole("button", { name, exact: true }).waitFor();
   const social = page.getByRole("complementary", { name: "好友与聊天" });
   if (mobile) await header.getByRole("button", { name: "好友与聊天" }).click();
   const socialNav = social.getByRole("navigation", { name: "社交功能" });
@@ -115,10 +117,10 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   assert.ok(friendActions.some(action => action.proto === "MsgInvitePlayer" && action.toAccount === "idle-mate"));
   assert.equal(friendActions.filter(action => action.proto === "MsgFriendRemove" && action.account === "away-mate").length, 1);
   for (const [name, view] of [["构建卡组", "builder"], ["赛事", "tournaments"], ["数据统计", "stats"]]) {
-    const entry = nav.getByRole("button", { name, exact: true });
+    const entry = header.getByRole("button", { name, exact: true });
     await entry.click();
     await page.waitForURL(url => url.searchParams.get("view") === view);
-    await nav.getByRole("button", { name, exact: true }).and(nav.locator('[aria-current="page"]')).waitFor();
+    await entry.and(header.locator('[aria-current="page"]')).waitFor();
   }
   const statsNav = page.getByRole("navigation", { name: "统计栏目" });
   await statsNav.getByRole("button", { name: "环境排行", pressed: true }).waitFor();
@@ -163,7 +165,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   const mainBox = await page.getByRole("main").boundingBox();
   assert.ok(catalogBox && mainBox && catalogBox.width >= 44 && catalogBox.height >= 44
     && catalogBox.x >= 0 && catalogBox.y >= 0 && catalogBox.x + catalogBox.width <= viewport.width
-    && catalogBox.y + catalogBox.height <= mainBox.y + 1,
+    && (bottomNav ? catalogBox.y >= mainBox.y + mainBox.height - 1 : catalogBox.y + catalogBox.height <= mainBox.y + 1),
   "卡牌图鉴入口的位置或触控范围不正确。");
   const settings = page.getByRole("button", { name: "打开设置", exact: true });
   for (const control of [settings, profile]) {

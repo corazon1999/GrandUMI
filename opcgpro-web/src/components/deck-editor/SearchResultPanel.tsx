@@ -16,6 +16,7 @@ import { compareCatalogCards, filterAndSortCards } from "@/lib/cardSearch";
 import SearchPanel, { facetOptions, matchesFacets, type Filters } from "./SearchPanel";
 import { localizedArt, type CardLanguage } from "./builderRules";
 import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
+import styles from "./Builder.module.css";
 
 const HOVER_DELAY  = 180;   // 悬停多少毫秒后显示（避免划过时闪烁）
 const TOUCH_LONG_PRESS_DELAY = 500;
@@ -76,8 +77,10 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
     });
   }, [cards, filters, format, leader, searchQuery, filterShowSub1, filterHasTrigger, isLeaderMode]);
 
+  const filtersRef = useRef<HTMLDivElement>(null);
   const { containerRef: scrollRef, totalHeight, visibleItems, itemWidth, itemHeight, measured } = useVirtualList({
     itemCount: results.length, itemHeight: 140, rowWidth: 100, columns: 4, gap: GAP, getGridMetrics: gridMetrics,
+    leadingContentRef: filtersRef,
   });
   useEffect(() => { scrollRef.current?.scrollTo(0, 0); }, [results, scrollRef]);
   function selectMode(pick: boolean) {
@@ -121,34 +124,31 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
 
   return (
     <div className="flex flex-col h-full">
-      <SearchPanel filters={filters} setFilters={setFilters} options={options} count={results.length} leaderMode={isLeaderMode} onLeaderMode={selectMode}/>
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-3" data-pool-scroll onScroll={handleMouseLeave}>
+        <div ref={filtersRef} className={styles.poolControls}>
+          <SearchPanel filters={filters} setFilters={setFilters} options={options} count={results.length} leaderMode={isLeaderMode} onLeaderMode={selectMode}/>
+          <AnimatePresence>
+            {notice?.type === "error" && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.15 }}
+                className="px-3 py-1.5 bg-red-900/80 border-b border-red-800 shrink-0"
+              >
+                <p className="text-red-300 text-xs text-center">{notice.message}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
-      {/* 颜色不符提示 */}
-      <AnimatePresence>
-        {notice?.type === "error" && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.15 }}
-            className="px-3 py-1.5 bg-red-900/80 border-b border-red-800 shrink-0"
-          >
-            <p className="text-red-300 text-xs text-center">{notice.message}</p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* 虚拟滚动卡片网格 */}
-      <div
-        ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto p-3" data-pool-scroll onScroll={handleMouseLeave}
-      >
+        {/* 虚拟滚动卡片网格 */}
         {results.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 gap-2">
             <p className="text-gray-600 text-sm">没有找到匹配的卡牌</p>
           </div>
         ) : (
-          <div className="relative" style={{ height: totalHeight }}>
+          <div className="relative my-3" style={{ height: totalHeight }}>
             {measured && visibleItems.map(({ index, row, col }) => {
               const card = results[index];
               if (!card) return null;

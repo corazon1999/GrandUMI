@@ -23,6 +23,7 @@
 .page button:disabled { cursor: default; opacity: .48; }
 .page :is(button,input,summary,select):focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .mobileTabs { display: none; }
+.poolControls { position: sticky; top: 0; z-index: 3; margin-inline: -.75rem; background: var(--paper); }
 .poolBar, .filters, .toolbar, .issues { flex: none; border-bottom: 1px solid var(--line); }
 .poolBar { display: flex; min-height: 50px; align-items: center; justify-content: space-between; padding: 8px 11px; gap: 8px; color: var(--muted); font-size: 12px; }
 .leaderLink, .segment, .chip, .toolbar button, .io button, .share button, .clear, .search, .mobileTabs button { display: inline-flex; align-items: center; justify-content: center; }
@@ -132,14 +133,15 @@
   :global([data-site-header]):has(~ main .page) { background: var(--wash); }
 }
 @container (max-width: 767px) {
-  .inner { width: calc(100% - 16px); padding-top: 10px; }
+  .inner { display: flex; flex-direction: column; height: 100%; width: calc(100% - 16px); padding: 8px 0; }
+  .poolControls { position: relative; }
   .heading { align-items: start; margin-bottom: 9px; }
   .heading h1 { font-size: 24px; }
   .heading p { font-size: 12px; }
   .heading label { flex-direction: column; gap: 2px; white-space: nowrap; }
   .mobileTabs { display: flex; gap: 5px; margin-bottom: 6px; }
   .mobileTabs button { padding-inline: 12px; min-height: 44px; }
-  .workspace { display: block; height: max(450px, calc(100dvh - 245px)); }
+  .workspace { display: block; flex: 1; min-height: 0; height: auto; }
   .panel { height: 100%; }
   .panel[data-mobile=false] { display: none; }
   .toolbar button, .adjust, .io button { min-height: 44px; }

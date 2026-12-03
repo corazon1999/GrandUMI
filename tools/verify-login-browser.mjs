@@ -137,7 +137,8 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const panel = page.locator("[data-login-panel]");
       await guest.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor({ state: "visible" });
       assert.equal(await panel.count(), 0, "访客首屏不应打开登录面板。");
-      const signIn = guest.getByRole("button", { name: "登录", exact: true });
+      const bottomNav = viewport.width < 768;
+      const signIn = guest.getByRole("button", { name: bottomNav ? "登录或注册" : "登录", exact: true });
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
       const guestNav = guest.getByRole("navigation", { name: "访客导航" });
       assert.equal(await guestNav.getAttribute("data-site-navigation"), "header");
@@ -158,7 +159,16 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
           && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1,
         `首页或登录控件超出视口或不足 44×44：${JSON.stringify(box)}`);
       }
-      for (const control of [signIn, signUp,
+      if (bottomNav) {
+        assert.equal(await signUp.isVisible(), false);
+        const profile = await signIn.boundingBox();
+        const gear = await page.locator("[data-layout-settings-trigger]").boundingBox();
+        assert.ok(profile && gear && profile.x >= viewport.width / 2 && profile.x + profile.width <= gear.x + 1,
+          "个人入口应位于右上角设置按钮旁");
+        const bar = await guestNav.boundingBox();
+        assert.ok(bar && Math.abs(bar.y + bar.height - viewport.height) < 2, "主导航应固定在底部");
+      }
+      for (const control of [...(bottomNav ? [signIn] : [signIn, signUp]),
         homeTab, guestNav.getByRole("button", { name: "卡牌图鉴" }), deckLink, statsButton, guestNav.getByRole("button", { name: "对战", exact: true })]) {
         await assertVisibleTouchTarget(control);
       }
@@ -212,6 +222,23 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const editor = page.locator("[data-deck-editor-panel]");
         await page.locator("[data-deck-workspace]").waitFor({ state: "visible" });
         assert.equal(await page.locator("[data-deck-mobile-nav]").isVisible(), mobileDeckEditor);
+        const pool = page.locator("[data-pool-scroll]");
+        const filters = pool.locator("[data-deck-search-panel]");
+        await pool.getByRole("button", { name: /^选择领航/ }).first().waitFor();
+        await pool.evaluate(el => { el.scrollTop = el.scrollHeight; });
+        await page.waitForFunction(mobile => {
+          const scroll = document.querySelector("[data-pool-scroll]");
+          const filter = scroll.querySelector("[data-deck-search-panel]").getBoundingClientRect();
+          const frame = scroll.getBoundingClientRect();
+          const lastCard = scroll.querySelectorAll('[role="button"][aria-label^="选择领航"]');
+          return scroll.scrollTop > 0 && (mobile ? filter.bottom <= frame.top : filter.top >= frame.top)
+            && lastCard.length && lastCard[lastCard.length - 1].getBoundingClientRect().bottom <= frame.bottom + 1
+            && lastCard[lastCard.length - 1].getBoundingClientRect().bottom >= frame.bottom - 80;
+        }, mobileDeckEditor);
+        await pool.evaluate(el => { el.scrollTop = 0; });
+        await filters.getByRole("button", { name: "颜色" }).click();
+        await filters.getByRole("group", { name: "颜色筛选" }).waitFor();
+        await page.keyboard.press("Escape");
         // 这份旧卡组包含已轮换的 OP01 卡，按超限赛制验证游客导入与保存。
         await page.getByRole("button", { name: "超限", exact: true }).click();
         if (mobileDeckEditor) {
@@ -304,7 +331,12 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await assertVisibleTouchTarget(updateButton);
         await updateButton.click();
         await page.getByRole("dialog", { name: "更新日志", exact: true }).getByRole("button", { name: "我知道了" }).click();
-        await signUp.click();
+        if (bottomNav) {
+          await signIn.click();
+          await panel.getByRole("button", { name: "邮箱注册", exact: true }).click();
+        } else {
+          await signUp.click();
+        }
         const registration = page.getByRole("dialog", { name: "邮箱注册" });
         await registration.getByLabel("邮箱地址").waitFor();
         assert.equal(await registration.getByLabel("玩家账号").count(), 0);

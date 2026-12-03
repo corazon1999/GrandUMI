@@ -46,6 +46,7 @@
   color: var(--ink);
   background: var(--wash);
 }
+.workbench, .sitePanel { --nav-height: 54px; }
 .landing { scrollbar-color: #aaa2b2 var(--wash); }
 .content { display: grid; gap: clamp(1.25rem, 2.8cqw, 3rem); padding-bottom: 2.5rem; }
 .content > :not(.hero) { width: min(92%, 92rem); margin-inline: auto; }
@@ -87,6 +88,27 @@
   color: white;
 }
 .primary:hover:not(:disabled) { background: var(--cover); }
+@container (max-width: 767px) {
+  .headerInner { padding: 0 max(4.25rem, var(--layout-safe-right, 0px)) 0 .5rem; }
+  .headerTools { padding-right: 0; }
+  .headerTools > button { min-width: 44px; justify-content: center; }
+  .headerTools .desktopRegister, .siteNav .desktopTournament { display: none; }
+  .siteNav {
+    position: fixed;
+    inset-inline: var(--layout-safe-left, 0px) var(--layout-safe-right, 0px);
+    bottom: var(--layout-safe-bottom, env(safe-area-inset-bottom));
+    height: var(--nav-height);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    padding: 4px;
+    border-top: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .header + :is(div, main) { margin-bottom: var(--nav-height); }
+  .header[data-cover] .siteNav .control { color: var(--ink); background: transparent; }
+  .header[data-cover] .siteNav .control[aria-current="page"] { color: var(--brand); background: var(--brand-tint); }
+}
 .control:disabled { opacity: .55; cursor: not-allowed; }
 .focus:focus-visible, .control:focus-visible, .theme :where(button,a,input,select,textarea):focus-visible {
   outline: 2px solid var(--focus);

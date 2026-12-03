@@ -372,11 +372,11 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
       >
         <SiteHeader active={activePrimaryPage} actions={navigation}>
           <button type="button" aria-expanded={socialOpen} onClick={() => setSocialOpen(!socialOpen)} className={toolClass}>
-            <MessagesSquare size={18} aria-hidden="true" />好友与聊天
+            <MessagesSquare size={18} aria-hidden="true" /><span className="sr-only @[768px]:not-sr-only">好友与聊天</span>
             {incomingFriendCount + unread > 0 && <span className="rounded-full bg-red-600 px-1 text-xs text-white">{incomingFriendCount + unread}</span>}
           </button>
           <button type="button" onClick={() => setView("profile")} aria-current={profileActive ? "page" : undefined} className={toolClass}>
-            <CircleUserRound size={18} aria-hidden="true" />个人中心
+            <CircleUserRound size={18} aria-hidden="true" /><span className="sr-only @[768px]:not-sr-only">个人中心</span>
             {profileActive && <span aria-hidden="true" className={styles.navMark + " " + styles.selectionMark} />}
           </button>
         </SiteHeader>

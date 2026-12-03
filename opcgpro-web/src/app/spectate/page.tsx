@@ -24,7 +24,7 @@ export default function SpectatePage() {
   };
 
   return (
-    <div data-paper-ui className={styles.sitePanel + " @container flex h-[100dvh] flex-col"}>
+    <div data-paper-ui className={styles.sitePanel + " @container flex h-[100dvh] flex-col pb-[env(safe-area-inset-bottom)]"}>
       <SiteHeader actions={publicSiteActions} />
       <main className="flex min-h-0 flex-1 items-center justify-center p-4">
       <div className={styles.paper + " w-full max-w-sm p-7 shadow-2xl"}>
