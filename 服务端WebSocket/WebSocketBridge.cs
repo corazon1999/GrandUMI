@@ -6665,11 +6665,13 @@ public static partial class WebSocketBridge
 
     private static void ApplyAccountSecurityEvent(AccountSecurityEvent securityEvent)
     {
-        if (string.Equals(securityEvent.EventType, "credentials_reset", StringComparison.Ordinal))
+        if (securityEvent.EventType is "credentials_reset" or "password_recovered")
         {
             if (securityEvent.TargetAccount is { Length: > 0 } target
                 && TryGetActiveSession(target, out var targetSession))
-                SupersedeSession(targetSession, "管理员已重置此账号密码，请使用临时密码重新登录。");
+                SupersedeSession(targetSession, securityEvent.EventType == "password_recovered"
+                    ? "账号密码已重设，请使用新密码重新登录。"
+                    : "管理员已重置此账号密码，请使用临时密码重新登录。");
             return;
         }
 

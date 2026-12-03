@@ -85,7 +85,9 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
       const fragment = new URLSearchParams(location.hash.slice(1));
       const token = fragment.get("verify-email");
       const google = fragment.get("google");
-      if (token && /^[A-Za-z0-9_-]{43}$/.test(token)) {
+      if (location.hash === "#sign-in") {
+        setLoginMode("signIn");
+      } else if (token && /^[A-Za-z0-9_-]{43}$/.test(token)) {
         setEmailToken(token);
         setLoginMode("verifyEmail");
       } else if (google === "complete" || google === "failed") {

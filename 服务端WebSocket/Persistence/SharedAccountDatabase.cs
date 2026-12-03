@@ -235,6 +235,24 @@ public sealed class SharedAccountDatabase
                 expires_at INTEGER NOT NULL,
                 PRIMARY KEY(scope, email_key)
             );
+            CREATE TABLE IF NOT EXISTS shared_password_recovery (
+                scope TEXT NOT NULL,
+                account_key TEXT NOT NULL REFERENCES shared_accounts(account_key) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL UNIQUE,
+                destination TEXT NOT NULL,
+                binding_revision INTEGER,
+                sent_at INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL,
+                PRIMARY KEY(scope, account_key)
+            );
+            CREATE TRIGGER IF NOT EXISTS invalidate_recovery_on_password_update
+                AFTER UPDATE OF password_hash ON shared_player_credentials BEGIN
+                    DELETE FROM shared_password_recovery WHERE account_key=NEW.account_key;
+                END;
+            CREATE TRIGGER IF NOT EXISTS invalidate_recovery_on_password_setup
+                AFTER INSERT ON shared_player_credentials BEGIN
+                    DELETE FROM shared_password_recovery WHERE account_key=NEW.account_key;
+                END;
             CREATE TABLE IF NOT EXISTS shared_international_google_tickets (
                 token_hash TEXT PRIMARY KEY,
                 account_key TEXT NOT NULL REFERENCES shared_international_accounts(account_key) ON DELETE CASCADE,

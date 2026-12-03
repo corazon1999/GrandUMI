@@ -159,7 +159,7 @@ public sealed class InternationalAuthTests : IDisposable
         await using var app = builder.Build();
         app.UseRouting();
         string? emailedLink = null;
-        InternationalAuthEndpoints.Map(app, options, _accounts, (_, address, link, _) =>
+        InternationalAuthEndpoints.Map(app, options, _accounts, (_, address, link, _, _) =>
         {
             Assert.Equal("player@example.test", address);
             emailedLink = link;
@@ -212,6 +212,89 @@ public sealed class InternationalAuthTests : IDisposable
 
         var access = new QqAccessStore(_database, internationalScope: Scope);
         Assert.Equal(2, access.ExecuteNewGameAdmission([emailSession.Account, googleSession.Account], () => 2));
+    }
+
+    [Fact]
+    public void 旧QQ只能用绑定邮箱验证且改绑和修改密码会废止旧链接()
+    {
+        var access = new QqAccessStore(_database, ["释迦"]);
+        access.Initialize();
+        access.Import("释迦", "[\"12345\",\"23456\"]");
+        var previous = _accounts.Authenticate("Mainland", "valid-password", null);
+        Assert.True(access.EvaluateLogin("Mainland", "12345").Allowed);
+        Assert.Null(_accounts.BeginPasswordRecovery(Scope, "23456"));
+        Assert.Null(_accounts.BeginPasswordRecovery(Scope, "12345@qq.com"));
+        var mail = Assert.IsType<RecoveryMail>(_accounts.BeginPasswordRecovery(Scope, "12345"));
+        Assert.Equal("12345@qq.com", mail.Address);
+        Assert.Null(_accounts.BeginPasswordRecovery(Scope, "12345"));
+        Assert.Throws<PlayerDataValidationException>(() => _accounts.CompletePasswordRecovery("other", mail.Token, "new-password"));
+        Assert.Throws<PlayerDataValidationException>(() => _accounts.RegisterInternationalEmail(Scope, mail.Token, "Copy", "new-password"));
+        Assert.Throws<PlayerDataValidationException>(() => _accounts.CompletePasswordRecovery(Scope, mail.Token, "short"));
+        using var connection = _database.OpenConnection();
+        using var change = connection.CreateCommand();
+        change.CommandText = "UPDATE shared_account_qq_bindings SET qq='23456', revision=revision+1 WHERE account_key='MAINLAND'";
+        Assert.Equal(1, change.ExecuteNonQuery());
+        Assert.Throws<PlayerDataValidationException>(() => _accounts.CompletePasswordRecovery(Scope, mail.Token, "new-password"));
+        _accounts.CancelPasswordRecovery(Scope, mail.Token);
+        var next = _accounts.BeginPasswordRecovery(Scope, "23456")!;
+        Assert.True(_accounts.ChangePassword("Mainland", "valid-password", "different-password").Success);
+        Assert.Throws<PlayerDataValidationException>(() => _accounts.CompletePasswordRecovery(Scope, next.Token, "new-password"));
+        var final = _accounts.BeginPasswordRecovery(Scope, "23456")!;
+        _accounts.CompletePasswordRecovery(Scope, final.Token, "new-password");
+        Assert.False(_accounts.Authenticate("Mainland", "different-password", null).Success);
+        Assert.True(_accounts.Authenticate("Mainland", "new-password", null).Success);
+    }
+
+    [Fact]
+    public async Task 邮箱找回验证链接一次有效且新密码无需QQ即可开局()
+    {
+        const string email = "RECOVERY@EXAMPLE.TEST";
+        var registration = _accounts.BeginInternationalEmailRegistration(Scope, email)!;
+        var previous = _accounts.RegisterInternationalEmail(Scope, registration, "RecoveryUser", "old-password");
+        var options = new InternationalAuthOptions(Scope, new Uri(Origin),
+            new InternationalSmtpOptions("smtp.example.test", 587, "test", "test", "mail@example.test"), null);
+        var builder = WebApplication.CreateSlimBuilder([]);
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseKestrel(server => server.Listen(IPAddress.Loopback, 0));
+        InternationalAuthEndpoints.ConfigureServices(builder.Services, options, _accounts);
+        await using var app = builder.Build();
+        app.UseRouting();
+        string? token = null;
+        InternationalAuthEndpoints.Map(app, options, _accounts, (_, address, link, recovery, _) =>
+        {
+            Assert.True(recovery);
+            Assert.Equal(email, address);
+            Assert.StartsWith(Origin + "/recover#reset-password=", link);
+            token = new Uri(link).Fragment["#reset-password=".Length..];
+            return Task.CompletedTask;
+        });
+        await app.StartAsync();
+        using var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(app.Urls.Single()) };
+        const string start = AuthPath + "/recovery/start";
+        const string complete = AuthPath + "/recovery/complete";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(start, new { contact = email })).StatusCode);
+        client.DefaultRequestHeaders.Add("Origin", Origin);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(start, new { contact = "never@example.test" })).StatusCode);
+        Assert.Null(token);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(start, new { contact = email.ToLowerInvariant() })).StatusCode);
+        Assert.NotNull(token);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(complete, new { token = registration, password = "new-password" })).StatusCode);
+        var attempts = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
+            client.PostAsJsonAsync(complete, new { token, password = "new-password" })));
+        Assert.Single(attempts, r => r.StatusCode == HttpStatusCode.NoContent);
+        Assert.Single(attempts, r => r.StatusCode == HttpStatusCode.BadRequest);
+        Assert.False(_accounts.Authenticate(previous.Account, null, previous.AuthToken).Success);
+        Assert.False(_accounts.Authenticate(previous.Account, "old-password", null).Success);
+        Assert.True(_accounts.Authenticate(previous.Account, "new-password", null).Success);
+        var access = new QqAccessStore(_database, internationalScope: Scope);
+        Assert.True(access.EvaluateLogin(previous.Account, null).Allowed);
+        Assert.True(access.CheckNewGameAccess(previous.Account).Allowed);
+        var expired = _accounts.BeginPasswordRecovery(Scope, email)!;
+        using var connection = _database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE shared_password_recovery SET expires_at=0";
+        Assert.Equal(1, command.ExecuteNonQuery());
+        Assert.Throws<PlayerDataValidationException>(() => _accounts.CompletePasswordRecovery(Scope, expired.Token, "unused-password"));
     }
 
     private void SeedExistingGoogleAccount(string subject)

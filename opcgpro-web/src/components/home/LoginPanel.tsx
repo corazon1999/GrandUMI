@@ -42,7 +42,6 @@ export default function LoginPanel({
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [showRecovery, setShowRecovery] = useState(false);
   const [qq, setQq] = useState("");
   const [qqAuthToken, setQqAuthToken] = useState("");
   const [pending, setPending] = useState(false);
@@ -292,10 +291,9 @@ export default function LoginPanel({
       {authStep === "signIn" ? (
         <>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-slate-800">
-            <button type="button" disabled={pending} onClick={() => setShowRecovery((open) => !open)} aria-expanded={showRecovery} className="min-h-11 rounded-lg px-2 text-sm text-slate-300 hover:text-white">{label("forgot")}</button>
+            <a href="/recover" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-slate-300 hover:text-white">{label("forgot")}</a>
             <button type="button" disabled={pending} onClick={onRegister} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-orange-300 hover:bg-slate-800">{t("邮箱注册")}</button>
           </div>
-          {showRecovery && <p className="px-2 text-sm text-slate-400">{label("recovery")}</p>}
         </>
       ) : authStep !== "bootstrap" && (
         <button type="button" disabled={pending} onClick={resetToSignIn} className="mt-2 min-h-11 w-full rounded-lg text-sm font-semibold text-orange-300 hover:bg-slate-800">

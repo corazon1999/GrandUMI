@@ -82,7 +82,7 @@ internal static class InternationalAuthEndpoints
         {
             limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             limits.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                context.Request.Path == Prefix + "/email/start"
+                (context.Request.Path == Prefix + "/email/start" || context.Request.Path == Prefix + "/recovery/start")
                 && HttpMethods.IsPost(context.Request.Method) && IsSameOrigin(context, options)
                     ? RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
                     {
@@ -161,7 +161,7 @@ internal static class InternationalAuthEndpoints
     }
 
     internal static void Map(WebApplication app, InternationalAuthOptions options, AccountAuthenticationStore accounts,
-        Func<InternationalSmtpOptions, string, string, CancellationToken, Task>? sendEmail = null)
+        Func<InternationalSmtpOptions, string, string, bool, CancellationToken, Task>? sendEmail = null)
     {
         sendEmail ??= SendVerificationEmailAsync;
         app.Use(async (context, next) =>
@@ -203,7 +203,7 @@ internal static class InternationalAuthEndpoints
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
                 timeout.CancelAfter(TimeSpan.FromSeconds(15));
-                await sendEmail(smtp, input.Email!.Trim(), link, timeout.Token);
+                await sendEmail(smtp, input.Email!.Trim(), link, false, timeout.Token);
             }
             catch (Exception error) when (error is SmtpException or IOException or OperationCanceledException)
             {
@@ -213,6 +213,41 @@ internal static class InternationalAuthEndpoints
             }
             return Results.NoContent();
         }).RequireRateLimiting("international-email");
+
+        routes.MapPost("/recovery/start", async (HttpContext context, RecoveryStart input) =>
+        {
+            if (options.Smtp is not { } smtp) return Problem(503, "找回密码邮件服务暂未开放，请联系管理员。");
+            if (!IsSameOrigin(context, options)) return Problem(403, "无法验证请求来源。");
+            RecoveryMail? mail;
+            try { mail = accounts.BeginPasswordRecovery(options.Scope!, input.Contact ?? ""); }
+            catch (PlayerDataValidationException error) { return Problem(400, error.Message); }
+            if (mail is null) return Results.NoContent();
+            var link = new Uri(options.Origin!, "/recover#reset-password=" + mail.Token).AbsoluteUri;
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+                timeout.CancelAfter(TimeSpan.FromSeconds(15));
+                await sendEmail(smtp, mail.Address, link, true, timeout.Token);
+            }
+            catch (Exception error) when (error is SmtpException or IOException or OperationCanceledException)
+            {
+                accounts.CancelPasswordRecovery(options.Scope!, mail.Token);
+                Console.Error.WriteLine($"[密码找回] 邮件投递失败：{error.GetType().Name}。");
+            }
+            return Results.NoContent();
+        }).RequireRateLimiting("international-email");
+
+        routes.MapPost("/recovery/complete", (HttpContext context, RecoveryComplete input) =>
+        {
+            if (options.Smtp is null) return Problem(503, "找回密码邮件服务暂未开放，请联系管理员。");
+            if (!IsSameOrigin(context, options)) return Problem(403, "无法验证请求来源。");
+            try
+            {
+                accounts.CompletePasswordRecovery(options.Scope!, input.Token ?? "", input.Password ?? "");
+                return Results.NoContent();
+            }
+            catch (PlayerDataValidationException error) { return Problem(400, error.Message); }
+        }).RequireRateLimiting("international-auth");
 
         routes.MapPost("/email/complete", (HttpContext context, EmailComplete input) =>
         {
@@ -279,9 +314,11 @@ internal static class InternationalAuthEndpoints
         => Results.Json(new { message }, statusCode: status);
 
     private static async Task SendVerificationEmailAsync(
-        InternationalSmtpOptions options, string address, string link, CancellationToken cancel)
+        InternationalSmtpOptions options, string address, string link, bool recovery, CancellationToken cancel)
     {
-        using var message = new MailMessage(options.From, address, "验证你的 GrandUMI 邮箱 | Verify your GrandUMI email",
+        using var message = new MailMessage(options.From, address,
+            recovery ? "重设 GrandUMI 密码 | Reset your GrandUMI password" : "验证你的 GrandUMI 邮箱 | Verify your GrandUMI email",
+            recovery ? $"请在 30 分钟内打开链接设置新密码。如果并非你本人申请，请忽略此邮件。\nOpen this link within 30 minutes to reset your password.\n\n{link}" :
             $"请在 30 分钟内打开链接来创建账号。\nOpen this link within 30 minutes to create your account.\n\n{link}");
         using var smtp = new SmtpClient(options.Host, options.Port)
         {
@@ -291,6 +328,8 @@ internal static class InternationalAuthEndpoints
         await smtp.SendMailAsync(message, cancel);
     }
 
+    internal sealed record RecoveryStart(string? Contact);
+    internal sealed record RecoveryComplete(string? Token, string? Password);
     internal sealed record EmailStart(string? Email);
     internal sealed record EmailComplete(string? Token, string? Account, string? Password);
 }

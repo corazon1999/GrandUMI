@@ -41,6 +41,12 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const endpoint = new URL(route.request().url()).pathname;
         if (endpoint.endsWith("/status")) {
           await route.fulfill({ json: { email: true, google: true } });
+        } else if (endpoint.endsWith("/recovery/start")) {
+          assert.deepEqual(route.request().postDataJSON(), { contact: "123456789" });
+          await route.fulfill({ status: 204 });
+        } else if (endpoint.endsWith("/recovery/complete")) {
+          assert.deepEqual(route.request().postDataJSON(), { token: "R".repeat(43), password: "fixture-new-password" });
+          await route.fulfill({ status: 204 });
         } else if (endpoint.endsWith("/email/start")) {
           assert.equal(route.request().postDataJSON().email, "browser-fixture@example.test");
           emailSent = true;
@@ -325,8 +331,16 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({
           path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `login-${browser.browserType().name()}-${viewport.width}-dialog.png`),
         });
-        await panel.getByRole("button", { name: "忘记密码？" }).click();
-        await panel.getByText("请联系管理员重置密码。").waitFor();
+        await panel.getByRole("link", { name: "忘记密码？" }).click();
+        await page.getByLabel("注册邮箱或绑定的 QQ 号").fill("123456789");
+        await page.getByRole("button", { name: "发送重置链接" }).click();
+        await page.getByRole("status").filter({ hasText: "若资料与账号匹配" }).waitFor();
+        await page.goto(new URL("/recover#reset-password=" + "R".repeat(43), baseUrl).href);
+        await page.getByLabel("新密码", { exact: true }).fill("fixture-new-password");
+        await page.getByLabel("确认密码", { exact: true }).fill("fixture-new-password");
+        await page.getByRole("button", { name: "设置新密码" }).click();
+        await page.getByText("密码已更新，请使用新密码登录。").waitFor();
+        await page.getByRole("link", { name: "返回登录" }).click();
         await signInAccount.fill("safari16-fixture");
         await password.fill("invalid-password");
         await panel.getByRole("button", { name: "登录", exact: true }).click();
