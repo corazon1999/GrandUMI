@@ -71,7 +71,7 @@ function SectionHeading({ id, title, action }: {
 function MiniCard({ card, onClick }: { card: HomeCardPreview; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-label={card.name + " " + card.number + " 详情"} className={PANEL + " group flex h-full w-full flex-col overflow-hidden text-left " + FOCUS}>
-      <HomeCardImage card={card} sizes="(min-width: 1024px) min(13vw, 15rem), (min-width: 640px) 24vw, 48vw" className="aspect-[128/179] w-full object-cover transition-[filter] group-hover:brightness-110" />
+      <HomeCardImage card={card} sizes="(min-width: 1024px) min(13vw, 15rem), (min-width: 640px) 24vw, 48vw" className="aspect-[128/179] w-full shrink-0 object-contain transition-[filter] group-hover:brightness-110" />
       <span className="block w-full truncate px-2.5 pt-2 text-sm font-bold" title={card.name}>{card.name}</span>
       <span className={styles.muted + " flex w-full justify-between gap-1 px-2.5 pb-2 text-xs"}>{card.number}<span className={styles.accent}>{card.rarity}</span></span>
       {card.pending && <span className={styles.accent + " mx-2.5 mb-2 line-clamp-1 text-xs"}>效果开发中</span>}

@@ -19,7 +19,6 @@ export default function CardArtImage({ art, fallbackImage, alt, className, sizes
   useCardArtVersion();
   const [failedAvif, setFailedAvif] = useState<string>();
   const candidates = sizes && failedAvif !== art ? catalogImageSrcSet(art) : undefined;
-  const sourceSizes = sizes && (eager ? sizes : `auto, ${sizes}`);
   const webp = sizes ? displaySrc(art) : thumbSrc(art);
   const imageRef = useRef<HTMLImageElement>(null);
   const handleFailure = useCallback((image: HTMLImageElement) => {
@@ -38,11 +37,10 @@ export default function CardArtImage({ art, fallbackImage, alt, className, sizes
 
   return (
     <picture key={art} className="contents">
-      {candidates && <source type="image/avif" srcSet={candidates} sizes={sourceSizes} />}
+      {candidates && <source type="image/avif" srcSet={candidates} sizes={sizes} />}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         ref={imageRef}
-        sizes={sourceSizes}
         src={webp}
         width={256}
         height={358}

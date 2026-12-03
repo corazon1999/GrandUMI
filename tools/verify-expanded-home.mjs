@@ -58,6 +58,12 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const first = (await section("recent").locator("img").first().boundingBox());
     const second = (await section("recent").locator("img").nth(1).boundingBox());
     assert.ok(first && second && second.x > first.x && Math.abs(first.y - second.y) <= 1);
+    assert.ok(await section("recent").locator("img").evaluateAll(images => images.every(img => {
+      const { width, height } = img.getBoundingClientRect();
+      const style = getComputedStyle(img);
+      return style.objectFit === "contain" && !style.contain.includes("size")
+        && width > 0 && Math.abs(height - width * 179 / 128) <= 1;
+    })), "最近收录的整张卡面应按卡位宽度等比显示");
     assert.equal(await landing.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
     const hero = section("hero");
     const gallery = hero.getByRole("region", { name: "航海王单行本插画" });
