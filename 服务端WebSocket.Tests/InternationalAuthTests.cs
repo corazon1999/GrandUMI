@@ -239,6 +239,55 @@ public sealed class InternationalAuthTests : IDisposable
     }
 
     [Fact]
+    public void 绑定QQ邮箱沿用原账号凭证且改绑后旧地址失效()
+    {
+        const string email = "12345@qq.com";
+        var access = new QqAccessStore(_database, requiresWhitelist: false);
+        Assert.True(_accounts.Authenticate("Mainland", "valid-password", null).Success);
+        var pending = _accounts.BeginInternationalEmailRegistration(Scope, "12345@QQ.COM")!;
+        var binding = access.AdminUpdateBinding("释迦", "Mainland", "set", "12345", 0, Guid.NewGuid().ToString("N"));
+
+        var login = SignInByEmail("12345@QQ.COM", "valid-password");
+        Assert.True(login.Success);
+        Assert.Equal("Mainland", login.Account);
+        var wrongPassword = SignInByEmail(email, "wrong-password");
+        Assert.False(wrongPassword.Success);
+        Assert.Equal(email, wrongPassword.Account);
+        Assert.Null(_accounts.BeginInternationalEmailRegistration("other", "12345@QQ.COM"));
+        Assert.Throws<PlayerDataValidationException>(() =>
+            _accounts.RegisterInternationalEmail(Scope, pending, "Duplicate", "valid-password"));
+
+        access.AdminUpdateBinding("释迦", "Mainland", "set", "23456", binding.Revision, Guid.NewGuid().ToString("N"));
+        Assert.False(SignInByEmail(email, "valid-password").Success);
+        Assert.Equal("Mainland", SignInByEmail("23456@qq.com", "valid-password").Account);
+        Assert.False(_accounts.Authenticate("Mainland", null, login.AuthToken).Success);
+    }
+
+    [Fact]
+    public void 同一邮箱已注册时保留当前环境的注册账号且不会重置另一个QQ账号()
+    {
+        const string email = "12345@QQ.COM";
+        var registration = _accounts.BeginInternationalEmailRegistration(Scope, email)!;
+        _accounts.RegisterInternationalEmail(Scope, registration, "Registered", "registered-password");
+        Assert.True(_accounts.Authenticate("Mainland", "legacy-password", null).Success);
+        var access = new QqAccessStore(_database, requiresWhitelist: false);
+        access.AdminUpdateBinding("释迦", "Mainland", "set", "12345", 0, Guid.NewGuid().ToString("N"));
+
+        Assert.True(SignInByEmail(email, "registered-password").Success);
+        Assert.False(SignInByEmail(email, "legacy-password").Success);
+        Assert.Equal("Mainland", _accounts.ResolveSignInAccount(email, "other"));
+
+        var recovery = Assert.IsType<RecoveryMail>(_accounts.BeginPasswordRecovery(Scope, email));
+        _accounts.CompletePasswordRecovery(Scope, recovery.Token, "updated-password");
+        Assert.Equal("Registered", SignInByEmail(email, "updated-password").Account);
+        Assert.True(_accounts.Authenticate("Mainland", "legacy-password", null).Success);
+    }
+
+    private AccountAuthenticationResult SignInByEmail(string email, string password)
+        => _accounts.Authenticate(email, password, null, AccountAuthenticationIntent.SignIn,
+            allowUnverifiedAccountClaim: false, signInScope: Scope);
+
+    [Fact]
     public void 旧QQ只能用绑定邮箱验证且改绑和修改密码会废止旧链接()
     {
         var access = new QqAccessStore(_database, ["释迦"]);
@@ -247,8 +296,7 @@ public sealed class InternationalAuthTests : IDisposable
         var previous = _accounts.Authenticate("Mainland", "valid-password", null);
         Assert.True(access.EvaluateLogin("Mainland", "12345").Allowed);
         Assert.Null(_accounts.BeginPasswordRecovery(Scope, "23456"));
-        Assert.Null(_accounts.BeginPasswordRecovery(Scope, "12345@qq.com"));
-        var mail = Assert.IsType<RecoveryMail>(_accounts.BeginPasswordRecovery(Scope, "12345"));
+        var mail = Assert.IsType<RecoveryMail>(_accounts.BeginPasswordRecovery(Scope, "12345@qq.com"));
         Assert.Equal("12345@qq.com", mail.Address);
         Assert.Null(_accounts.BeginPasswordRecovery(Scope, "12345"));
         Assert.Throws<PlayerDataValidationException>(() => _accounts.CompletePasswordRecovery("other", mail.Token, "new-password"));

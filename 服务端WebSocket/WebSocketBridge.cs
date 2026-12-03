@@ -558,18 +558,13 @@ public static partial class WebSocketBridge
                 "setUpPassword" => AccountAuthenticationIntent.SetUpPassword,
                 _ => AccountAuthenticationIntent.Legacy,
             };
-            var signInAccount = intent == AccountAuthenticationIntent.SignIn
-                && _qqAccessStore.InternationalScope is { } scope
-                ? _accountAuthenticationStore.ResolveSignInAccount(requestedAccount, scope)
-                : requestedAccount;
-            var authentication = signInAccount is null
-                ? new AccountAuthenticationResult(false, requestedAccount, null, true, false, false, "账号或密码错误。", "invalidCredentials")
-                : _accountAuthenticationStore.Authenticate(
-                    signInAccount,
-                    Str(msg, "password"),
-                    Str(msg, "authToken"),
-                    intent,
-                    allowUnverifiedAccountClaim: false);
+            var authentication = _accountAuthenticationStore.Authenticate(
+                requestedAccount,
+                Str(msg, "password"),
+                Str(msg, "authToken"),
+                intent,
+                allowUnverifiedAccountClaim: false,
+                signInScope: _qqAccessStore.InternationalScope);
             if (!authentication.Success)
             {
                 Send(s.SessionId, new
@@ -592,7 +587,7 @@ public static partial class WebSocketBridge
                 Send(s.SessionId, new
                 {
                     proto = "MsgLogin",
-                    account = authentication.Account,
+                    account = requestedAccount,
                     result = false,
                     logStr = access.Message,
                 });

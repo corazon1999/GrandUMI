@@ -7,6 +7,13 @@ internal sealed record InternationalSession(string Account, string AuthToken);
 
 public sealed partial class AccountAuthenticationStore
 {
+    private const string LegacyQqOwner = """
+        SELECT b.account_key FROM shared_account_qq_bindings b
+        WHERE b.qq=$qq AND NOT EXISTS (
+            SELECT 1 FROM shared_international_accounts i WHERE i.account_key=b.account_key
+        )
+        """;
+
     internal static string? NormalizeInternationalEmail(string? email)
     {
         var address = email?.Trim();
@@ -20,20 +27,40 @@ public sealed partial class AccountAuthenticationStore
 
     internal string? ResolveSignInAccount(string input, string scope)
     {
+        using var connection = _accounts.OpenConnection();
+        return ResolveSignInAccount(connection, null, input, scope);
+    }
+
+    private static string? ResolveSignInAccount(
+        SqliteConnection connection, SqliteTransaction? transaction, string input, string scope)
+    {
         var emailKey = NormalizeInternationalEmail(input);
         if (emailKey is null) return input;
-        using var connection = _accounts.OpenConnection();
         // 历史账号可能含有 @，原有账号名优先于新增的邮箱别名。
         if (input.Trim().Length <= PlayerDataStore.MaxAccountLength
-            && FindAccount(connection, null, NormalizeAccount(input).ToUpperInvariant()) is not null)
-            return input;
-        using var command = InternationalCommand(connection, null, """
-            SELECT a.account FROM shared_international_accounts i
-            JOIN shared_accounts a ON a.account_key=i.account_key
-            WHERE i.scope=$scope AND i.email_key=$email AND i.google_subject IS NULL;
+            && FindAccount(connection, transaction, NormalizeAccount(input).ToUpperInvariant()) is { } original)
+            return original.Account;
+        // 已注册邮箱优先。即使该邮箱只用于 Google 登录，也不得转指另一账号的 QQ 绑定。
+        using var command = InternationalCommand(connection, transaction, $"""
+            WITH registered AS (
+                SELECT account_key, google_subject FROM shared_international_accounts
+                WHERE scope=$scope AND email_key=$email
+            )
+            SELECT a.account FROM shared_accounts a
+            WHERE a.account_key=COALESCE((SELECT account_key FROM registered), ({LegacyQqOwner}))
+              AND NOT EXISTS (SELECT 1 FROM registered WHERE google_subject IS NOT NULL);
             """, scope);
         command.Parameters.AddWithValue("$email", emailKey);
+        command.Parameters.AddWithValue("$qq", (object?)QqNumberFromEmail(emailKey) ?? DBNull.Value);
         return command.ExecuteScalar() as string;
+    }
+
+    private static string? QqNumberFromEmail(string emailKey)
+    {
+        const string suffix = "@QQ.COM";
+        if (!emailKey.EndsWith(suffix, StringComparison.Ordinal)) return null;
+        var number = emailKey[..^suffix.Length];
+        return number.Length is >= 5 and <= 12 && number.All(char.IsAsciiDigit) ? number : null;
     }
 
     internal string? BeginInternationalEmailRegistration(string scope, string emailKey)
@@ -42,19 +69,21 @@ public sealed partial class AccountAuthenticationStore
         var now = Now();
         using var connection = _accounts.OpenConnection();
         using var transaction = connection.BeginTransaction(deferred: false);
-        using var command = InternationalCommand(connection, transaction, """
+        using var command = InternationalCommand(connection, transaction, $"""
             DELETE FROM shared_international_email_challenges WHERE expires_at<=$now;
             INSERT INTO shared_international_email_challenges(scope,email_key,token_hash,sent_at,expires_at)
             SELECT $scope,$email,$hash,$now,$expires
             WHERE NOT EXISTS (
                 SELECT 1 FROM shared_international_accounts WHERE scope=$scope AND email_key=$email
             )
+              AND NOT EXISTS ({LegacyQqOwner})
             ON CONFLICT(scope,email_key) DO UPDATE SET
                 token_hash=excluded.token_hash, sent_at=excluded.sent_at, expires_at=excluded.expires_at
             WHERE shared_international_email_challenges.sent_at<=$resendAfter
             RETURNING token_hash;
             """, scope);
         command.Parameters.AddWithValue("$email", emailKey);
+        command.Parameters.AddWithValue("$qq", (object?)QqNumberFromEmail(emailKey) ?? DBNull.Value);
         command.Parameters.AddWithValue("$hash", HashToken(token));
         command.Parameters.AddWithValue("$now", now);
         command.Parameters.AddWithValue("$resendAfter", now - 120_000);
@@ -98,6 +127,14 @@ public sealed partial class AccountAuthenticationStore
             throw new PlayerDataValidationException("该账号名不可用，请换一个账号名。");
         if (FindInternationalAccount(connection, transaction, scope, emailKey, null) is not null)
             throw new PlayerDataValidationException("该邮箱已注册，请使用原登录方式。");
+        using (var reservedQq = connection.CreateCommand())
+        {
+            reservedQq.Transaction = transaction;
+            reservedQq.CommandText = LegacyQqOwner;
+            reservedQq.Parameters.AddWithValue("$qq", (object?)QqNumberFromEmail(emailKey) ?? DBNull.Value);
+            if (reservedQq.ExecuteScalar() is not null)
+                throw new PlayerDataValidationException("该邮箱已用于登录，请使用已有账号。");
+        }
 
         InsertAccount(connection, transaction, key, account, Now());
         InsertCredential(connection, transaction, key, passwordHash);

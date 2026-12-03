@@ -67,8 +67,18 @@ public sealed partial class AccountAuthenticationStore
         string? password,
         string? authToken,
         AccountAuthenticationIntent intent = AccountAuthenticationIntent.Legacy,
-        bool allowUnverifiedAccountClaim = true)
+        bool allowUnverifiedAccountClaim = true,
+        string? signInScope = null)
     {
+        var emailInput = intent == AccountAuthenticationIntent.SignIn && signInScope is not null
+            && NormalizeInternationalEmail(account) is not null ? account.Trim() : null;
+        if (emailInput is not null)
+        {
+            var resolved = ResolveSignInAccount(emailInput, signInScope!);
+            if (resolved is null)
+                return Failure(emailInput, setup: false, "账号或密码错误。", "invalidCredentials");
+            account = resolved;
+        }
         var normalizedAccount = NormalizeAccount(account);
         if (intent == AccountAuthenticationIntent.Register)
             return Failure(normalizedAccount, setup: false, "请通过邮箱验证创建账号。");
@@ -76,6 +86,12 @@ public sealed partial class AccountAuthenticationStore
             return _fixedTestAccounts.Authentication.Authenticate(normalizedAccount, password, authToken, intent, allowUnverifiedAccountClaim);
         var accountKey = normalizedAccount.ToUpperInvariant();
         var accountGate = _accountLocks.GetOrAdd(accountKey, static _ => new object());
+        var responseAccount = emailInput ?? normalizedAccount;
+
+        bool EmailStillMatches(SqliteConnection connection, SqliteTransaction transaction)
+            => emailInput is null || string.Equals(
+                ResolveSignInAccount(connection, transaction, emailInput, signInScope!),
+                normalizedAccount, StringComparison.OrdinalIgnoreCase);
 
         lock (accountGate)
         {
@@ -88,16 +104,17 @@ public sealed partial class AccountAuthenticationStore
                 if (identity is null)
                     return intent == AccountAuthenticationIntent.Legacy
                         ? Failure(normalizedAccount, setup: false, "请通过邮箱验证创建账号。")
-                        : Failure(normalizedAccount, setup: false, "账号或密码错误。", "invalidCredentials");
+                        : Failure(responseAccount, setup: false, "账号或密码错误。", "invalidCredentials");
 
                 var canonicalAccount = identity.Value.Account;
+                var publicAccount = emailInput ?? canonicalAccount;
                 if (identity.Value.PasswordHash is null)
                 {
                     // 开放准入环境不能仅凭用户名为存量账号设密。
                     if (!allowUnverifiedAccountClaim)
-                        return Failure(canonicalAccount, setup: false, "该账号需要先由管理员核实身份并重置密码。", "verifyIdentity");
+                        return Failure(publicAccount, setup: false, "该账号需要先由管理员核实身份并重置密码。", "verifyIdentity");
                     if (intent == AccountAuthenticationIntent.SignIn || string.IsNullOrEmpty(password))
-                        return Challenge(canonicalAccount, setup: true, "该账号需要先设置登录密码。");
+                        return Challenge(publicAccount, setup: true, "该账号需要先设置登录密码。");
                     var validationError = ValidatePassword(password);
                     if (validationError is not null)
                         return Failure(canonicalAccount, setup: true, validationError, "passwordLength");
@@ -122,7 +139,8 @@ public sealed partial class AccountAuthenticationStore
                 {
                     using var transaction = connection.BeginTransaction(deferred: false);
                     var latest = FindAccount(connection, transaction, accountKey);
-                    if (latest is not null && ValidateSession(connection, transaction, accountKey, authToken))
+                    if (latest is not null && EmailStillMatches(connection, transaction)
+                        && ValidateSession(connection, transaction, accountKey, authToken))
                     {
                         TouchLogin(connection, transaction, accountKey);
                         transaction.Commit();
@@ -132,12 +150,12 @@ public sealed partial class AccountAuthenticationStore
                 }
 
                 if (string.IsNullOrEmpty(password))
-                    return Challenge(canonicalAccount, setup: false, "请输入密码登录。");
+                    return Challenge(publicAccount, setup: false, "请输入密码登录。");
 
                 var verification = _passwordHasher.VerifyHashedPassword(
                     canonicalAccount, identity.Value.PasswordHash, password);
                 if (verification == PasswordVerificationResult.Failed)
-                    return Failure(canonicalAccount, setup: false, "账号或密码错误。", "invalidCredentials");
+                    return Failure(publicAccount, setup: false, "账号或密码错误。", "invalidCredentials");
                 var rehashed = verification == PasswordVerificationResult.SuccessRehashNeeded
                     ? _passwordHasher.HashPassword(canonicalAccount, password)
                     : null;
@@ -148,6 +166,8 @@ public sealed partial class AccountAuthenticationStore
                     if (latest?.PasswordHash is null
                         || !string.Equals(latest.Value.PasswordHash, identity.Value.PasswordHash, StringComparison.Ordinal))
                         continue;
+                    if (!EmailStillMatches(connection, transaction))
+                        return Failure(responseAccount, setup: false, "账号或密码错误。", "invalidCredentials");
                     if (rehashed is not null)
                         UpdateCredential(connection, transaction, accountKey, rehashed);
                     TouchLogin(connection, transaction, accountKey);
@@ -158,7 +178,7 @@ public sealed partial class AccountAuthenticationStore
                 }
             }
 
-            return Failure(normalizedAccount, setup: false, "账号认证资料正在变更，请稍后重试。", "accountChanging");
+            return Failure(responseAccount, setup: false, "账号认证资料正在变更，请稍后重试。", "accountChanging");
         }
     }
 

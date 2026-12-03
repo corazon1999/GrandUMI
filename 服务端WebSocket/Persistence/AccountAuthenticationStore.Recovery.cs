@@ -26,7 +26,11 @@ public sealed partial class AccountAuthenticationStore
         using var transaction = connection.BeginTransaction(deferred: false);
         using var lookup = InternationalCommand(connection, transaction, $"""
             SELECT account_key, destination, binding_revision FROM ({RecoveryContacts})
-            WHERE destination=$address COLLATE NOCASE AND (binding_revision IS NOT NULL)=$qq;
+            WHERE destination=$address COLLATE NOCASE
+              AND (binding_revision IS NOT NULL) = ($qq OR NOT EXISTS (
+                  SELECT 1 FROM shared_international_accounts i
+                  WHERE i.scope=$scope AND i.email_key=$address
+              ));
             """, scope);
         lookup.Parameters.AddWithValue("$address", destination);
         lookup.Parameters.AddWithValue("$qq", isQq);
