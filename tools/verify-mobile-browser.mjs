@@ -514,7 +514,10 @@ try {
     const pendingBadge = pendingCard.locator('[data-card-playability="pending"]');
     await pendingBadge.waitFor({ state: "visible" });
     assert.match(await pendingBadge.innerText(), /效果开发中 · 暂不可对战/);
-    const catalogLayout = await page.evaluate(() => {
+    const imageManifest = JSON.parse(fs.readFileSync(path.join(frontend, "public", "data", "imageManifest.json"), "utf8"));
+    const expectedArtworkCount = imageManifest["EB05-014"].length;
+    assert.ok(expectedArtworkCount > 1, "用于验证异画角标的卡牌需要有多张卡图。");
+    const catalogLayout = await page.evaluate((expectedArtworkCount) => {
       const root = document.querySelector("[data-card-playability-layout-verification]");
       const card = document.querySelector('button[aria-label*="EB05-014"]');
       const badge = card?.querySelector('[data-card-playability="pending"]');
@@ -527,12 +530,12 @@ try {
       const badgeBox = badge.getBoundingClientRect();
       const artworkCount = Array.from(card.querySelectorAll("span"))
         .find((element) => element.children.length === 0
-          && /^2\s*画$/.test((element.textContent ?? "").trim()));
+          && (element.textContent ?? "").replace(/\s/g, "") === expectedArtworkCount + "画");
       const artworkBox = artworkCount?.getBoundingClientRect();
       const overlapsArtwork = artworkBox
         ? badgeBox.left < artworkBox.right && badgeBox.right > artworkBox.left
           && badgeBox.top < artworkBox.bottom && badgeBox.bottom > artworkBox.top
-        : true;
+        : false;
       return {
         documentWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
@@ -546,7 +549,8 @@ try {
           : null,
         overlapsArtwork,
       };
-    });
+    }, expectedArtworkCount);
+    assert.ok(catalogLayout.artwork, `待实现卡牌缺少 ${expectedArtworkCount} 画角标。`);
     assert.ok(catalogLayout.documentWidth <= catalogLayout.clientWidth,
       `卡牌图鉴页面横向溢出：${JSON.stringify(catalogLayout)}`);
     assert.ok(catalogLayout.documentHeight <= catalogLayout.clientHeight,
