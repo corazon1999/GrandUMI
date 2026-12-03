@@ -1132,7 +1132,7 @@ public sealed class LeaderStatsStoreTests : IDisposable
         turns[0].Add("C1");
         var seat = new MetaSeatSample(["C1","C1","C2"], ["C1"], true, turns);
         var match = Match("公开排位",now.AddHours(-1),MatchKind.Ranked,"A","A",0,0,10,["C2"],["C1"])
-            with { Meta=new MetaMatchSample([seat,seat],true) };
+            with { Meta=new MetaMatchSample([seat with { Attacks=4, AtLeader=3 },seat with { Deck=["C1","C2","C2","C2","C2","C2"] }],true) };
         store.RecordMatch(match);
         Assert.False(store.RecordMatch(match));
         store.RecordMatch(Match("旧数据",now.AddDays(-11),MatchKind.CasualWild,"A","B",1,0,12));
@@ -1156,7 +1156,19 @@ public sealed class LeaderStatsStoreTests : IDisposable
         Assert.Equal(1,mirror.GetProperty("firstWins").GetInt32());
         Assert.Equal(JsonValueKind.Null,mirror.GetProperty("rate").ValueKind);
         Assert.Equal(2,Read("opening").GetProperty("data").GetProperty("redraws").GetInt32());
-        Assert.Equal(2,Read("decks").GetProperty("data").GetProperty("samples").GetInt32());
+        var decks = Read("decks").GetProperty("data");
+        Assert.Equal(2, decks.GetProperty("samples").GetInt32());
+        var copies = decks.GetProperty("cards").EnumerateArray().Single(c => c.GetProperty("code").GetString() == "C2").GetProperty("copyCounts");
+        Assert.Equal(1, copies.GetProperty("1").GetInt32());
+        Assert.Equal(1, copies.GetProperty("5").GetInt32());
+        var leader = data.GetProperty("items")[0];
+        Assert.Equal(2, leader.GetProperty("distinctBuilds").GetInt32());
+        Assert.Equal(2d, leader.GetProperty("effectiveBuilds").GetDouble());
+        Assert.Equal(.75, leader.GetProperty("atLeader").GetDouble());
+        Assert.Equal(10d, mirror.GetProperty("averageTurns").GetDouble());
+        var historical = Read("board", "&period=all&era=all").GetProperty("data").GetProperty("items");
+        Assert.Equal(32d / 3, historical[0].GetProperty("averageTurns").GetDouble());
+        Assert.Equal(JsonValueKind.Null, historical[1].GetProperty("atLeader").ValueKind);
         Assert.Equal(2,Read("board","&period=all&era=all").GetProperty("data").GetProperty("total").GetInt32());
         Assert.Equal(1,Read("board","&period=all&era=all&level=elite").GetProperty("data").GetProperty("total").GetInt32());
         Assert.Equal(0,Read("board","&format=wild").GetProperty("data").GetProperty("total").GetInt32());

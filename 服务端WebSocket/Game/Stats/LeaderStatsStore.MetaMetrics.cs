@@ -6,8 +6,10 @@ public sealed partial class LeaderStatsStore
     private sealed class MetaCount
     {
         public int Games, Wins, First, FirstWins;
-        public void Add(bool win, bool first)
+        public long TotalTurns;
+        public void Add(bool win, bool first, int turns = 0)
         {
+            TotalTurns += turns;
             Games++; if (win) Wins++;
             if (first) { First++; if (win) FirstWins++; }
         }
@@ -20,6 +22,7 @@ public sealed partial class LeaderStatsStore
     private sealed class MetaCard
     {
         public int Decks, Copies, Initial, Kept, Final;
+        public Dictionary<int, int> CopyCounts { get; } = [];
     }
     private sealed class MetaTurn
     {
@@ -36,7 +39,7 @@ public sealed partial class LeaderStatsStore
         public Dictionary<string, MetaCard> Cards { get; } = new();
         public Dictionary<string, MetaDeck> Decks { get; } = new();
         public Dictionary<int, MetaTurn> Curve { get; } = new();
-        public int Hands, Samples, Redraws;
+        public int Hands, Samples, Redraws, Attacks, AtLeader;
         public DateOnly? HandSince, SampleSince;
     }
     private static TValue Counter<TKey, TValue>(IDictionary<TKey, TValue> source, TKey key) where TKey : notnull where TValue : new()
@@ -55,6 +58,7 @@ public sealed partial class LeaderStatsStore
     {
         code,
         games = c.Games,
+        averageTurns = (double)c.TotalTurns / c.Games,
         wins = mirror ? (int?)null : c.Wins,
         rate = mirror ? null : Rate(c.Wins, c.Games),
         firstGames = c.First,
@@ -70,10 +74,10 @@ public sealed partial class LeaderStatsStore
         bool win = game.Winner == seat, first = game.First == seat;
         var player = seat == 0 ? game.P0 : game.P1;
         var opponent = seat == 0 ? game.L1 : game.L0;
-        leader.Total.Add(win, first);
+        leader.Total.Add(win, first, game.Turns);
         leader.Players.Add(player);
         Counter(leader.Days, day).Add(win, first);
-        if (game.L0 != game.L1 || first) Counter(leader.Pairs, opponent).Add(win, first);
+        if (game.L0 != game.L1 || first) Counter(leader.Pairs, opponent).Add(win, first, game.Turns);
         if (game.Hands[seat].Length > 0)
         {
             leader.Hands++;
@@ -83,6 +87,11 @@ public sealed partial class LeaderStatsStore
         if (game.Extra is not { Length: 2 } sample) return;
         var detail = sample[seat];
         if (detail.Deck.Cards.Length == 0) return;
+        if (detail.Attacks is int attacks && detail.AtLeader is int atLeader)
+        {
+            leader.Attacks += attacks;
+            leader.AtLeader += atLeader;
+        }
         leader.Samples++;
         if (leader.SampleSince is null || day < leader.SampleSince) leader.SampleSince = day;
         if (detail.Redraw) leader.Redraws++;
@@ -96,6 +105,7 @@ public sealed partial class LeaderStatsStore
             var c = Counter(leader.Cards, card);
             c.Decks++;
             c.Copies += copies;
+            c.CopyCounts[copies] = c.CopyCounts.GetValueOrDefault(copies) + 1;
         }
         var deck = Counter(leader.Decks, detail.Deck.Signature);
         deck.Count.Add(win, first); deck.Players.Add(player);
@@ -132,6 +142,7 @@ public sealed partial class LeaderStatsStore
         }
         var total = days.Values.Sum();
         var previousTotal = prior.Sum(g => g.Games.Count);
+        var environmentAtLeader = Rate(leaders.Values.Sum(l => l.AtLeader), leaders.Values.Sum(l => l.Attacks));
         var board = new List<object>();
         foreach (var (code, leader) in leaders.OrderByDescending(item => item.Value.Total.Games).ThenBy(item => item.Key, StringComparer.Ordinal))
         {
@@ -147,6 +158,13 @@ public sealed partial class LeaderStatsStore
                 code,
                 games = c.Games,
                 wins = c.Wins,
+                averageTurns = (double)c.TotalTurns / c.Games,
+                atLeader = Rate(leader.AtLeader, leader.Attacks),
+                environmentAtLeader,
+                upper = 1 - WilsonLower(c.Games - c.Wins, c.Games),
+                distinctBuilds = leader.Decks.Count,
+                effectiveBuilds = leader.Samples == 0 ? (double?)null :
+                    (double)leader.Samples * leader.Samples / leader.Decks.Values.Sum(d => (double)d.Count.Games * d.Count.Games),
                 rate,
                 players = leader.Players.Count,
                 usage = Rate(c.Games, 2 * total),
@@ -180,7 +198,9 @@ public sealed partial class LeaderStatsStore
             {
                 samples = leader.Samples,
                 since = leader.SampleSince,
-                cards = leader.Cards.Where(p => p.Value.Decks > 0).OrderByDescending(p => p.Value.Decks).Select(p => new { code = p.Key, games = p.Value.Decks, copies = p.Value.Copies }),
+                cards = leader.Cards.Where(p => p.Value.Decks > 0).OrderByDescending(p => p.Value.Decks)
+                    .ThenBy(p => p.Key, StringComparer.Ordinal)
+                    .Select(p => new { code = p.Key, games = p.Value.Decks, copies = p.Value.Copies, copyCounts = p.Value.CopyCounts }),
                 builds = leader.Decks.Where(p => p.Value.Players.Count >= 3).OrderByDescending(p => p.Value.Count.Games).Take(10)
                     .Select(p => new
                     {

@@ -35,6 +35,7 @@ public static class BattleEngine
             TargetCardId = targetIsLeader ? null : targetId,
         };
         s.Phase = Phase.BattleAttack;
+        s.MetaCapture.AttackDeclared(atkPlayer, targetIsLeader);
     }
 
     /// <summary>GM 调试：不依赖当前回合玩家，强制由 attackerIdx 发起攻击（其余流程与正常攻击一致）。</summary>

@@ -23,6 +23,12 @@ export interface LeaderRow {
   adjusted: number | null;
   delta: number | null;
   usageDelta: number | null;
+  upper?: number;
+  averageTurns?: number;
+  atLeader?: number | null;
+  environmentAtLeader?: number | null;
+  distinctBuilds?: number;
+  effectiveBuilds?: number | null;
 }
 export interface Pair {
   code: string;
@@ -36,6 +42,7 @@ export interface Pair {
   firstRate: number | null;
   secondRate: number | null;
   mirror: boolean;
+  averageTurns?: number;
 }
 export interface Daily {
   date: string;
@@ -57,7 +64,7 @@ export interface Overview {
 export interface Decks {
   samples: number;
   since: string | null;
-  cards: { code: string; games: number; copies: number }[];
+  cards: { code: string; games: number; copies: number; copyCounts?: Record<number, number> }[];
   builds: { signature: string; games: number; wins: number; players: number }[];
 }
 export interface Opening {

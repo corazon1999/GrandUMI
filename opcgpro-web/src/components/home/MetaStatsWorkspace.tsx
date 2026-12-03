@@ -22,13 +22,7 @@ import {
   type Navigate,
   type Pair,
 } from "@/lib/metaStats";
-import {
-  getLeaderFilterTierStorage,
-  readLeaderFilterTier,
-  writeLeaderFilterTier,
-} from "@/lib/leaderFilterTier";
-import type { LeaderFilterTier } from "@/types/net";
-import MetaLeaderAnalysis from "./MetaLeaderAnalysis";
+import MetaLeaderAnalysis, { LeaderProfile } from "./MetaLeaderAnalysis";
 import MetaLeaderPicker from "./MetaLeaderPicker";
 import MetaMatchups from "./MetaMatchups";
 import { CardLabel, PairDetail, Select, Trend } from "./MetaStatsParts";
@@ -65,10 +59,8 @@ export default function MetaStatsWorkspace({
   const params = useSearchParams();
   const [boot, setBoot] = useState(false);
   const [, setCards] = useState(false);
-  const [storedTier, setStoredTier] = useState<LeaderFilterTier>("500");
   useEffect(() => {
     setBoot(true);
-    setStoredTier(readLeaderFilterTier(getLeaderFilterTierStorage()));
     void loadAllCards()
       .then(() => setCards(true))
       .catch(() => {});
@@ -104,7 +96,7 @@ export default function MetaStatsWorkspace({
   const queue = valid(params.get("queue"), queues, "all"),
     format = valid(params.get("format"), formats, "all"),
     level = valid(params.get("level"), levels, "all");
-  const minimum = valid(params.get("min"), minimums, storedTier);
+  const minimum = valid(params.get("min"), minimums, "all");
   const sort = valid(params.get("sort"), sorts, "usage");
   const keyword = params.get("mq") ?? "";
   const scope = new URLSearchParams({ period, era, queue, format, level }).toString();
@@ -175,7 +167,7 @@ export default function MetaStatsWorkspace({
   const ranked = leaders
     .filter((l) => l.games >= (minimum === "all" ? 0 : Number(minimum)))
     .sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1) || b.games - a.games || a.code.localeCompare(b.code));
-  const sorted = ranked
+  const sorted = ranked.slice(0, 30)
     .map((leader, index) => ({ leader, rank: index + 1 }))
     .filter((row) => matchesCode(row.leader.code, keyword));
   async function shareView() {
@@ -192,7 +184,7 @@ export default function MetaStatsWorkspace({
     }
   }
   return (
-    <section data-paper-ui className={styles.page + (viewingPlayers ? " flex flex-col" : "")}
+    <section data-paper-ui data-analysis={tab === "leader" || undefined} className={styles.page + (viewingPlayers ? " flex flex-col" : "")}
       data-testid={viewingPlayers ? undefined : "leaderboard-page-scroll"} ref={scroll}>
       <header className={port.paper + " " + styles.mast}>
         <div>
@@ -280,14 +272,10 @@ export default function MetaStatsWorkspace({
                     label="最低出场数"
                     value={String(minimum)}
                     options={minimums}
-                    change={(v) => {
-                      setStoredTier(v as LeaderFilterTier);
-                      writeLeaderFilterTier(getLeaderFilterTierStorage(), v as LeaderFilterTier);
-                      go({ tab, min: v });
-                    }}
+                    change={(v) => go({ tab, min: v })}
                   />
                   <Select label="排序" value={sort} options={sorts} change={(v) => go({ tab, sort: v })} />
-                  <small>{sorted.length} 位 Leader</small>
+                  <small>榜单前 30 · 当前 {sorted.length} 位 Leader</small>
                 </div>
                 <div className={styles.tableWrap} data-period={period} data-era={era} data-snapshot={board.version}>
                   <table>
@@ -348,17 +336,19 @@ export default function MetaStatsWorkspace({
                 {!sorted.length && <p>当前筛选下没有符合条件的 Leader。</p>}
               </>
             ) : tab === "leader" ? (
-              <>
-                <div className={styles.controls}>
+              <div className={styles.analysis}>
+                <aside className={styles.profile}>
                   <MetaLeaderPicker
                     key={scope}
                     leaders={leaders}
                     selected={selected?.code}
                     onSelect={(code) => go({ tab, leader: code, opponent: null, from: null })}
                   />
-                </div>
+                  {selected && <LeaderProfile leader={selected} />}
+                </aside>
                 {selected ? (
                   <MetaLeaderAnalysis
+                    key={query + selected.code}
                     leader={selected}
                     tab={sub}
                     query={query}
@@ -369,7 +359,7 @@ export default function MetaStatsWorkspace({
                 ) : (
                   <p>所选范围内暂无该 Leader 的出场记录。</p>
                 )}
-              </>
+              </div>
             ) : (
               <MetaMatchups
                 board={board}

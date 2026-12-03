@@ -22,7 +22,7 @@ public sealed partial class LeaderStatsStore
         string[][] Hands, MetaSeatFact[]? Extra);
     private sealed record MetaDeckList(string Signature, (string Card, int Copies)[] Cards);
     private sealed record MetaTurnPlay(string Combo, string[] Cards);
-    private sealed record MetaSeatFact(MetaDeckList Deck, string[] Opening, bool Redraw, MetaTurnPlay[] Turns, int? TurnsReached);
+    private sealed record MetaSeatFact(MetaDeckList Deck, string[] Opening, bool Redraw, MetaTurnPlay[] Turns, int? TurnsReached, int? Attacks, int? AtLeader);
     private sealed record MetaBucket(DateOnly Day, string Queue, string Format, bool Elite);
     private sealed record MetaGroup(int Id, MetaBucket Bucket, List<MetaFact> Games);
     private string MetaPath => _databasePath + ".meta-v1.db";
@@ -90,7 +90,7 @@ public sealed partial class LeaderStatsStore
                 var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(signature))).ToLowerInvariant();
                 decks[signature] = deck = new(hash, seat.Deck.GroupBy(Card).Select(g => (g.Key, g.Count())).ToArray());
             }
-            return new(deck, seat.Opening.Distinct().Select(Card).ToArray(), seat.Redraw, seat.Turns.Select(Turn).ToArray(), seat.TurnsReached);
+            return new(deck, seat.Opening.Distinct().Select(Card).ToArray(), seat.Redraw, seat.Turns.Select(Turn).ToArray(), seat.TurnsReached, seat.Attacks, seat.AtLeader);
         }
         using var rows = cmd.ExecuteReader();
         string[] HandAt(int i) => rows.IsDBNull(i) ? [] : rows.GetString(i).Split(',').Select(Card).ToArray();

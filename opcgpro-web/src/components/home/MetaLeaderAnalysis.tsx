@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { HOME_DECK_TEMPLATES } from "@/data/homeEditorial.mjs";
 import { publishedMetaDecks, publishedDeckLink, type PublishedMetaDeck } from "@/lib/publishedMetaDeck";
 import {
@@ -11,7 +11,6 @@ import {
   type Pair,
   type Navigate,
   type Report,
-  matchesCode,
   nameOf,
   pct,
   ratio,
@@ -19,6 +18,7 @@ import {
   useReport,
 } from "@/lib/metaStats";
 import { CardLabel, Kpis, Select, Trend } from "./MetaStatsParts";
+import { DeckGallery, MatchupGallery, StatCardArt } from "./MetaLeaderGallery";
 import styles from "./MetaStats.module.css";
 
 function DeckReport({ code, data }: { code: string; data: Decks }) {
@@ -57,36 +57,7 @@ function DeckReport({ code, data }: { code: string; data: Decks }) {
   }, [code]);
   return (
     <>
-      <h3>常用单卡</h3>
-      <p>
-        完整牌表样本 {data.samples.toLocaleString()} 份{data.since && " · 自 " + data.since + " 起"}
-      </p>
-      {data.samples > 0 ? (
-        <table>
-          <thead>
-            <tr>
-              <th>卡牌</th>
-              <th>投入率</th>
-              <th>投入时平均张数</th>
-              <th>含该卡样本</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.cards.map((c) => (
-              <tr key={c.code}>
-                <th>
-                  <CardLabel code={c.code} />
-                </th>
-                <td>{ratio(c.games, data.samples)}</td>
-                <td>{(c.copies / c.games).toFixed(2)}</td>
-                <td>{c.games}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p>该范围尚无完整牌表记录。</p>
-      )}
+      <DeckGallery data={data} />
       <h3>热门构筑</h3>
       <small>同一张数配置至少由 3 位玩家使用后计入。</small>
       {data.builds.length ? (
@@ -240,6 +211,37 @@ function OpeningReport({ data }: { data: Opening }) {
   );
 }
 
+export function LeaderProfile({ leader }: { leader: LeaderRow }) {
+  const metrics: [string, string, string?][] = [
+    ["总胜率", pct(leader.rate), leader.upper == null ? undefined : "95% 区间 " + pct(leader.lower) + "–" + pct(leader.upper)],
+    ["对手校正胜率", pct(leader.adjusted)],
+    ["先手胜率", pct(leader.firstRate), leader.firstGames.toLocaleString() + " 场"],
+    ["后手胜率", pct(leader.secondRate), leader.secondGames.toLocaleString() + " 场"],
+    ["使用率", pct(leader.usage)],
+    ["有效出场", leader.games.toLocaleString() + " 场", leader.players.toLocaleString() + " 位玩家"],
+    ["平均对局长度", leader.averageTurns == null ? "—" : leader.averageTurns.toFixed(1) + " 回合"],
+    ["攻击领航占比", pct(leader.atLeader), "环境 " + pct(leader.environmentAtLeader)],
+  ];
+  return <>
+    <div className={styles.portrait}><StatCardArt code={leader.code} portrait /></div>
+    <h3>{nameOf(leader.code)}</h3><small>{leader.code}</small>
+    <dl className={styles.profileMetrics}>
+      {metrics.map(([label, value, note]) => <div key={label}><dt>{label}</dt><dd>{value}</dd>{note && <small>{note}</small>}</div>)}
+    </dl>
+    {leader.distinctBuilds != null && <small title="按各牌表的出场占比计算，有效构筑数等于这些占比平方和的倒数。">
+      {leader.distinctBuilds.toLocaleString()} 种牌表 · 有效构筑 {leader.effectiveBuilds?.toFixed(1) ?? "—"}</small>}
+  </>;
+}
+
+function ReportContent<T>({ result, children }: {
+  result: { report?: Report<T>; error?: string };
+  children: (data: T) => ReactNode;
+}) {
+  if (result.error) return <p role="status">{result.error}</p>;
+  if (!result.report) return <p role="status">正在读取统计快照…</p>;
+  return result.report.data == null ? <p>当前范围暂无记录。</p> : children(result.report.data);
+}
+
 export default function MetaLeaderAnalysis({
   leader,
   tab,
@@ -255,149 +257,25 @@ export default function MetaLeaderAnalysis({
   navigate: Navigate;
   onPair: (a: string, b: string) => void;
 }) {
-  const { report, error } = useReport<Overview | Pair[] | Decks | Opening>(
-    query + "&section=" + tab + "&leader=" + encodeURIComponent(leader.code),
-    expired,
-  );
-  const [keyword, setKeyword] = useState("");
-  const [group, setGroup] = useState("all");
-  const [side, setSide] = useState("all");
-  const overview = (report as Report<Overview> | undefined)?.data;
-  const pairList = (report as Report<Pair[]> | undefined)?.data;
-  const pairButton = (p: Pair) => (
-    <button key={p.code} className={styles.listRow} onClick={() => onPair(leader.code, p.code)}>
-      <CardLabel code={p.code} />
-      <span>
-        {p.mirror ? "镜像" : pct(p.rate)} · {p.games} 场
-      </span>
-    </button>
-  );
-  return (
-    <>
-      <div className={styles.leaderHeader}>
-        <CardLabel code={leader.code} />
-        <div className={styles.tabs}>
-          {Object.entries(sections).map(([key, label]) => (
-            <button
-              key={key}
-              aria-pressed={tab === key}
-              onClick={() => navigate({ sub: key, opponent: null })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      {error ? (
-        <p role="status">{error}</p>
-      ) : !report ? (
-        <p role="status">正在读取统计快照…</p>
-      ) : !report.data ? (
-        <p>当前范围暂无记录。</p>
-      ) : tab === "overview" && overview ? (
-        <>
-          <Kpis
-            items={[
-              ["有效出场", leader.games],
-              ["使用率", pct(leader.usage)],
-              ["独立玩家", leader.players],
-              ["总胜率", pct(leader.rate)],
-              ["先手胜率", pct(leader.firstRate)],
-              ["后手胜率", pct(leader.secondRate)],
-            ]}
-          />
-          <div className={styles.columns}>
-            <Trend rows={overview.trend} metric="usage" title="每日使用率" />
-            <Trend rows={overview.trend} metric="rate" title="每日胜率" />
-          </div>
-          <div className={styles.columns}>
-            {(
-              [
-                ["最常遇到", overview.common],
-                ["优势对手", overview.favored],
-                ["劣势对手", overview.unfavored],
-              ] as [string, Pair[]][]
-            ).map(([label, list]) => (
-              <section key={label}>
-                <h3>{label}</h3>
-                {list.length ? list.map(pairButton) : <p>暂无符合条件的对手。</p>}
-              </section>
-            ))}
-          </div>
-        </>
-      ) : tab === "pairs" && pairList ? (
-        <>
-          <div className={styles.controls}>
-            <input
-              aria-label="搜索对手"
-              placeholder="搜索对手名称或卡号"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-            />
-            <Select
-              label="对阵结果"
-              value={group}
-              change={setGroup}
-              options={{ all: "全部对手", up: "优势", even: "均势", down: "劣势", mirror: "镜像" }}
-            />
-            <Select
-              label="对局顺序"
-              value={side}
-              change={setSide}
-              options={{ all: "全部顺序", first: "我方先手", second: "我方后手" }}
-            />
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>对手</th>
-                <th>样本</th>
-                <th>胜率</th>
-                <th>先手胜率</th>
-                <th>后手胜率</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pairList
-                .filter((p) => matchesCode(p.code, keyword))
-                .map((p) => {
-                  const rate = side === "first" ? p.firstRate : side === "second" ? p.secondRate : p.rate;
-                  const games = side === "first" ? p.firstGames : side === "second" ? p.secondGames : p.games;
-                  const bucket = p.mirror
-                    ? "mirror"
-                    : games < 20 || rate == null
-                      ? "low"
-                      : rate > 0.52
-                        ? "up"
-                        : rate < 0.48
-                          ? "down"
-                          : "even";
-                  if ((group !== "all" && bucket !== group) || games === 0) return null;
-                  return (
-                    <tr key={p.code}>
-                      <th>
-                        <button onClick={() => onPair(leader.code, p.code)}>
-                          <CardLabel code={p.code} />
-                        </button>
-                      </th>
-                      <td>
-                        {games}
-                        {games < 20 ? " · 低样本" : ""}
-                      </td>
-                      <td>{p.mirror && side === "all" ? "镜像" : pct(rate)}</td>
-                      <td>{pct(p.firstRate)}</td>
-                      <td>{pct(p.secondRate)}</td>
-                    </tr>
-                  );
-                })}
-            </tbody>
-          </table>
-        </>
-      ) : tab === "decks" ? (
-        <DeckReport code={leader.code} data={report.data as Decks} />
-      ) : tab === "opening" ? (
-        <OpeningReport data={report.data as Opening} />
-      ) : null}
-    </>
-  );
+  const sectionQuery = (section: keyof typeof sections) => query + "&leader=" + encodeURIComponent(leader.code) + "&section=" + section;
+  const showPairs = tab === "overview" || tab === "pairs";
+  const showDecks = tab === "overview" || tab === "decks";
+  const pairs = useReport<Pair[]>(showPairs ? sectionQuery("pairs") : null, expired);
+  const decks = useReport<Decks>(showDecks ? sectionQuery("decks") : null, expired);
+  const overview = useReport<Overview>(tab === "overview" ? sectionQuery("overview") : null, expired);
+  const opening = useReport<Opening>(tab === "opening" ? sectionQuery("opening") : null, expired);
+  return <div className={styles.analysisBody}>
+    <nav className={styles.tabs} aria-label="Leader 分析栏目">
+      {Object.entries(sections).map(([key, label]) =>
+        <button key={key} aria-pressed={tab === key} onClick={() => navigate({ sub: key, opponent: null, from: null })}>{label}</button>)}
+    </nav>
+    {showPairs && <ReportContent result={pairs}>{data =>
+      <MatchupGallery pairs={data} select={code => onPair(leader.code, code)} />}</ReportContent>}
+    {showDecks && <ReportContent result={decks}>{data => <DeckReport code={leader.code} data={data} />}</ReportContent>}
+    {tab === "overview" && <ReportContent result={overview}>{data => <div className={styles.columns}>
+      <Trend rows={data.trend} metric="usage" title="每日使用率" />
+      <Trend rows={data.trend} metric="rate" title="每日胜率" />
+    </div>}</ReportContent>}
+    {tab === "opening" && <ReportContent result={opening}>{data => <OpeningReport data={data} />}</ReportContent>}
+  </div>;
 }

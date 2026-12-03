@@ -24,7 +24,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       viewport, javaScriptEnabled, isMobile: viewport.width < 1024, hasTouch: viewport.width < 1024,
     });
     try {
-      const metaCalls=await installMetaStatsFixture(context);
+      const metaCalls=await installMetaStatsFixture(context, true);
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
@@ -191,12 +191,31 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(await period.inputValue(), "30d", "数据统计默认展示近 30 天");
         await stats.getByText("900 场", { exact: true }).waitFor();
         if(process.env.GRANDUMI_TEST_TEMP_ROOT)await page.screenshot({path:path.join(process.env.GRANDUMI_TEST_TEMP_ROOT,"stats-ranking-"+viewport.width+".png")});
+        const rankingRows = stats.locator("tbody tr");
+        assert.equal(await rankingRows.count(), 30);
+        const minimum = stats.getByLabel("最低出场数");
+        await minimum.selectOption("500");
+        await stats.getByText("榜单前 30 · 当前 17 位 Leader").waitFor();
+        await minimum.selectOption("all");
+        await stats.getByText("榜单前 30 · 当前 30 位 Leader").waitFor();
         await leaderRow.first().click();
+        const gallery = stats.getByRole("region", { name: "对阵分析" });
+        const cards = stats.getByRole("region", { name: "常用单卡" });
+        await gallery.getByRole("button", { name: "显示全部 33 位对手" }).click();
+        assert.equal(await gallery.locator("button[data-low]").count(), 33);
+        await gallery.getByRole("button", { name: "收起对手" }).click();
+        assert.equal(await gallery.locator("button[data-low]").count(), 21);
+        await gallery.getByLabel("搜索对手").fill("OP01-001");
+        assert.equal(await gallery.locator("button[data-low]").count(), 1);
+        await gallery.getByLabel("搜索对手").fill("");
+        await cards.getByRole("button", { name: "显示全部 23 张单卡" }).click();
+        assert.equal(await cards.getByRole("article").count(), 23);
+        assert.match(await cards.getByRole("img").first().getAttribute("aria-label"), /4 张 · 2 份 · 66.7%/);
         await stats.getByRole("button",{name:"对阵",exact:true}).click();
         await stats.getByRole("button").filter({hasText:"OP01-001"}).first().click();
         await stats.getByRole("region",{name:"对阵详情"}).getByText("镜像场数").waitFor();
         await period.selectOption("7d");
-        await stats.getByText("600 场", { exact: true }).waitFor();
+        await stats.locator("header").getByText("600 场", { exact: true }).waitFor();
         assert.equal(new URL(page.url()).searchParams.get("period"), "7d");
         assert.ok(!metaCalls.includes("matrix"),"仅查看榜单和详情时不得请求矩阵");
         const matrixButton = stats.getByRole("button", { name: "对阵一图流", exact: true });

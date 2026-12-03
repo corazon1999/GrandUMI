@@ -229,7 +229,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await usage.getByRole("button", { name: /米霍克/ }).click();
     await page.waitForURL(url => url.searchParams.get("leader") === "OP14-020");
     await page.getByRole("heading", { name: "数据统计" }).waitFor();
-    await page.getByRole("heading",{name:"最常遇到"}).waitFor();
+    await page.getByRole("heading",{name:"对阵分析"}).waitFor();
     const picker = page.getByRole("combobox", { name: "选择 Leader" });
     assert.match(await picker.getAttribute("placeholder"), /OP14-020/);
     const oldUrl = page.url();
