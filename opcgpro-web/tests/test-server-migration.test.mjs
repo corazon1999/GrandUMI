@@ -36,7 +36,7 @@ test("测试服部署入口默认指向香港新服务器并支持首次初始�
   assertSshKeepAlive(entry, "测试服发布入口");
 });
 
-test("测试服数据、端口与进程权限均和正式服隔离", () => {
+test("测试服数据、端口与进程权限均和正式服隔离", async () => {
   assert.match(backendService, /User=grandumi/);
   assert.match(backendService, /GRANDUMI_DATA_DIR=\/data\/grandumi-test/);
   assert.match(backendService, /GRANDUMI_ONLINE_PLAYER_HISTORY_READ_PATH=\/data\/grandumi\/online-player-history\.db/);
@@ -48,7 +48,9 @@ test("测试服数据、端口与进程权限均和正式服隔离", () => {
   assert.doesNotMatch(backendService, /GRANDUMI_DATA_DIR=\/data\/grandumi(?:\s|$)/m);
   assert.doesNotMatch(backendService, /GRANDUMI_PLAYER_DB/);
   assert.match(frontendService, /User=grandumi/);
-  assert.match(frontendService, /127\.0\.0\.1 -p 3001/);
+  assert.match(frontendService, /grandumi-ui-test-start test 3001/);
+  const web = await readFile(new URL("../scripts/ui-server.cjs", import.meta.url), "utf8");
+  assert.match(web, /listen\(Number\(process\.argv\[3\]\), "127\.0\.0\.1"\)/);
   assert.match(deploy, /install -d -o grandumi -g grandumi -m 0750 \/data\/grandumi-test/);
   assert.match(deploy, /original_cards_source=\/opt\/grandumi\/opcgpro-vue\/public\/cards/);
   assert.match(deploy, /original_cards_target="\$test_assets\/cards"/);

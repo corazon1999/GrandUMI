@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState, type ReactNode } from "react";
 import { HOME_DECK_TEMPLATES } from "@/data/homeEditorial.mjs";
 import { publishedMetaDecks, publishedDeckLink, type PublishedMetaDeck } from "@/lib/publishedMetaDeck";
@@ -83,7 +85,7 @@ function DeckReport({ code, data }: { code: string; data: Decks }) {
                 <tr key={b.signature}>
                   <th>
                     {href ? (
-                      <a href={href}>{pub?.title ?? template?.title} · 在组卡器打开</a>
+                      <Link href={href}>{pub?.title ?? template?.title} · 在组卡器打开</Link>
                     ) : (
                       "构筑 " + (i + 1)
                     )}
@@ -103,18 +105,18 @@ function DeckReport({ code, data }: { code: string; data: Decks }) {
         <>
           <h3>公开参考牌表</h3>
           {templates.map((t) => (
-            <a
+            <Link
               key={t.id}
               className={styles.link}
               href={"/home?view=builder&template=" + encodeURIComponent(t.id)}
             >
               {t.title} · 在组卡器打开
-            </a>
+            </Link>
           ))}
           {publications.map((p) => (
-            <a key={p.signature} className={styles.link} href={publishedDeckLink(code, p.signature)}>
+            <Link key={p.signature} className={styles.link} href={publishedDeckLink(code, p.signature)}>
               {p.title} · 在组卡器打开
-            </a>
+            </Link>
           ))}
         </>
       )}

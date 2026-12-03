@@ -34,4 +34,13 @@ test("大厅热更及回退期间，旧房间仍能解析原图集；迟到的�
   assert.equal(exports.displaySrc(card), "/card-assets/large.webp");
   await exports.selectCardContent("lobby", "再次回退", "builtin");
   assert.equal(exports.currentContentVersion(), "下一局");
+  const prefix = `/ui/${"a".repeat(40)}`;
+  for (const route of ["/game", "/spectate", "/replay"]) {
+    location.pathname = prefix + route;
+    assert.equal(exports.currentContentVersion(), "下一局", route);
+    assert.equal(exports.displaySrc(card), "/card-assets/large.webp", route);
+  }
+  location.pathname = prefix + "/home";
+  assert.equal(exports.currentContentVersion(), "再次回退");
+  assert.equal(exports.thumbSrc(card), old);
 });

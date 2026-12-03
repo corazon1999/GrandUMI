@@ -15,6 +15,7 @@ import PlayerListPanel from "./PlayerListPanel";
 import FriendsPanel from "./FriendsPanel";
 import InviteNotifyOverlay from "./InviteNotifyOverlay";
 import FriendlyRoomPanel from "./FriendlyRoomPanel";
+import UiUpdateNotice from "./UiUpdateNotice";
 import HomeLanding from "./HomeLanding";
 import styles from "./Campaign.module.css";
 import { useHomeLocation, type HomeView } from "./homeLocation";
@@ -383,6 +384,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
 
         <div className="relative flex min-h-0 flex-1">
           <main data-paper-ui className={"flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden " + (view === "home" || view === "builder" || view === "deck" ? "" : styles.sitePanel)}>
+            {(view === "home" || view === "lobby") && <UiUpdateNotice />}
             {maintenance.enabled && !maintenance.canManage && <MaintenanceNotice />}
             <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
               {view === "home" && (

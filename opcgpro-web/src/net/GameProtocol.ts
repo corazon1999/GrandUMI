@@ -5,6 +5,7 @@
  * 这里只负责把 MsgGameState 灌进 gameStore，把通知类消息抛给 eventBus。
  */
 
+import { browserRoute } from "@/lib/uiRelease";
 import { eventBus } from "./eventBus";
 import type {
   MsgBase,
@@ -67,7 +68,7 @@ export function registerGameProtocols() {
           gs.viewerKind === "player" &&
           !gs.isGameOver &&
           typeof window !== "undefined" &&
-          window.location.pathname !== "/game"
+          browserRoute() !== "/game"
         ) {
           useGameStore.getState().setMode("Player");
           useNetStore.getState().setNavigateTo("/game");

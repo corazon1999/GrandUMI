@@ -31,7 +31,7 @@ const versions = {
 const requested = { lobby: "", room: "" };
 type ArtScope = keyof typeof versions;
 function currentArtScope(): ArtScope {
-  return typeof window !== "undefined" && /^\/(game|spectate|replay)(\/|$)/.test(window.location.pathname) ? "room" : "lobby";
+  return typeof window !== "undefined" && /^\/(?:ui\/[a-f0-9]{40}\/)?(game|spectate|replay)(\/|$)/.test(window.location.pathname) ? "room" : "lobby";
 }
 export function currentContentVersion() { return versions[currentArtScope()].release; }
 export function currentArtVersion() {

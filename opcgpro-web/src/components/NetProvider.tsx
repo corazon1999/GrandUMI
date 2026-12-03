@@ -1,5 +1,7 @@
 "use client";
 
+import { UI_BASE_PATH, browserRoute } from "@/lib/uiRelease";
+
 import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useNet } from "@/hooks/useNet";
@@ -88,7 +90,7 @@ export default function NetProvider({ children }: { children: ReactNode }) {
     return startGameEntryRecovery({
       isPending: () => {
         const net = useNetStore.getState();
-        return net.loggedIn && window.location.pathname !== "/game"
+        return net.loggedIn && browserRoute() !== "/game"
           && (net.navigateTo === "/game" || (net.matchState === "matched" && !net.navigateTo));
       },
       isConnected: () => NetManager.isConnected,
@@ -98,7 +100,7 @@ export default function NetProvider({ children }: { children: ReactNode }) {
       },
       reloadGame: () => {
         console.warn("[入场] 页面跳转超时，重新加载对局页并恢复原房间。");
-        window.location.replace("/game");
+        window.location.replace(UI_BASE_PATH + "/game");
       },
     });
   }, [enteringGame, router]);

@@ -66,6 +66,7 @@ install -m 0644 "$source_root/ops/server/grandumi-production-frontend.service" /
 install -m 0644 "$source_root/ops/server/grandumi-production.slice" /etc/systemd/system/grandumi-production.slice
 install -m 0644 "$source_root/ops/server/grandumi-build.slice" /etc/systemd/system/grandumi-build.slice
 install -m 0644 "$source_root/ops/server/grandumi-production-backend@.service" /etc/systemd/system/grandumi-production-backend@.service
+bash "$source_root/ops/server/install-grandumi-ui.sh" production
 install -m 0644 "$source_root/ops/server/grandumi-production-frontend@.service" /etc/systemd/system/grandumi-production-frontend@.service
 install -m 0644 "$source_root/ops/server/grandumi-qq-whitelist-sync.env.example" /etc/grandumi/qq-whitelist-sync.env.example
 install -m 0755 "$source_root/ops/server/grandumi-production-switch.sh" /usr/local/sbin/grandumi-production-switch

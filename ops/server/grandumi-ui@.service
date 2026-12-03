@@ -1,0 +1,17 @@
+[Unit]
+Description=GrandUMI 历史网页版本 %i
+Requires=grandumi-ui-UI_ENVIRONMENT@%i.socket
+
+[Service]
+User=grandumi
+Group=grandumi
+WorkingDirectory=/var/lib/grandumi-ui/versions/UI_ENVIRONMENT-%i/app
+ExecStart=/opt/node/bin/node scripts/ui-server.cjs worker
+Environment=NODE_ENV=production
+EnvironmentFile=/var/lib/grandumi-ui/versions/UI_ENVIRONMENT-%i/runtime.env
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+CPUQuota=75%
+MemoryMax=640M

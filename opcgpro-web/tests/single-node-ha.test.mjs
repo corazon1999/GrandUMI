@@ -41,7 +41,8 @@ test("A/B 后端共享正式数据但由应用单写租约防双写", () => {
   assert.match(backendTemplate, /StartLimitBurst=8/);
   assert.match(backendTemplate, /Slice=grandumi-production\.slice/);
   assert.match(frontendTemplate, /frontend-%i\.env/);
-  assert.match(frontendTemplate, /slots\/%i\/frontend\/node_modules\/next/);
+  assert.match(frontendTemplate, /WorkingDirectory=\/opt\/grandumi\/slots\/%i\/frontend/);
+  assert.match(frontendTemplate, /grandumi-ui-production-start production \$\{GRANDUMI_FRONTEND_PORT\}/);
   assert.match(frontendTemplate, /^SuccessExitStatus=143$/m);
 });
 

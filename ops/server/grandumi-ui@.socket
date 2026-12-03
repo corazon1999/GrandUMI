@@ -1,0 +1,11 @@
+[Unit]
+Description=GrandUMI 按需启动网页版本 %i
+
+[Socket]
+ListenStream=/run/grandumi-ui/UI_ENVIRONMENT-%i.sock
+SocketUser=grandumi
+SocketMode=0600
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target

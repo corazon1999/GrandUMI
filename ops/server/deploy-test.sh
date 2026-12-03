@@ -81,6 +81,27 @@ else
   fi
 fi
 
+# 显式热更即使不合格也绝不退回完整发布；普通增量入口自动识别可证明的展示差异。
+ui_publish=0
+if [[ "$force" == ui ]]; then
+  ui_publish=1
+elif [[ "$full_deploy" == 0 && -x /usr/local/sbin/grandumi-ui-test-release \
+    && -f "$repo/opcgpro-web/scripts/ui-release-scope.cjs" ]] \
+    && grep -q '^opcgpro-web/src/' <<<"$changed" \
+    && node "$repo/opcgpro-web/scripts/ui-release-scope.cjs" "$repo" "$deployment_base" "$target" >/dev/null 2>&1; then
+  ui_publish=1
+fi
+if [[ "$ui_publish" == 1 ]]; then
+  [[ -x /usr/local/sbin/grandumi-ui-test-verified ]] || die "请先用完整流程安装网页热更基线"
+  /usr/local/sbin/grandumi-ui-test-verified "$target" "$verification_proof" "$verification_checksum"
+  exit 0
+fi
+
+# 退出独立发布路径后，完整发布必须覆盖网页与后端共同的基线。
+if [[ -s /var/lib/grandumi-ui/test/tested-ui ]]; then
+  require_full_deploy "网页热更之后首次完整发布"
+fi
+
 # prebuild 会更新这个生成文件；除此以外的受控文件改动都必须人工处理。
 generated='opcgpro-web/src/data/dataVersion.ts'
 dirty="$(git -C "$repo" -c core.quotepath=false diff --name-only |
@@ -319,11 +340,12 @@ if [[ "$need_front" == 1 ]]; then
   fi
   rm -rf .next.previous
   [[ -d .next ]] && mv .next .next.previous
-  if NEXT_PUBLIC_WS_URL='wss://test.grand-umi.com/ws' \
+  if GRANDUMI_UI_BUILD="$target" NEXT_PUBLIC_WS_URL='wss://test.grand-umi.com/ws' \
       NEXT_PUBLIC_ASSET_ORIGIN='https://test.grand-umi.com' \
       NEXT_PUBLIC_GRANDUMI_COMMIT="$target" \
       CARD_BACK_API_URL='http://127.0.0.1:8081' npm run build; then
     chown -R grandumi:grandumi .next
+    bash "$repo/ops/server/install-grandumi-ui.sh" test
     install -m 0644 "$repo/ops/server/grandumi-test-frontend.service" \
       /etc/systemd/system/grandumi-test-frontend.service
     systemctl daemon-reload
@@ -353,9 +375,11 @@ elif [[ ! -e /etc/nginx/sites-enabled/grandumi-test ]]; then
 fi
 
 backend_ready
+if [[ "$need_front" == 1 ]]; then rm -f "/var/lib/grandumi-ui/test/baselines/$target/active"; fi
 curl -fsS --retry 10 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:3001/
 echo "$target" > "$state_dir/test-deployed.next"
 mv "$verification_next" "$state_dir/test-verified.json"
 verification_next=""
 mv "$state_dir/test-deployed.next" "$state_dir/test-deployed"
+rm -f /var/lib/grandumi-ui/test/tested-ui
 echo "测试服部署成功：$target"

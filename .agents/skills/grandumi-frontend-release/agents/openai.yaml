@@ -1,0 +1,4 @@
+interface:
+  display_name: "GrandUMI 前端热更"
+  short_description: "判定纯展示改动边界，在玩家保持对局连接时发布或回退网页版本"
+  default_prompt: "使用 $grandumi-frontend-release 判断本次改动能否在对局中热更，并执行已授权环境的发布。"

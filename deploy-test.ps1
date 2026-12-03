@@ -1,6 +1,7 @@
 ﻿# 将当前 main 提交部署到 GrandUMI 测试服。
 param(
   [switch]$All,
+  [switch]$FrontendOnly,
   [string]$Server = "root@186.241.65.7"
 )
 
@@ -17,6 +18,7 @@ function Stop-WithError([string]$Message) {
   Write-Host $Message -ForegroundColor Red
   exit 1
 }
+if ($FrontendOnly -and $All) { Stop-WithError "仅前端模式与全量部署不能同时使用。" }
 if ($Server -ne "root@186.241.65.7") {
   Stop-WithError "安全检查失败：测试服部署只允许 root@186.241.65.7。"
 }
@@ -59,6 +61,7 @@ if ($LASTEXITCODE -ne 0) { Stop-WithError "推送 main 失败，未部署测试�
 $serverHead = (& $ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 $Server "git -C /opt/grandumi-test rev-parse HEAD 2>/dev/null || true").Trim()
 $hasServerHead = $serverHead -match '^[0-9a-f]{40}$'
 
+if ($FrontendOnly -and -not $hasServerHead) { Stop-WithError "仅前端发布需要已安装基线的测试服。" }
 $bundle = Join-Path $deployTempDirectory "grandumi-test-$short.bundle"
 $remoteBundle = "/tmp/grandumi-test-$short.bundle"
 try {
@@ -85,9 +88,13 @@ try {
   if (Test-Path -LiteralPath $bundle) { Remove-Item -LiteralPath $bundle -Force }
 }
 
-$forceArg = if ($All -or -not $hasServerHead) { "all" } else { "" }
+$forceArg = if ($FrontendOnly) { "ui" } elseif ($All -or -not $hasServerHead) { "all" } else { "" }
 # 直接执行目标提交中的脚本，避免部署脚本自身更新时仍运行远端旧版本。
-& $ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 $Server "git -C /opt/grandumi-test show '$target`:ops/server/deploy-test.sh' | bash -s -- '$target' '$forceArg' '$remoteProof' '$proofChecksum'"
+if ($FrontendOnly) {
+  & $ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 $Server "/usr/local/sbin/grandumi-ui-test-verified '$target' '$remoteProof' '$proofChecksum'"
+} else {
+  & $ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 $Server "git -C /opt/grandumi-test show '$target`:ops/server/deploy-test.sh' | bash -s -- '$target' '$forceArg' '$remoteProof' '$proofChecksum'"
+}
 if ($LASTEXITCODE -ne 0) { Stop-WithError "测试服部署失败，请检查服务器日志。" }
 
 $code = & curl.exe -s --noproxy '*' -o NUL -w "%{http_code}" -L "https://test.grand-umi.com/"

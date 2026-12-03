@@ -1,3 +1,4 @@
+import { browserRoute } from "@/lib/uiRelease";
 import { authErrorText } from "@/i18n/authMessages";
 import { preloadDeckCards } from "@/data/CardLoader";
 import { registerTournamentProtocols, clearTournamentClock } from "./TournamentClient";
@@ -564,7 +565,7 @@ export function registerHomeProtocols() {
     setDeckStorageAccount("");
     store.reset();
     store.setError(notice);
-    if (typeof window !== "undefined" && window.location.pathname !== "/home") {
+    if (typeof window !== "undefined" && browserRoute() !== "/home") {
       store.setNavigateTo("/home");
     }
     showMessage(notice, "error");
@@ -667,7 +668,7 @@ function handleLogin(msg: MsgLogin) {
     if (msg.needsPassword || msg.needsQqBinding || msg.needsQqWhitelistInitialization) {
       setDeckStorageAccount("");
       store.setLoggedIn(false);
-      if (typeof window !== "undefined" && window.location.pathname === "/game") {
+      if (typeof window !== "undefined" && browserRoute() === "/game") {
         store.setNavigateTo("/home");
       }
     }

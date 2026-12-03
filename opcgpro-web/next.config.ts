@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
+const release = process.env.GRANDUMI_UI_BUILD;
+if (release && !/^[0-9a-f]{40}$/.test(release)) throw new Error("网页构建号格式无效");
+const basePath = release ? "/ui/" + release : "";
+
 const nextConfig: NextConfig = {
+  basePath,
+  env: { NEXT_PUBLIC_UI_BASE_PATH: basePath },
   // 页面运行所必需的 Next.js JS/CSS 始终使用当前站点同源地址，避免静态资源域
   // 被拦截、解析失败或边缘缓存版本不一致时只剩空白页面。卡图等大体积 public
   // 资源仍由 sprite.ts 根据 NEXT_PUBLIC_ASSET_ORIGIN 路由到独立静态域名。

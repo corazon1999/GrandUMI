@@ -117,7 +117,7 @@ npm ci --no-audit --no-fund
 cat > public/network-endpoints.json <<'JSON'
 {"version":1,"hosts":["ygo.grand-umi.com","direct.grand-umi.com"],"endpoints":[{"url":"wss://direct.grand-umi.com/ws","enabled":true},{"url":"wss://ygo.grand-umi.com/ws","enabled":true}]}
 JSON
-if ! NEXT_PUBLIC_WS_URL='wss://ygo.grand-umi.com/ws' \
+if ! GRANDUMI_UI_BUILD="$target" NEXT_PUBLIC_WS_URL='wss://ygo.grand-umi.com/ws' \
     NEXT_PUBLIC_ASSET_ORIGIN='https://assets.grand-umi.com' \
     NEXT_PUBLIC_GRANDUMI_COMMIT="$target" \
     CARD_BACK_API_URL=http://127.0.0.1:8080 npm run build; then
@@ -126,7 +126,9 @@ fi
 
 frontend_next="$release_dir/frontend.next"
 mkdir -p "$frontend_next"
-cp -a .next package.json package-lock.json "$frontend_next/"
+cp -a .next package.json package-lock.json next.config.ts "$frontend_next/"
+mkdir "$frontend_next/scripts"
+cp scripts/ui-server.cjs scripts/ui-release-scope.cjs "$frontend_next/scripts/"
 active_slot="$(cat /var/lib/grandumi-ha/active-slot 2>/dev/null || echo a)"
 previous_frontend="$repo/slots/$active_slot/frontend"
 # Cloudflare 可能在短时间内继续返回上一版本 HTML；保留旧哈希分块，避免缓存入口
@@ -158,6 +160,7 @@ mv "$publish_next" "$release_dir/backend"
 mv "$frontend_next" "$release_dir/frontend"
 chown -R grandumi:grandumi "$release_dir"
 
+bash "$build_root/ops/server/install-grandumi-ui.sh" production
 install -m 0644 "$build_root/ops/server/grandumi-production-backend.service" /etc/systemd/system/grandumi-production-backend.service
 install -m 0644 "$build_root/ops/server/grandumi-production-frontend.service" /etc/systemd/system/grandumi-production-frontend.service
 install -m 0644 "$build_root/ops/server/grandumi-production.slice" /etc/systemd/system/grandumi-production.slice
