@@ -349,7 +349,7 @@ test("systemd 已启动的原槽先完成剩余恢复窗口，不被第三次探
   assert.equal(healthCheck.match(/grandumi-production-switch --failover/g)?.length, 1);
 });
 
-test("健康任务执行上限覆盖同槽恢复、备用槽恢复和失败收束", () => {
+test("健康任务执行上限覆盖超时复核、同槽恢复、备用槽恢复和失败收束", () => {
   assert.match(healthService, /^Type=oneshot$/m);
   assert.match(healthService, /^TimeoutStartSec=1800$/m);
 });
@@ -392,31 +392,31 @@ test("成熟失活进程只重启一次并在完整窗口内恢复", async () =>
   assert.match(fixture.logs, /同槽重启恢复 后恢复，等待 30 秒/);
 });
 
-test("运行中的后端短时超时，在复核结束前恢复时保留进程", async () => {
+test("运行中的后端在三分钟复核结束前恢复时保留进程", async () => {
   const fixture = await createBehaviorFixture({
     curlFailureCode: 28,
     curlSucceedsOnCall: 3,
-    sleepAdvanceSeconds: 15,
+    sleepAdvanceSeconds: 179,
   });
   assert.equal(fixture.result.status, 0, fixture.result.stderr);
   assert.equal(fixture.failures, 0);
   assert.equal(fixture.restartCount, 0);
   assert.equal(fixture.failoverCount, 0);
-  assert.match(fixture.logs, /存活探针超时复核 后恢复，等待 15 秒/);
+  assert.match(fixture.logs, /存活探针超时复核 后恢复，等待 179 秒/);
 });
 
 test("运行中的后端持续超时，复核结束后只重启一次", async () => {
   const fixture = await createBehaviorFixture({
     curlFailureCode: 28,
     curlSucceedsOnCall: 5,
-    sleepAdvanceSeconds: 15,
+    sleepAdvanceSeconds: 90,
   });
   assert.equal(fixture.result.status, 0, fixture.result.stderr);
   assert.equal(fixture.failures, 0);
   assert.equal(fixture.restartCount, 1);
   assert.equal(fixture.failoverCount, 0);
   assert.equal(fixture.sleepCount, 2);
-  assert.match(fixture.logs, /存活探针超时复核 的 30 秒窗口内未恢复/);
+  assert.match(fixture.logs, /存活探针超时复核 的 180 秒窗口内未恢复/);
   assert.match(fixture.logs, /同槽重启恢复 后恢复/);
 });
 
@@ -424,7 +424,7 @@ test("运行中的后端在最后一次探测恢复时保留进程", async () =>
   const fixture = await createBehaviorFixture({
     curlFailureCode: 28,
     curlSucceedsOnCall: 4,
-    sleepAdvanceSeconds: 15,
+    sleepAdvanceSeconds: 90,
   });
   assert.equal(fixture.result.status, 0, fixture.result.stderr);
   assert.equal(fixture.failures, 0);

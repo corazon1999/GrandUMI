@@ -5,6 +5,7 @@ state_dir=/var/lib/grandumi-ha
 active_file="$state_dir/active-slot"
 failure_file="$state_dir/health-failures"
 lock_file="$state_dir/health.lock"
+probe_confirmation_seconds=180
 recovery_timeout_seconds="${GRANDUMI_PRODUCTION_RECOVERY_TIMEOUT_SECONDS:-600}"
 
 [[ "$recovery_timeout_seconds" =~ ^[0-9]+$ ]] || {
@@ -147,8 +148,8 @@ if systemctl is-active --quiet "$unit" && capture_backend_identity; then
 
   # 本机 HTTP 超时时，既有对局仍可能继续。先复核同一进程，给短时卡顿留出恢复时间。
   if (( probe_status == 28 )); then
-    logger -t grandumi-health "槽位 $active 进程 $expected_pid 仍在运行，开始 30 秒超时复核"
-    if wait_for_backend_live 30 "存活探针超时复核"; then
+    logger -t grandumi-health "槽位 $active 进程 $expected_pid 仍在运行，开始 $probe_confirmation_seconds 秒超时复核"
+    if wait_for_backend_live "$probe_confirmation_seconds" "存活探针超时复核"; then
       exit 0
     elif (( $? != 1 )); then
       reset_health_state
