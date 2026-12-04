@@ -406,7 +406,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await registration.waitFor({ state: "hidden" });
         await signIn.click();
         const password = panel.getByLabel("密码", { exact: true });
-        await panel.getByLabel("账号或邮箱", { exact: true }).fill("unbound-fixture");
+        await panel.getByLabel("邮箱", { exact: true }).fill("unbound-fixture");
         await password.fill("safari16-fixture-password");
         await panel.getByRole("button", { name: "登录", exact: true }).click();
         await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
@@ -418,7 +418,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await openFreshSignIn();
         const dialog = page.getByRole("dialog", { name: "登录 GrandUMI" });
         await dialog.waitFor();
-        const signInAccount = panel.getByLabel("账号或邮箱", { exact: true });
+        const signInAccount = panel.getByLabel("邮箱", { exact: true });
         for (const control of [signInAccount, password, panel.getByRole("button", { name: "登录", exact: true })]) {
           await assertVisibleTouchTarget(control);
         }
@@ -522,8 +522,8 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       });
       if (javaScriptEnabled && viewport.width >= 1024) {
         for (const [language, accountLabel, reason] of [
-          ["en", "Account or email", "Incorrect account or password."],
-          ["ja", "アカウントまたはメールアドレス", "アカウントまたはパスワードが正しくありません。"],
+          ["en", "Email", "Incorrect account or password."],
+          ["ja", "メールアドレス", "アカウントまたはパスワードが正しくありません。"],
         ]) {
           await page.evaluate(value => localStorage.setItem("grandumi_language", value), language);
           await openFreshSignIn();

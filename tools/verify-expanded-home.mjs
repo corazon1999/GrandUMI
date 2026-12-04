@@ -297,7 +297,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const login = page.getByRole("dialog", { name: "登录 GrandUMI" });
     await login.waitFor();
     if (viewport.width === 1440 || viewport.width === 390) {
-      await login.getByLabel("账号或邮箱", { exact: true }).fill("expanded-home-preview");
+      await login.getByLabel("邮箱", { exact: true }).fill("expanded-home-preview");
       await login.getByLabel("密码", { exact: true }).fill("test-preview-password");
       await login.getByRole("button", { name: "登录", exact: true }).click();
       await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();

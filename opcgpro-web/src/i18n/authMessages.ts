@@ -3,7 +3,7 @@ import type { Locale } from "./LanguageProvider";
 const messages = {
   signIn: {"zh-CN": "登录", "en": "Sign in", "ja": "ログイン"},
   register: {"zh-CN": "创建账号", "en": "Create account", "ja": "アカウント作成"},
-  accountOrEmail: {"zh-CN": "账号或邮箱", "en": "Account or email", "ja": "アカウントまたはメールアドレス"},
+  email: {"zh-CN": "邮箱", "en": "Email", "ja": "メールアドレス"},
   account: {"zh-CN": "玩家账号", "en": "Player account", "ja": "プレイヤーアカウント"},
   password: {"zh-CN": "密码", "en": "Password", "ja": "パスワード"},
   confirmPassword: {"zh-CN": "确认密码", "en": "Confirm password", "ja": "パスワードの確認"},

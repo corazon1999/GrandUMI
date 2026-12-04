@@ -20,6 +20,20 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": "2026-12-04-login-email-label",
+    "version": "2026.12.04.2",
+    "date": "2026-12-04",
+    "title": "登录面板文案优化",
+    "sections": [
+      {
+        "category": "优化",
+        "items": [
+          "登录面板的「账号或邮箱」标签改为「邮箱」。"
+        ]
+      }
+    ]
+  },
+  {
     "id": "2026-12-04-admin-maintenance",
     "version": "2026.12.04.1",
     "date": "2026-12-04",

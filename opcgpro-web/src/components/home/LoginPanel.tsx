@@ -151,7 +151,7 @@ export default function LoginPanel({
       <form key={authStep} id="grandumi-login" method="post" data-no-i18n onSubmit={handleLogin} className="space-y-4" aria-busy={pending}>
         <div className="space-y-1.5">
           <label htmlFor="login-account" className="block text-sm font-semibold text-slate-200">
-            {label(authStep === "signIn" ? "accountOrEmail" : "account")}
+            {label(authStep === "signIn" ? "email" : "account")}
           </label>
           <input
             id="login-account"
