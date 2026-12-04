@@ -7,12 +7,7 @@ const source = await readFile(
   "utf8",
 );
 
-test("card catalog shows a Leader's life value in the upper-left card badge", () => {
-  assert.match(source, /function leaderLife\(card: CardData\) \{[\s\S]*?card\.cost > 0 \? card\.cost : 5/);
-  assert.match(source, /card\.type === "Leader" && \(/);
-  assert.match(
-    source,
-    /absolute left-1 top-1 rounded bg-black\/75 px-1\.5 py-0\.5 text-\[9px\] font-bold text-white/,
-  );
-  assert.match(source, /\{leaderLife\(card\)\}/);
+test("图鉴只在领航卡的信息区显示生命值，旧数据缺少生命值时显示 5", () => {
+  assert.match(source, /const life = card\.type === "Leader" \? \(card\.cost > 0 \? card\.cost : 5\) : null/);
+  assert.match(source, /life !== null && \(\s*<span data-catalog-leader-life[^>]*>\s*生命 \{life\}/);
 });

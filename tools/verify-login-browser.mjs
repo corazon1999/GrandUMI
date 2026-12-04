@@ -183,6 +183,9 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       }
       const signIn = guest.getByRole("button", { name: bottomNav ? "登录或注册" : "登录", exact: true });
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
+      const authTabs = page.getByRole("tablist", { name: "认证方式", exact: true });
+      const accountSignIn = authTabs.getByRole("tab", { name: "账号登录", exact: true });
+      const emailSignUp = authTabs.getByRole("tab", { name: "邮箱注册", exact: true });
       const guestNav = guest.getByRole("navigation", { name: "访客导航" });
       assert.equal(await guestNav.getAttribute("data-site-navigation"), "header");
       assert.deepEqual(await guestNav.locator(":scope > button, :scope > a").allTextContents(),
@@ -375,7 +378,13 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const catalogSearch = guest.locator('main input[type="search"]:visible');
         await guest.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
         assert.equal(await catalogSearch.inputValue(), "ST38-001");
-        await guest.locator("main").getByRole("button", { name: /ST38-001.*详情/ }).waitFor();
+        const catalogLeader = guest.locator("main").getByRole("button", { name: /ST38-001.*详情/ });
+        const lifeBadge = catalogLeader.locator("[data-catalog-leader-life]");
+        await lifeBadge.waitFor();
+        assert.equal((await lifeBadge.textContent())?.trim(), "生命 4");
+        const artBox = await catalogLeader.locator("[data-catalog-card-art]").boundingBox();
+        const lifeBox = await lifeBadge.boundingBox();
+        assert.ok(artBox && lifeBox && lifeBox.y >= artBox.y + artBox.height - 1, "领航生命值应位于卡图下方");
         await homeTab.click();
         const recent = landing.locator('[data-home-section="recent"]');
         await recent.getByRole("button", { name: "EB06 补充包", exact: true }).click();
@@ -395,12 +404,15 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await page.getByRole("dialog", { name: "更新日志", exact: true }).getByRole("button", { name: "我知道了" }).click();
         if (bottomNav) {
           await signIn.click();
-          await panel.getByRole("button", { name: "邮箱注册", exact: true }).click();
+          await assertVisibleTouchTarget(emailSignUp);
+          await emailSignUp.click();
         } else {
           await signUp.click();
         }
         const registration = page.getByRole("dialog", { name: "邮箱注册" });
         await registration.getByLabel("邮箱地址").waitFor();
+        await assertVisibleTouchTarget(accountSignIn);
+        assert.equal(await emailSignUp.getAttribute("aria-selected"), "true");
         assert.equal(await registration.getByLabel("玩家账号").count(), 0);
         await page.keyboard.press("Escape");
         await registration.waitFor({ state: "hidden" });
@@ -487,7 +499,6 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.ok(deckRequests.includes("MsgSaveDeck") && !deckRequests.includes("MsgSelectDeck"));
 
         await openFreshSignIn();
-        const emailSignUp = panel.getByRole("button", { name: "邮箱注册", exact: true });
         await assertVisibleTouchTarget(emailSignUp);
         await emailSignUp.click();
         const international = page.locator("[data-international-auth]");
@@ -508,7 +519,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(new URL(page.url()).hash, "", "邮箱验证票据应从地址栏清除。");
 
         await openFreshSignIn();
-        const googleSignIn = panel.getByRole("link", { name: "使用 Google 登录" });
+        const googleSignIn = panel.getByRole("link", { name: "使用 Google 账号继续", exact: true });
         await assertVisibleTouchTarget(googleSignIn);
         await googleSignIn.click();
         await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();

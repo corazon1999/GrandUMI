@@ -200,7 +200,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
                   role="tab"
                   aria-selected={loginMode === "signIn"}
                   onClick={() => setLoginMode("signIn")}
-                  className={`min-h-9 rounded-md text-xs font-bold transition-colors ${
+                  className={`min-h-11 rounded-md text-xs font-bold transition-colors ${
                     loginMode === "signIn"
                       ? "bg-[var(--paper)] text-[var(--brand)] shadow-xs"
                       : "text-[var(--muted-ink)] hover:text-[var(--ink)]"
@@ -213,7 +213,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
                   role="tab"
                   aria-selected={loginMode === "email"}
                   onClick={() => setLoginMode("email")}
-                  className={`min-h-9 rounded-md text-xs font-bold transition-colors ${
+                  className={`min-h-11 rounded-md text-xs font-bold transition-colors ${
                     loginMode === "email"
                       ? "bg-[var(--paper)] text-[var(--brand)] shadow-xs"
                       : "text-[var(--muted-ink)] hover:text-[var(--ink)]"

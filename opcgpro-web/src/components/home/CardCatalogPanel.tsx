@@ -667,6 +667,7 @@ function CatalogCard({ card: baseCard, imageWidth, loadImage, prioritize, onClic
 }) {
   const artVersion = useCardArtVersion();
   const card = withContentArtwork(baseCard);
+  const life = card.type === "Leader" ? (card.cost > 0 ? card.cost : 5) : null;
   const rawSprite = card.sprites[card.sprites.length - 1] ?? card.sprite ?? card.image ?? CARD_BACK_SRC;
   const [imageSrc, setImageSrc] = useState(displaySrc(rawSprite));
   const [imageUnavailable, setImageUnavailable] = useState(false);
@@ -720,7 +721,7 @@ function CatalogCard({ card: baseCard, imageWidth, loadImage, prioritize, onClic
       aria-label={`查看 ${card.name}（${card.number}）详情`}
     >
       <span aria-hidden="true" className="block h-[3px] w-full shrink-0" style={{ background: colorBarStyle(card.color) }} />
-      <span className="relative block aspect-[128/179] w-full shrink-0 overflow-hidden bg-[var(--wash)]">
+      <span data-catalog-card-art className="relative block aspect-[128/179] w-full shrink-0 overflow-hidden bg-[var(--wash)]">
         {loadImage && (imageUnavailable ? (
           <span className="grid h-full place-items-center px-2 text-center text-xs text-[var(--muted-ink)]">图片暂不可用</span>
         ) : (
@@ -755,8 +756,15 @@ function CatalogCard({ card: baseCard, imageWidth, loadImage, prioritize, onClic
         )}
       </span>
       <span className="flex flex-1 flex-col justify-center gap-0.5 px-2.5 py-1.5">
-        <span className="block w-full truncate text-xs font-bold leading-snug text-[var(--ink)] group-hover:text-[var(--brand)]" title={card.name}>
-          {card.name}
+        <span className="flex items-center gap-1">
+          <span className="min-w-0 flex-1 truncate text-xs font-bold leading-snug text-[var(--ink)] group-hover:text-[var(--brand)]" title={card.name}>
+            {card.name}
+          </span>
+          {life !== null && (
+            <span data-catalog-leader-life className="shrink-0 rounded bg-[var(--wash)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[var(--ink)]">
+              生命 {life}
+            </span>
+          )}
         </span>
         <span className="flex items-center justify-between gap-1 text-xs leading-tight">
           <span className="font-mono text-[11px] text-[var(--muted-ink)]">{card.number}</span>
