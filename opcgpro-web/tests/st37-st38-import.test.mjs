@@ -56,8 +56,8 @@ test("EB06 和两套预组的新增卡同步到前后端及正画清单", async 
   const bundle = await readJson("../public/data/allCards.json");
   const additions = {
     EB06: ["001", "007", "017", "024"],
-    ST37: ["005", "006", "007", "012", "013", "014", "015", "016"],
-    ST38: ["003", "004", "008", "010", "011", "013", "015", "016", "017"],
+    ST37: Array.from({ length: 17 }, (_, index) => String(index + 1).padStart(3, "0")),
+    ST38: Array.from({ length: 17 }, (_, index) => String(index + 1).padStart(3, "0")),
   };
   for (const [set, suffixes] of Object.entries(additions)) {
     const server = await readJson(`../../卡牌数据/${set}.json`);
@@ -65,12 +65,23 @@ test("EB06 和两套预组的新增卡同步到前后端及正画清单", async 
     for (const suffix of suffixes) {
       const number = `${set}-${suffix}`;
       const card = server.find(card => card.number === number);
-      assert.ok(card?.effectTags.length, number);
+      assert.ok(card, number);
       assert.equal(card.subscript, 5, number);
       assert.ok(bundle.cards.some(card => card.number === number), number);
       assert.match(manifest[number][0], new RegExp(`^/cards/${set.toLowerCase()}/${number}\\.png\\?v=[a-f0-9]{12}$`));
     }
   }
+});
+
+test("ST37 完整卡表区分睫毛与移号的两张事件", async () => {
+  const cards = await readJson("../public/data/ST37.json");
+  const [camel, , counter, event] = cards.slice(13);
+  assert.deepEqual([camel.name, camel.type, camel.cost], ["睫毛", "角色", "1"]);
+  assert.deepEqual(camel.abilities, []);
+  assert.deepEqual([counter.number, counter.cost, counter.trigger], ["ST37-016", "1", ""]);
+  assert.deepEqual(counter.effectTags, ["EventMain", "EventCounter"]);
+  assert.deepEqual([event.number, event.cost, event.effectTags], ["ST37-017", "6", ["EventMain"]]);
+  assert.ok(event.trigger.includes("-3000"));
 });
 
 test("新领航中文卡图清单有内容版本且前端单包包含新卡", async () => {

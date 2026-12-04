@@ -23,6 +23,26 @@
     "cartograph": ""
   },
   {
+    "number": "ST38-002",
+    "name": "Miss.星期三",
+    "color": "蓝",
+    "type": "角色",
+    "property": "斩",
+    "power": "6000",
+    "cost": "5",
+    "keyWords": "巴洛克工作室",
+    "counter": "反击+2000",
+    "effectTags": [],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-002.png",
+    "cartograph": ""
+  },
+  {
     "number": "ST38-003",
     "name": "Miss.全周日",
     "color": "蓝",
@@ -69,6 +89,77 @@
     "cartograph": ""
   },
   {
+    "number": "ST38-005",
+    "name": "Miss.双指(萨拉)",
+    "color": "蓝",
+    "type": "角色",
+    "property": "斩",
+    "power": "6000",
+    "cost": "4",
+    "keyWords": "巴洛克工作室",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField",
+      "OnKO"
+    ],
+    "abilities": [
+      "阻挡者"
+    ],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-005.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-006",
+    "name": "Miss.情人节(美琪塔)",
+    "color": "蓝",
+    "type": "角色",
+    "property": "打",
+    "power": "5000",
+    "cost": "4",
+    "keyWords": "巴洛克工作室",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnKO"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-006.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-007",
+    "name": "Miss.圣诞快乐(多洛菲)",
+    "color": "蓝",
+    "type": "角色",
+    "property": "斩",
+    "power": "2000",
+    "cost": "3",
+    "keyWords": "巴洛克工作室",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnKO"
+    ],
+    "abilities": [
+      "阻挡者"
+    ],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-007.png",
+    "cartograph": ""
+  },
+  {
     "number": "ST38-008",
     "name": "Mr.0（克洛克达尔）",
     "color": "黑",
@@ -89,6 +180,26 @@
     "trigger": "",
     "set": "起始卡组【ST-38】",
     "image": "/cards/st38/ST38-008.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-009",
+    "name": "Mr.1(达兹·波涅斯)",
+    "color": "黑",
+    "type": "角色",
+    "property": "斩",
+    "power": "6000",
+    "cost": "5",
+    "keyWords": "巴洛克工作室",
+    "counter": "",
+    "effectTags": [],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-009.png",
     "cartograph": ""
   },
   {
@@ -137,6 +248,28 @@
     "cartograph": ""
   },
   {
+    "number": "ST38-012",
+    "name": "Mr.4(贝布)",
+    "color": "黑",
+    "type": "角色",
+    "property": "打",
+    "power": "6000",
+    "cost": "5",
+    "keyWords": "巴洛克工作室",
+    "counter": "反击+1000",
+    "effectTags": [
+      "ActivatedMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-012.png",
+    "cartograph": ""
+  },
+  {
     "number": "ST38-013",
     "name": "Mr.5(杰姆)",
     "color": "黑",
@@ -157,6 +290,26 @@
     "trigger": "",
     "set": "起始卡组【ST-38】",
     "image": "/cards/st38/ST38-013.png",
+    "cartograph": ""
+  },
+  {
+    "number": "ST38-014",
+    "name": "Mr.9",
+    "color": "黑",
+    "type": "角色",
+    "property": "打",
+    "power": "6000",
+    "cost": "4",
+    "keyWords": "巴洛克工作室",
+    "counter": "反击+1000",
+    "effectTags": [],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "起始卡组【ST-38】",
+    "image": "/cards/st38/ST38-014.png",
     "cartograph": ""
   },
   {

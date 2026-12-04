@@ -9725,7 +9725,16 @@
     "/cards/st36/ST36-005.png"
   ],
   "ST37-001": [
-    "/cards/st37/ST37-001.png?v=04ebe34a7f74"
+    "/cards/st37/ST37-001.png?v=19e2f8dc6dcf"
+  ],
+  "ST37-002": [
+    "/cards/st37/ST37-002.png?v=e832a4eae90a"
+  ],
+  "ST37-003": [
+    "/cards/st37/ST37-003.png?v=148aaf4b7d12"
+  ],
+  "ST37-004": [
+    "/cards/st37/ST37-004.png?v=b30651ddeb79"
   ],
   "ST37-005": [
     "/cards/st37/ST37-005.png?v=40837e5d897c"
@@ -9736,17 +9745,41 @@
   "ST37-007": [
     "/cards/st37/ST37-007.png?v=e7a9c3e6bd89"
   ],
+  "ST37-008": [
+    "/cards/st37/ST37-008.png?v=d3661883cbad"
+  ],
+  "ST37-009": [
+    "/cards/st37/ST37-009.png?v=35ce8da58c7a"
+  ],
+  "ST37-010": [
+    "/cards/st37/ST37-010.png?v=1602f15feaf8"
+  ],
+  "ST37-011": [
+    "/cards/st37/ST37-011.png?v=146e04d7e7fc"
+  ],
+  "ST37-012": [
+    "/cards/st37/ST37-012.png?v=d2c2d5910bfa"
+  ],
   "ST37-013": [
     "/cards/st37/ST37-013.png?v=6672e85456e3"
+  ],
+  "ST37-014": [
+    "/cards/st37/ST37-014.png?v=a631dcd0d942"
   ],
   "ST37-015": [
     "/cards/st37/ST37-015.png?v=695101ae2cdc"
   ],
   "ST37-016": [
-    "/cards/st37/ST37-016.png?v=305a4a94d85a"
+    "/cards/st37/ST37-016.png?v=364d2e55ee3f"
+  ],
+  "ST37-017": [
+    "/cards/st37/ST37-017.png?v=305a4a94d85a"
   ],
   "ST38-001": [
-    "/cards/st38/ST38-001.png?v=dfb953209398"
+    "/cards/st38/ST38-001.png?v=d272d7b30fcf"
+  ],
+  "ST38-002": [
+    "/cards/st38/ST38-002.png?v=dbda616f32db"
   ],
   "ST38-003": [
     "/cards/st38/ST38-003.png?v=61309b7becd0"
@@ -9754,17 +9787,44 @@
   "ST38-004": [
     "/cards/st38/ST38-004.png?v=f4b1a988207a"
   ],
+  "ST38-005": [
+    "/cards/st38/ST38-005.png?v=822226a5cc2a"
+  ],
+  "ST38-006": [
+    "/cards/st38/ST38-006.png?v=72225afe7073"
+  ],
+  "ST38-007": [
+    "/cards/st38/ST38-007.png?v=51642633e980"
+  ],
   "ST38-008": [
     "/cards/st38/ST38-008.png?v=08256f41cbc4"
   ],
+  "ST38-009": [
+    "/cards/st38/ST38-009.png?v=4da764edc028"
+  ],
+  "ST38-010": [
+    "/cards/st38/ST38-010.png?v=b8d79c913e24"
+  ],
   "ST38-011": [
     "/cards/st38/ST38-011.png?v=2dd8d326de65"
+  ],
+  "ST38-012": [
+    "/cards/st38/ST38-012.png?v=0173ee3ace9c"
+  ],
+  "ST38-013": [
+    "/cards/st38/ST38-013.png?v=b25dc881063b"
+  ],
+  "ST38-014": [
+    "/cards/st38/ST38-014.png?v=0b174a5892b4"
   ],
   "ST38-015": [
     "/cards/st38/ST38-015.png?v=efa242bb8db0"
   ],
   "ST38-016": [
     "/cards/st38/ST38-016.png?v=295beca094b4"
+  ],
+  "ST38-017": [
+    "/cards/st38/ST38-017.png?v=421dae6adf00"
   ],
   "OP16-001": [
     "/cards/op16/OP16-001.png",
@@ -10953,20 +11013,5 @@
   ],
   "EB06-024": [
     "/cards/eb06/EB06-024.png?v=b0226945172b"
-  ],
-  "ST37-012": [
-    "/cards/st37/ST37-012.png?v=d2c2d5910bfa"
-  ],
-  "ST37-014": [
-    "/cards/st37/ST37-014.png?v=364d2e55ee3f"
-  ],
-  "ST38-010": [
-    "/cards/st38/ST38-010.png?v=b8d79c913e24"
-  ],
-  "ST38-013": [
-    "/cards/st38/ST38-013.png?v=b25dc881063b"
-  ],
-  "ST38-017": [
-    "/cards/st38/ST38-017.png?v=421dae6adf00"
   ]
 }

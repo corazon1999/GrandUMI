@@ -34,8 +34,8 @@ public sealed class EB06StarterCardEffectsTests
 
     [Theory]
     [InlineData("EB06", 4)]
-    [InlineData("ST37", 9)]
-    [InlineData("ST38", 10)]
+    [InlineData("ST37", 17)]
+    [InlineData("ST38", 17)]
     public void 新系列卡牌与各时机通过加载及运行时登记(string set, int count)
     {
         var state = Scene();
@@ -45,6 +45,12 @@ public sealed class EB06StarterCardEffectsTests
         {
             Assert.Equal(CardPlayability.Playable, info.Playability);
             var effect = ScriptedEffectRegistry.TryGet(info.Number);
+            if (info.Number is "ST37-004" or "ST37-011" or "ST38-002" or "ST38-014")
+            {
+                Assert.Empty(info.EffectTags);
+                Assert.Null(effect);
+                continue;
+            }
             Assert.NotNull(effect);
             foreach (string tag in info.EffectTags) Assert.True(effect.HandlesTrigger(Enum.Parse<EffectTrigger>(tag)), info.Number);
             if (info.Trigger is { Length: > 0 })
@@ -252,7 +258,7 @@ public sealed class EB06StarterCardEffectsTests
     {
         var state = Scene();
         var opponent = state.Players[1];
-        var source = Card("ST37-016");
+        var source = Card("ST37-017");
         var valid = AddCharacter(opponent, "ST37-007");
         valid.PowerModThisTurn = 3000;
         var invalid = AddCharacter(opponent, "ST37-007");
@@ -280,7 +286,7 @@ public sealed class EB06StarterCardEffectsTests
         var source = AddCharacter(me, "ST38-003");
         var target = AddCharacter(opponent, "ST37-007");
         var discarded = Card("ST37-015");
-        opponent.Hand.AddRange([Card("ST37-016"), discarded]);
+        opponent.Hand.AddRange([Card("ST37-017"), discarded]);
         await EffectRuntime.Resolve(state, 0, source, EffectTrigger.OnEnterField,
             new MockPromptService().QueueChoose(Id(discarded)));
         Assert.Equal(discarded, Assert.Single(opponent.Trash));
@@ -482,8 +488,8 @@ public sealed class EB06StarterCardEffectsTests
         var state = Scene();
         var me = state.Players[0];
         var source = AddCharacter(me, "ST37-012");
-        var payment = Card("ST37-014");
-        me.Hand.AddRange([payment, Card("ST37-014")]);
+        var payment = Card("ST37-016");
+        me.Hand.AddRange([payment, Card("ST37-016")]);
         state.CurrentBattle = new BattleContext { AttackerPlayerIndex = 1, AttackerCardId = state.Players[1].Leader.Id,
             DefenderPlayerIndex = 0, TargetIsLeader = true };
         await EffectRuntime.Resolve(state, 0, source, EffectTrigger.OnOppAttackDeclare, new MockPromptService().QueueChooseEmpty());
@@ -507,7 +513,7 @@ public sealed class EB06StarterCardEffectsTests
         var ineligible = AddCharacter(state.Players[1], "EB06-024");
         ineligible.PowerModThisTurn = -4000;
         var prompts = new MockPromptService().QueueChoose(Id(target));
-        var source = Card("ST37-014");
+        var source = Card("ST37-016");
         await EffectRuntime.ResolvePlayedEvent(state, 0, source, EffectTrigger.EventMain, prompts);
         Assert.Equal(new[] { Id(target) }, prompts.ChooseHistory[0].choices);
         Assert.Contains(target, state.Players[1].Trash);
@@ -554,5 +560,113 @@ public sealed class EB06StarterCardEffectsTests
         Assert.Equal(ko, opponent.Trash.Contains(target));
         await EffectRuntime.Resolve(state, 0, source, EffectTrigger.OnKO, new MockPromptService());
         Assert.Equal(hand - discarded, opponent.Hand.Count);
+    }
+
+    [Fact]
+    public async Task 新预组持续能力随附咚场面与废弃区变化()
+    {
+        var state = Scene();
+        var me = state.Players[0];
+        var zoro = AddCharacter(me, "ST37-008");
+        var camel = AddCharacter(me, "ST37-014");
+        foreach (var card in me.Characters)
+            await EffectRuntime.Resolve(state, 0, card, EffectTrigger.OnEnterField, new MockPromptService());
+        Assert.True(state.HasContinuousKeyword(camel, "阻挡者"));
+        int before = state.CurrentPowerOf(0, zoro);
+        AddDon(me, DonState.Attached).AttachedToCardId = zoro.Id;
+        Assert.Equal(before + 2000, state.CurrentPowerOf(0, zoro));
+        state.CurrentTurnPlayer = 1;
+        Assert.Equal(before + 1000, state.CurrentPowerOf(0, zoro));
+        var daz = AddCharacter(me, "ST38-009");
+        await EffectRuntime.Resolve(state, 0, daz, EffectTrigger.OnEnterField, new MockPromptService());
+        Assert.False(state.HasContinuousKeyword(camel, "阻挡者"));
+        me.Trash.AddRange(me.Deck.Take(9).Select(card => Card(card.Info.Number)));
+        Assert.False(state.HasContinuousKeyword(daz, "速攻"));
+        me.Trash.Add(Card("ST38-014"));
+        Assert.True(state.HasContinuousKeyword(daz, "速攻"));
+        me.Characters.Remove(daz);
+        Assert.True(state.HasContinuousKeyword(camel, "阻挡者"));
+    }
+
+    [Theory]
+    [InlineData("ST37-002", EffectTrigger.OnKO, -4000, true)]
+    [InlineData("ST37-003", EffectTrigger.OnEnterField, -4000, false)]
+    public async Task 撒谎布按当前力量而山智按原本力量选择角色(string number, EffectTrigger trigger, int delta, bool removed)
+    {
+        var state = Scene();
+        var target = AddCharacter(state.Players[1], "ST37-004");
+        target.PowerModThisTurn = delta;
+        await EffectRuntime.Resolve(state, 0, Card(number), trigger, new MockPromptService().QueueChoose(Id(target)));
+        Assert.Equal(removed, state.Players[1].Trash.Contains(target));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task 伊格拉姆支付自身放底才阻止对方效果KO(bool accept)
+    {
+        var state = Scene();
+        var me = state.Players[0];
+        var guard = AddCharacter(me, "ST37-009");
+        var ally = AddCharacter(me, "ST37-004");
+        var prompts = new MockPromptService().QueueConfirm(accept);
+        await AtomicOps.KOByEffectAsync(state, 0, ally, prompts, 1);
+        Assert.Equal(accept, me.Characters.Contains(ally));
+        Assert.Equal(accept, me.Deck.Last() == guard);
+        Assert.Equal(!accept, me.Trash.Contains(ally));
+    }
+
+    [Theory]
+    [InlineData(EffectTrigger.OnEnterField, 0)]
+    [InlineData(EffectTrigger.OnKO, 1)]
+    public async Task 双指按所选顺序放回三张再抽一弃一(EffectTrigger trigger, int position)
+    {
+        var state = Scene("ST38-001");
+        var me = state.Players[0];
+        var top = me.Deck.Take(4).ToArray();
+        var hand = Card("ST38-014");
+        me.Hand.Add(hand);
+        var prompts = new MockPromptService().QueueChoose(Id(top[2]), Id(top[1]), Id(top[0]))
+            .QueueOption(position).QueueChoose(Id(hand));
+        await EffectRuntime.Resolve(state, 0, Card("ST38-005"), trigger, prompts);
+        Assert.Equal(position == 0 ? top[2] : top[3], Assert.Single(me.Hand));
+        Assert.Contains(hand, me.Trash);
+        if (position == 1) Assert.Equal(top.Take(3).Reverse(), me.Deck.TakeLast(3));
+    }
+
+    [Theory]
+    [InlineData("ST38-006", "ST38-001", 5, 2)]
+    [InlineData("ST38-006", "ST37-001", 3, 0)]
+    [InlineData("ST38-007", "ST37-001", 4, 1)]
+    [InlineData("ST38-007", "ST37-001", 5, 0)]
+    public async Task 角色被KO时依领袖或手牌条件抽牌(string number, string leader, int hand, int draw)
+    {
+        var state = Scene(leader);
+        var me = state.Players[0];
+        me.Hand.AddRange(Enumerable.Range(0, hand).Select(_ => Card("ST38-014")));
+        await EffectRuntime.Resolve(state, 0, Card(number), EffectTrigger.OnKO, new MockPromptService());
+        Assert.Equal(hand + draw, me.Hand.Count);
+    }
+
+    [Fact]
+    public async Task 贝布必须完整支付两张并按顺序放底且增益持续到对方回合结束()
+    {
+        var state = Scene("ST38-001");
+        var me = state.Players[0];
+        var mr4 = AddCharacter(me, "ST38-012");
+        var first = Card("ST38-016");
+        var second = Card("ST38-014");
+        me.Trash.AddRange([first, second, Card("ST37-015")]);
+        await EffectRuntime.Resolve(state, 0, mr4, EffectTrigger.ActivatedMain, new MockPromptService().QueueChoose(Id(first), Id(first)));
+        Assert.Equal(3, me.Trash.Count);
+        Assert.Empty(me.TurnOnceUsed);
+        await EffectRuntime.Resolve(state, 0, mr4, EffectTrigger.ActivatedMain, new MockPromptService().QueueChoose(Id(second), Id(first)));
+        Assert.Equal(new[] { second, first }, me.Deck.TakeLast(2));
+        Assert.Single(me.TurnOnceUsed);
+        TurnEngine.EnterEndPhase(state);
+        Assert.Equal(8000, state.CurrentPowerOf(0, mr4));
+        state.CurrentTurnPlayer = 1;
+        TurnEngine.EnterEndPhase(state);
+        Assert.Equal(6000, state.CurrentPowerOf(0, mr4));
     }
 }

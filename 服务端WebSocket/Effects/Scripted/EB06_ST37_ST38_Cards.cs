@@ -182,9 +182,9 @@ public sealed class ST37_015_YouAreTheSmallFry : IScriptedEffect
     }
 }
 
-public sealed class ST37_016_IllSurpassYou : IScriptedEffect
+public sealed class ST37_017_IllSurpassYou : IScriptedEffect
 {
-    public string CardNumber => "ST37-016";
+    public string CardNumber => "ST37-017";
     public bool HandlesTrigger(EffectTrigger trigger) => trigger is EffectTrigger.EventMain or EffectTrigger.OnLifeRevealTrigger;
 
     public async Task Resolve(EffectContext ctx)
@@ -360,9 +360,9 @@ public sealed class ST37_012_ChakaPell : IScriptedEffect
     }
 }
 
-public sealed class ST37_014_AlabastaEvent : IScriptedEffect
+public sealed class ST37_016_AlabastaEvent : IScriptedEffect
 {
-    public string CardNumber => "ST37-014";
+    public string CardNumber => "ST37-016";
     public bool HandlesTrigger(EffectTrigger trigger) => trigger is EffectTrigger.EventMain or EffectTrigger.EventCounter;
 
     public async Task Resolve(EffectContext ctx)
