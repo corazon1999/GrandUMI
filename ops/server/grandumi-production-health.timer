@@ -1,5 +1,5 @@
 [Unit]
-Description=每 5 秒检查 GrandUMI 正式服，连续三次失败后自愈
+Description=每 5 秒检查 GrandUMI 正式服，持续失活时自愈
 
 [Timer]
 OnBootSec=30s

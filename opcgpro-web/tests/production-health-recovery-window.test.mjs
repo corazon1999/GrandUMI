@@ -121,6 +121,7 @@ const bashQuote = (value) => `'${value.replaceAll("'", `'"'"'`)}'`;
 
 const createBehaviorFixture = async ({
   activeEnterSeconds = 800,
+  curlFailureCode = 22,
   curlSucceedsOnCall = 0,
   deactivateOnSleepCall = 0,
   initialFailures = 2,
@@ -169,7 +170,7 @@ const createBehaviorFixture = async ({
       "if (( CURL_SUCCEEDS_ON_CALL > 0 && count >= CURL_SUCCEEDS_ON_CALL )); then",
       "  exit 0",
       "fi",
-      "exit 22",
+      'exit "$CURL_FAILURE_CODE"',
     ],
     sleep: [
       "#!/usr/bin/env bash",
@@ -284,6 +285,7 @@ const createBehaviorFixture = async ({
       encoding: "utf8",
       env: {
         ...process.env,
+        CURL_FAILURE_CODE: String(curlFailureCode),
         CURL_SUCCEEDS_ON_CALL: String(curlSucceedsOnCall),
         DEACTIVATE_ON_SLEEP_CALL: String(deactivateOnSleepCall),
         GRANDUMI_PRODUCTION_RECOVERY_TIMEOUT_SECONDS: "60",
@@ -321,8 +323,8 @@ test("正式后端慢恢复使用六百秒有界窗口并固定进程世代", ()
   assert.match(healthCheck, /wait_for_backend_live\(\)/);
   assert.match(healthCheck, /--property MainPID --value/);
   assert.match(healthCheck, /--property InvocationID --value/);
-  assert.match(healthCheck, /current_pid" != "\$expected_pid/);
-  assert.match(healthCheck, /current_invocation" != "\$expected_invocation/);
+  assert.match(healthCheck, /current_pid" == "\$expected_pid/);
+  assert.match(healthCheck, /current_invocation" == "\$expected_invocation/);
   assert.match(healthCheck, /elapsed < timeout_seconds/);
   assert.match(healthCheck, /sleep 1/);
   assert.doesNotMatch(healthCheck, /for _ in \{1\.\.8\}/);
@@ -388,6 +390,60 @@ test("成熟失活进程只重启一次并在完整窗口内恢复", async () =>
   assert.equal(fixture.restartCount, 1);
   assert.equal(fixture.failoverCount, 0);
   assert.match(fixture.logs, /同槽重启恢复 后恢复，等待 30 秒/);
+});
+
+test("运行中的后端短时超时，在复核结束前恢复时保留进程", async () => {
+  const fixture = await createBehaviorFixture({
+    curlFailureCode: 28,
+    curlSucceedsOnCall: 3,
+    sleepAdvanceSeconds: 15,
+  });
+  assert.equal(fixture.result.status, 0, fixture.result.stderr);
+  assert.equal(fixture.failures, 0);
+  assert.equal(fixture.restartCount, 0);
+  assert.equal(fixture.failoverCount, 0);
+  assert.match(fixture.logs, /存活探针超时复核 后恢复，等待 15 秒/);
+});
+
+test("运行中的后端持续超时，复核结束后只重启一次", async () => {
+  const fixture = await createBehaviorFixture({
+    curlFailureCode: 28,
+    curlSucceedsOnCall: 5,
+    sleepAdvanceSeconds: 15,
+  });
+  assert.equal(fixture.result.status, 0, fixture.result.stderr);
+  assert.equal(fixture.failures, 0);
+  assert.equal(fixture.restartCount, 1);
+  assert.equal(fixture.failoverCount, 0);
+  assert.equal(fixture.sleepCount, 2);
+  assert.match(fixture.logs, /存活探针超时复核 的 30 秒窗口内未恢复/);
+  assert.match(fixture.logs, /同槽重启恢复 后恢复/);
+});
+
+test("运行中的后端在最后一次探测恢复时保留进程", async () => {
+  const fixture = await createBehaviorFixture({
+    curlFailureCode: 28,
+    curlSucceedsOnCall: 4,
+    sleepAdvanceSeconds: 15,
+  });
+  assert.equal(fixture.result.status, 0, fixture.result.stderr);
+  assert.equal(fixture.failures, 0);
+  assert.equal(fixture.restartCount, 0);
+  assert.equal(fixture.failoverCount, 0);
+  assert.match(fixture.logs, /在超时复核结束时恢复/);
+});
+
+test("超时复核期间进程变更时，交给下一轮检查", async () => {
+  const fixture = await createBehaviorFixture({
+    curlFailureCode: 28,
+    mutateOnSleepCall: 1,
+    sleepAdvanceSeconds: 15,
+  });
+  assert.equal(fixture.result.status, 0, fixture.result.stderr);
+  assert.equal(fixture.failures, 0);
+  assert.equal(fixture.restartCount, 0);
+  assert.equal(fixture.failoverCount, 0);
+  assert.match(fixture.logs, /存活探针超时复核 期间发生进程世代变化/);
 });
 
 test("恢复中的进程退出会结束宽限并只故障转移一次", async () => {
