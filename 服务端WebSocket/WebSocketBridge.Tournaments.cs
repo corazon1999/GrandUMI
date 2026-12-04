@@ -62,7 +62,7 @@ public static partial class WebSocketBridge
             string? validatedRegistrationFormat = null;
             if (request.Action == "register")
             {
-                deck = _playerDataStore.GetPlayerData(actor).Decks.FirstOrDefault(d => d.Name == request.DeckName) ?? throw new InvalidOperationException("云端卡组不存在，请先保存卡组。");
+                deck = _playerDataStore.FindSavedDeck(actor, request.DeckName) ?? throw new InvalidOperationException("云端卡组不存在，请先保存卡组。");
                 var current = store.Read(request.Id);
                 validatedRegistrationFormat = current.Format;
                 var raw = string.Join('\n', new[] { deck.Leader }.Concat(deck.Cards));
@@ -228,12 +228,16 @@ public static partial class WebSocketBridge
     private sealed record TournamentRoomStart(TournamentTable Table, GameRoomManager.RoomEntry? Room, string? Failure);
 
     internal static void StartTournamentTables(TournamentStore store, Tournament tournament, TournamentRound round,
-        ReadOnlySpan<TournamentTable> tables)
+        ReadOnlySpan<TournamentTable> tables, DateTimeOffset reconnectUntil)
     {
         var roster = tournament.Entrants.ToDictionary(entrant => entrant.Account, StringComparer.OrdinalIgnoreCase);
         var prepared = new List<TournamentRoomStart>(tables.Length);
         foreach (var table in tables)
-            prepared.Add(PrepareTournamentRoom(tournament, table, roster));
+        {
+            if (PrepareTournamentRoom(tournament, table, roster, reconnectUntil) is { } start)
+                prepared.Add(start);
+        }
+        if (prepared.Count == 0) return;
 
         var notifications = new List<(TournamentTable Table, GameRoomManager.RoomEntry Room)>(tables.Length);
         Tournament? changed = null;
@@ -274,8 +278,8 @@ public static partial class WebSocketBridge
             PublishTournamentOpening(changed!, changed!.CurrentRound!, table, room, roster);
     }
 
-    private static TournamentRoomStart PrepareTournamentRoom(Tournament tournament, TournamentTable table,
-        IReadOnlyDictionary<string, TournamentEntrant> roster)
+    private static TournamentRoomStart? PrepareTournamentRoom(Tournament tournament, TournamentTable table,
+        IReadOnlyDictionary<string, TournamentEntrant> roster, DateTimeOffset reconnectUntil)
     {
         if (table.RoomId is not { } roomId)
             return new(table, null, "缺少预分配的房间编号，请重新落座。");
@@ -287,7 +291,12 @@ public static partial class WebSocketBridge
             var p1 = roster[table.Player1!];
             var s0 = FindTournamentSession(p0.Account);
             var s1 = FindTournamentSession(p1.Account);
-            if (s0 is null || s1 is null) throw new InvalidOperationException("双方需保持在线，请重新落座。");
+            if (s0 is null || s1 is null)
+            {
+                if (TournamentRuntime.CanWaitForTableReconnect(table, DateTimeOffset.UtcNow, reconnectUntil))
+                    return null;
+                throw new InvalidOperationException("双方需保持在线，请重新落座。");
+            }
             if (s0.IsMatching || s1.IsMatching || s0.CurrentRoomCode is not null || s1.CurrentRoomCode is not null)
                 throw new InvalidOperationException("请先退出普通匹配或好友房间，再重新落座。");
             var content = CardContentReleases.Get(string.IsNullOrEmpty(tournament.ContentRelease) ? tournament.RulesetId : tournament.ContentRelease);

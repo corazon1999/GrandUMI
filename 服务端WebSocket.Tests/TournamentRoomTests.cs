@@ -132,6 +132,46 @@ public sealed class TournamentRoomTests
     }
 
     [Fact]
+    public async Task 双方落座后短暂掉线保留座位而超时的桌进入待处理()
+    {
+        await WithRooms(async (first, second) =>
+        {
+            var previous = TournamentRuntime.Store;
+            var (store, tournament) = AttachTournament(first, second);
+            try
+            {
+                TournamentRuntime.Initialize(store);
+                var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var waitingRoomId = Guid.NewGuid().ToString("N")[..12];
+                store.SystemUpdate(tournament.Id, current =>
+                {
+                    var tables = current.CurrentRound!.Tables;
+                    foreach (var table in tables)
+                    {
+                        table.Status = "starting";
+                        table.Seated0 = table.Seated1 = true;
+                    }
+                    tables[0].RoomId = waitingRoomId;
+                    tables[0].StartedAt = now;
+                    tables[1].RoomId = Guid.NewGuid().ToString("N")[..12];
+                    tables[1].StartedAt = now - 60_000;
+                    return true;
+                });
+
+                Assert.False(await TournamentRuntime.StartPendingBatchAsync(DateTimeOffset.MinValue, CancellationToken.None));
+
+                var tables = store.Read(tournament.Id).CurrentRound!.Tables;
+                Assert.Equal("starting", tables[0].Status);
+                Assert.Equal(waitingRoomId, tables[0].RoomId);
+                Assert.True(tables[0].Seated0 && tables[0].Seated1);
+                Assert.Equal("blocked", tables[1].Status);
+                Assert.False(tables[1].Seated0 || tables[1].Seated1);
+            }
+            finally { TournamentRuntime.Initialize(previous!); }
+        });
+    }
+
+    [Fact]
     public async Task 主动结束当前桌进入中立终局并可重复安全执行()
     {
         await WithRooms(async (first, second) =>

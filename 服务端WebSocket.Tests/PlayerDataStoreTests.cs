@@ -80,6 +80,31 @@ public sealed class PlayerDataStoreTests : IDisposable
     }
 
     [Fact]
+    public void 报名读取已提交的指定卡组且不等待玩家库写事务()
+    {
+        var store = CreateStore();
+        store.Login("玩家甲");
+        store.Login("玩家乙");
+        var saved = store.SaveDeck("玩家甲", Deck("Tournament", "OP15-003"));
+        var other = store.SaveDeck("玩家乙", Deck("Tournament", "OP15-004"));
+
+        using var writer = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_databasePath};Cache=Shared;Pooling=False");
+        writer.Open();
+        using var transaction = writer.BeginTransaction();
+        using var command = writer.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE decks SET leader_name='未提交';";
+        command.ExecuteNonQuery();
+
+        var deck = Assert.IsType<StoredDeck>(store.FindSavedDeck("玩家甲", "Tournament"));
+        var expected = Assert.Single(saved.Decks);
+        Assert.Equal(expected.LeaderName, deck.LeaderName);
+        Assert.Equal(expected.Cards, deck.Cards);
+        Assert.Equal(Assert.Single(other.Decks).Cards, store.FindSavedDeck("玩家乙", "Tournament")!.Cards);
+        Assert.Null(store.FindSavedDeck("玩家甲", "tournament"));
+    }
+
+    [Fact]
     public void DeckCrud_IsIsolatedByAccount_AndDeleteClearsSelection()
     {
         var store = CreateStore();

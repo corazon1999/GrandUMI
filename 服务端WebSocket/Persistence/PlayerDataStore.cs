@@ -74,6 +74,7 @@ public sealed partial class PlayerDataStore
 
     private readonly string _databasePath;
     private readonly string _connectionString;
+    private readonly string _deckReadConnectionString;
     private readonly bool _deferLoginWrites;
     private readonly ConcurrentDictionary<long, long> _pendingLoginTouches = new();
     private readonly SemaphoreSlim _loginFlushGate = new(1, 1);
@@ -94,6 +95,12 @@ public sealed partial class PlayerDataStore
             ForeignKeys = true,
             Pooling = deferLoginWrites,
             DefaultTimeout = 5,
+        }.ToString();
+        // 报名仅读取指定卡组，使用 WAL 快照和独立缓存，减少与玩家库写入的表锁竞争。
+        _deckReadConnectionString = new SqliteConnectionStringBuilder(_connectionString)
+        {
+            Mode = SqliteOpenMode.ReadOnly,
+            Cache = SqliteCacheMode.Private,
         }.ToString();
         if (_deferLoginWrites)
             _loginFlushTimer = new Timer(_ => FlushPendingLoginTouches(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
@@ -2033,6 +2040,28 @@ public sealed partial class PlayerDataStore
         return snapshot;
     }
 
+    internal StoredDeck? FindSavedDeck(string account, string? name)
+    {
+        using var connection = new SqliteConnection(_deckReadConnectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT d.name, d.leader, d.leader_name, d.leader_sprite,
+                   d.char_count, d.event_count, d.stage_count,
+                   d.cards_json, d.sprite_map_json, d.client_updated_at
+            FROM players p
+            LEFT JOIN decks d ON d.player_id=p.id AND d.name=$name COLLATE NOCASE
+            WHERE p.account_key=$accountKey;
+            """;
+        command.Parameters.AddWithValue("$accountKey", NormalizeAccountKey(account));
+        command.Parameters.AddWithValue("$name", (object?)name ?? DBNull.Value);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) throw new PlayerDataValidationException("玩家账号不存在，请重新登录。");
+        return !reader.IsDBNull(0) && string.Equals(reader.GetString(0), name, StringComparison.Ordinal)
+            ? ReadStoredDeck(reader)
+            : null;
+    }
+
     public CardBackImage? GetCardBackImage(long id)
     {
         if (id <= 0) return null;
@@ -2756,22 +2785,23 @@ public sealed partial class PlayerDataStore
         command.Parameters.AddWithValue("$playerId", playerId);
         command.Parameters.AddWithValue("$name", name);
         using var reader = command.ExecuteReader();
-        if (!reader.Read()) return null;
-        return new StoredDeck
-        {
-            Name = reader.GetString(0),
-            Leader = reader.GetString(1),
-            LeaderName = reader.GetString(2),
-            LeaderSprite = reader.GetString(3),
-            CharCount = reader.GetInt32(4),
-            EventCount = reader.GetInt32(5),
-            StageCount = reader.GetInt32(6),
-            Cards = JsonSerializer.Deserialize<string[]>(reader.GetString(7)) ?? [],
-            SpriteMap = JsonSerializer.Deserialize<Dictionary<string, string>>(reader.GetString(8))
-                        ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
-            UpdatedAt = reader.GetInt64(9),
-        };
+        return reader.Read() ? ReadStoredDeck(reader) : null;
     }
+
+    private static StoredDeck ReadStoredDeck(SqliteDataReader reader) => new()
+    {
+        Name = reader.GetString(0),
+        Leader = reader.GetString(1),
+        LeaderName = reader.GetString(2),
+        LeaderSprite = reader.GetString(3),
+        CharCount = reader.GetInt32(4),
+        EventCount = reader.GetInt32(5),
+        StageCount = reader.GetInt32(6),
+        Cards = JsonSerializer.Deserialize<string[]>(reader.GetString(7)) ?? [],
+        SpriteMap = JsonSerializer.Deserialize<Dictionary<string, string>>(reader.GetString(8))
+                    ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+        UpdatedAt = reader.GetInt64(9),
+    };
 
     private static (string Title, StoredDeck Deck) LoadDeckPublicationDeck(
         SqliteConnection connection,
@@ -3097,22 +3127,7 @@ public sealed partial class PlayerDataStore
             command.Parameters.AddWithValue("$playerId", playerId);
             using var reader = command.ExecuteReader();
             while (reader.Read())
-            {
-                decks.Add(new StoredDeck
-                {
-                    Name = reader.GetString(0),
-                    Leader = reader.GetString(1),
-                    LeaderName = reader.GetString(2),
-                    LeaderSprite = reader.GetString(3),
-                    CharCount = reader.GetInt32(4),
-                    EventCount = reader.GetInt32(5),
-                    StageCount = reader.GetInt32(6),
-                    Cards = JsonSerializer.Deserialize<string[]>(reader.GetString(7)) ?? [],
-                    SpriteMap = JsonSerializer.Deserialize<Dictionary<string, string>>(reader.GetString(8))
-                                ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
-                    UpdatedAt = reader.GetInt64(9),
-                });
-            }
+                decks.Add(ReadStoredDeck(reader));
         }
 
         return new PlayerDataSnapshot(

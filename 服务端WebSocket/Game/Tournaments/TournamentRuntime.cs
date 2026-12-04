@@ -7,6 +7,7 @@ public static class TournamentRuntime
 {
     public static TournamentStore? Store { get; private set; }
     private const int MaxTableStartsPerBatch = 16;
+    private static readonly TimeSpan TableReconnectGrace = TimeSpan.FromSeconds(10);
     private static readonly SemaphoreSlim RoomTransitions = new(1, 1);
     private static readonly SemaphoreSlim ParticipantWrites = new(1, 1);
     private static readonly Channel<bool> RoomStartSignals = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
@@ -27,9 +28,12 @@ public static class TournamentRuntime
 
     internal static void RequestRoomStarts() => RoomStartSignals.Writer.TryWrite(true);
 
+    internal static bool CanWaitForTableReconnect(TournamentTable table, DateTimeOffset now, DateTimeOffset reconnectUntil)
+        => now < reconnectUntil || table.StartedAt > (now - TableReconnectGrace).ToUnixTimeMilliseconds();
+
     private static async Task RunRoomStartsAsync(CancellationToken cancellationToken)
     {
-        var reconnectUntil = DateTimeOffset.UtcNow.AddSeconds(10);
+        var reconnectUntil = DateTimeOffset.UtcNow + TableReconnectGrace;
         await Task.Yield();
         // 启动时从持久状态恢复待开桌记录，后续由落座成功和巡检共用同一个唤醒信号。
         RequestRoomStarts();
@@ -48,7 +52,7 @@ public static class TournamentRuntime
         }
     }
 
-    private static async Task<bool> StartPendingBatchAsync(DateTimeOffset reconnectUntil, CancellationToken cancellationToken)
+    internal static async Task<bool> StartPendingBatchAsync(DateTimeOffset reconnectUntil, CancellationToken cancellationToken)
     {
         if (Store is not { } store) return false;
         await RoomTransitions.WaitAsync(cancellationToken);
@@ -59,18 +63,19 @@ public static class TournamentRuntime
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var recovering = DateTimeOffset.UtcNow < reconnectUntil;
+            var now = DateTimeOffset.UtcNow;
             foreach (var tournament in store.ReadOpen())
             {
                 if (tournament.CurrentRound is not { Status: "live" } round) continue;
-                var starts = round.Tables.Where(table => table.Status == "starting").ToArray();
-                pending += starts.Length;
-                // 重启初期暂留等待重连的桌，其他桌可以直接建房。
-                if (recovering) starts = starts.Where(WebSocketBridge.CanResumeTournamentTable).ToArray();
+                var pendingTables = round.Tables.Where(table => table.Status == "starting").ToArray();
+                pending += pendingTables.Length;
+                // 启动初期和双方刚落座时暂留等待重连的桌，其他桌可以继续建房。
+                var starts = pendingTables.Where(table => !CanWaitForTableReconnect(table, now, reconnectUntil)
+                    || WebSocketBridge.CanResumeTournamentTable(table)).ToArray();
                 ready += starts.Length;
                 var count = Math.Min(budget, starts.Length);
                 if (count == 0) continue;
-                WebSocketBridge.StartTournamentTables(store, tournament, round, starts.AsSpan(0, count));
+                WebSocketBridge.StartTournamentTables(store, tournament, round, starts.AsSpan(0, count), reconnectUntil);
                 budget -= count;
             }
             var processed = MaxTableStartsPerBatch - budget;
