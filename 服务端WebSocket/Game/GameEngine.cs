@@ -186,8 +186,8 @@ public class GameEngine
             });
         Hex.HexRules.EnsureDraftTierSequence(State);
 
-        var p0Cards = ParseDeck(p0.deckRaw, out var p0Leader);
-        var p1Cards = ParseDeck(p1.deckRaw, out var p1Leader);
+        var p0Cards = ParseDeck(p0.deckRaw, out var p0Leader, pinnedRuleset);
+        var p1Cards = ParseDeck(p1.deckRaw, out var p1Leader, pinnedRuleset);
 
         var player0 = new PlayerState
         {
@@ -640,7 +640,7 @@ public class GameEngine
         { SendError(playerIndex, "缺少 cardNumber"); return; }
         var number = cn.GetString()!.Trim();
 
-        var info = CardDatabase.Get(number);
+        var info = CardRulesetManager.For(State).FindCard(number);
         if (info == null) { SendError(playerIndex, $"未知卡牌编号: {number}"); return; }
 
         var card = new CardInstance { Info = info };
@@ -656,7 +656,7 @@ public class GameEngine
         { SendError(playerIndex, "缺少 cardNumber"); return; }
         var number = cn.GetString()!.Trim();
 
-        var info = CardDatabase.Get(number);
+        var info = CardRulesetManager.For(State).FindCard(number);
         if (info == null) { SendError(playerIndex, $"未知卡牌编号: {number}"); return; }
 
         var target = data.TryGetProperty("target", out var t) && t.ValueKind == JsonValueKind.String
@@ -715,7 +715,7 @@ public class GameEngine
         { SendError(playerIndex, "缺少 cardNumber"); return; }
         var number = cn.GetString()!.Trim();
 
-        var info = CardDatabase.Get(number);
+        var info = CardRulesetManager.For(State).FindCard(number);
         if (info == null) { SendError(playerIndex, $"未知卡牌编号: {number}"); return; }
 
         // 召唤目标：self=自己场上，opponent=对手场上，缺省按 self
@@ -2381,16 +2381,17 @@ public class GameEngine
 
     // ── 初始化辅助 ────────────────────────────────────────────────────────
 
-    public static IReadOnlyList<CardInstance> ParseDeck(string deckRaw, out CardInfo leader)
+    public static IReadOnlyList<CardInstance> ParseDeck(string deckRaw, out CardInfo leader, CardRuleset? rules = null)
     {
         var lines = deckRaw.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
-        var leaderInfo = CardDatabase.Get(lines[0]) ?? throw new Exception($"领航不存在: {lines[0]}");
+        rules ??= CardRulesetManager.Current;
+        var leaderInfo = rules.FindCard(lines[0]) ?? throw new Exception($"领航不存在: {lines[0]}");
         leader = leaderInfo;
         var list = new List<CardInstance>();
         foreach (var n in lines.Skip(1))
         {
-            var info = CardDatabase.Get(n) ?? throw new Exception($"卡牌不存在: {n}");
+            var info = rules.FindCard(n) ?? throw new Exception($"卡牌不存在: {n}");
             list.Add(new CardInstance { Info = info });
         }
         return list;

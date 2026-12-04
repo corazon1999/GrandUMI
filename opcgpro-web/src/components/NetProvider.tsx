@@ -12,7 +12,8 @@ import SeasonTitleNoticeModal from "@/components/home/SeasonTitleNoticeModal";
 import { GameRequest } from "@/net/GameRequest";
 import { NetManager } from "@/net/NetManager";
 import { startGameEntryRecovery } from "@/net/gameEntryRecovery";
-import { selectCardContent } from "@/lib/sprite";
+import { currentContentVersion, selectCardContent } from "@/lib/sprite";
+import { prepareCardCatalog } from "@/data/CardLoader";
 import { useGameStore } from "@/store/gameStore";
 
 function CardContentSubscription({ pathname }: { pathname: string | null }) {
@@ -26,12 +27,16 @@ function CardContentSubscription({ pathname }: { pathname: string | null }) {
       loading = true;
       try {
         if (/^\/(game|spectate|replay)(\/|$)/.test(pathname ?? "")) {
-          await selectCardContent("room", roomRelease, roomArt);
+          await prepareCardCatalog(roomRelease, currentContentVersion);
+          if (!cancelled) await selectCardContent("room", roomRelease, roomArt);
         } else {
           const response = await fetch("/backend/version", { cache: "no-store" });
           if (!response.ok) return;
           const value = await response.json();
-          if (!cancelled && value.contentRelease) await selectCardContent("lobby", value.contentRelease, value.artManifest);
+          if (!cancelled && value.contentRelease) {
+            await prepareCardCatalog(value.contentRelease, currentContentVersion);
+            if (!cancelled) await selectCardContent("lobby", value.contentRelease, value.artManifest);
+          }
         }
       } catch { /* 断网或图集尚未到达时，下一次重试。 */ }
       finally { loading = false; }

@@ -89,6 +89,21 @@ public static class CardDatabase
 
     public static bool Exists(string number) => _byNumber.ContainsKey(number);
 
+    internal static CardInfo ParseContentCard(JsonElement row)
+    {
+        var raw = row.Deserialize<RawCard>() ?? throw new InvalidDataException("卡牌资料为空");
+        if (raw.number is null || !System.Text.RegularExpressions.Regex.IsMatch(raw.number, "^[A-Z0-9]+-[0-9]{3}$")
+            || string.IsNullOrWhiteSpace(raw.name) || string.IsNullOrWhiteSpace(raw.color)
+            || !int.TryParse(raw.cost, out var cost) || cost < 0
+            || (raw.type is "领航" or "角色" && (!int.TryParse(raw.power, out var power) || power < 0))
+            || raw.effectTags is null || raw.abilities is null || raw.trigger is null
+            || raw.effectTags.Any(t => !Enum.IsDefined(typeof(GrandUMI.Effects.EffectTrigger), t)))
+            throw new InvalidDataException("单卡资料缺少必填字段或包含无效的数值、触发时机");
+        var pending = new HashSet<string>();
+        if (Get(raw.number)?.Playability == CardPlayability.Pending) pending.Add(raw.number);
+        return MapToCardInfo(raw, pending) ?? throw new InvalidDataException("卡牌资料无效");
+    }
+
     // ── 内部转换 ──────────────────────────────────────────────────────────
 
     private class RawCard

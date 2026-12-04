@@ -9,6 +9,7 @@ import { HOME_DECK_TEMPLATES } from "@/data/homeEditorial.mjs";
 import { publishedMetaDecks } from "@/lib/publishedMetaDeck";
 import { DEFAULT_SEARCH_SETS, ALL_SET_NAMES } from "@/data/cardSets";
 import { useDeckStore } from "@/store/deckStore";
+import { useContentVersion } from "@/hooks/useCardArtVersion";
 import type { CardData } from "@/types/card";
 import { useNetStore } from "@/store/netStore";
 import ui from "./Builder.module.css";
@@ -37,6 +38,19 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
   const leaderNumber = useDeckStore(state => state.leader?.number);
   const [poolRevision, setPoolRevision] = useState(0);
   const cardCount = useDeckStore((state) => state.totalCards());
+  const contentVersion = useContentVersion();
+
+  useEffect(() => {
+    if (loadState !== "done" || !contentVersion) return;
+    const latest = (card: CardData): CardData => {
+      const current = getCard(card.number);
+      return current ? { ...current, sprite: card.sprite } : { ...card, playability: "pending" };
+    };
+    useDeckStore.setState(state => ({
+      leader: state.leader && latest(state.leader),
+      entries: state.entries.map(entry => ({ ...entry, card: latest(entry.card) })),
+    }));
+  }, [loadState, contentVersion]);
 
   useEffect(() => {
     let cancelled = false;

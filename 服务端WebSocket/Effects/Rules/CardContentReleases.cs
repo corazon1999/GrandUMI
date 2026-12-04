@@ -49,6 +49,17 @@ internal static class CardContentReleases
     internal static bool IsHash(string? value) => value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
     private static string Digest(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
+    internal static bool TryGetCatalog(string id, out JsonElement[] rows)
+    {
+        lock (Gate)
+        {
+            rows = [];
+            if (!Releases.TryGetValue(id, out var release)) return false;
+            rows = release.Rules.Catalog.Values.Select(entry => entry.Row).ToArray();
+            return true;
+        }
+    }
+
     public static CardContentRelease Get(string id)
     {
         lock (Gate)

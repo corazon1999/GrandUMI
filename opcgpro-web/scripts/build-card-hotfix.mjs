@@ -6,11 +6,11 @@ import sharp from "sharp";
 import { CATALOG_IMAGE_VARIANTS } from "../src/lib/catalogImageVariants.mjs";
 
 // 一包一张卡。测试服从正在使用的归档和图集继承其他卡，再校验完整的新版本。
-const options = Object.fromEntries(["out", "engine", "expected", "card", "description", "definition", "plugin", "image", "art"]
+const options = Object.fromEntries(["out", "engine", "expected", "card", "description", "metadata", "definition", "plugin", "image", "art"]
   .map(key => [key, { type: "string" }]));
 const { values: v } = parseArgs({ options });
 if (!v.out || !v.expected || !v.description || !/^[0-9a-f]{40}$/.test(v.engine ?? "")
-    || !/^[A-Z0-9]+-\d{3}$/.test(v.card ?? "") || !(v.definition || v.plugin || v.image)
+    || !/^[A-Z0-9]+-\d{3}$/.test(v.card ?? "") || !(v.metadata || v.definition || v.plugin || v.image)
     || Boolean(v.image) !== Boolean(v.art)) throw new Error("需要输出目录、目标引擎、当前内容版本、卡号、说明和至少一项修订。图片须提供逻辑画种路径。");
 const files = {};
 async function put(name, bytes) {
@@ -18,6 +18,13 @@ async function put(name, bytes) {
   files[name] = createHash("sha256").update(bytes).digest("hex");
 }
 await mkdir(v.out);
+if (v.metadata) {
+  const rows = JSON.parse(await readFile(v.metadata, "utf8"));
+  const matches = (Array.isArray(rows) ? rows : [rows]).filter(row => row.number === v.card);
+  if (matches.length !== 1 || !matches[0].name || !matches[0].type || !Array.isArray(matches[0].effectTags))
+    throw new Error("卡表中需要一份与目标卡号一致的完整结构化资料");
+  await put("metadata.json", Buffer.from(JSON.stringify(matches[0])));
+}
 if (v.definition) {
   const def = JSON.parse(await readFile(v.definition, "utf8"));
   if (!Object.hasOwn(def, v.card)) throw new Error("源文件中缺少该卡的完整定义");
@@ -42,6 +49,6 @@ if (v.image) {
   }
 }
 await writeFile(path.join(v.out, "package.json"), JSON.stringify({
-  schema: 1, engine: v.engine, expected: v.expected, card: v.card, description: v.description, art: v.art, variants, files,
+  schema: 2, engine: v.engine, expected: v.expected, card: v.card, description: v.description, art: v.art, variants, files,
 }));
 console.log(`已生成 ${v.card} 的内容包 ${v.out}`);

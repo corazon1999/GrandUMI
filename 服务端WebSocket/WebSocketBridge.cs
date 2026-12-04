@@ -1000,7 +1000,7 @@ public static partial class WebSocketBridge
                 .FirstOrDefault(item => string.Equals(item.Name, sourceDeckName, StringComparison.OrdinalIgnoreCase))
                 ?? throw new PlayerDataValidationException("要发布的卡组不存在。");
             ValidatePlayableDeck(deck);
-            var leader = CardDatabase.Get(deck.Leader)
+            var leader = CardRulesetManager.Current.FindCard(deck.Leader)
                 ?? throw new PlayerDataValidationException("领航卡不存在。");
             var id = _playerDataStore.PublishDeckToPlaza(
                 s.Account!,
@@ -1427,7 +1427,7 @@ public static partial class WebSocketBridge
     private static string DeckFormatForQueue(string queueKind)
         => DeckFormatForMatchKind(MatchKindForQueue(queueKind));
 
-    private static string DeckFormatForMatchKind(MatchKind matchKind)
+    internal static string DeckFormatForMatchKind(MatchKind matchKind)
         => matchKind switch
         {
             MatchKind.Ranked => DeckValidator.FormatStandardRanked,

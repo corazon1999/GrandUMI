@@ -1,5 +1,5 @@
 using System.Text.Json;
-using GrandUMI.Cards;
+using GrandUMI.Effects.Rules;
 using GrandUMI.Game.Hex;
 
 namespace GrandUMI.Game.Snapshot;
@@ -22,7 +22,7 @@ public static class ActionLogFormatter
         string Card(string number)
         {
             if (string.IsNullOrWhiteSpace(number)) return "未知卡牌";
-            var name = CardDatabase.Get(number)?.Name;
+            var name = CardRulesetManager.For(state).FindCard(number)?.Name;
             return string.IsNullOrWhiteSpace(name) ? number : $"{number} {name}";
         }
 

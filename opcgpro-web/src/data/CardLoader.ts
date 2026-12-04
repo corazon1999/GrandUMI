@@ -42,6 +42,28 @@ const TYPE_MAP: Record<string, CardData["type"]> = {
 };
 
 const cardCache = new Map<string, CardData>();
+// 基线加载器和热更资料分别缓存，迟到的全量包不会把房间已锁定的卡牌覆写。
+const catalogs = new Map<string, Map<string, CardData>>();
+const catalogLoads = new Map<string, Promise<void>>();
+let selectedRelease = () => "";
+
+export async function prepareCardCatalog(release: string, currentRelease: () => string) {
+  selectedRelease = currentRelease;
+  if (!/^cc-[0-9a-f]{64}$/.test(release) || catalogs.has(release)) return;
+  if (!catalogLoads.has(release)) {
+    const pending = (async () => {
+      const response = await fetch(`/backend/version?catalog=${release}`);
+      if (!response.ok) throw new Error("卡牌版本资料暂不可用");
+      const rows: RawCardData[] = await response.json();
+      await loadAllCards();
+      const cards = new Map<string, CardData>();
+      for (const row of rows) cards.set(row.number, parseCard(row));
+      catalogs.set(release, cards);
+    })().finally(() => catalogLoads.delete(release));
+    catalogLoads.set(release, pending);
+  }
+  await catalogLoads.get(release);
+}
 
 function parseNumericField(value: string | number | undefined): number {
   const parsed = Number(String(value ?? "").normalize("NFKC"));
@@ -114,7 +136,7 @@ export function parseCard(raw: RawCardData, manifest = imageManifest, pending = 
 
 const cardSetPromises = new Map<string, Promise<CardData[]>>();
 
-export function loadCardSet(setName: string): Promise<CardData[]> {
+function loadBaseCardSet(setName: string): Promise<CardData[]> {
   const existing = cardSetPromises.get(setName);
   if (existing) return existing;
   const path = CARD_SET_PATHS[setName];
@@ -129,6 +151,22 @@ export function loadCardSet(setName: string): Promise<CardData[]> {
   cardSetPromises.set(setName, pending);
   pending.catch(() => { if (cardSetPromises.get(setName) === pending) cardSetPromises.delete(setName); });
   return pending;
+}
+
+export function loadCardSet(setName: string): Promise<CardData[]> {
+  if (!catalogs.get(selectedRelease())?.size) return loadBaseCardSet(setName);
+  return loadSetWithOverrides(setName);
+}
+
+async function loadSetWithOverrides(setName: string): Promise<CardData[]> {
+  const base = CARD_SET_PATHS[setName] ? await loadBaseCardSet(setName) : [];
+  const overrides = catalogs.get(selectedRelease());
+  if (!overrides && !CARD_SET_PATHS[setName]) throw new Error(`未知卡集：${setName}`);
+  if (!overrides?.size) return base;
+  const result = new Map(base.map(card => [card.number, card]));
+  for (const [number, card] of overrides) if (number.startsWith(setName + "-")) result.set(number, card);
+  if (!result.size && !CARD_SET_PATHS[setName]) throw new Error(`未知卡集：${setName}`);
+  return [...result.values()];
 }
 
 /** 只预加载当前卡组涉及的卡集，供匹配等待和准备界面复用。 */
@@ -171,7 +209,7 @@ export function loadAllCards(): Promise<void> {
 }
 
 export function getCard(number: string): CardData | undefined {
-  return cardCache.get(number);
+  return catalogs.get(selectedRelease())?.get(number) ?? cardCache.get(number);
 }
 
 function correctKnownWrongSprite(number: string, sprite: string): string {
@@ -198,7 +236,7 @@ export function getGameCard(
 
 /** 覆盖缓存中指定卡号的 sprite（用于还原异画选择） */
 export function applyCachedSprite(number: string, sprite: string): void {
-  const card = cardCache.get(number);
+  const card = getCard(number);
   if (card) card.sprite = correctKnownWrongSprite(number, sprite);
 }
 
@@ -210,7 +248,8 @@ export function applySpriteMap(map: Record<string, string>): void {
 }
 
 export function getAllCachedCards(): CardData[] {
-  return Array.from(cardCache.values());
+  const overlay = catalogs.get(selectedRelease());
+  return overlay?.size ? Array.from(new Map([...cardCache, ...overlay]).values()) : Array.from(cardCache.values());
 }
 
 export async function preloadAllCardSets(): Promise<void> {

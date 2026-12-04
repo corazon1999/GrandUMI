@@ -141,7 +141,9 @@ ReplayArtifactRuntimeBinding.VerifyFromEnvironment(
 Console.WriteLine($"[训练重放身份] binary={replayRuntimeIdentity.BinarySha256}，cardDb={CardDatabase.ContentHash}，rules={CardRulesetManager.Current.ManifestHash}");
 var archiveManifest = Environment.GetEnvironmentVariable(ReplayArtifactRuntimeBinding.ManifestEnvironmentVariable);
 var contentArchives = Environment.GetEnvironmentVariable("GRANDUMI_REPLAY_ARTIFACT_ARCHIVE_ROOT")
-    ?? (string.IsNullOrWhiteSpace(archiveManifest) ? null : Directory.GetParent(Path.GetDirectoryName(archiveManifest)!)?.FullName);
+    ?? (string.IsNullOrWhiteSpace(archiveManifest)
+        ? Path.Combine(Path.GetDirectoryName(playerDatabasePath)!, "CardContent", "archives")
+        : Directory.GetParent(Path.GetDirectoryName(archiveManifest)!)?.FullName);
 CardContentReleases.Configure(Path.Combine(Path.GetDirectoryName(playerDatabasePath)!, "CardContent"), contentArchives);
 using var writerLease = SingleWriterLease.IsRequired
     ? SingleWriterLease.Acquire(Path.GetDirectoryName(playerDatabasePath)!, BuildInfo.NodeId)
@@ -341,6 +343,12 @@ app.MapGet("/ready", () =>
 app.MapGet("/version", (HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "no-store";
+    if (context.Request.Query.TryGetValue("catalog", out var id))
+    {
+        if (!CardContentReleases.TryGetCatalog(id.ToString(), out var rows)) return Results.NotFound();
+        context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return Results.Json(rows);
+    }
     var content = CardContentReleases.Published!;
     return Results.Json(new {
     version = BuildInfo.Version,
@@ -348,6 +356,7 @@ app.MapGet("/version", (HttpContext context) =>
     buildTimeUtc = BuildInfo.BuildTimeUtc,
     nodeId = BuildInfo.NodeId,
     activeRuleset = content.Rules.Id,
+    cardCatalogSchema = 1,
     contentRelease = content.Id,
     artManifest = content.Art,
     artifactId = ReplayRuntimeIdentityProvider.For(content.Rules).EngineArtifactId,

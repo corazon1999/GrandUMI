@@ -1,4 +1,5 @@
 using GrandUMI.Cards;
+using GrandUMI.Effects.Rules;
 
 namespace GrandUMI.Game.Validation;
 
@@ -107,14 +108,15 @@ public static class DeckValidator
     /// 新对局最终入口使用的轻量可用状态检查。它只检查卡牌是否被明确标记为 pending，
     /// 不重复格式、张数与颜色规则，因此也可安全用于已经完成完整校验的建房临界区。
     /// </summary>
-    public static Result ValidateNewGamePlayability(string deckRaw)
+    public static Result ValidateNewGamePlayability(string deckRaw, CardRuleset? rules = null)
     {
         var numbers = ParseCardNumbers(deckRaw);
         if (numbers.Length == 0) return new(false, "卡组为空", null);
         var leaderNumber = numbers[0];
+        rules ??= CardRulesetManager.Current;
         foreach (var number in numbers.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var card = CardDatabase.Get(number);
+            var card = rules.FindCard(number);
             if (card?.Playability == CardPlayability.Pending)
                 return PendingCard(number, leaderNumber);
         }
@@ -130,7 +132,7 @@ public static class DeckValidator
     public static Result Validate(string deckRaw, string format = FormatPublicUnrestricted)
         => Validate(deckRaw, format, DateTime.UtcNow);
 
-    internal static Result Validate(string deckRaw, string format, DateTime nowUtc)
+    internal static Result Validate(string deckRaw, string format, DateTime nowUtc, CardRuleset? rules = null)
     {
         if (string.IsNullOrWhiteSpace(deckRaw))
             return new(false, "卡组为空", null);
@@ -144,7 +146,8 @@ public static class DeckValidator
             return new(false, "卡组格式错误：至少需要 1 张领航 + 1 张主卡组", null);
 
         var leaderNum = lines[0];
-        var leader    = CardDatabase.Get(leaderNum);
+        rules ??= CardRulesetManager.Current;
+        var leader = rules.FindCard(leaderNum);
         if (leader is null)
             return new(false, $"领航卡不存在：{leaderNum}", null);
         if (leader.Kind != CardKind.Leader)
@@ -156,7 +159,7 @@ public static class DeckValidator
         var enforcePublicBanList = format is FormatPublicUnrestricted or FormatStandard or FormatStandardRanked;
         var enforceStandardRotation = format is FormatStandard or FormatStandardRanked;
         return ValidateAgainstRule(
-            leader,
+            rules, leader,
             mainCards,
             rule,
             enforcePublicBanList,
@@ -165,7 +168,7 @@ public static class DeckValidator
     }
 
     private static Result ValidateAgainstRule(
-        CardInfo leader,
+        CardRuleset rules, CardInfo leader,
         string[] mainCards,
         FormatRule rule,
         bool enforcePublicBanList,
@@ -198,7 +201,7 @@ public static class DeckValidator
                 return new(false, $"同名卡超过 {rule.CopyLimit} 张：{num} × {cnt}", leader.Number);
 
         var pendingCard = counts.Keys.FirstOrDefault(number =>
-            CardDatabase.Get(number)?.Playability == CardPlayability.Pending);
+            rules.FindCard(number)?.Playability == CardPlayability.Pending);
         if (pendingCard is not null)
             return PendingCard(pendingCard, leader.Number);
 
@@ -216,7 +219,7 @@ public static class DeckValidator
         // 4. 每张卡：存在 + 非领航 + 卡集白名单 + 颜色与领航相容
         foreach (var num in counts.Keys)
         {
-            var card = CardDatabase.Get(num);
+            var card = rules.FindCard(num);
             if (card is null)
                 return new(false, $"卡牌不存在：{num}", leader.Number);
             if (card.Kind == CardKind.Leader)

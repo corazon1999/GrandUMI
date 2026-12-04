@@ -11,6 +11,26 @@ const loaderSource = await readFile(new URL("../src/data/CardLoader.ts", import.
 function compile(source) {
   return ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 }
+
+test("新增和改费的卡牌按内容版本读取，切回基线立即恢复", async () => {
+  const release = "cc-" + "a".repeat(64);
+  const base = { number: "OP16-002", type: "角色", name: "原版", cost: "5" };
+  const added = { ...base, number: "ST99-999", name: "新增" };
+  const f = fixture(async url => response(url.includes("catalog=")
+    ? [{ ...base, cost: "4" }, added] : { cards: [base] }));
+  let active = "";
+  await f.loader.prepareCardCatalog(release, () => active);
+  await f.loader.loadAllCards();
+  assert.equal(f.loader.getCard(base.number).cost, 5);
+  active = release;
+  assert.equal(f.loader.getCard(base.number).cost, 4);
+  assert.equal(f.loader.getGameCard(added.number).name, "新增");
+  assert.equal((await f.loader.loadCardSet("ST99")).length, 1);
+  assert.equal(f.loader.getAllCachedCards().length, 2);
+  active = "builtin";
+  assert.equal(f.loader.getCard(added.number), undefined);
+  assert.equal(f.loader.getCard(base.number).cost, 5);
+});
 function fixture(fetch, hostname = "ygo.grand-umi.com") {
   const timers = new Map();
   let nextId = 0;

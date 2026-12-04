@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using GrandUMI.Effects.Dsl;
 using GrandUMI.Game;
 using GrandUMI.Training;
+using GrandUMI.Cards;
 
 namespace GrandUMI.Effects.Rules;
 
@@ -25,9 +26,11 @@ public sealed class CardRuleset
         IReadOnlyDictionary<string, JsonElement> dslDefinitions,
         IReadOnlyCollection<string> changedCards,
         IReadOnlyCollection<AssemblyLoadContext>? loadContexts = null,
-        string? sourcePackageHash = null)
+        string? sourcePackageHash = null,
+        IReadOnlyDictionary<string, (CardInfo Info, JsonElement Row)>? catalog = null)
     {
         Id = id;
+        Catalog = catalog ?? new Dictionary<string, (CardInfo, JsonElement)>();
         BaseRulesetId = baseRulesetId;
         Description = description;
         _scriptedEffects = scriptedEffects;
@@ -45,6 +48,8 @@ public sealed class CardRuleset
     }
 
     public string Id { get; }
+    internal IReadOnlyDictionary<string, (CardInfo Info, JsonElement Row)> Catalog { get; }
+    public CardInfo? FindCard(string number) => Catalog.TryGetValue(number, out var entry) ? entry.Info : CardDatabase.Get(number);
     public string? BaseRulesetId { get; }
     public string Description { get; }
     public IReadOnlyList<string> ChangedCards { get; }
@@ -394,10 +399,14 @@ public static class CardRulesetManager
             Console.Error.WriteLine($"[规则集] 跳过规则包 {directory}：基础版本不存在");
     }
 
+    internal static CardRuleset LoadPackage(string directory, CardRuleset parent)
+        => LoadPackage(directory, ReadManifest(directory), parent);
+
     private static CardRuleset LoadPackage(string directory, RulesetManifest manifest, CardRuleset baseRuleset)
     {
         ValidateRulesetId(manifest.Id);
         ValidateRulesetId(manifest.BaseRulesetId);
+        if (manifest.BaseRulesetId != baseRuleset.Id) throw new InvalidDataException("规则包基础版本不一致");
         var scripted = new Dictionary<string, IScriptedEffect>(
             baseRuleset.CloneScriptedEffects(),
             StringComparer.OrdinalIgnoreCase);
@@ -408,6 +417,28 @@ public static class CardRulesetManager
         var overriddenCards = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var contexts = new List<AssemblyLoadContext>();
         var sourcePackageHash = ReplayContentManifest.HashDirectory(directory);
+        if (baseRuleset.Catalog.Count > 0)
+            sourcePackageHash += "/" + baseRuleset.ManifestHash;
+        if (manifest.ReplaceEffect)
+        {
+            if (manifest.SingleCard is null || (manifest.DefinitionsDirectory is null && manifest.Assemblies?.Length is not > 0))
+                throw new InvalidDataException("替换单卡效果需要指定卡号和完整效果");
+            definitions.Remove(manifest.SingleCard);
+            scripted.Remove(manifest.SingleCard);
+        }
+        var catalog = baseRuleset.Catalog;
+        if (manifest.MetadataFile is not null)
+        {
+            var row = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(ResolveInside(directory, manifest.MetadataFile)));
+            var info = CardDatabase.ParseContentCard(row);
+            if (info.Number != manifest.SingleCard) throw new InvalidDataException("单卡资料与声明的卡号不符");
+            catalog = new Dictionary<string, (CardInfo, JsonElement)>(catalog, StringComparer.OrdinalIgnoreCase)
+            {
+                [info.Number] = (info, row),
+            };
+            changedCards.Add(info.Number);
+            overriddenCards.Add(info.Number);
+        }
 
         if (!string.IsNullOrWhiteSpace(manifest.DefinitionsDirectory))
         {
@@ -444,7 +475,7 @@ public static class CardRulesetManager
         if (manifest.SingleCard is not null && !overriddenCards.SetEquals([manifest.SingleCard]))
             throw new InvalidDataException("单卡包实际覆盖的卡号与清单不一致");
 
-        return new CardRuleset(
+        var result = new CardRuleset(
             manifest.Id,
             manifest.BaseRulesetId,
             manifest.Description ?? "卡牌效果规则已更新",
@@ -452,7 +483,18 @@ public static class CardRulesetManager
             definitions,
             changedCards,
             contexts,
-            sourcePackageHash);
+            sourcePackageHash, catalog);
+        if (manifest.MetadataFile is not null && baseRuleset.FindCard(manifest.SingleCard!) is null)
+        {
+            var card = catalog[manifest.SingleCard!].Info;
+            var triggers = card.EffectTags.Select(Enum.Parse<EffectTrigger>);
+            if (!string.IsNullOrEmpty(card.Trigger)) triggers = triggers.Append(EffectTrigger.OnLifeRevealTrigger);
+            foreach (var trigger in triggers)
+                if (result.TryGetScriptedEffect(card.Number)?.HandlesTrigger(trigger) != true
+                    && !DslInterpreter.HasTriggerDefinition(result, card.Number, trigger))
+                    throw new InvalidDataException($"新卡 {card.Number} 缺少已声明时机 {trigger} 的效果");
+        }
+        return result;
     }
 
     // 只加载已经验证的历史归档里的目标规则链。服务启动基线必须保持逐字节一致。
@@ -542,7 +584,9 @@ public static class CardRulesetManager
         [property: JsonPropertyName("definitionsDirectory")] string? DefinitionsDirectory,
         [property: JsonPropertyName("assemblies")] string[]? Assemblies,
         [property: JsonPropertyName("changedCards")] string[]? ChangedCards,
-        [property: JsonPropertyName("singleCard")] string? SingleCard = null);
+        [property: JsonPropertyName("singleCard")] string? SingleCard = null,
+        [property: JsonPropertyName("metadataFile")] string? MetadataFile = null,
+        [property: JsonPropertyName("replaceEffect")] bool ReplaceEffect = false);
 
     private sealed record BuiltInRecoveryAliasManifest(
         [property: JsonPropertyName("schema")] string Schema,

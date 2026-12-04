@@ -333,8 +333,10 @@ public static partial class GameRoomManager
         if (!vsBot && string.Equals(p0Account, p1Account, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("同一账号不能同时作为真人对局双方");
 
-        EnsureNewGameDeckPlayable("玩家 1", p0Deck);
-        EnsureNewGameDeckPlayable(vsBot ? "机器人" : "玩家 2", p1Deck);
+        var content = pinnedContentId is null ? CardContentReleases.ForNewRoom(pinnedRuleset) : CardContentReleases.Get(pinnedContentId);
+        if (pinnedRuleset is not null && content.Rules != pinnedRuleset) throw new InvalidDataException("房间规则与锁定的内容版本不符");
+        EnsureNewGameDeckPlayable("玩家 1", p0Deck, content.Rules, matchKind);
+        EnsureNewGameDeckPlayable(vsBot ? "机器人" : "玩家 2", p1Deck, content.Rules, matchKind);
 
         using var accountAdmission = ReserveAccountSeats(
             vsBot ? [p0Account] : [p0Account, p1Account]);
@@ -360,14 +362,9 @@ public static partial class GameRoomManager
             deferInitialSetupUntilStart: true,
             matchKind: matchKind,
             hexMode: hexMode,
-            ruleset: pinnedRuleset);
-        if (pinnedContentId is not null)
-        {
-            var content = CardContentReleases.Get(pinnedContentId);
-            if (content.Rules != engine.State.Ruleset) throw new InvalidDataException("房间规则与锁定的内容版本不符");
-            engine.State.ContentReleaseId = content.Id;
-            engine.State.ArtManifestId = content.Art;
-        }
+            ruleset: content.Rules);
+        engine.State.ContentReleaseId = content.Id;
+        engine.State.ArtManifestId = content.Art;
         engine.State.Players[0].DisplayName = p0DisplayName ?? p0Account;
         engine.State.Players[1].DisplayName = p1DisplayName ?? p1Account;
         engine.EnablePrivateSnapshotLog = PrivateSnapshotLogEnabled;
@@ -552,9 +549,11 @@ public static partial class GameRoomManager
         return entry;
     }
 
-    private static void EnsureNewGameDeckPlayable(string playerLabel, string deck)
+    private static void EnsureNewGameDeckPlayable(string playerLabel, string deck, CardRuleset rules, MatchKind kind)
     {
-        var validation = DeckValidator.ValidateNewGamePlayability(deck);
+        var validation = rules.Catalog.Count == 0
+            ? DeckValidator.ValidateNewGamePlayability(deck, rules)
+            : DeckValidator.Validate(deck, WebSocketBridge.DeckFormatForMatchKind(kind), DateTime.UtcNow, rules);
         if (!validation.Ok)
             throw new InvalidOperationException($"无法开始对局：{playerLabel}卡组{validation.Reason}");
     }

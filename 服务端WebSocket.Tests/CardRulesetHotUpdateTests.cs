@@ -14,6 +14,60 @@ public sealed class CardRulesetHotUpdateTests
         new[] { "OP16-080" }.Concat(Enumerable.Repeat("OP16-103", 50)));
 
     [Fact]
+    public async Task 单卡资料和效果按房间继承并可按原版重放()
+    {
+        _ = TestScene.New().Build();
+        var baseline = CardRulesetManager.Current;
+        var root = Path.Combine(Environment.GetEnvironmentVariable("GRANDUMI_TEST_TEMP_ROOT")!, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            CardRuleset Patch(CardRuleset parent, string id, string number, string cost, bool withEffect)
+            {
+                var folder = Path.Combine(root, id);
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder, "manifest.json"), JsonSerializer.Serialize(new {
+                    id, baseRulesetId = parent.Id, singleCard = number, metadataFile = "metadata.json",
+                    definitionsDirectory = withEffect ? "definitions" : null, replaceEffect = withEffect,
+                }));
+                File.WriteAllText(Path.Combine(folder, "metadata.json"), JsonSerializer.Serialize(new {
+                    number, name = "热更验证", type = "角色", color = "黑", cost, power = "2000",
+                    keyWords = "海军", trigger = "", abilities = Array.Empty<string>(),
+                    effectTags = withEffect ? new[] { "OnEnterField" } : Array.Empty<string>(),
+                }));
+                if (withEffect)
+                {
+                    Directory.CreateDirectory(Path.Combine(folder, "definitions"));
+                    File.WriteAllText(Path.Combine(folder, "definitions", "one.json"),
+                        JsonSerializer.Serialize(new Dictionary<string, object> { [number] = new {
+                            triggers = new[] { new { on = "OnEnterField", then = new[] { new { op = "Draw", n = 1 } } } }
+                        }}));
+                }
+                return CardRulesetManager.LoadPackage(folder, parent);
+            }
+            var revised = Patch(baseline, "revised-cost", "OP16-103", "4", false);
+            var extended = Patch(revised, "added-character", "ST99-999", "2", true);
+            Assert.Null(baseline.FindCard("ST99-999"));
+            Assert.Null(revised.FindCard("ST99-999"));
+            Assert.Equal(4, extended.FindCard("OP16-103")!.Cost);
+            Assert.Equal("热更验证", extended.FindCard("ST99-999")!.Name);
+            var newDeck = Deck.Replace("OP16-103", "ST99-999");
+            Assert.Throws<Exception>(() => GameEngine.ParseDeck(newDeck, out _, baseline));
+            Assert.Equal(2, GameEngine.ParseDeck(newDeck, out _, extended)[0].Info.Cost);
+            var rebuilt = await MatchReplay.RebuildAsync("catalog-replay", 123, 0,
+                ("甲", newDeck), ("乙", Deck), [], ruleset: extended);
+            var owner = rebuilt.State.Players[0];
+            var source = owner.Hand.First();
+            var before = owner.Hand.Count;
+            await EffectRuntime.Resolve(rebuilt.State, 0, source, EffectTrigger.OnEnterField, new MockPromptService());
+            Assert.Equal(before + 1, owner.Hand.Count);
+            Assert.Same(baseline, CardRulesetManager.Current);
+            Assert.NotEqual(baseline.FindCard("OP16-103")!.Name, revised.FindCard("OP16-103")!.Name);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
     public async Task 不同对局可同时使用同一卡牌的不同效果实现()
     {
         var oldState = TestScene.New().MyCharacter("OP15-003").Build();

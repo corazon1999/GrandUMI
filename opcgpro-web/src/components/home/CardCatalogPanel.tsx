@@ -1,7 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useCardArtVersion } from "@/hooks/useCardArtVersion";
+import { useCardArtVersion, useContentVersion } from "@/hooks/useCardArtVersion";
 import port from "./Campaign.module.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomeCatalogFilters } from "./homeLocation";
@@ -90,6 +90,7 @@ function getSortComparator(sortMode: SortMode): (a: CardData, b: CardData) => nu
 export default function CardCatalogPanel({ initialQuery = "", initialFilters }: { initialQuery?: string; initialFilters?: HomeCatalogFilters }) {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [cards, setCards] = useState<CardData[]>([]);
+  const contentVersion = useContentVersion();
   const [preview, setPreview] = useState<CardCatalogPreview>();
   const [selectedCard, setSelectedCard] = useState<CardData | null>(null);
 
@@ -110,7 +111,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
       await loadAllCards();
       const loaded = getAllCachedCards().slice();
       setCards(loaded);
-      if (initialFilters?.card) setSelectedCard(loaded.find((card) => card.number === initialFilters.card) ?? null);
+      setSelectedCard(previous => loaded.find(card => card.number === (previous?.number ?? initialFilters?.card)) ?? null);
       setLoadState("done");
     } catch {
       setLoadState("error");
@@ -171,7 +172,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
 
   useEffect(() => {
     void loadCards();
-  }, [loadCards]);
+  }, [loadCards, contentVersion]);
 
   const showPreview = loadState !== "done" && canShowPreview && preview;
   const visibleCards = showPreview ? showPreview.cards : filteredCards;

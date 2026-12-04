@@ -1,4 +1,4 @@
-using GrandUMI.Cards;
+using GrandUMI.Effects.Rules;
 using GrandUMI.Game;
 
 namespace GrandUMI.Effects.Scripted;
@@ -31,7 +31,7 @@ public class OP12_040_Kuzan : IScriptedEffect
         // 来源卡须拥有《海军》特征
         var srcNum = ctx.Vars.TryGetValue("sourceNumber", out var sn) ? sn as string : null;
         if (string.IsNullOrEmpty(srcNum)) return;
-        var srcInfo = CardDatabase.Get(srcNum);
+        var srcInfo = CardRulesetManager.For(ctx.State).FindCard(srcNum);
         if (srcInfo is null || !srcInfo.HasKeyword("海军")) return;
 
         await AtomicOps.DrawAsync(ctx.State, ctx.OwnerIndex, 1);

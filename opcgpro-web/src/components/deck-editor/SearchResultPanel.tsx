@@ -1,6 +1,6 @@
 "use client";
 
-import { useCardArtVersion } from "@/hooks/useCardArtVersion";
+import { useCardArtVersion, useContentVersion } from "@/hooks/useCardArtVersion";
 import { withContentArtwork } from "@/lib/sprite";
 import { useMemo, useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -46,7 +46,8 @@ function preloadSprite(src: string) {
 export default function SearchResultPanel({ language }: { language: CardLanguage }) {
   const { format, leader, searchQuery, setSearchQuery, filterType, filterShowSub1, filterHasTrigger, setFilterHasTrigger, addCard, setLeader, setFilterType, getCount, notice, clearNotice } = useDeckStore();
   const [filters, setFilters] = useState<Filters>({});
-  const cards = useMemo(getAllCachedCards, []);
+  const contentVersion = useContentVersion();
+  const cards = useMemo(getAllCachedCards, [contentVersion]);
   const options = useMemo(() => facetOptions(cards), [cards]);
   const [modal, setModal]     = useState<CardData | null>(null);   // 右键弹窗
   const [hover, setHover]     = useState<HoverInfo | null>(null);  // 悬停预览
