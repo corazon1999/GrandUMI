@@ -161,8 +161,14 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
 
     await hero.getByRole("button", { name: "查看蓝色卡牌" }).click();
     await page.waitForURL(url => url.searchParams.get("color") === "蓝");
-    await page.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
-    assert.equal(await page.locator("main").getByText("重置筛选", { exact: true }).count(), 1);
+    const catalog = page.locator("[data-card-catalog]");
+    await catalog.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
+    const colorFilter = catalog.getByRole("button", { name: "颜色：蓝", exact: true });
+    const resetFilters = catalog.getByRole("button", { name: "全部重置", exact: true });
+    await colorFilter.waitFor();
+    await resetFilters.click();
+    await colorFilter.waitFor({ state: "hidden" });
+    await resetFilters.waitFor({ state: "hidden" });
     await page.goBack();
     await section("recent").getByRole("button", { name: "ST37 / ST38 预组" }).click();
     await section("recent").getByRole("button", { name: /查看该批次全部卡牌/ }).click();
