@@ -37,6 +37,12 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
     const routeWait = new Promise(resolve => { releaseRoute = resolve; });
     current.on("pageerror", error => errors.push(error.message));
     if (mode === "storage-failure") await current.addInitScript(() => {
+      // 本场景验证演出中的准备与打断；共享上下文里的其他用例可能刚关闭了特效。
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key) {
+        if (this === localStorage && key === "grandumi_settings") return null;
+        return read.call(this, key);
+      };
       const original = Storage.prototype.setItem;
       Storage.prototype.setItem = function (key, value) {
         if (key === "myDeck") throw new DOMException("模拟会话存储已满", "QuotaExceededError");
