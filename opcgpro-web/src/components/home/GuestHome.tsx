@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { UserRound } from "lucide-react";
+import { ShipWheel, UserRound } from "lucide-react";
 import type { HomeUpdates } from "@/data/changelog";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -125,8 +125,25 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
   };
 
   const googleLogin = googleAvailable && (
-    <div className="mt-3 grid border-t border-slate-800 pt-3">
-      <a href="/backend/auth/google/start" className={PORT_BUTTON}>使用 Google 登录</a>
+    <div className="mt-4 space-y-3">
+      <div className="flex items-center gap-3 text-xs text-[var(--muted-ink)]">
+        <span className="h-px flex-1 bg-[var(--rule)]" />
+        <span>或</span>
+        <span className="h-px flex-1 bg-[var(--rule)]" />
+      </div>
+      <a
+        href="/backend/auth/google/start"
+        className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-[var(--rule)] bg-[var(--paper)] px-4 text-sm font-bold text-[var(--ink)] transition-colors hover:bg-[var(--wash)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+          <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12Z" />
+          <path fill="#34A853" d="M3.6 7.4l3.2 2.3C7.7 7.6 9.7 6 12 6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 8.3 2.5 5.2 4.6 3.6 7.4Z" opacity=".001" />
+          <path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.3-1 2.4-2.1 3.1l3.3 2.6c1.9-1.8 2.5-4.4 2.5-8Z" />
+          <path fill="#FBBC05" d="M6.1 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2L2.9 7.5C2.3 8.9 2 10.4 2 12s.3 3.1.9 4.5L6.1 14Z" />
+          <path fill="#34A853" d="M12 21.5c2.6 0 4.8-.9 6.4-2.3l-3.3-2.6c-.9.6-2 1-3.1 1-2.4 0-4.4-1.6-5.1-3.8l-3.2 2.5c1.5 3 4.6 5.2 8.3 5.2Z" />
+        </svg>
+        <span>使用 Google 账号继续</span>
+      </a>
     </div>
   );
 
@@ -171,9 +188,53 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
           title={loginMode ? AUTH_TITLE[loginMode] : undefined}
           maxWidthClass="max-w-md"
         >
+          {(loginMode === "signIn" || loginMode === "email") && (
+            <div className="mb-4 space-y-3">
+              <div className="flex items-center gap-2.5 text-xs text-[var(--muted-ink)]">
+                <ShipWheel size={18} aria-hidden="true" className="shrink-0 text-[var(--brand)]" />
+                <span>登录以同步卡组、匹配对战与参与赛事</span>
+              </div>
+              <div role="tablist" aria-label="认证方式" className="grid grid-cols-2 rounded-lg border border-[var(--rule)] bg-[var(--wash)] p-1">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={loginMode === "signIn"}
+                  onClick={() => setLoginMode("signIn")}
+                  className={`min-h-9 rounded-md text-xs font-bold transition-colors ${
+                    loginMode === "signIn"
+                      ? "bg-[var(--paper)] text-[var(--brand)] shadow-xs"
+                      : "text-[var(--muted-ink)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  账号登录
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={loginMode === "email"}
+                  onClick={() => setLoginMode("email")}
+                  className={`min-h-9 rounded-md text-xs font-bold transition-colors ${
+                    loginMode === "email"
+                      ? "bg-[var(--paper)] text-[var(--brand)] shadow-xs"
+                      : "text-[var(--muted-ink)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  邮箱注册
+                </button>
+              </div>
+            </div>
+          )}
           {loginMode === "signIn"
-            ? <LoginPanel onRegister={() => setLoginMode("email")} googleLogin={googleLogin} />
-            : loginMode && <InternationalAuthPanel key={loginMode} view={loginMode} emailToken={emailToken} onBack={() => { setEmailToken(""); setLoginMode("signIn"); }} />}
+            ? <LoginPanel googleLogin={googleLogin} />
+            : loginMode && (
+              <InternationalAuthPanel
+                key={loginMode}
+                view={loginMode}
+                emailToken={emailToken}
+                showBackButton={loginMode !== "email"}
+                onBack={() => { setEmailToken(""); setLoginMode("signIn"); }}
+              />
+            )}
         </Modal>
         {showChangelog && <ChangelogModal open={showChangelog} entryId={changelogId ?? undefined} onClose={() => setChangelogId(null)} />}
       </div>

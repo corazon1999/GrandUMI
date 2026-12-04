@@ -3,9 +3,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { authText, type AuthMessageKey } from "@/i18n/authMessages";
+import { publicSiteActions, SiteHeader } from "@/components/home/SiteNavigation";
+import styles from "@/components/home/Campaign.module.css";
 
-const fieldClass = "mt-1 min-h-12 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 text-base text-white focus:border-orange-400";
-const linkClass = "inline-flex min-h-11 items-center font-semibold text-orange-300 hover:underline";
+const fieldClass =
+  "mt-1.5 h-11 w-full rounded-lg border border-[var(--rule)] bg-[var(--wash)] px-3.5 text-base text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted-ink)] focus:border-[var(--brand)] focus:bg-[var(--paper)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]";
+const linkClass = "inline-flex min-h-10 items-center text-sm font-semibold text-[var(--brand)] hover:underline";
 
 export default function PasswordRecoveryPage() {
   const { locale } = useLanguage();
@@ -14,6 +17,7 @@ export default function PasswordRecoveryPage() {
   const [result, setResult] = useState<"sent" | "changed" | null>(null);
   const [error, setError] = useState<AuthMessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+
   useEffect(() => {
     const readLink = () => {
       const fragment = new URLSearchParams(location.hash.slice(1));
@@ -42,7 +46,9 @@ export default function PasswordRecoveryPage() {
     setError(null);
     try {
       const response = await fetch("/backend/auth/recovery/" + (token ? "complete" : "start"), {
-        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
         body: JSON.stringify(token ? { token, password } : { contact: String(fields.get("contact") ?? "").trim() }),
       });
       if (response.status === 204) {
@@ -61,30 +67,68 @@ export default function PasswordRecoveryPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-6 text-slate-100" data-no-i18n>
-      <section className="space-y-4 rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-xl" aria-labelledby="recovery-title">
-        <h1 id="recovery-title" className="text-2xl font-bold">{label(token ? "resetPassword" : "recoverTitle")}</h1>
-        {error && <p role="alert" className="text-sm text-red-300">{label(error)}</p>}
-        {result ? <p role="status">{label(result === "sent" ? "recoverySent" : "passwordRecovered")}</p> : (
-          <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
-            {token ? <>
-              <p className="text-sm text-slate-300">{label("passwordLength")}</p>
-              <label className="block">{label("newPassword")}<input className={fieldClass} name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label>
-              <label className="block">{label("confirmPassword")}<input className={fieldClass} name="confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label>
-            </> : <>
-              <p className="text-sm leading-6 text-slate-300">{label("recoveryHelp")}</p>
-              <label className="block">{label("recoveryContact")}<input className={fieldClass} name="contact" autoCapitalize="none" spellCheck={false} maxLength={254} required /></label>
-            </>}
-            <button disabled={busy} className="min-h-12 w-full rounded-xl bg-orange-400 px-4 font-bold text-slate-950 disabled:opacity-60">
-              {label(busy ? "recoverBusy" : token ? "resetPassword" : "sendReset")}
-            </button>
-          </form>
-        )}
-        <div className="flex flex-wrap justify-between gap-3">
-          <a href="/home#sign-in" className={linkClass}>{label("back")}</a>
-          {(result === "sent" || error === "recoveryExpired") && <a href="/recover" className={linkClass}>{label("retryRecovery")}</a>}
-        </div>
-      </section>
-    </main>
+    <div className={styles.workbench + " @container flex h-dvh flex-col overflow-hidden"}>
+      <SiteHeader actions={publicSiteActions} guest />
+      <main
+        data-paper-ui
+        className={styles.sitePanel + " flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-8"}
+        data-no-i18n
+      >
+        <section
+          className="w-full max-w-md space-y-4 rounded-xl border border-[var(--rule)] border-t-4 border-t-[var(--brand)] bg-[var(--paper)] p-6 shadow-sm"
+          aria-labelledby="recovery-title"
+        >
+          <h1 id="recovery-title" className="text-2xl font-black tracking-tight text-[var(--ink)]">
+            {label(token ? "resetPassword" : "recoverTitle")}
+          </h1>
+          {error && (
+            <p role="alert" className={styles.authAlert + " rounded-lg px-3 py-2 text-sm leading-5"}>
+              {label(error)}
+            </p>
+          )}
+          {result ? (
+            <p role="status" className="rounded-lg border border-[var(--rule)] bg-[var(--wash)] px-3.5 py-3 text-sm leading-6 text-[var(--ink)]">
+              {label(result === "sent" ? "recoverySent" : "passwordRecovered")}
+            </p>
+          ) : (
+            <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
+              {token ? (
+                <>
+                  <p className="text-sm text-[var(--muted-ink)]">{label("passwordLength")}</p>
+                  <label className="block text-sm font-semibold text-[var(--ink)]">
+                    {label("newPassword")}
+                    <input className={fieldClass} name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
+                  </label>
+                  <label className="block text-sm font-semibold text-[var(--ink)]">
+                    {label("confirmPassword")}
+                    <input className={fieldClass} name="confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm leading-6 text-[var(--muted-ink)]">{label("recoveryHelp")}</p>
+                  <label className="block text-sm font-semibold text-[var(--ink)]">
+                    {label("recoveryContact")}
+                    <input className={fieldClass} name="contact" placeholder="注册邮箱或绑定的 QQ 号" autoCapitalize="none" spellCheck={false} maxLength={254} required />
+                  </label>
+                </>
+              )}
+              <button
+                disabled={busy}
+                className="min-h-11 w-full rounded-lg bg-[var(--brand-fill)] px-4 font-bold text-white [--fill-text:#fff] transition-colors hover:bg-[var(--cover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-55"
+              >
+                {label(busy ? "recoverBusy" : token ? "resetPassword" : "sendReset")}
+              </button>
+            </form>
+          )}
+          <div className="flex flex-wrap justify-between gap-3 border-t border-[var(--rule)] pt-3">
+            <a href="/home#sign-in" className={linkClass}>{label("back")}</a>
+            {(result === "sent" || error === "recoveryExpired") && (
+              <a href="/recover" className={linkClass}>{label("retryRecovery")}</a>
+            )}
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }

@@ -323,13 +323,18 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
 .catalogTitle {
   color: white;
   background: linear-gradient(100deg,var(--cover-deep),var(--cover) 70%,color-mix(in srgb, var(--cover) 85%, transparent)),url("/home-preview/campaign-chart.webp") right center / 18rem auto no-repeat;
-  padding: 1rem clamp(1rem,2cqw,2rem);
-  margin: 0 0 1rem;
+  padding: .75rem clamp(1rem,2cqw,1.75rem);
+  margin: 0 0 .65rem;
 }
-.catalogTitle h1 { color: white; letter-spacing: -.055em; }
-.catalogTitle p, .catalogTitle button { color: #f4eefb; }
-.catalogTitle button:hover { color: #211a2c; }
+.catalogTitle h1 { color: white; letter-spacing: -.045em; }
+.catalogTitle p { color: #f4eefb; }
 .catalogFields { padding: 0 clamp(.75rem,1.6cqw,1.5rem) .75rem; }
+.catalogFields input[type="search"] { border-radius: .5rem; padding-inline: 2.1rem 2.1rem; }
+.authAlert {
+  border: 1px solid light-dark(#f3b4c0, #7d3345);
+  background: light-dark(#fef2f4, #331924);
+  color: light-dark(#9f233b, #fecdd6);
+}
 .replayPanel, .theme :global([data-effect-confirm-dialog]) {
   background: #272234f5;
   border: 1px solid #877895;
