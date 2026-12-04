@@ -60,7 +60,7 @@ const CARD_GAP = 12;
 const CARD_IMAGE_TIMEOUT_MS = 15_000;
 
 const CONTROL_BASE =
-  "h-10 w-full rounded-lg border border-[var(--rule)] bg-[var(--wash)] px-2.5 text-xs font-medium text-[var(--ink)] outline-none transition-colors hover:border-[#938d9a] focus:border-[var(--brand)] focus-visible:outline-2 focus-visible:outline-[var(--focus)] @[1024px]:h-9";
+  "h-11 w-full rounded-lg border border-[var(--rule)] bg-[var(--wash)] px-2.5 text-xs font-medium text-[var(--ink)] outline-none transition-colors hover:border-[#938d9a] focus:border-[var(--brand)] focus-visible:outline-2 focus-visible:outline-[var(--focus)] @[1024px]:h-9";
 
 type LoadState = "loading" | "done" | "error";
 
@@ -262,7 +262,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="搜索卡名、卡号或关键词"
-                  className="h-10 w-full rounded-lg border border-[var(--rule)] bg-[var(--wash)] pl-9 pr-8 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted-ink)] focus:border-[var(--brand)] focus:bg-[var(--paper)] @[1024px]:h-9 @[1024px]:text-xs"
+                  className="h-11 w-full rounded-lg border border-[var(--rule)] bg-[var(--wash)] pl-9 pr-8 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted-ink)] focus:border-[var(--brand)] focus:bg-[var(--paper)] @[1024px]:h-9 @[1024px]:text-xs"
                 />
               </label>
               {query && (
@@ -327,7 +327,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
 
           {/* 次级条件：桌面端平铺一行；移动端折叠 */}
           <details className="group rounded-lg border border-[var(--rule)] bg-[var(--wash)] @[1024px]:hidden">
-            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between px-3 text-xs font-bold text-[var(--ink)] [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-bold text-[var(--ink)] [&::-webkit-details-marker]:hidden">
               <span>更多筛选{secondaryFilterCount > 0 ? `（已选 ${secondaryFilterCount} 项）` : ""}</span>
               <span className="text-[var(--muted-ink)] transition-transform group-open:rotate-180">▾</span>
             </summary>

@@ -199,8 +199,11 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
         ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战", "赛事"]);
     }
     await page.setViewportSize(viewport);
-    await page.getByLabel("每行卡牌数量").selectOption("6");
-    await page.locator('[data-catalog-columns="6"]').waitFor();
+    const density = page.getByRole("group", { name: "每行卡牌数量", exact: true });
+    const fiveColumns = density.getByRole("button", { name: "5列", exact: true });
+    await fiveColumns.click();
+    await page.locator('[data-catalog-columns="5"]').waitFor();
+    assert.equal(await fiveColumns.getAttribute("aria-pressed"), "true");
   }
   await page.locator('input[type="search"]:visible').fill("OP12-102");
   const card = page.getByRole("button", { name: "查看 白星（OP12-102）详情", exact: true });

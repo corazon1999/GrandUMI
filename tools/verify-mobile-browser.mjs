@@ -157,12 +157,13 @@ async function verifyKnowledgePropertySearch(page, baseUrl, viewport) {
   await page.goto(`${baseUrl}/layout-verification/card-playability`, { waitUntil: "domcontentloaded" });
   const search = page.getByRole("searchbox", { name: "搜索卡名、卡号或关键词" });
   await search.fill("OP14-103");
-  const summaries = page.locator("summary").filter({ hasText: "筛选条件" });
-  if (await summaries.isVisible()) await summaries.click();
-  const property = page.locator("select:visible").filter({ has: page.locator('option[value="知"]') });
+  const moreFilters = page.locator("summary").filter({ hasText: "更多筛选" });
+  if (await moreFilters.isVisible()) await moreFilters.click();
+  const property = page.getByRole("combobox", { name: "属性", exact: true });
   await property.waitFor({ state: "visible" });
   assert.equal(await property.locator('option[value="智"]').count(), 0, "属性列表仍显示智。");
   await property.selectOption("知");
+  assert.equal(await property.inputValue(), "知");
   await page.locator('button[aria-label*="OP14-103"]').first().waitFor({ state: "visible" });
   const box = await property.boundingBox();
   assert.ok(box && box.x >= -1 && box.x + box.width <= viewport.width + 1,
