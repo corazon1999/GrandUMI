@@ -387,6 +387,22 @@ export interface MsgEquipSeasonTitle extends MsgBase {
   }>;
 }
 
+export interface SeasonTitleNotice {
+  id: string;
+  title: string;
+  previousTitle: string | null;
+}
+
+export interface MsgSeasonTitleNotices extends MsgBase {
+  proto: "MsgSeasonTitleNotices";
+  notices: SeasonTitleNotice[];
+}
+
+export interface MsgAckSeasonTitleNotice extends MsgBase {
+  proto: "MsgAckSeasonTitleNotice";
+  id: string;
+}
+
 // 单人测试模式：与机器人对战
 export interface MsgEnterBotMatch extends MsgBase {
   proto: "MsgEnterBotMatch";
@@ -2103,6 +2119,8 @@ export type AnyMsg =
   | MsgCancelMatch
   | MsgSelectRankFaction
   | MsgEquipSeasonTitle
+  | MsgSeasonTitleNotices
+  | MsgAckSeasonTitleNotice
   | MsgPublicPlayerIdentities
   | MsgMatchFound
   | MsgRankSnapshot

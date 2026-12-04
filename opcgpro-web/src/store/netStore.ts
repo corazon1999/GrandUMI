@@ -28,6 +28,7 @@ import type {
   DeckPlazaItem,
   FriendChatMessage,
   RankProfileSnapshot,
+  SeasonTitleNotice,
   RankLeaderboardItem,
   FactionStanding,
   RankPlayerSettlement,
@@ -273,6 +274,8 @@ interface NetStore {
   setPlayerName: (name: string) => void;
   setProfile: (name: string, avatar: string, cardBackId?: string, canChangeDisplayName?: boolean) => void;
   setChampionTitles: (leaderNumbers: string[], equippedLeaderNumber: string | null) => void;
+  seasonTitleNotices: SeasonTitleNotice[];
+  setSeasonTitleNotices: (notices: SeasonTitleNotice[]) => void;
   setError: (msg: string | null, authErrorCode?: string) => void;
   setMatchState: (s: MatchState) => void;
   setMatchQueueKind: (kind: MatchQueueKind) => void;
@@ -364,6 +367,7 @@ const initialState = {
   cardBackId: "classic",
   canChangeDisplayName: false,
   championLeaderNumbers: [] as string[],
+  seasonTitleNotices: [] as SeasonTitleNotice[],
   equippedChampionLeaderNumber: null as string | null,
   error: null as string | null,
   authErrorCode: undefined as string | undefined,
@@ -480,6 +484,7 @@ export const useNetStore = create<NetStore>((set) => ({
       loggedIn: v,
       playerName: name ?? prev.playerName,
       account: account ?? prev.account,
+      seasonTitleNotices: v && (account === undefined || account === prev.account) ? prev.seasonTitleNotices : [],
     })),
 
   setPlayerName: (name) => set({ playerName: name }),
@@ -495,6 +500,7 @@ export const useNetStore = create<NetStore>((set) => ({
     championLeaderNumbers,
     equippedChampionLeaderNumber,
   }),
+  setSeasonTitleNotices: (seasonTitleNotices) => set({ seasonTitleNotices }),
 
   setError: (msg, authErrorCode) => set({ error: msg, authErrorCode }),
 

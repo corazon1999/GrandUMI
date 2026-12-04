@@ -17,7 +17,7 @@ const penaltyKinds = {mute:"禁言",match_ban:"禁止匹配",spectate_chat_ban:"
 function environmentName() { return identity.demo ? "本地演练库" : identity.production ? "正式服" : "已配置业务库"; }
 const eventStatuses = {pending:"待审核",approved:"开放报名",swiss:"瑞士轮",cut:"淘汰赛",completed:"已结束",cancelled:"已取消",rejected:"已驳回"};
 const tiers = {Silver:"银色",Gold:"金色",Rainbow:"棱彩"};
-const auditNames = {case_transition:"案件状态变更",admin_player_search:"查询玩家",create_case:"创建案件",maintenance_set_intent:"请求变更维护模式",maintenance_set:"维护模式变更"};
+const auditNames = {case_transition:"案件状态变更",admin_player_search:"查询玩家",create_case:"创建案件",maintenance_set_intent:"请求变更维护模式",maintenance_set:"维护模式变更",player_title_grant_intent:"请求变更称号",player_title_grant:"玩家称号变更"};
 let identity = {account:null, demo:false};
 let generation = 0;
 let noticeTimer;
@@ -215,13 +215,54 @@ async function players() {
   const tool='<form id="player-search" class="toolbar"><select name="by" aria-label="查询方式" class="by"><option value="player">账号 / 昵称</option><option value="qq" '+(state.by==="qq"?"selected":"")+'>完整 QQ 号</option></select><label class="search"><input type="search" name="query" aria-label="玩家关键词" placeholder="'+(state.by==="qq"?"输入完整 QQ 号":"输入账号或昵称")+'" maxlength="32" value="'+esc(state.query)+'" required></label><button class="btn primary">查询</button></form>';
   const rows=list?.map(p=>'<button class="row" type="button" data-player="'+esc(p.account)+'" aria-current="'+(p.account===chosen?.account)+'"><span class="row-title"><b>'+esc(p.displayName)+'</b><small>'+esc(p.account)+'</small></span>'+badge(p.qqMasked?"已绑定":"未绑定")+'</button>').join("");
   const profile=chosen?'<div class="pane-body"><h3>'+esc(chosen.displayName)+'</h3>'+details([["稳定账号",chosen.account],["绑定 QQ",chosen.qqMasked??"尚未绑定"],["绑定版本",chosen.bindingRevision],["最近登录",date(chosen.lastLoginAt)]])+link("查看关联案件","cases",{account:chosen.account})+'</div>':blank("选择查询结果查看账号与绑定状态。");
-  return title("玩家账号","共享账号查询")+tool+'<div class="columns">'+panel("查询结果",rows||blank(list?"未找到匹配的玩家。":identity.demo?"可输入「海风」查看同名玩家。":"请输入查询条件。"),list?'<small>'+list.length+' 条</small>':"")+panel("账号详情",profile)+'</div>';
+  const titles=chosen ? await playerTitles(chosen) : "";
+  return title("玩家账号","共享账号查询")+tool+'<div class="columns">'+panel("查询结果",rows||blank(list?"未找到匹配的玩家。":identity.demo?"可输入「海风」查看同名玩家。":"请输入查询条件。"),list?'<small>'+list.length+' 条</small>':"")+panel("账号详情",profile)+'</div>'+titles;
+}
+async function playerTitles(player) {
+  if (identity.demo) return panel("玩家称号",blank("接入游戏服务后可授予和替换称号。"));
+  try {
+    const {catalog,owned,granted}=await api("work/player-titles?account="+encodeURIComponent(player.account));
+    const option=title=>'<option value="'+esc(title)+'">'+esc(title)+'</option>';
+    const available=catalog.filter(title=>!owned.includes(title));
+    const current='<div class="pane-body">'+details([["已拥有",owned.join("、")||"暂无"],["后台授予",granted.join("、")||"暂无"]]);
+    if (!available.length) return panel("玩家称号",current+'<p>该玩家已拥有全部可选称号。</p></div>');
+    return panel("玩家称号",current+
+      '<form id="player-title-grant" class="stack" data-account="'+esc(player.account)+'" data-name="'+esc(player.displayName)+'">'+
+      '<label class="field">选择称号<select name="title" required><option value="">请选择</option>'+available.map(option).join("")+'</select></label>'+
+      (granted.length?'<label class="field">替换后台授予的称号<select name="previousTitle"><option value="">新增称号</option>'+granted.map(option).join("")+'</select></label>':"")+
+      '<p>玩家下次登录时会收到提醒。</p><button type="submit" class="btn primary">核对并授予</button></form></div>');
+  } catch(error) {
+    return panel("玩家称号",blank(error.message));
+  }
 }
 function bindPlayers() {
   const form=workspace.querySelector("#player-search");
   form.onsubmit=e=>{ e.preventDefault(); playerSearch={by:form.elements.by.value,query:form.elements.query.value.trim(),results:null,selected:null}; route(); };
   form.elements.by.onchange=()=>{form.elements.query.value="";form.elements.query.placeholder=form.elements.by.value==="qq"?"输入完整 QQ 号":"输入账号或昵称";form.elements.query.focus();};
   workspace.querySelectorAll("[data-player]").forEach(b=>b.onclick=()=>{playerSearch.selected=b.dataset.player;route();});
+  const grant=workspace.querySelector("#player-title-grant");
+  if (!grant) return;
+  let pending;
+  grant.onsubmit=async event=>{
+    event.preventDefault();
+    const fields=new FormData(grant);
+    const title=fields.get("title"), previousTitle=fields.get("previousTitle")||null;
+    const {account,name}=grant.dataset;
+    const action=previousTitle ? "把「"+previousTitle+"」替换为「"+title+"」" : "授予「"+title+"」";
+    if (!window.confirm("玩家："+name+"（"+account+"）\n"+action+"？")) return;
+    if (pending?.title!==title || pending?.previousTitle!==previousTitle)
+      pending={account,title,previousTitle,requestId:crypto.randomUUID()};
+    const button=grant.querySelector("button");
+    button.disabled=true;
+    try {
+      await api("work/player-titles",pending);
+      message("称号操作已保存，玩家下次登录会收到提醒。");
+      if (workspace.contains(grant)) await route();
+    } catch(error) {
+      message(error.message);
+      button.disabled=false;
+    }
+  };
 }
 async function events(q) {
   const d=await api("work/events");

@@ -202,7 +202,7 @@ public sealed partial class RankedStore
         return read.ExecuteScalar() as string;
     }
 
-    private IReadOnlyList<string> ReadSeasonTitles(string key)
+    private IReadOnlyList<string> ReadSeasonTitles(string key, bool includeAdminGrants = true)
     {
         if (!HasSeasonArchives) return Array.Empty<string>();
         using var connection = Open();
@@ -211,6 +211,7 @@ public sealed partial class RankedStore
         using var reader = read.ExecuteReader();
         while (reader.Read()) titles.Add(reader.GetString(1));
         titles.AddRange(ReadOtherSeasonTitles(key).Select(item => item.Title));
+        if (includeAdminGrants) titles.AddRange(ReadActiveAdminTitles(key).Select(item => item.Title));
         return titles.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
     }
 
@@ -258,7 +259,8 @@ public sealed partial class RankedStore
                 list.Add(reader.GetString(1));
             }
         }
-        foreach (var (key, title) in ReadOtherSeasonTitles())
+        foreach (var (key, title) in ReadOtherSeasonTitles().Concat(HasSeasonArchives
+            ? ReadActiveAdminTitles() : []))
         {
             if (!titles.TryGetValue(key, out var list)) titles[key] = list = new List<string>();
             if (!list.Contains(title, StringComparer.Ordinal)) list.Add(title);

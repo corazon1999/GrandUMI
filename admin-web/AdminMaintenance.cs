@@ -4,16 +4,15 @@ using GrandUMI;
 
 namespace GrandUmi.Admin;
 
-internal sealed class AdminMaintenance(AdminData data)
+internal sealed class AdminMaintenance(AdminGameClient game)
 {
     private const string ControlUrl = "http://localhost/internal/admin/maintenance";
-    private readonly string? connectedSocket = Environment.GetEnvironmentVariable("GRANDUMI_ADMIN_GAME_SOCKET");
 
     internal async Task<IResult> Read(CancellationToken cancellationToken)
     {
         try
         {
-            using var client = OpenClient();
+            using var client = game.Open();
             if (client is null) return Results.Ok(new { available = false });
             using var response = await client.GetAsync(ControlUrl, cancellationToken);
             if (response.IsSuccessStatusCode)
@@ -37,7 +36,7 @@ internal sealed class AdminMaintenance(AdminData data)
 
         try
         {
-            using var client = OpenClient();
+            using var client = game.Open();
             if (client is null)
                 return Results.Json(new { error = "游戏服务维护通道尚未接通。" }, statusCode: 503);
             using var response = await client.PostAsJsonAsync(ControlUrl, new
@@ -55,7 +54,15 @@ internal sealed class AdminMaintenance(AdminData data)
         return Results.Json(new { error = "未收到维护操作确认，请查看当前状态。" }, statusCode: 503);
     }
 
-    private HttpClient? OpenClient()
+    internal sealed record Change(bool? Enabled, bool? ExpectedEnabled, string? NodeId, string? RequestId);
+    private sealed record State(bool Enabled, int ActiveRoomCount, DateTimeOffset? StartedAt, string NodeId);
+}
+
+internal sealed class AdminGameClient(AdminData data)
+{
+    private readonly string? connectedSocket = Environment.GetEnvironmentVariable("GRANDUMI_ADMIN_GAME_SOCKET");
+
+    internal HttpClient? Open()
     {
         if (data.Demo) return null;
         var path = connectedSocket;
@@ -88,6 +95,4 @@ internal sealed class AdminMaintenance(AdminData data)
         }) { Timeout = TimeSpan.FromSeconds(8) };
     }
 
-    internal sealed record Change(bool? Enabled, bool? ExpectedEnabled, string? NodeId, string? RequestId);
-    private sealed record State(bool Enabled, int ActiveRoomCount, DateTimeOffset? StartedAt, string NodeId);
 }

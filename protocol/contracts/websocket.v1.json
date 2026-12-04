@@ -89,6 +89,7 @@
     "MsgSecret",
     "MsgSelectDeck",
     "MsgEquipSeasonTitle",
+    "MsgAckSeasonTitleNotice",
     "MsgPublicPlayerIdentities",
     "MsgSelectRankFaction",
     "MsgSetMaintenance",
@@ -185,6 +186,7 @@
     "MsgRulesetUpdated",
     "MsgSecret",
     "MsgEquipSeasonTitle",
+    "MsgSeasonTitleNotices",
     "MsgPublicPlayerIdentities",
     "MsgSelectRankFaction",
     "MsgSessionReplaced",
@@ -210,6 +212,7 @@
     "clientToServer": {
       "MsgEnterMatch": ["proto", "deck", "queueKind"],
       "MsgEquipSeasonTitle": ["proto", "requestId", "title"],
+      "MsgAckSeasonTitleNotice": ["proto", "id"],
       "MsgPublicPlayerIdentities": ["proto", "names"],
       "MsgGameAction": ["proto", "action", "data", "requestId"],
       "MsgGamePrepared": ["proto", "roomId"],
@@ -229,6 +232,7 @@
     },
     "serverToClient": {
       "MsgEquipSeasonTitle": ["proto", "requestId", "result", "profiles", "snapshots"],
+      "MsgSeasonTitleNotices": ["proto", "notices"],
       "MsgPublicPlayerIdentities": ["proto", "identities"],
       "MsgGameState": ["proto", "tick", "viewerKind", "requestId", "cinematic"],
       "MsgGameStateDelta": ["proto", "baseTick", "tick", "changes"],

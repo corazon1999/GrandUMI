@@ -8,7 +8,9 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Caching.Memory;
 
 var data = new AdminData();
-var maintenance = new AdminMaintenance(data);
+var game = new AdminGameClient(data);
+var maintenance = new AdminMaintenance(game);
+var titles = new AdminTitles(game);
 var builder = WebApplication.CreateBuilder(args);
 var port = int.Parse(Environment.GetEnvironmentVariable("GRANDUMI_ADMIN_PORT") ?? "4173");
 builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
@@ -175,6 +177,9 @@ api.MapPost("/players", (Search input, HttpContext c) =>
         throw;
     }
 });
+api.MapGet("/player-titles", (string? account, CancellationToken ct) => titles.Read(account, ct));
+api.MapPost("/player-titles", (AdminTitles.Grant command, HttpContext c) =>
+    titles.Write((string)c.Items["actor"]!, command, c.RequestAborted));
 api.MapGet("/events", () => new { available = data.HasEvents, items = data.Events() });
 api.MapGet("/rules", () =>
 {

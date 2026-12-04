@@ -53,6 +53,8 @@ import type {
   MsgCancelMatch,
   MsgSelectRankFaction,
   MsgEquipSeasonTitle,
+  MsgSeasonTitleNotices,
+  MsgAckSeasonTitleNotice,
   RankFaction,
   RankedMode,
   MatchQueueKind,
@@ -361,6 +363,12 @@ export function registerHomeProtocols() {
       case "MsgEquipSeasonTitle":
         handleEquipSeasonTitle(msg as MsgEquipSeasonTitle);
         break;
+      case "MsgSeasonTitleNotices": {
+        const store = useNetStore.getState();
+        const { notices } = msg as MsgSeasonTitleNotices;
+        if (store.loggedIn && Array.isArray(notices)) store.setSeasonTitleNotices(notices);
+        break;
+      }
       case "MsgPublicPlayerIdentities": {
         const identities = (msg as typeof msg & { identities?: PublicPlayerIdentity[] }).identities;
         if (Array.isArray(identities)) usePlayerIdentityStore.getState().merge(identities);
@@ -1745,6 +1753,10 @@ export const HomeRequest = {
   equipSeasonTitle(title: string | null) {
     const requestId = `season-title-${Date.now().toString(36)}-${(++rankSnapshotRequestSequence).toString(36)}`;
     return NetManager.send({ proto: "MsgEquipSeasonTitle", title, requestId } as MsgEquipSeasonTitle) ? requestId : null;
+  },
+
+  acknowledgeSeasonTitleNotice(id: string) {
+    return NetManager.send({ proto: "MsgAckSeasonTitleNotice", id } as MsgAckSeasonTitleNotice);
   },
 
   createRoom(deck: string, deckName: string, hexMode = false) {

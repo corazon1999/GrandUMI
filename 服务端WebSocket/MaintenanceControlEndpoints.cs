@@ -43,7 +43,7 @@ internal static class MaintenanceControlEndpoints
         return Results.Ok(new { state.Enabled, state.ActiveRoomCount, state.StartedAt, BuildInfo.NodeId });
     }
 
-    private static IResult? CheckConnection(HttpContext context)
+    internal static IResult? CheckConnection(HttpContext context)
     {
         if (context.Features.Get<IConnectionSocketFeature>()?.Socket.LocalEndPoint is not UnixDomainSocketEndPoint)
             return Results.NotFound();

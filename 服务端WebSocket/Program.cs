@@ -285,7 +285,11 @@ InternationalAuthEndpoints.ConfigureServices(builder.Services, internationalAuth
 
 var app = builder.Build();
 app.UseRouting();
-if (!string.IsNullOrEmpty(adminSocket)) MaintenanceControlEndpoints.Map(app);
+if (!string.IsNullOrEmpty(adminSocket))
+{
+    MaintenanceControlEndpoints.Map(app);
+    AdminTitleEndpoints.Map(app, sharedAccountDatabase);
+}
 InternationalAuthEndpoints.Map(app, internationalAuth, accountAuthenticationStore);
 app.UseWebSockets(new WebSocketOptions
 {

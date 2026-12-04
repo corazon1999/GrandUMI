@@ -103,6 +103,15 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
               return;
             }
             if (message.proto === "MsgPing") reply = message;
+            if (message.proto === "MsgAckSeasonTitleNotice") {
+              if (message.id === "title-grant") {
+                reply = { proto: "MsgSeasonTitleNotices", notices: [
+                  { id: "title-replace", title: "云赛事冠军 II", previousTitle: "云赛事冠军 I" },
+                ] };
+              } else if (message.id === "title-replace") {
+                reply = { proto: "MsgSeasonTitleNotices", notices: [] };
+              }
+            }
             if (message.proto === "MsgLeaderLeaderboard") {
               reply = { ...message, result: true, totalMatches: message.period === "30d" ? 90 : 30, minimumGames: 20, items: [leader] };
             }
@@ -131,6 +140,12 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
             }
             if (reply) setTimeout(() => {
               if (this.onmessage) this.onmessage({ data: JSON.stringify(reply) });
+              if (reply.proto === "MsgLogin" && reply.result && reply.account === "google-fixture") {
+                this.onmessage?.({ data: JSON.stringify({ proto: "MsgSeasonTitleNotices", notices: [
+                  { id: "title-grant", title: "云赛事冠军 I", previousTitle: null },
+                  { id: "title-replace", title: "云赛事冠军 II", previousTitle: "云赛事冠军 I" },
+                ] }) });
+              }
             }, 0);
           }
           close() { this.readyState = 3; }
@@ -525,6 +540,15 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "google-fixture");
         assert.equal(googleExchanges, 1, "Google 回跳只能兑换一次登录票据。");
+        const grant = page.getByRole("dialog", { name: "获得新称号" });
+        await grant.getByText("云赛事冠军 I", { exact: true }).waitFor();
+        const grantOk = grant.getByRole("button", { name: "知道了" });
+        await assertVisibleTouchTarget(grantOk);
+        await grantOk.click();
+        const replacement = page.getByRole("dialog", { name: "称号已变更" });
+        await replacement.getByText("云赛事冠军 II", { exact: true }).waitFor();
+        await replacement.getByRole("button", { name: "知道了" }).click();
+        await replacement.waitFor({ state: "hidden" });
         assert.deepEqual(errors, [], "登录和进入大厅出现浏览器异常。");
       }
       if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({

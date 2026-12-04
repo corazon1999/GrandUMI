@@ -199,4 +199,32 @@ with game() as game_port, server("connected", maintenance=True) as admin_port:
     assert {r["target"] for r in results} == {"enabled", "disabled"}
     assert all(r["actorAccount"] == operator and r["source"] == "admin_site" and r["result"] == "success" for r in results)
 
+    with sqlite3.connect(game_dir / "players.db") as db:
+        for account in ("sail_021", "sail_078"):
+            db.execute("INSERT INTO shared_accounts VALUES(?,?,?,?,?,?)",
+                       (account.upper(), account, account, now, now, now))
+            db.execute("INSERT INTO shared_player_credentials VALUES(?,?,?,?)",
+                       (account.upper(), encoded, now, now))
+    titles = "/api/work/player-titles"
+    preset = "云赛事冠军 I"
+    upgraded = "云赛事冠军 II"
+    grant_id = str(uuid.uuid4())
+    change_id = str(uuid.uuid4())
+    grant = {"account": "sail_021", "title": preset, "requestId": grant_id}
+    assert request(game_port, "GET", "/internal/admin/titles?account=sail_021")[0] == 404
+    assert request(admin_port, "POST", titles, grant, {k:v for k,v in headers.items() if k != "Cookie"})[0] == 401
+    invoke("POST", titles, grant, code=403, extra={"Origin": "https://grand-umi.com"})
+    invoke("GET", titles + "?account=unknown", code=404)
+    catalog, _ = invoke("GET", titles + "?account=sail_021")
+    assert preset in catalog["catalog"] and not catalog["granted"]
+    invoke("POST", titles, {**grant, "title": "任意输入的称号"}, code=409)
+    assert invoke("POST", titles, grant)[0]["owned"] == [preset]
+    assert invoke("POST", titles, grant)[0]["owned"] == [preset]
+    invoke("POST", titles, {**grant, "requestId": str(uuid.uuid4())}, code=409)
+    replace = {**grant, "title": upgraded, "previousTitle": preset, "requestId": change_id}
+    assert invoke("POST", titles, replace)[0]["owned"] == [upgraded]
+    subprocess.run(["node", str(site / "tests" / "verify-title-notices.mjs"), str(game_port), grant_id, change_id],
+                   env={**child_env, "GRANDUMI_FIXTURE_PLAYER_PASSWORD": password}, check=True)
+
 print("通过：Unix 套接字维护开关、TCP 拒绝、跨站拒绝、状态冲突、运行状态同步及审计。")
+print("通过：目录限制、重复授予、替换及登录提醒确认。")

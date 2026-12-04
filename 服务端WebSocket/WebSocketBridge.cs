@@ -396,6 +396,7 @@ public static partial class WebSocketBridge
             case "MsgRankSnapshot": SendRankSnapshot(session, RankedModeWire.Parse(Str(msg, "mode")), Str(msg, "requestId")); break;
             case "MsgSelectRankFaction": OnSelectRankFaction(session, msg); break;
             case "MsgEquipSeasonTitle": OnEquipSeasonTitle(session, msg); break;
+            case "MsgAckSeasonTitleNotice": OnAckSeasonTitleNotice(session, msg); break;
             case "MsgPublicPlayerIdentities": OnPublicPlayerIdentities(session, msg); break;
             case "MsgChatDecorationExchange":
                 Send(session.SessionId, new { proto = "MsgChatDecorationExchange", action = (Str(msg, "action") ?? "snapshot").Trim().ToLowerInvariant(), requestId = Str(msg, "requestId"), result = false, logStr = "聊天装饰交易所已关闭。" });
@@ -646,6 +647,7 @@ public static partial class WebSocketBridge
                 result = true,
                 logStr = authentication.Message,
             });
+            SendSeasonTitleNotices(s);
             SendFriendData(s, _playerDataStore.GetFriendData(playerData.Account));
             PushQueuedFriendMessages(s);
             SendRankSnapshot(s);

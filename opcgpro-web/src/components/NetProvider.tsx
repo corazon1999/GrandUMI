@@ -8,6 +8,7 @@ import { useNet } from "@/hooks/useNet";
 import { useNetStore } from "@/store/netStore";
 import GlobalAnnouncementBanner from "@/components/ui/GlobalAnnouncementBanner";
 import MessageBox from "@/components/ui/MessageBox";
+import SeasonTitleNoticeModal from "@/components/home/SeasonTitleNoticeModal";
 import { GameRequest } from "@/net/GameRequest";
 import { NetManager } from "@/net/NetManager";
 import { startGameEntryRecovery } from "@/net/gameEntryRecovery";
@@ -105,6 +106,7 @@ export default function NetProvider({ children }: { children: ReactNode }) {
       {(loggedIn || !requiresLogin) && children}
       <CardContentSubscription pathname={pathname} />
       <GlobalAnnouncementBanner />
+      {loggedIn && pathname !== "/game" && navigateTo !== "/game" && <SeasonTitleNoticeModal />}
       <MessageBox />
     </>
   );

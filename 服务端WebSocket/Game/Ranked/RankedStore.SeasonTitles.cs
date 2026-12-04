@@ -54,6 +54,14 @@ public sealed partial class RankedStore
             CREATE TABLE IF NOT EXISTS rank_season_title_equipment_state (
                 id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision>=0));
             INSERT OR IGNORE INTO rank_season_title_equipment_state VALUES(1,0);
+            CREATE TABLE IF NOT EXISTS rank_admin_title_changes (
+                request_id TEXT PRIMARY KEY, account_key TEXT NOT NULL, actor TEXT NOT NULL,
+                title TEXT NOT NULL, previous_title TEXT NULL, created_at_utc TEXT NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1, acknowledged INTEGER NOT NULL DEFAULT 0);
+            CREATE UNIQUE INDEX IF NOT EXISTS ix_rank_admin_active_title
+                ON rank_admin_title_changes(account_key,title) WHERE active=1;
+            CREATE INDEX IF NOT EXISTS ix_rank_admin_title_inbox
+                ON rank_admin_title_changes(account_key,created_at_utc,request_id) WHERE acknowledged=0;
             """;
         schema.ExecuteNonQuery();
     }

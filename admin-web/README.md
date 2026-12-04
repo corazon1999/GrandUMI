@@ -22,6 +22,8 @@
 
 系统运维提供维护状态、进行中房间数以及开启和关闭维护。变更由游戏后端执行，并使用同一套对局准入、广播、持久化与审计。开启后取消等待中的匹配、邀请和好友房，已开始的对局可以继续。操作前校验采样的节点与维护状态，界面会在提交后重新采样。
 
+在玩家账号详情中可从正式称号目录授予称号，也可替换此前由后台授予的称号。操作由同机游戏服务保存并记录审计。玩家登录时会看到称号获取或变更弹窗，点「知道了」后记录为已读。
+
 ## 正式服
 
 入口为 `https://admin.grand-umi.com`。独立的 `grandumi-admin.service` 从 `/opt/grandumi-admin/current` 启动，仅监听本机 4173。Nginx 终结 TLS。服务只接受指定主机，写请求需要同源标头；管理会话使用仅限本主机的安全 Cookie。
@@ -32,4 +34,4 @@
 
 本机验证可携带正式 Host 向管理服务请求 `/internal/ready`，就绪处理以只读方式核对共享账号、运营、赛事表。外部代理封闭该路径。公网验收包括严格 TLS、独立登录页、正式会话标识、未登录数据请求返回 401 和演练登录返回 404。生产写操作的回归使用隔离库测试。
 
-隔离业务验证命令为 `py admin-web/tests/verify-connected.py <已构建的管理站 DLL> <新的验证目录>`。Windows 验证目录通过仓库的 `Get-GrandUmiTempDirectory` 获取父路径。
+隔离业务验证命令为 `py admin-web/tests/verify-connected.py <已构建的管理站 DLL> <新的验证目录>`。称号协议验证使用 Node.js 自带的 WebSocket。Windows 验证目录通过仓库的 `Get-GrandUmiTempDirectory` 获取父路径。
