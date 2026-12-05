@@ -4,7 +4,22 @@ export async function verifyAppearance(browser, baseUrl) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
     const page = await context.newPage();
-    await context.routeWebSocket("**/*", socket => socket.close());
+    let allowMockLogin = false;
+    let gameSocket;
+    await context.routeWebSocket("**/*", socket => {
+      if (!allowMockLogin) {
+        socket.close();
+        return;
+      }
+      socket.onMessage(data => {
+        const message = JSON.parse(String(data));
+        if (message.proto === "MsgSecret") {
+          gameSocket = socket;
+          socket.send(JSON.stringify({ proto: "MsgSecret", result: true }));
+          socket.send(JSON.stringify({ proto: "MsgLogin", result: true, account: "appearance-fixture", name: "配色验证玩家" }));
+        } else if (message.proto === "MsgPing") socket.send(JSON.stringify(message));
+      });
+    });
     await page.goto(baseUrl + "/home", { waitUntil: "domcontentloaded" });
     const dialog = page.getByRole("dialog", { name: "设置", exact: true });
     const open = async () => {
@@ -86,6 +101,39 @@ export async function verifyAppearance(browser, baseUrl) {
     await brand.click();
     await brand.and(header.locator('[aria-current="page"]')).waitFor();
     assert.equal(await header.evaluate(gradient), dayCover);
+
+    await open();
+    await mode("海蓝").click();
+    await dialog.getByRole("button", { name: /^对局设置/ }).click();
+    await dialog.getByRole("switch", { name: "动态特效", exact: true }).click();
+    await close();
+    allowMockLogin = true;
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+    gameSocket.send(JSON.stringify({ proto: "MsgGameStart", MainDeck: "OP15-001" }));
+    await page.waitForURL(baseUrl + "/game");
+
+    const surfaces = [
+      ["牌桌背景", page.locator('[aria-hidden="true"][class*="boardSurface"]'), "rgb(32, 27, 49)"],
+      ["操作面板", page.locator("[data-game-actions-panel]"), "rgba(33, 30, 47, 0.95)"],
+      ["日志面板", page.getByRole("heading", { name: "对战日志", exact: true }).locator(".."), "rgba(33, 30, 47, 0.95)"],
+      ["阶段栏", page.locator("[data-turn]"), "rgb(23, 20, 34)"],
+    ];
+    const verifyBoard = async (color) => {
+      for (const [name, element, nightColor] of surfaces) {
+        assert.equal(await element.evaluate(background), color ?? nightColor, `${name}应应用当前模式的配色`);
+      }
+    };
+    await verifyBoard("rgb(36, 93, 154)");
+    await page.getByRole("button", { name: "打开更多对局工具" }).click();
+    await page.getByRole("dialog", { name: "更多对局工具" }).getByRole("button", { name: "设置", exact: true }).click();
+    await dialog.getByRole("button", { name: /^通用设置/, expanded: false }).click();
+    await picker.fill("#fffeeb");
+    await verifyBoard("rgb(255, 254, 235)");
+    await mode("夜间模式").click();
+    await verifyBoard();
+    await mode("日间模式").click();
+    await verifyBoard("rgb(255, 254, 235)");
   } finally {
     await context.close();
   }
