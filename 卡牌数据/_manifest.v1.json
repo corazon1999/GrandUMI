@@ -4,8 +4,8 @@
     "path": "_schema.v1.json",
     "sha256": "1b6c7137784cd78d92d7cbe83b3b5954be92e92b878282aeeb75c841c7f97212"
   },
-  "totalCards": 3050,
-  "contentSha256": "26403504607121e5e835f0984cff70de0d4dd30663f481fea3ee4fd5da1ee26b",
+  "totalCards": 3061,
+  "contentSha256": "9fa5fee13ad830800a43ac333f4ebd6933122d34401790e5dc1357cf190f9dd6",
   "files": [
     {
       "path": "EB01.json",
@@ -34,8 +34,8 @@
     },
     {
       "path": "EB06.json",
-      "sha256": "4e1af99e6371cc906cbd23ae851f7ad74e73ee843a0087ec49e9fe21095f73b9",
-      "cardCount": 4
+      "sha256": "b714c96b8e201b7253bd36d35d8c6aa292a54c9e6966c7761e56c8ba3352249f",
+      "cardCount": 15
     },
     {
       "path": "OP01.json",

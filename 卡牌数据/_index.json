@@ -111,15 +111,23 @@
   },
   {
     "set": "EB06",
-    "count": 4,
+    "count": 15,
     "file": "EB06.json",
     "effectTags": [
       "ActivatedMain",
+      "OnAllyWillBeKOd",
+      "OnAllyWillLeaveField",
       "OnDamageToLeader",
       "OnEnterField",
-      "OnKO"
+      "OnKO",
+      "OnMyTurnEnd",
+      "OnOppAttackDeclare",
+      "PreKO"
     ],
-    "abilities": []
+    "abilities": [
+      "速攻：角色",
+      "阻挡者"
+    ]
   },
   {
     "set": "OP01",

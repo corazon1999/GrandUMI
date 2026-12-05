@@ -1,7 +1,7 @@
 {
   "schemaVersion": "grandumi.card-effect-audit.v1",
-  "cardContentSha256": "26403504607121e5e835f0984cff70de0d4dd30663f481fea3ee4fd5da1ee26b",
-  "cardCount": 3050,
+  "cardContentSha256": "9fa5fee13ad830800a43ac333f4ebd6933122d34401790e5dc1357cf190f9dd6",
+  "cardCount": 3061,
   "cardsWithoutOriginalReference": [
     "ST18-004",
     "ST31-001",
@@ -141,6 +141,12 @@
     ],
     "EB04-058": [
       "阻挡者"
+    ],
+    "EB06-042": [
+      "阻挡者"
+    ],
+    "EB06-058": [
+      "速攻：角色"
     ],
     "OP01-014": [
       "阻挡者"
@@ -1197,6 +1203,8 @@
     "EB05-045",
     "EB05-050",
     "EB06-007",
+    "EB06-033",
+    "EB06-055",
     "OP01-016",
     "OP01-030",
     "OP01-041",
@@ -1435,5 +1443,5 @@
     "ST30-004",
     "ST30-017"
   ],
-  "auditManifestSha256": "59b0977161745c43854808b860564e056a0dcc2ab23bc9cfb84637476b594656"
+  "auditManifestSha256": "0fb0a7a79ead8ab484ac9c0bc70fbdf44a651237d7f174a8895b885a0aec5f71"
 }

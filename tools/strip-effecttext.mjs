@@ -82,6 +82,10 @@ const ALSO_NAME_OVERRIDES = new Map([
 ])
 
 // 手写脚本/监听器所需的触发连线。这里只补充，不删除已有人工标签。
+const EXACT_EFFECT_TAGS = new Map([
+  ['EB06-009', ['OnEnterField', 'PreKO', 'OnAllyWillBeKOd', 'OnAllyWillLeaveField']],
+  ['EB06-024', ['OnDamageToLeader', 'OnKO']],
+])
 const EFFECT_TAG_OVERRIDES = new Map([
   ['ST37-009', ['PreKO', 'OnAllyWillBeKOd', 'OnAllyWillLeaveField']],
   ...['OP18-026', 'OP18-054', 'OP18-071'].map(number => [number, ['PreKO', 'OnAllyWillBeKOd', 'OnAllyWillLeaveField']]),
@@ -190,7 +194,9 @@ function transformCard(card, original) {
     : typeof card.effectText === 'string' ? card.effectText : ''
   const existingTags = Array.isArray(card.effectTags) ? card.effectTags : []
   const inferredTags = hasCurrentText ? computeEffectTags(text) : existingTags
-  const effectTags = [...new Set([...inferredTags, ...(EFFECT_TAG_OVERRIDES.get(card.number) ?? [])])]
+  // 替代离场和对领袖造成伤害需要精确的时机，避免把结果当作触发条件。
+  const effectTags = EXACT_EFFECT_TAGS.get(card.number)
+    ?? [...new Set([...inferredTags, ...(EFFECT_TAG_OVERRIDES.get(card.number) ?? [])])]
   const abilities = text ? computeAbilities(text, card.number) : (card.abilities ?? [])
   const out = {}
   for (const [k, v] of Object.entries(card)) {

@@ -22,6 +22,29 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-003",
+    "name": "杰克斯",
+    "color": "红",
+    "type": "角色",
+    "property": "斩",
+    "power": "8000",
+    "cost": "7",
+    "keyWords": "东海/红发海盗团",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField",
+      "OnOppAttackDeclare"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-003.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-007",
     "name": "耶稣布",
     "color": "红",
@@ -41,6 +64,54 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-007.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-009",
+    "name": "罗罗诺亚·佐罗",
+    "color": "红",
+    "type": "角色",
+    "property": "斩",
+    "power": "1000",
+    "cost": "2",
+    "keyWords": "东海/草帽一伙",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField",
+      "PreKO",
+      "OnAllyWillBeKOd",
+      "OnAllyWillLeaveField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-009.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-016",
+    "name": "克洛",
+    "color": "绿",
+    "type": "角色",
+    "property": "斩",
+    "power": "6000",
+    "cost": "5",
+    "keyWords": "东海/黑猫海盗团",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnMyTurnEnd",
+      "ActivatedMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-016.png",
     "cartograph": ""
   },
   {
@@ -66,6 +137,28 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-022",
+    "name": "阿龙",
+    "color": "蓝",
+    "type": "角色",
+    "property": "斩",
+    "power": "8000",
+    "cost": "7",
+    "keyWords": "鱼人族/东海/阿龙一伙",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-022.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-024",
     "name": "巴奇",
     "color": "蓝",
@@ -86,6 +179,166 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-024.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-033",
+    "name": "嘉雅&梅利",
+    "color": "紫",
+    "type": "角色",
+    "property": "知",
+    "power": "0",
+    "cost": "1",
+    "keyWords": "东海",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-033.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-037",
+    "name": "斯摩格",
+    "color": "紫",
+    "type": "角色",
+    "property": "特",
+    "power": "5000",
+    "cost": "4",
+    "keyWords": "东海/海军",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField",
+      "PreKO",
+      "OnAllyWillBeKOd"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-037.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-042",
+    "name": "撒谎布海盗团",
+    "color": "黑",
+    "type": "角色",
+    "property": "知",
+    "power": "0",
+    "cost": "3",
+    "keyWords": "东海/撒谎布海盗团",
+    "counter": "反击+1000",
+    "effectTags": [
+      "ActivatedMain"
+    ],
+    "abilities": [
+      "阻挡者"
+    ],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-042.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-045",
+    "name": "奈美",
+    "color": "黑",
+    "type": "角色",
+    "property": "知",
+    "power": "1000",
+    "cost": "5",
+    "keyWords": "东海/草帽一伙",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-045.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-052",
+    "name": "乌西亚诺",
+    "color": "黄",
+    "type": "角色",
+    "property": "打",
+    "power": "5000",
+    "cost": "4",
+    "keyWords": "纯毛族/革命军",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnKO"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "【触发】我方领袖拥有《革命军》特征且双方生命区卡牌的张数合计不多于5张的场合，此卡牌登场。",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-052.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-055",
+    "name": "杰拉基尔·米霍克",
+    "color": "黄",
+    "type": "角色",
+    "property": "斩",
+    "power": "8000",
+    "cost": "7",
+    "keyWords": "东海/王下七武海",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "【触发】将对方的最多1张费用不高于7且拥有属性（斩）或费用不高于5的角色KO。",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-055.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-058",
+    "name": "蒙奇·D·龙",
+    "color": "黄",
+    "type": "角色",
+    "property": "特",
+    "power": "11000",
+    "cost": "9",
+    "keyWords": "东海/革命军",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [
+      "速攻：角色"
+    ],
+    "effectEvent": "",
+    "rarity": "SR",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-058.png",
     "cartograph": ""
   }
 ]

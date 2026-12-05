@@ -1,7 +1,7 @@
 {
   "schemaVersion": "grandumi.card-effect-registry.v1",
-  "cardContentSha256": "26403504607121e5e835f0984cff70de0d4dd30663f481fea3ee4fd5da1ee26b",
-  "implementationCardCount": 2710,
+  "cardContentSha256": "9fa5fee13ad830800a43ac333f4ebd6933122d34401790e5dc1357cf190f9dd6",
+  "implementationCardCount": 2721,
   "scriptedSources": [
     {
       "source": "服务端WebSocket/Effects/Scripted/ConfirmedMissingEffects.cs",
@@ -805,6 +805,48 @@
         "EB05-057",
         "EB05-060",
         "EB05-061"
+      ]
+    },
+    {
+      "source": "服务端WebSocket/Effects/Scripted/EB06_009_Zoro.cs",
+      "cards": [
+        "EB06-009"
+      ]
+    },
+    {
+      "source": "服务端WebSocket/Effects/Scripted/EB06_016_Kuro.cs",
+      "cards": [
+        "EB06-016"
+      ]
+    },
+    {
+      "source": "服务端WebSocket/Effects/Scripted/EB06_022_Arlong.cs",
+      "cards": [
+        "EB06-022"
+      ]
+    },
+    {
+      "source": "服务端WebSocket/Effects/Scripted/EB06_037_Smoker.cs",
+      "cards": [
+        "EB06-037"
+      ]
+    },
+    {
+      "source": "服务端WebSocket/Effects/Scripted/EB06_045_Nami.cs",
+      "cards": [
+        "EB06-045"
+      ]
+    },
+    {
+      "source": "服务端WebSocket/Effects/Scripted/EB06_055_Mihawk.cs",
+      "cards": [
+        "EB06-055"
+      ]
+    },
+    {
+      "source": "服务端WebSocket/Effects/Scripted/EB06_058_Dragon.cs",
+      "cards": [
+        "EB06-058"
       ]
     },
     {
@@ -7872,6 +7914,15 @@
       ]
     },
     {
+      "source": "服务端WebSocket/Effects/Definitions/EB06.json",
+      "cards": [
+        "EB06-003",
+        "EB06-033",
+        "EB06-042",
+        "EB06-052"
+      ]
+    },
+    {
       "source": "服务端WebSocket/Effects/Definitions/LifeTriggerCompletion.json",
       "cards": [
         "EB01-028",
@@ -9339,5 +9390,5 @@
   "unresolvedTaggedCards": [],
   "orphanImplementations": [],
   "duplicateScripted": [],
-  "registrySha256": "f87f819328e14c4cdf291cda3c6ad6106e07dfb833fc55e778cc0b475f9bf72d"
+  "registrySha256": "402e786d8517ec1d5f0fcbd5ba6f784088364f6d017fe3c970098a8f92e1d1b5"
 }

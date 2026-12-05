@@ -1,0 +1,98 @@
+{
+  "EB06-003": {
+    "triggers": [
+      {
+        "on": "OnEnterField",
+        "if": {
+          "leaderHasKeyword": "红发海盗团"
+        },
+        "then": [
+          {
+            "op": "PlayCharFromHand",
+            "filter": {
+              "keyword": "红发海盗团",
+              "originalPowerLte": 7000,
+              "originalPowerGte": 7000
+            }
+          }
+        ]
+      },
+      {
+        "on": "OnOppAttackDeclare",
+        "cost": {
+          "handDiscard": {
+            "n": 2,
+            "text": "丢弃2张手牌，使我方领袖本回合原本的力量变为7000（可放弃）"
+          }
+        },
+        "then": [
+          {
+            "op": "SetOriginalPower",
+            "target": "selfLeader",
+            "value": 7000
+          }
+        ]
+      }
+    ]
+  },
+  "EB06-033": {
+    "triggers": [
+      {
+        "on": "OnEnterField",
+        "then": [
+          {
+            "op": "LookTopReveal",
+            "count": 5,
+            "max": 1,
+            "match": {
+              "kind": "Stage"
+            },
+            "restTo": "bottom"
+          }
+        ]
+      }
+    ]
+  },
+  "EB06-042": {
+    "activated": {
+      "cost": {
+        "selfToTrash": true
+      },
+      "then": [
+        {
+          "op": "PlayCharFromTrash",
+          "filter": {
+            "nameEquals": "撒谎布",
+            "originalPowerLte": 1000,
+            "originalPowerGte": 1000
+          }
+        }
+      ]
+    }
+  },
+  "EB06-052": {
+    "triggers": [
+      {
+        "on": "OnKO",
+        "then": [
+          {
+            "op": "AddLifeFromDeck",
+            "n": 1,
+            "optional": true
+          }
+        ]
+      }
+    ],
+    "trigger": {
+      "if": {
+        "leaderHasKeyword": "革命军",
+        "bothLifeTotalLte": 5
+      },
+      "then": [
+        {
+          "op": "PlaySelf"
+        }
+      ]
+    }
+  }
+}

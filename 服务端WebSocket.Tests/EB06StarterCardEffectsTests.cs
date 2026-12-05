@@ -33,7 +33,7 @@ public sealed class EB06StarterCardEffectsTests
     }
 
     [Theory]
-    [InlineData("EB06", 4)]
+    [InlineData("EB06", 15)]
     [InlineData("ST37", 17)]
     [InlineData("ST38", 17)]
     public void 新系列卡牌与各时机通过加载及运行时登记(string set, int count)
@@ -49,6 +49,15 @@ public sealed class EB06StarterCardEffectsTests
             {
                 Assert.Empty(info.EffectTags);
                 Assert.Null(effect);
+                continue;
+            }
+            if (info.Number is "EB06-003" or "EB06-033" or "EB06-042" or "EB06-052")
+            {
+                var instance = new CardInstance { Info = info };
+                foreach (var tag in info.EffectTags)
+                    Assert.True(EffectRuntime.HasEffectForTrigger(instance, Enum.Parse<EffectTrigger>(tag)), info.Number);
+                if (info.Trigger is { Length: > 0 })
+                    Assert.True(EffectRuntime.HasEffectForTrigger(instance, EffectTrigger.OnLifeRevealTrigger), info.Number);
                 continue;
             }
             Assert.NotNull(effect);
