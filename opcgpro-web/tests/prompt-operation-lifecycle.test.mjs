@@ -34,7 +34,7 @@ test("提交只在发送成功后加锁，超时仅开放幂等重试且权威�
 
   assert.match(
     overlay,
-    /const sent = GameRequest\.respondPrompt\(prompt\.promptId, chosen\);[\s\S]*?if \(!sent\) return false;[\s\S]*?setSubmittingOperationId\(operationId\)/,
+    /const sent = GameRequest\.respondPrompt\(prompt\.promptId, chosen, answer\.requestId\);[\s\S]*?if \(!sent\) return false;[\s\S]*?setSubmittingOperationId\(operationId\)/,
   );
   assert.match(
     overlay,
@@ -67,4 +67,23 @@ test("旋转手机牌桌的关键操作按64设计像素保留至少44实际像�
       `${hostWidth}×${hostHeight} 的64设计像素操作区缩放后不足44像素`,
     );
   }
+});
+import { PromptSubmissions } from "../src/net/PromptSubmissions.ts";
+
+test("EB01-004 拒绝、改选、同答案重发与重复确认", () => {
+  const submissions = new PromptSubmissions();
+  let sequence = 0;
+  const submit = id => submissions.submit("p2", [id], true, () => String(++sequence)).requestId;
+  const snapshot = (requestId, pendingPrompt, lastAction) =>
+    submissions.receive({ proto: "MsgGameState", requestId, pendingPrompt, lastAction });
+  const first = submit("己方角色");
+  assert.equal(submit("己方角色"), first);
+  assert.deepEqual(snapshot(first, { promptId: "p2" }, "Prompt"), { success: false, unlock: false });
+  assert.deepEqual(submissions.receive({ proto: "MsgActionRejected", requestId: first }), { success: false, unlock: true });
+  const second = submit("对方第二张角色");
+  assert.notEqual(second, first);
+  assert.equal(submit("对方第二张角色"), second);
+  assert.deepEqual(snapshot(first, null, "DuplicateRequest"), { success: false, unlock: false });
+  assert.deepEqual(snapshot(second, null, "EffectChoice"), { success: true, unlock: true });
+  assert.deepEqual(snapshot(second, null, "DuplicateRequest"), { success: false, unlock: true });
 });

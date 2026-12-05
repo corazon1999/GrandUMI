@@ -1,9 +1,12 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useGameStore } from "@/store/gameStore";
-import { GameRequest } from "@/net/GameRequest";
+import { PromptSubmissions } from "@/net/PromptSubmissions";
+import { eventBus } from "@/net/eventBus";
+import type { MsgBase, MsgGameState, MsgActionRejected } from "@/types/net";
+import { createRequestId, GameRequest } from "@/net/GameRequest";
 import { getCard, getGameCard } from "@/data/CardLoader";
 import CardItem from "@/components/ui/CardItem";
 import { useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
@@ -85,6 +88,17 @@ export default function PromptOverlay() {
   // 同一操作的普通快照、重发与重连恢复不得清空本地选择或让面板消失。
   const operationId = prompt?.operationId ?? prompt?.promptId ?? null;
   const isSubmitting = operationId !== null && submittingOperationId === operationId;
+  const submissions = useRef(new PromptSubmissions());
+  useEffect(() => {
+    function onMessage(message: MsgBase) {
+      if (message.proto !== "MsgGameState" && message.proto !== "MsgActionRejected") return;
+      const result = submissions.current.receive(message as MsgGameState | MsgActionRejected);
+      if (result.success) flashPromptSuccess();
+      if (result.unlock) setSubmittingOperationId(null);
+    }
+    eventBus.on("message", onMessage);
+    return () => eventBus.off("message", onMessage);
+  }, [flashPromptSuccess]);
   const options = prompt?.extra?.options as string[] | undefined;
   const isEffectConfirm =
     prompt?.kind === "Option" &&
@@ -93,6 +107,7 @@ export default function PromptOverlay() {
     options[1] === "否";
 
   useEffect(() => {
+    submissions.current.reset();
     setSelected([]);
     setSubmittingOperationId(null);
     setIsMinimized(false);
@@ -314,10 +329,10 @@ export default function PromptOverlay() {
 
   const submitServerPrompt = (chosen: string[], showSuccess = false) => {
     if (isSubmitting || operationId === null) return false;
-    const sent = GameRequest.respondPrompt(prompt.promptId, chosen);
+    const answer = submissions.current.submit(prompt.promptId, chosen, showSuccess, createRequestId);
+    const sent = GameRequest.respondPrompt(prompt.promptId, chosen, answer.requestId);
     if (!sent) return false;
     setSubmittingOperationId(operationId);
-    if (showSuccess) flashPromptSuccess();
     return true;
   };
 

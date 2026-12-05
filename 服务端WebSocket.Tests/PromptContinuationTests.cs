@@ -53,6 +53,46 @@ public class PromptContinuationTests
     }
 
     [Fact]
+    public async Task 空扎攻击时拒绝错误目标后仍可选中第二张同名角色()
+    {
+        var deck = LegalOp17Deck();
+        var engine = new GameEngine("eb01-004", ("s0", "alice", deck), ("s1", "bob", deck), firstPlayer: 0);
+        var state = engine.State;
+        state.Phase = Phase.Main;
+        state.TurnCount = 3;
+        state.CurrentTurnPlayer = 0;
+        var me = state.Players[0];
+        var opponent = state.Players[1];
+        var attacker = new CardInstance { Info = CardDatabase.Get("EB01-004")! };
+        var first = new CardInstance { Info = CardDatabase.Get("OP17-045")! };
+        var second = new CardInstance { Info = first.Info };
+        me.Characters.Add(attacker);
+        opponent.Characters.AddRange(new[] { first, second });
+        var messages = new System.Collections.Concurrent.ConcurrentQueue<JsonElement>();
+        engine.OnSendToPlayer = (index, message) => { if (index == 0) messages.Enqueue(Json(message)); };
+
+        Assert.True(engine.HandleAction(0, "Attack", Json(new { attackerId = attacker.Id, targetIsLeader = true })));
+        var confirm = await WaitForPrompt(engine, p => p.Kind == "Option");
+        Assert.True(engine.HandleAction(0, "PromptResponse", Json(new { promptId = confirm.PromptId, chosen = new[] { "0" } }), "confirm"));
+        var targets = await WaitForPrompt(engine, p => p.Kind == "OpponentCharacter");
+        bool Respond(string id, CardInstance target) => engine.HandleAction(0, "PromptResponse",
+            Json(new { promptId = targets.PromptId, chosen = new[] { target.Id.ToString() } }), id);
+
+        Assert.False(Respond("invalid", attacker));
+        Assert.Same(targets, state.PendingPrompt);
+        Assert.Contains(messages, m => m.GetProperty("proto").GetString() == "MsgActionRejected"
+            && m.GetProperty("requestId").GetString() == "invalid");
+        Assert.True(Respond("chosen", second));
+        await engine.WaitSettledAsync(resolvingPromptId: targets.PromptId);
+        Assert.Equal(-5000, me.Leader.PowerModThisTurn);
+        Assert.Equal(0, first.PowerModThisTurn);
+        Assert.Equal(-3000, second.PowerModThisTurn);
+        Assert.Contains(messages, m => m.GetProperty("proto").GetString() == "MsgGameState"
+            && m.GetProperty("requestId").GetString() == "chosen"
+            && m.GetProperty("pendingPrompt").ValueKind == JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task RegularPrompt_ShouldWaitUntilPlayerResponds()
     {
         var deck = LegalOp17Deck();

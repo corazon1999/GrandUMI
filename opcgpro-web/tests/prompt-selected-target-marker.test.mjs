@@ -10,7 +10,7 @@ test("同名目标按唯一实例 ID 维护选中态并提交", async () => {
 
   assert.match(source, /const isSelectedChoice = selectable && selected\.includes\(id\)/);
   assert.match(source, /data-prompt-choice-id=\{id\}/);
-  assert.match(source, /GameRequest\.respondPrompt\(prompt\.promptId, chosen\)/);
+  assert.match(source, /GameRequest\.respondPrompt\(prompt\.promptId, chosen, answer\.requestId\)/);
   assert.match(source, /aria-pressed=\{selectable \? isSelectedChoice : undefined\}/);
 });
 

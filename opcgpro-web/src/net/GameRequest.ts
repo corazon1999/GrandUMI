@@ -36,7 +36,7 @@ export function subscribePendingAttachDonConfirmation(listener: () => void) {
   return () => pendingAttachDonConfirmationListeners.delete(listener);
 }
 
-function createRequestId(): string {
+export function createRequestId(): string {
   return `${Date.now().toString(36)}-${(++requestSequence).toString(36)}`;
 }
 
@@ -263,9 +263,8 @@ export const GameRequest = {
   debugRunOP17Coverage: () => send("DebugRunOP17Coverage"),
 
   /** 响应服务器发起的 Prompt */
-  respondPrompt: (promptId: string, chosen: string[]) => {
+  respondPrompt: (promptId: string, chosen: string[], requestId: string) => {
     useGameStore.getState().setPending(true);
-    const requestId = createRequestId();
     const sent = NetManager.send({ proto: "MsgPromptResponse", promptId, chosen, requestId } as MsgPromptResponse);
     if (sent) markActionSent(requestId, "PromptResponse");
     else {
