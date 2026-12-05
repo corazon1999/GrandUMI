@@ -219,6 +219,23 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await page.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
   assert.equal(await catalog.getAttribute("aria-current"), "page");
   await page.locator(`[data-catalog-columns="${mobile ? 2 : 7}"]`).waitFor();
+  const catalogScroll = page.locator("[data-catalog-columns]");
+  const moreFilters = catalogScroll.getByText("更多筛选", { exact: true });
+  if (bottomNav) await moreFilters.click();
+  await catalogScroll.getByRole("button", { name: /^查看.+详情$/ }).first().waitFor();
+  const filterTop = await catalogScroll.locator("header").evaluate(header => header.getBoundingClientRect().top);
+  await catalogScroll.evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
+  await page.waitForFunction(({ bottomNav, filterTop }) => {
+    const scroll = document.querySelector("[data-catalog-columns]");
+    const frame = scroll.getBoundingClientRect();
+    const filters = scroll.querySelector("header").getBoundingClientRect();
+    const cards = scroll.querySelectorAll('button[aria-label^="查看"]');
+    const lastCard = cards[cards.length - 1]?.getBoundingClientRect();
+    return scroll.scrollTop > 0 && (bottomNav ? filters.bottom <= frame.top : Math.abs(filters.top - filterTop) <= 1)
+      && lastCard?.bottom <= frame.bottom + 1 && lastCard.bottom >= frame.bottom - 80;
+  }, { bottomNav, filterTop });
+  await catalogScroll.evaluate(scroll => { scroll.scrollTop = 0; });
+  if (bottomNav) await moreFilters.click();
   if (!mobile) {
     for (const width of [1280, 1920]) {
       await page.setViewportSize({ width, height: viewport.height });

@@ -143,6 +143,8 @@
   .workspace { display: block; flex: 1; min-height: 0; height: auto; }
   .panel { height: 100%; }
   .panel[data-mobile=false] { display: none; }
+  .deck { overflow-y: auto; overscroll-behavior-y: contain; }
+  .deckScroll { flex: none; overflow: clip; }
   .toolbar button, .adjust, .io button { min-height: 44px; }
   .deckGrid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .chipWrap .popover { max-width: 125px; }

@@ -339,6 +339,21 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await editor.getByRole("button", { name: "导入", exact: true }).last().click();
         const deckName = editor.getByRole("textbox", { name: "卡组名称" });
         await deckName.fill("访客测试卡组");
+        if (mobileDeckEditor) {
+          const toolbar = editor.locator("[data-deck-toolbar-actions]");
+          await editor.locator("[data-deck-card-grid-item]").last().waitFor();
+          await toolbar.evaluate(node => { node.parentElement.scrollTop = node.parentElement.scrollHeight; });
+          await page.waitForFunction(() => {
+            const toolbar = document.querySelector("[data-deck-toolbar-actions]");
+            const scroll = toolbar.parentElement;
+            const frame = scroll.getBoundingClientRect();
+            const cards = scroll.querySelectorAll("[data-deck-card-grid-item]");
+            const lastCard = cards[cards.length - 1]?.getBoundingClientRect();
+            return scroll.scrollTop > 0 && toolbar.getBoundingClientRect().bottom <= frame.top
+              && lastCard?.top >= frame.top && lastCard.bottom <= frame.bottom + 1;
+          });
+          await toolbar.evaluate(node => { node.parentElement.scrollTop = 0; });
+        }
         if (!mobileDeckEditor) {
           // 固定卡图，层级与键盘回归可在只含 Git 资源的验证副本中运行。
           const artRoute = "**/cards-webp/**";

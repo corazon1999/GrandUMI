@@ -264,7 +264,7 @@ export default function DeckInfoPanel({ initialName, language, onPickLeader }: {
   };
   const preview = (card: CardData) => { handleMouseLeave(); setModal(card); };
   return (
-    <div className={ui.deck}>
+    <div className={ui.deck} onScroll={handleMouseLeave}>
       <div data-deck-toolbar-actions className={ui.toolbar}>
         <input type="text" maxLength={80} aria-label="卡组名称" placeholder="未命名卡组" value={deckName} onChange={e => setDeckName(e.target.value)}/>
         <b aria-live="polite">{total}/{mainSize}</b>
