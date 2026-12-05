@@ -82,7 +82,9 @@ export async function verifyAppearance(browser, baseUrl) {
     assert.equal(await picker.inputValue(), "#fffeeb");
     await mode("经典紫").click();
     await close();
-    await goTo("主页");
+    const brand = header.getByRole("button", { name: "返回首页", exact: true });
+    await brand.click();
+    await brand.and(header.locator('[aria-current="page"]')).waitFor();
     assert.equal(await header.evaluate(gradient), dayCover);
   } finally {
     await context.close();
