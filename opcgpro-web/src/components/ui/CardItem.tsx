@@ -244,6 +244,8 @@ export default function CardItem({
 
   // 右键 → 居中大图详情；屏蔽浏览器原生菜单，背面/无卡数据不弹（防泄露暗置牌）
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    // 详情挂在对局浮层中，React 捕获阶段仍会经过卡牌。
+    if (!e.currentTarget.contains(e.target as Node)) return;
     e.preventDefault();
     // 部分浏览器把触摸长按产生的 contextmenu 标成 mouse，故按近期触控坐标判定。
     if (longPressGesture.shouldSuppressContextMenu(e)) {

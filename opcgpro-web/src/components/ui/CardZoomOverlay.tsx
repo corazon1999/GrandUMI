@@ -19,7 +19,7 @@ const TYPE_LABELS: Record<string, string> = {
 /**
  * 卡牌大图详情弹窗：对局/手牌等处右键卡牌后居中放大显示。
  * 全屏遮罩 + 居中大卡图 + 结构化信息条；点击遮罩或按 Esc 关闭。
- * portal 由调用方负责（CardItem 已统一 portal 到 body）。
+ * 由调用方挂到对局浮层。
  */
 export default function CardZoomOverlay({
   card,
@@ -62,8 +62,17 @@ export default function CardZoomOverlay({
   return (
     <motion.div
       className="pointer-events-auto fixed inset-0 z-[10001] flex items-center justify-center bg-black/75 px-[calc(1rem+var(--layout-safe-left,env(safe-area-inset-left)))] py-[calc(1rem+var(--layout-safe-top,env(safe-area-inset-top)))] [padding-bottom:calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] [padding-right:calc(1rem+var(--layout-safe-right,env(safe-area-inset-right)))] backdrop-blur-sm"
-      onClick={onClose}
-      onContextMenu={(e) => { e.preventDefault(); onClose(); }}
+      // React 事件会沿组件树传回打开详情的卡牌，避免触发手牌长按、拖动或反击。
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClose();
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -71,7 +80,6 @@ export default function CardZoomOverlay({
     >
       <button
         type="button"
-        onClick={(event) => { event.stopPropagation(); onClose(); }}
         className="absolute right-[calc(0.75rem+var(--layout-safe-right,env(safe-area-inset-right)))] top-[calc(0.75rem+var(--layout-safe-top,env(safe-area-inset-top)))] z-10 flex min-h-12 min-w-12 items-center justify-center rounded-full border border-white/30 bg-slate-950/95 text-xl font-black text-white shadow-xl hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-white"
         aria-label="关闭卡牌详情"
         title="关闭卡牌详情"
