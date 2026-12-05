@@ -189,7 +189,7 @@ export default function MetaStatsWorkspace({
       <header className={port.paper + " " + styles.mast}>
         <div>
           <h2 className={port.heading}>数据统计</h2>
-          {!viewingPlayers && <p>有效公开对局 · 第 8 回合起计入，掉线结束的对局除外</p>}
+          {!viewingPlayers && <p>有效公开对局 · 第 5 回合起计入，无回合上限，掉线结束的对局除外</p>}
         </div>
         {!viewingPlayers && <div className={styles.stamp}>
           <strong>{board?.data ? board.data.total.toLocaleString() + " 场" : "读取中…"}</strong>

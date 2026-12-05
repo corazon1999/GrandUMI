@@ -157,7 +157,7 @@ public sealed partial class LeaderStatsStore
                    CASE WHEN m.ended_at_utc >= $seven THEN 3 WHEN m.ended_at_utc >= $thirty THEN 2 ELSE 1 END,
                    {handColumns}
             FROM match_results m NOT INDEXED {join}
-            WHERE m.counted = 1 AND m.match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
+            WHERE {BuildReadableEligibilitySql()} AND m.match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
               AND m.finish_reason NOT LIKE '%断线%' AND LOWER(m.finish_reason) NOT LIKE '%disconnect%'
             ORDER BY m.rowid {handOrder};
             """;

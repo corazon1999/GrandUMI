@@ -28,6 +28,7 @@ public sealed class LeaderChampionStore
     public const int BayesianPriorEquivalentGames = 20;
     public const int LeaderPriorBaselineEquivalentGames = 50;
     public const int ChampionBusinessUtcOffsetHours = 8;
+    private const int MinimumChampionTurn = 8;
     private const double NeutralWinRate = 0.5;
 
     private readonly object _lock = new();
@@ -305,7 +306,7 @@ public sealed class LeaderChampionStore
                     WHERE counted = 1
                       AND match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
                       AND winner_index IN (0, 1)
-                      AND turn_count >= {LeaderStatsStore.MinimumCountedTurn}
+                      AND turn_count >= {MinimumChampionTurn}
                       AND player0_key <> player1_key
                       AND finish_reason NOT LIKE '%断线%'
                       AND LOWER(finish_reason) NOT LIKE '%disconnect%'
@@ -441,7 +442,7 @@ public sealed class LeaderChampionStore
     private static bool IsEligible(LeaderMatchResult result)
         => LeaderStatsEligibilityPolicy.IsPublicMatch(result.MatchKind)
            && result.WinnerIndex is 0 or 1
-           && result.TurnCount >= LeaderStatsStore.MinimumCountedTurn
+           && result.TurnCount >= MinimumChampionTurn
            && !IsDisconnectFinish(result.FinishReason)
            && !string.Equals(
                result.Player0Account.Trim(),

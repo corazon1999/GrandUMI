@@ -64,7 +64,7 @@ public sealed partial class LeaderStatsStore
             SELECT m.ended_at_utc,m.match_kind,m.player0_key,m.player1_key,m.player0_leader,m.player1_leader,
               m.winner_index,m.first_player_index,m.turn_count,{Hand(0)},{Hand(1)},{(extra ? "x.payload" : "NULL")}
             FROM match_results m {(extra ? "LEFT JOIN match_meta_samples x ON x.match_id=m.match_id" : "")}
-            WHERE m.counted=1 AND m.match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
+            WHERE {BuildReadableEligibilitySql()} AND m.match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
               AND m.winner_index IN (0,1) AND m.ended_at_utc <= $until
               AND m.finish_reason NOT LIKE '%断线%' AND LOWER(m.finish_reason) NOT LIKE '%disconnect%'
             """;

@@ -54,14 +54,18 @@ public sealed class LeaderStatsStoreTests : IDisposable
         store.RecordMatch(Match("room-code", now, MatchKind.RoomCode, "OP03-040", "L-ROOM", 0, 0, 20));
         store.RecordMatch(Match("friendly", now, MatchKind.Friendly, "OP03-040", "L-FRIEND", 0, 0, 20));
         store.RecordMatch(Match("unknown", now, MatchKind.UnknownHuman, "OP03-040", "L-UNKNOWN", 0, 0, 20));
-        store.RecordMatch(Match("too-short", now, MatchKind.CasualWild, "L-SHORT", "L-OTHER", 0, 0, 7));
+        store.RecordMatch(Match("too-short", now, MatchKind.CasualWild, "L-SHORT", "L-OTHER", 0, 0, 4));
+        store.RecordMatch(Match("min-turn", now, MatchKind.CasualStandard, "L-MIN-TURN", "L-OTHER", 0, 0, 5));
+        store.RecordMatch(Match("long-game", now, MatchKind.CasualStandard, "L-LONG-GAME", "L-OTHER", 0, 0, 30));
         store.RecordMatch(Match("bot", now, MatchKind.Bot, "OP03-040", "L-BOT", 0, 0, 20));
 
         var result = store.GetLeaderboard("all", now);
 
-        Assert.Equal(publicKinds.Length, result.TotalMatches);
+        Assert.Equal(publicKinds.Length + 2, result.TotalMatches);
         Assert.All(publicKinds, matchKind =>
             Assert.Contains(result.Items, x => x.LeaderNumber == $"L-{matchKind}"));
+        Assert.Contains(result.Items, x => x.LeaderNumber == "L-MIN-TURN");
+        Assert.Contains(result.Items, x => x.LeaderNumber == "L-LONG-GAME");
         Assert.DoesNotContain(result.Items, x => x.LeaderNumber is "OP03-040" or "L-ROOM" or "L-FRIEND" or "L-UNKNOWN" or "L-SHORT" or "L-BOT");
     }
 
@@ -831,6 +835,57 @@ public sealed class LeaderStatsStoreTests : IDisposable
     }
 
     [Fact]
+    public void 第五至第七回合的历史对局在只读旧库与升级后均计入胜率()
+    {
+        var now = new DateTime(2026, 12, 2, 4, 0, 0, DateTimeKind.Utc);
+        var sourcePath = Path.Combine(_tempDir, "v2-stats.db");
+        using (var source = new LeaderStatsStore(sourcePath))
+        {
+            source.RecordMatch(Match("turn-4", now, MatchKind.Ranked, "L-A", "L-B", 0, 0, 4));
+            source.RecordMatch(Match("turn-5", now, MatchKind.Ranked, "L-A", "L-B", 0, 0, 5));
+            source.RecordMatch(Match("turn-7", now, MatchKind.Ranked, "L-A", "L-B", 1, 0, 7));
+            source.RecordMatch(Match("same-account", now, MatchKind.Ranked, "L-A", "L-B", 0, 0, 7)
+                with { Player1Account = "Alice" });
+        }
+        using (var connection = new SqliteConnection($"Data Source={sourcePath}"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            // 旧版先判定回合数，同账号短局也可能记录为对局过短。
+            command.CommandText = """
+                PRAGMA user_version = 2;
+                DELETE FROM leader_stats_migrations WHERE version = 3;
+                UPDATE match_results SET counted = 0, exclude_reason = 'too_short', stats_version = 2;
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        using var reader = new LeaderStatsStore(Path.Combine(_tempDir, "reader.db"), sourcePath);
+        Assert.Equal(2, reader.GetLeaderboard("all", now).TotalMatches);
+        Assert.Equal(2, reader.GetPlayerProfile("Alice", "all", now).Games);
+        reader.PublishMetaReports(now);
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        context.Request.QueryString = new("?section=board");
+        var report = Assert.IsAssignableFrom<Microsoft.AspNetCore.Http.IValueHttpResult>(
+            reader.ReadMetaReport(context.Request.Query));
+        var board = JsonSerializer.SerializeToElement(report.Value).GetProperty("data");
+        Assert.Equal(2, board.GetProperty("total").GetInt32());
+        var leader = board.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("code").GetString() == "L-A");
+        Assert.Equal(0.5, leader.GetProperty("rate").GetDouble());
+        Assert.Equal(0.5, leader.GetProperty("adjusted").GetDouble());
+        Assert.Equal((0L, "too_short", 2L), ReadEligibilityRows(sourcePath)["turn-5"]);
+
+        using var upgraded = new LeaderStatsStore(sourcePath);
+        upgraded.Initialize();
+        var rows = ReadEligibilityRows(sourcePath);
+        Assert.Equal((0L, "too_short", 3L), rows["turn-4"]);
+        Assert.Equal((1L, (string?)null, 3L), rows["turn-5"]);
+        Assert.Equal((1L, (string?)null, 3L), rows["turn-7"]);
+        Assert.Equal((0L, "same_account", 3L), rows["same-account"]);
+        Assert.Equal(2, upgraded.GetLeaderboard("all", now).TotalMatches);
+    }
+
+    [Fact]
     public void V1历史资格会原子重算且保留逐局事实和合法公开战绩()
     {
         var now = new DateTime(2026, 8, 26, 8, 0, 0, DateTimeKind.Utc);
@@ -840,15 +895,15 @@ public sealed class LeaderStatsStoreTests : IDisposable
         store.Initialize();
 
         var rows = ReadEligibilityRows(databasePath);
-        Assert.Equal((1L, (string?)null, 2L), rows["public"]);
-        Assert.Equal((0L, "private_match", 2L), rows["friendly"]);
-        Assert.Equal((0L, "private_match", 2L), rows["room-code"]);
-        Assert.Equal((0L, "unsupported_match_kind", 2L), rows["unknown"]);
-        Assert.Equal((0L, "bot", 2L), rows["bot"]);
-        Assert.Equal((0L, "no_winner", 2L), rows["no-winner"]);
-        Assert.Equal((0L, "disconnect", 2L), rows["disconnect"]);
-        Assert.Equal((0L, "too_short", 2L), rows["too-short"]);
-        Assert.Equal((0L, "same_account", 2L), rows["same-account"]);
+        Assert.Equal((1L, (string?)null, 3L), rows["public"]);
+        Assert.Equal((0L, "private_match", 3L), rows["friendly"]);
+        Assert.Equal((0L, "private_match", 3L), rows["room-code"]);
+        Assert.Equal((0L, "unsupported_match_kind", 3L), rows["unknown"]);
+        Assert.Equal((0L, "bot", 3L), rows["bot"]);
+        Assert.Equal((0L, "no_winner", 3L), rows["no-winner"]);
+        Assert.Equal((0L, "disconnect", 3L), rows["disconnect"]);
+        Assert.Equal((0L, "too_short", 3L), rows["too-short"]);
+        Assert.Equal((0L, "same_account", 3L), rows["same-account"]);
 
         var leaderboard = store.GetLeaderboard("all", now);
         var namiMatchups = store.GetMatchups("OP03-040", "all", now);
@@ -862,7 +917,7 @@ public sealed class LeaderStatsStoreTests : IDisposable
             connection.Open();
             Assert.Equal(LeaderStatsStore.StatsVersion, ReadIntScalar(connection, "PRAGMA user_version;"));
             Assert.Equal(1, ReadIntScalar(connection,
-                "SELECT COUNT(*) FROM leader_stats_migrations WHERE version = 2 AND description = 'public_match_only';"));
+                "SELECT COUNT(*) FROM leader_stats_migrations WHERE version = 3 AND description = 'minimum_counted_turn_5';"));
             Assert.Equal(rows.Count, ReadIntScalar(connection, "SELECT COUNT(*) FROM match_results;"));
             Assert.Equal(2, ReadIntScalar(connection, "SELECT COUNT(*) FROM match_starting_hand_cards;"));
             Assert.Equal("ok", ReadStringScalar(connection, "PRAGMA integrity_check;"));
@@ -876,7 +931,7 @@ public sealed class LeaderStatsStoreTests : IDisposable
     }
 
     [Fact]
-    public void V2触发器会约束回滚后的旧程序写入且重复对局仍幂等()
+    public void 兼容触发器会约束旧格式写入且重复对局仍幂等()
     {
         var now = new DateTime(2026, 8, 26, 8, 0, 0, DateTimeKind.Utc);
         var databasePath = SeedLegacyV1Database(now);
@@ -887,8 +942,8 @@ public sealed class LeaderStatsStoreTests : IDisposable
         InsertLegacyV1Match(databasePath, "rollback-public", MatchKind.RankedWild, "L-ROLLBACK", "L-OPPONENT");
 
         var rows = ReadEligibilityRows(databasePath);
-        Assert.Equal((0L, "private_match", 2L), rows["rollback-private"]);
-        Assert.Equal((1L, (string?)null, 2L), rows["rollback-public"]);
+        Assert.Equal((0L, "private_match", 3L), rows["rollback-private"]);
+        Assert.Equal((1L, (string?)null, 3L), rows["rollback-public"]);
         Assert.False(store.RecordMatch(Match(
             "rollback-public", now, MatchKind.RankedWild, "L-CHANGED", "L-CHANGED-OPPONENT", 1, 1, 20)));
 
@@ -912,11 +967,11 @@ public sealed class LeaderStatsStoreTests : IDisposable
             }))));
 
         var rows = ReadEligibilityRows(databasePath);
-        Assert.Equal((0L, "private_match", 2L), rows["friendly"]);
+        Assert.Equal((0L, "private_match", 3L), rows["friendly"]);
         using var connection = new SqliteConnection($"Data Source={databasePath}");
         connection.Open();
         Assert.Equal(1, ReadIntScalar(connection,
-            "SELECT COUNT(*) FROM leader_stats_migrations WHERE version = 2;"));
+            "SELECT COUNT(*) FROM leader_stats_migrations WHERE version = 3;"));
         Assert.Equal(1, ReadIntScalar(connection,
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_match_results_upgrade_legacy_insert';"));
         Assert.Equal("ok", ReadStringScalar(connection, "PRAGMA integrity_check;"));
@@ -999,12 +1054,12 @@ public sealed class LeaderStatsStoreTests : IDisposable
 
         // 同一个 Store 在失败后仍可重试；成功时审计、触发器和版本号一次提交。
         store.Initialize();
-        Assert.Equal((0L, "private_match", 2L), ReadEligibilityRows(databasePath)["private-before-retry"]);
+        Assert.Equal((0L, "private_match", 3L), ReadEligibilityRows(databasePath)["private-before-retry"]);
         using var verified = new SqliteConnection($"Data Source={databasePath}");
         verified.Open();
         Assert.Equal(LeaderStatsStore.StatsVersion, ReadIntScalar(verified, "PRAGMA user_version;"));
         Assert.Equal(1, ReadIntScalar(verified,
-            "SELECT COUNT(*) FROM leader_stats_migrations WHERE version = 2;"));
+            "SELECT COUNT(*) FROM leader_stats_migrations WHERE version = 3;"));
         Assert.Equal("ok", ReadStringScalar(verified, "PRAGMA integrity_check;"));
     }
 
@@ -1031,7 +1086,7 @@ public sealed class LeaderStatsStoreTests : IDisposable
             "disconnect", now, MatchKind.Ranked,
             "Alice", "Bob", "L-DISCONNECT", "L-OTHER", 0, 0, 20, "Bob 断线超时"));
         seedStore.RecordMatch(Match(
-            "too-short", now, MatchKind.CasualStandard, "L-SHORT", "L-OTHER", 0, 0, 7));
+            "too-short", now, MatchKind.CasualStandard, "L-SHORT", "L-OTHER", 0, 0, 4));
         seedStore.RecordMatch(new LeaderMatchResult(
             "same-account", now, MatchKind.RankedWild,
             "Alice", " alice ", "L-SAME", "L-OTHER", 0, 0, 20, "测试结束"));

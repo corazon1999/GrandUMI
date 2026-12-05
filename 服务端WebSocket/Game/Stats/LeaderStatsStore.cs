@@ -147,11 +147,11 @@ public sealed partial class LeaderStatsStore : IDisposable
     public const string AllFilterTier = "all";
     public const string LegacyRelaxedFilterTier = "relaxed";
     public const string LegacyStandardFilterTier = "standard";
-    public const int MinimumCountedTurn = 8;
+    public const int MinimumCountedTurn = 5;
     public const int MatchupLeaderboardLimit = 20;
     public const int MatchupMatrixLeaderLimit = 20;
     public const int StartingHandCardLimit = 10;
-    public const int StatsVersion = 2;
+    public const int StatsVersion = 3;
 
     private static readonly ConcurrentDictionary<string, object> InitializationGates = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -534,14 +534,14 @@ public sealed partial class LeaderStatsStore : IDisposable
                     SELECT player0_key AS player_key, player0_leader AS leader_number,
                            CASE WHEN winner_index = 0 THEN 1 ELSE 0 END AS won
                     FROM match_results
-                    WHERE counted = 1
+                    WHERE {BuildReadableEligibilitySql()}
                       AND match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
                       AND player0_key IN ({string.Join(",", parameters)})
                     UNION ALL
                     SELECT player1_key AS player_key, player1_leader AS leader_number,
                            CASE WHEN winner_index = 1 THEN 1 ELSE 0 END AS won
                     FROM match_results
-                    WHERE counted = 1
+                    WHERE {BuildReadableEligibilitySql()}
                       AND match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
                       AND player1_key IN ({string.Join(",", parameters)})
                 ), grouped AS (
@@ -762,7 +762,7 @@ public sealed partial class LeaderStatsStore : IDisposable
         command.Transaction = transaction;
         command.CommandText = $"""
             INSERT OR IGNORE INTO leader_stats_migrations (version, applied_at_utc, description)
-            VALUES ({StatsVersion}, $appliedAtUtc, 'public_match_only');
+            VALUES ({StatsVersion}, $appliedAtUtc, 'minimum_counted_turn_5');
             PRAGMA user_version = {StatsVersion};
             """;
         command.Parameters.AddWithValue("$appliedAtUtc", ToDatabaseUtc(DateTime.UtcNow));
@@ -779,6 +779,13 @@ public sealed partial class LeaderStatsStore : IDisposable
                 WHEN player0_key = player1_key THEN 0
                 ELSE 1
             END
+            """;
+
+    // 测试服可能先更新，并以只读方式读取尚未重算资格的正式数据。
+    private static string BuildReadableEligibilitySql()
+        => $"""
+            (counted = 1 OR (counted = 0 AND stats_version < {StatsVersion}
+                AND exclude_reason = 'too_short' AND {BuildCountedEligibilitySql()} = 1))
             """;
 
     private static string BuildExcludeReasonSql()
@@ -874,7 +881,7 @@ public sealed partial class LeaderStatsStore : IDisposable
                     ELSE 0
                 END AS went_first
             FROM match_results
-            WHERE counted = 1
+            WHERE {BuildReadableEligibilitySql()}
               AND match_kind IN ({LeaderStatsEligibilityPolicy.PublicMatchKindsSql})
               AND finish_reason NOT LIKE '%断线%'
               AND LOWER(finish_reason) NOT LIKE '%disconnect%'

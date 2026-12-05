@@ -240,9 +240,12 @@ public sealed class LeaderChampionStoreTests : IDisposable
         }
 
         var championStore = new LeaderChampionStore(databasePath);
+        Assert.True(statsStore.RecordMatch(Match("shorter-public-match", now, "alice", "short-opponent",
+            "OP16-001", "OP01-001", 0, matchKind, turnCount: 7)));
         championStore.Initialize();
 
         Assert.True(championStore.IsChampion("alice", "OP16-001", now));
+        Assert.Equal(LeaderChampionStore.LowVolumeMinimumChampionGames, championStore.GetChampion("OP16-001", now)?.Games);
     }
 
     private LeaderChampionStore CreateStore()
