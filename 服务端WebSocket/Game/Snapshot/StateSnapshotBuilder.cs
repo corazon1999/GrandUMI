@@ -229,6 +229,8 @@ public static class StateSnapshotBuilder
                     validChoices = p.ValidChoices,
                     minChoose = p.MinChoose,
                     maxChoose = p.MaxChoose,
+                    allowZero = p.AllowZero,
+                    ordered = p.Ordered,
                     extra = p.Extra,
                 }
                 : null,

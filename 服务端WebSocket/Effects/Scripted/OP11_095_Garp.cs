@@ -42,7 +42,7 @@ public class OP11_095_Garp : IScriptedEffect
         };
         var costPick = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnTrash",
             "将废弃区中 3 张《海军》卡自选顺序放回卡组最下方",
-            navyTrash.Select(c => c.Id.ToString()).ToList(), 3, 3, extra);
+            navyTrash.Select(c => c.Id.ToString()).ToList(), 3, 3, ordered: true, extra);
         if (costPick.Count < 3) return; // 成本未支付
 
         foreach (var id in costPick)

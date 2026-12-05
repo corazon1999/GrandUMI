@@ -49,7 +49,7 @@ public class OP12_108_Rosinante : IScriptedEffect
         {
             var ids = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderToDeckBottom",
                 "将剩余卡牌自选顺序放回卡组最下方（先选的牌在较上方）",
-                rest.Select(c => c.Id.ToString()).ToList(), 0, rest.Count,
+                rest.Select(c => c.Id.ToString()).ToList(), 0, rest.Count, ordered: true,
                 new Dictionary<string, object?>
                 {
                     ["choiceCards"] = rest.Select(c => new { id = c.Id.ToString(), number = c.Info.Number }).ToList(),

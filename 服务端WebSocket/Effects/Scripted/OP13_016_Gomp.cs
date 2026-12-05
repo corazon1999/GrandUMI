@@ -64,7 +64,7 @@ public class OP13_016_Gomp : IScriptedEffect
         {
             var order = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderToDeckBottom",
                 "将剩余卡牌自选顺序放回卡组最下方（先选的牌在较上方）",
-                rest.Select(card => card.Id.ToString()).ToList(), 0, rest.Count,
+                rest.Select(card => card.Id.ToString()).ToList(), 0, rest.Count, ordered: true,
                 new Dictionary<string, object?>
                 {
                     ["choiceCards"] = rest.Select(card => new { id = card.Id.ToString(), number = card.Info.Number }).ToList(),

@@ -366,7 +366,7 @@ public static class LegalActionService
 
         if (prompt.MaxChoose <= 1 && choices.Length <= MaximumExpandedPromptChoices)
         {
-            if (prompt.MinChoose == 0)
+            if (prompt.AllowZero)
                 AddConcrete(state, actor, purpose, "PromptResponse", new
                 {
                     promptId = prompt.PromptId,
@@ -381,16 +381,13 @@ public static class LegalActionService
             return;
         }
 
-        var ordered = prompt.Kind.Contains("Order", StringComparison.OrdinalIgnoreCase)
-            || prompt.Kind.Contains("Reorder", StringComparison.OrdinalIgnoreCase)
-            || prompt.Kind.Contains("Scry", StringComparison.OrdinalIgnoreCase);
         var constraint = new LegalSelectionConstraint(
             prompt.PromptId,
             prompt.Kind,
             Array.AsReadOnly(choices),
             prompt.MinChoose,
             prompt.MaxChoose,
-            ordered,
+            prompt.Ordered,
             Unique: true);
         var template = JsonSerializer.SerializeToElement(new { promptId = prompt.PromptId });
         pending.Add(new CandidateSeed(

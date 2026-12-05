@@ -35,7 +35,7 @@ public class OP11_091_Verigood : IScriptedEffect
         };
         var chosen = await ctx.Prompts.ChooseCards(oppIdx, "OwnTrash",
             "将你废弃区中的 " + need + " 张事件自选顺序放回卡组最下方",
-            events.Select(c => c.Id.ToString()).ToList(), need, need, extra);
+            events.Select(c => c.Id.ToString()).ToList(), need, need, ordered: true, extra);
 
         foreach (var id in chosen)
         {

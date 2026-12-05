@@ -35,7 +35,7 @@ public class EB03_023_Jaya : IScriptedEffect
         // 让玩家自选这 k 张的顺序（按点选先后形成相对顺序）
         var ordered = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "JayaReorder",
             "确认卡组顶 5 张，自选顺序排列后放置到卡组最上方或最下方",
-            top.Select(c => c.Id.ToString()).ToList(), k, k, extra);
+            top.Select(c => c.Id.ToString()).ToList(), k, k, ordered: true, extra);
 
         // 选择整体放"最上方"或"最下方"
         int where = await ctx.Prompts.ChooseOption(ctx.OwnerIndex,

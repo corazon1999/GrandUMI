@@ -138,7 +138,7 @@ internal static class OfficialCoverageHelpers
         {
             var order = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderDeckBottom",
                 "按选择顺序将剩余卡牌放回卡组最下方",
-                rest.Select(card => card.Id.ToString()).ToList(), rest.Count, rest.Count, ChoiceCards(rest));
+                rest.Select(card => card.Id.ToString()).ToList(), rest.Count, rest.Count, ordered: true, ChoiceCards(rest));
             if (order.Count == rest.Count)
                 rest = order.Select(id => rest.First(card => card.Id.ToString() == id)).ToList();
         }

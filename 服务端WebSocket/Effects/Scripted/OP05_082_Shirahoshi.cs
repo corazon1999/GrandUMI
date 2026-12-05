@@ -42,7 +42,7 @@ public class OP05_082_Shirahoshi : IScriptedEffect
         };
         var picks = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "TrashToDeckBottom",
             "选择废弃区 2 张，按选择顺序放回卡组最下方",
-            me.Trash.Select(c => c.Id.ToString()).ToList(), 2, 2, trashExtra);
+            me.Trash.Select(c => c.Id.ToString()).ToList(), 2, 2, ordered: true, trashExtra);
         foreach (var id in picks)
         {
             var c = me.Trash.FirstOrDefault(x => x.Id.ToString() == id);

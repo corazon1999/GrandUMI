@@ -41,7 +41,7 @@ public class OP14_092_Mr3 : IScriptedEffect
 
         var chosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnTrash",
             "选择我方废弃区 3 张卡牌，自选顺序放回卡组最下方",
-            me.Trash.Select(c => c.Id.ToString()).ToList(), 3, 3);
+            me.Trash.Select(c => c.Id.ToString()).ToList(), 3, 3, ordered: true);
         if (chosen.Count < 3) return;
 
         // 支付成本：按选择顺序放回卡组最下方

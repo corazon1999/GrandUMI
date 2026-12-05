@@ -37,7 +37,7 @@ public class OP08_094_EnnoukoumyOu : IScriptedEffect
         };
         var picks = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "Trash",
             "选择废弃区 3 张卡牌放回卡组最下方（自选顺序）",
-            me.Trash.Select(c => c.Id.ToString()).ToList(), 3, 3, extra);
+            me.Trash.Select(c => c.Id.ToString()).ToList(), 3, 3, ordered: true, extra);
         if (picks.Count < 3) return;
 
         foreach (var id in picks)

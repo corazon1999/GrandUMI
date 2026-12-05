@@ -112,7 +112,7 @@ public sealed class ST13_004_EdwardNewgate : IScriptedEffect
         var remaining = me.LifeArea.ToList();
         var order = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnLifeReorder",
             "按从最上方到最下方的顺序排列剩余生命卡牌",
-            remaining.Select(card => card.Id.ToString()).ToList(), remaining.Count, remaining.Count,
+            remaining.Select(card => card.Id.ToString()).ToList(), remaining.Count, remaining.Count, ordered: true,
             new Dictionary<string, object?>
             {
                 ["choiceCards"] = remaining.Select(card => new { id = card.Id.ToString(), number = card.Info.Number }).ToList(),

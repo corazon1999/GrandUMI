@@ -74,7 +74,7 @@ public class OP15_080_Oars : IScriptedEffect
         };
         var picks = await ctx.Prompts.ChooseCards(owner, "OwnTrash",
             "将废弃区的 3 张卡牌放回卡组最下方（自选顺序）",
-            trashOthers.Select(c => c.Id.ToString()).ToList(), 3, 3, extra);
+            trashOthers.Select(c => c.Id.ToString()).ToList(), 3, 3, ordered: true, extra);
         if (picks.Count < 3) return; // 成本未支付完成
 
         // 成本：按所选顺序放回卡组最下方

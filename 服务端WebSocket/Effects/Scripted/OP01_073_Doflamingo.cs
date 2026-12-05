@@ -33,7 +33,7 @@ public class OP01_073_Doflamingo : IScriptedEffect
 
         var ordered = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "DeckReorder",
             "确认卡组顶5张，自选顺序排列后放置到卡组最上方或最下方",
-            top.Select(c => c.Id.ToString()).ToList(), k, k, extra);
+            top.Select(c => c.Id.ToString()).ToList(), k, k, ordered: true, extra);
 
         int where = await ctx.Prompts.ChooseOption(ctx.OwnerIndex,
             "将这些卡牌放置到卡组的位置", new[] { "最上方", "最下方" });

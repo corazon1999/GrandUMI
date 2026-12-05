@@ -35,7 +35,7 @@ public class OP05_079_Viola : IScriptedEffect
         };
         var chosen = await ctx.Prompts.ChooseCards(oppIdx, "OwnTrash",
             "将你废弃区中的 " + need + " 张卡牌自选顺序放回卡组最下方",
-            trash.Select(c => c.Id.ToString()).ToList(), need, need, extra);
+            trash.Select(c => c.Id.ToString()).ToList(), need, need, ordered: true, extra);
 
         foreach (var id in chosen)
         {

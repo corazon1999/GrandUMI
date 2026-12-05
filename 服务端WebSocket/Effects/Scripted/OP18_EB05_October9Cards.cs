@@ -8,14 +8,14 @@ namespace GrandUMI.Effects.Scripted;
 internal static class October9CardHelpers
 {
     public static async Task<List<CardInstance>> Pick(EffectContext ctx, int side, string kind,
-        string text, IEnumerable<CardInstance> source, int min = 0, int max = 1)
+        string text, IEnumerable<CardInstance> source, int min = 0, int max = 1, bool ordered = false)
     {
         var cards = source.DistinctBy(card => card.Id).ToList();
         if (cards.Count == 0) return [];
         max = Math.Min(max, cards.Count);
         min = Math.Min(min, max);
         var answer = await ctx.Prompts.ChooseCards(side, kind, text,
-            cards.Select(card => card.Id.ToString()).ToList(), min, max,
+            cards.Select(card => card.Id.ToString()).ToList(), min, max, ordered,
             new Dictionary<string, object?> { ["choiceCards"] = cards.Select(card =>
                 new { id = card.Id.ToString(), number = card.Info.Number }).ToList() });
         if (answer.Count < min || answer.Count > max || answer.Distinct().Count() != answer.Count

@@ -32,7 +32,7 @@ public class P_103_Ace : IScriptedEffect
             int needPick = Math.Min(2, me.Hand.Count);
             var chosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnHand",
                 "选择 2 张手牌放置到卡组最上方或最下方（按选择顺序排列）",
-                me.Hand.Select(c => c.Id.ToString()).ToList(), needPick, needPick);
+                me.Hand.Select(c => c.Id.ToString()).ToList(), needPick, needPick, ordered: true);
             if (chosen.Count > 0)
             {
                 int where = await ctx.Prompts.ChooseOption(ctx.OwnerIndex,

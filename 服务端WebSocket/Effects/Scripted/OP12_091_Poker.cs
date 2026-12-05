@@ -42,7 +42,7 @@ public class OP12_091_Poker : IScriptedEffect
         };
         var costChosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "Poker091Cost",
             "选择 3 张废弃区卡放回卡组最下方（自选顺序）",
-            me.Trash.Select(c => c.Id.ToString()).ToList(), 3, 3, costExtra);
+            me.Trash.Select(c => c.Id.ToString()).ToList(), 3, 3, ordered: true, costExtra);
         if (costChosen.Count < 3) return; // 未完成支付
 
         foreach (var cid in costChosen)

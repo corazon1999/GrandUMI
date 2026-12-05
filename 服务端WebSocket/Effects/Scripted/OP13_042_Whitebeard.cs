@@ -57,7 +57,7 @@ public class OP13_042_Whitebeard : IScriptedEffect
         {
             var charChosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnCharacter",
                 "选择 1 张我方角色，赋予最多 2 张休息状态的咚!!",
-                me.Characters.Select(c => c.Id.ToString()).ToList(), 1, 1);
+                me.Characters.Select(c => c.Id.ToString()).ToList(), 0, 1);
             if (charChosen.Count > 0)
             {
                 var target = me.Characters.FirstOrDefault(c => c.Id.ToString() == charChosen[0]);

@@ -38,7 +38,7 @@ public class OP07_039_Edward_Weevil : IScriptedEffect
         // 选择要放到卡组最下方的卡牌（其余留在最上方）
         var toBottom = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderTop",
             "确认卡组顶 3 张：选择放到卡组最下方的卡牌（其余留在最上方）",
-            top.Select(c => c.Id.ToString()).ToList(), 0, peek, extra);
+            top.Select(c => c.Id.ToString()).ToList(), 0, peek, ordered: true, extra);
 
         if (toBottom.Count == 0) return; // 全部留顶，顺序不变
 

@@ -10,8 +10,8 @@ internal static class October29Effects
     internal static string Once(CardInstance source, string effect = "main") => $"{source.Info.Number}:{effect}:{source.Id}";
     internal static bool Field(GameState s, int owner, CardInstance card) => s.Players[owner].Characters.Contains(card);
     internal static Task<List<CardInstance>> Pick(EffectContext c, IEnumerable<CardInstance> cards, string text,
-        string kind = "OwnCharacter", int min = 0, int max = 1)
-        => October9CardHelpers.Pick(c, c.OwnerIndex, kind, text, cards, min, max);
+        string kind = "OwnCharacter", int min = 0, int max = 1, bool ordered = false)
+        => October9CardHelpers.Pick(c, c.OwnerIndex, kind, text, cards, min, max, ordered);
 
     // 复合成本先收集全部选择，再无等待提交，取消或过期响应不会部分支付。
     internal static async Task<bool> DiscardCost(EffectContext c, int count, Func<CardInstance, bool>? filter = null, int restDon = 0, Func<bool>? stillValid = null)
@@ -102,7 +102,7 @@ internal static class October29Effects
         if (answer.Count > 1 || answer.Any(id => choices.All(x => x.Id.ToString() != id))) return;
         var selected = choices.FirstOrDefault(x => x.Id.ToString() == answer.FirstOrDefault());
         var rest = top.Where(x => x != selected).ToList();
-        var order = rest.Count > 1 ? await Pick(c, rest, "将剩余卡牌自选顺序放回卡组底（先选者在上方）", "ReorderToDeckBottom", rest.Count, rest.Count) : rest;
+        var order = rest.Count > 1 ? await Pick(c, rest, "将剩余卡牌自选顺序放回卡组底（先选者在上方）", "ReorderToDeckBottom", rest.Count, rest.Count, ordered: true) : rest;
         if (order.Count != rest.Count || !me.Deck.Take(top.Count).SequenceEqual(top) || (selected is not null && !filter(selected))) return;
         me.Deck.RemoveRange(0, top.Count);
         if (selected is not null) { me.Hand.Add(selected); c.BroadcastReveal(selected); }
@@ -122,7 +122,7 @@ internal static class October29Effects
         var me = Me(c); var cards = life ? me.LifeArea.ToList() : me.Deck.Take(3).ToList();
         if (cards.Count == 0) return;
         var order = await Pick(c, cards, life ? "确认全部生命，自选顶到底的顺序" : "确认卡组顶3张，自选顶到底的顺序",
-            life ? "OwnLifeReorder" : "DeckReorder", cards.Count, cards.Count);
+            life ? "OwnLifeReorder" : "DeckReorder", cards.Count, cards.Count, ordered: true);
         if (order.Count != cards.Count) return;
         int where = life ? 0 : await c.Prompts.ChooseOption(c.OwnerIndex, "放回卡组的位置", ["最上方", "最下方"]);
         if (where is not (0 or 1)) return;

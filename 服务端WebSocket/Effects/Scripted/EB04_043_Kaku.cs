@@ -57,7 +57,7 @@ public class EB04_043_Kaku : IScriptedEffect
 
         var pick = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnTrash",
             "选择废弃区 3 张卡牌，按自选顺序放回卡组最下方",
-            me.Trash.Select(c => c.Id.ToString()).ToList(), 3, 3);
+            me.Trash.Select(c => c.Id.ToString()).ToList(), 3, 3, ordered: true);
         if (pick.Count < 3) return;
         foreach (var id in pick)
         {

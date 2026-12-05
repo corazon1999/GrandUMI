@@ -40,7 +40,7 @@ public sealed class EB02_013_Carrot : IScriptedEffect
             {
                 var order = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderToDeckBottom",
                     "将剩余卡牌自选顺序放回卡组最下方",
-                    top.Select(card => card.Id.ToString()).ToList(), 0, top.Count, extra);
+                    top.Select(card => card.Id.ToString()).ToList(), 0, top.Count, ordered: true, extra);
                 var byId = top.ToDictionary(card => card.Id.ToString());
                 ordered = order.Where(byId.ContainsKey).Select(id => byId[id]).Distinct().ToList();
                 ordered.AddRange(top.Where(card => !ordered.Contains(card)));

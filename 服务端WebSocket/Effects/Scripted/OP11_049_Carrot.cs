@@ -48,7 +48,7 @@ public class OP11_049_Carrot : IScriptedEffect
             // 自选顺序：让玩家按希望的顺序逐一选择全部 k 张
             var order = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderTop",
                 $"按希望的顺序选择 {k} 张卡牌（先选的在最前）",
-                top.Select(c => c.Id.ToString()).ToList(), k, k, extra);
+                top.Select(c => c.Id.ToString()).ToList(), k, k, ordered: true, extra);
 
             List<Guid> orderGuids;
             if (order.Count == k)

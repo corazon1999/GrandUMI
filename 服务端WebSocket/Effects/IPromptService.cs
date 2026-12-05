@@ -16,6 +16,12 @@ public interface IPromptService
         IReadOnlyList<string> validChoices, int min, int max,
         Dictionary<string, object?>? extra = null);
 
+    /// <summary>ordered 为真时，玩家点选的先后顺序参与结算。</summary>
+    Task<List<string>> ChooseCards(int playerIdx, string kind, string text,
+        IReadOnlyList<string> validChoices, int min, int max, bool ordered,
+        Dictionary<string, object?>? extra = null)
+        => ChooseCards(playerIdx, kind, text, validChoices, min, max, extra);
+
     /// <summary>是否发动可选效果（"可以…：…"）</summary>
     Task<bool> ConfirmOptional(int playerIdx, string text);
 

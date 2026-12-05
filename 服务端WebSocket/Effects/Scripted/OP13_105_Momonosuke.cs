@@ -34,7 +34,7 @@ public class OP13_105_Momonosuke : IScriptedEffect
         // 按从最上方到最下方的顺序依次选择全部生命牌
         var chosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "Momonosuke105Reorder",
             "确认我方所有生命卡牌，按从最上方到最下方的顺序重新排列",
-            life.Select(c => c.Id.ToString()).ToList(), life.Count, life.Count, extra);
+            life.Select(c => c.Id.ToString()).ToList(), life.Count, life.Count, ordered: true, extra);
 
         // 校验：必须选满且无重复，否则保持原顺序
         if (chosen.Count != life.Count || chosen.Distinct().Count() != life.Count) return;

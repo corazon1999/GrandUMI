@@ -37,7 +37,7 @@ public class ST17_004_BoaHancock : IScriptedEffect
             // 让玩家自选这 k 张的顺序（按点选先后形成相对顺序）
             var ordered = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "BoaHancockScry",
                 "确认卡组顶 3 张，自选顺序排列后放置到卡组最上方或最下方",
-                top.Select(c => c.Id.ToString()).ToList(), k, k, scryExtra);
+                top.Select(c => c.Id.ToString()).ToList(), k, k, ordered: true, scryExtra);
 
             int where = await ctx.Prompts.ChooseOption(ctx.OwnerIndex,
                 "将这些卡牌放置到卡组的位置", new[] { "最上方", "最下方" });

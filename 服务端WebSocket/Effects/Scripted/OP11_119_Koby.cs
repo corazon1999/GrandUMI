@@ -48,7 +48,7 @@ public class OP11_119_Koby : IScriptedEffect
         };
         var picks = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "Trash",
             "将废弃区 2 张放回卡组最下方（选择顺序即放底顺序）",
-            me.Trash.Select(c => c.Id.ToString()).ToList(), 2, 2, trashExtra);
+            me.Trash.Select(c => c.Id.ToString()).ToList(), 2, 2, ordered: true, trashExtra);
         if (picks.Count < 2) return; // 未完成成本
 
         foreach (var id in picks)

@@ -55,7 +55,7 @@ public class OP16_047_Doflamingo : IScriptedEffect
         };
         var chosen = await ctx.Prompts.ChooseCards(1 - ctx.OwnerIndex, "OppHandToDeckBottom",
             "将你的 2 张手牌自选顺序放回卡组最下方",
-            oppHand.Select(c => c.Id.ToString()).ToList(), pick, pick, extra);
+            oppHand.Select(c => c.Id.ToString()).ToList(), pick, pick, ordered: true, extra);
 
         foreach (var cid in chosen)
         {

@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
 import { useGameStore } from "@/store/gameStore";
+import { promptSelectionRules } from "@/lib/promptSelectionRules";
 import { PromptSubmissions } from "@/net/PromptSubmissions";
 import { eventBus } from "@/net/eventBus";
 import type { MsgBase, MsgGameState, MsgActionRejected } from "@/types/net";
@@ -80,6 +81,8 @@ export default function PromptOverlay() {
         validChoices: my.fieldCards.map((c) => c.id),
         minChoose: 1,
         maxChoose: 1,
+        allowZero: false,
+        ordered: false,
         extra: {},
       }
     : null;
@@ -201,8 +204,8 @@ export default function PromptOverlay() {
 
   // 观星 / 卡组重排等"自选顺序"提示：按点选先后决定相对顺序，
   // 给已选卡叠加"第N张"徽标，防止玩家忘记自己点选的顺序。
-  const isOrdered = prompt.text?.includes("自选顺序") ?? false;
-  const allowDefaultOrder = prompt.kind === "ReorderToDeckBottom"
+  const { allowZero, ordered: isOrdered } = promptSelectionRules(prompt);
+  const allowDefaultOrder = allowZero && prompt.kind === "ReorderToDeckBottom"
     && prompt.extra?.allowDefaultOrder === true;
 
   // 服务端可在 extra.choiceCards 里携带候选卡的 {id, number}，
@@ -325,7 +328,9 @@ export default function PromptOverlay() {
     ? allowVariableReturnCount
       ? selected.length >= 1 && selected.length <= prompt.maxChoose
       : selected.length === prompt.maxChoose
-    : selected.length >= prompt.minChoose && selected.length <= prompt.maxChoose;
+    : selected.length === 0
+      ? allowZero
+      : selected.length >= prompt.minChoose && selected.length <= prompt.maxChoose;
 
   const submitServerPrompt = (chosen: string[], showSuccess = false) => {
     if (isSubmitting || operationId === null) return false;
@@ -783,7 +788,7 @@ export default function PromptOverlay() {
                   确定（按默认顺序放回）
                 </button>
               )}
-              {prompt.minChoose === 0 && !allowDefaultOrder && (
+              {allowZero && !allowDefaultOrder && (
                 <button
                   type="button"
                   onClick={handleSkip}

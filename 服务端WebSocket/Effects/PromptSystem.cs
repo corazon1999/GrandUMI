@@ -35,12 +35,16 @@ public class PromptSystem : IPromptService
             _optionalConfirmations.TryRemove(playerIdx, out _);
     }
 
-    public async Task<List<string>> ChooseCards(int playerIdx, string kind, string text,
+    public Task<List<string>> ChooseCards(int playerIdx, string kind, string text,
         IReadOnlyList<string> validChoices, int min, int max,
+        Dictionary<string, object?>? extra = null)
+        => ChooseCards(playerIdx, kind, text, validChoices, min, max, ordered: false, extra);
+
+    public async Task<List<string>> ChooseCards(int playerIdx, string kind, string text,
+        IReadOnlyList<string> validChoices, int min, int max, bool ordered,
         Dictionary<string, object?>? extra = null)
     {
         if (_engine.State.IsGameOver) throw new GameEndedPromptCanceledException();
-        (min, max) = NormalizeChooseRange(kind, text, min, max, extra);
         // 自动注入"效果源"：让客户端在选择提示里展示正在结算哪张卡的效果。
         // CurrentSource 随 AsyncLocal 传播，覆盖 DSL / 脚本 / AtomicOps 等所有调用点；
         // 无效果上下文（如战斗流程）时为 null，自然不注入，老行为不变。
@@ -127,6 +131,7 @@ public class PromptSystem : IPromptService
                 ValidChoices = serverChoices,
                 MinChoose = min,
                 MaxChoose = max,
+                Ordered = ordered,
                 PromptText = text,
                 Extra = extra ?? new(),
             };
@@ -139,6 +144,8 @@ public class PromptSystem : IPromptService
                 validChoices = serverChoices,
                 minChoose = min,
                 maxChoose = max,
+                allowZero = min == 0,
+                ordered,
                 extra = extra ?? new(),
             });
             // 先登记再广播，避免极低延迟客户端在 _pending 写入前回包。
@@ -178,27 +185,6 @@ public class PromptSystem : IPromptService
                 _pending.TryRemove(promptId, out _);
             }
         }
-    }
-
-    /// <summary>
-    /// 卡面写明“最多 N 张”时，数量范围必须是 0..N。调用脚本若误把最小值也写成 N，
-    /// 在统一提示入口纠正，确保玩家可以少选或不选；成本、排序和明确必选流程不受影响。
-    /// </summary>
-    internal static (int Min, int Max) NormalizeChooseRange(
-        string kind,
-        string text,
-        int min,
-        int max,
-        Dictionary<string, object?>? extra = null)
-    {
-        if (min <= 0 || max <= 0 || !text.Contains("最多", StringComparison.Ordinal))
-            return (min, max);
-        if (EffectRuntime.PayingCost
-            || extra?.TryGetValue("isCost", out var isCost) == true && isCost is true
-            || kind.Contains("Order", StringComparison.OrdinalIgnoreCase)
-            || kind.Contains("Reorder", StringComparison.OrdinalIgnoreCase))
-            return (min, max);
-        return (0, max);
     }
 
     private static string BuildOptionalStateFingerprint(GameState state)

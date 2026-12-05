@@ -45,7 +45,7 @@ public class ST17_003_Buggy : IScriptedEffect
         };
         var chosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ST17BuggyReorder",
             $"确认卡组顶 {top.Count} 张，自选顺序排列后放回卡组最上方",
-            top.Select(c => c.Id.ToString()).ToList(), top.Count, top.Count, extra);
+            top.Select(c => c.Id.ToString()).ToList(), top.Count, top.Count, ordered: true, extra);
 
         // 仅接受本次确认到的卡牌并去重；异常或不完整回传按原相对顺序补齐，避免丢牌。
         var order = chosen

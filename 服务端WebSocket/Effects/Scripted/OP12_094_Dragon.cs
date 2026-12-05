@@ -41,7 +41,7 @@ public class OP12_094_Dragon : IScriptedEffect
         };
         var costChosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "Dragon094Cost",
             "选择 3 张《革命军》卡放回卡组最下方（自选顺序）",
-            costPool.Select(c => c.Id.ToString()).ToList(), 3, 3, costExtra);
+            costPool.Select(c => c.Id.ToString()).ToList(), 3, 3, ordered: true, costExtra);
         if (costChosen.Count < 3) return; // 未完成支付
 
         foreach (var cid in costChosen)

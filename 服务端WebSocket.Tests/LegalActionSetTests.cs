@@ -47,10 +47,11 @@ public sealed class LegalActionSetTests
     [Theory]
     [InlineData("Option", 1, 1)]
     [InlineData("Card", 0, 1)]
-    [InlineData("Order", 2, 2)]
+    [InlineData("OwnTrash", 2, 2, true)]
+    [InlineData("Order", 2, 2, false)]
     [InlineData("Cost", 2, 3)]
     [InlineData("LifeTrigger", 1, 1)]
-    public void 所有Prompt类型_由统一约束枚举并拒绝伪造选择(string kind, int min, int max)
+    public void 所有Prompt类型_由统一约束枚举并拒绝伪造选择(string kind, int min, int max, bool ordered = false)
     {
         var state = TestScene.New().Build();
         state.PendingPrompt = new PendingPrompt
@@ -61,6 +62,7 @@ public sealed class LegalActionSetTests
             ValidChoices = ["a", "b", "c"],
             MinChoose = min,
             MaxChoose = max,
+            Ordered = ordered,
         };
 
         var set = LegalActionService.Enumerate(state, 0, LegalActionPurpose.Training);
@@ -71,6 +73,7 @@ public sealed class LegalActionSetTests
         if (max > 1)
         {
             Assert.NotNull(parameterized);
+            Assert.Equal(ordered, parameterized.SelectionConstraint!.Ordered);
             Assert.True(set.TryMaterialize(
                 Array.IndexOf(set.Candidates.ToArray(), parameterized!),
                 new[] { "a", "b" }.Take(min).ToArray(),

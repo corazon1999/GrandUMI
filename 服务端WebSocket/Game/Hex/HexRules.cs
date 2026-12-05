@@ -2039,7 +2039,7 @@ public static class HexRules
                     : "无尽虚空：选择10张不同卡牌并按选择顺序放回卡组",
                 candidates.Select(card => card.Id.ToString()).ToList(),
                 count,
-                count,
+                count, ordered: true,
                 new Dictionary<string, object?>
                 {
                     ["ordered"] = true,

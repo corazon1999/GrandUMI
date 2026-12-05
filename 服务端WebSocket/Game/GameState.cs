@@ -943,6 +943,8 @@ public class PendingPrompt
     public List<string> ValidChoices     { get; init; } = new();
     public int    MinChoose              { get; init; }
     public int    MaxChoose              { get; init; } = 1;
+    public bool   AllowZero              => MinChoose == 0;
+    public bool   Ordered                { get; init; }
     public string PromptText             { get; init; } = "";
     /// <summary>用于服务端续接逻辑的回调标识（不下发客户端）</summary>
     public string ResumeKey              { get; init; } = "";

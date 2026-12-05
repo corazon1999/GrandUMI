@@ -39,7 +39,7 @@ public class OP08_081_Guernica : IScriptedEffect
         };
         var picks = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "Trash",
             "选择废弃区 3 张含《CP》特征的卡牌放回卡组最下方（自选顺序）",
-            cpTrash.Select(c => c.Id.ToString()).ToList(), 3, 3, extra);
+            cpTrash.Select(c => c.Id.ToString()).ToList(), 3, 3, ordered: true, extra);
         if (picks.Count < 3) return;
 
         // 按玩家选择顺序逐张放回卡组最下方

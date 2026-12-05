@@ -31,7 +31,7 @@ public class OP16_060_Sengoku : IScriptedEffect
         // 一次性选定，顺序即后续各卡【登场时】效果的结算顺序。
         var chosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnHandShogun",
             "选择最多 3 张卡名不同的《大将》角色登场（按选择顺序结算登场时效果）",
-            candidates.Select(c => c.Id.ToString()).ToList(), 0, Math.Min(3, candidates.Count));
+            candidates.Select(c => c.Id.ToString()).ToList(), 0, Math.Min(3, candidates.Count), ordered: true);
 
         foreach (var cardId in chosen)
         {

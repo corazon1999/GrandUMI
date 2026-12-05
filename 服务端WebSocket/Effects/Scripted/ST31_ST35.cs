@@ -110,7 +110,7 @@ public abstract class ST31To35EffectBase : IScriptedEffect
         {
             var order = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderToBottom",
                 "自选顺序放回卡组最下方（先选的牌在较上方）",
-                remaining.Select(c => c.Id.ToString()).ToList(), remaining.Count, remaining.Count, ChoiceCards(remaining));
+                remaining.Select(c => c.Id.ToString()).ToList(), remaining.Count, remaining.Count, ordered: true, ChoiceCards(remaining));
             var byId = remaining.ToDictionary(c => c.Id.ToString());
             ordered = order.Where(byId.ContainsKey).Select(id => byId[id]).Distinct().ToList();
             ordered.AddRange(remaining.Where(c => !ordered.Contains(c)));

@@ -553,7 +553,7 @@ public static class DslInterpreter
             var extra = new Dictionary<string, object?>
             { ["choiceCards"] = cands.Select(c => new { id = c.Id.ToString(), number = c.Info.Number }).ToList() };
             var chosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnHandToDeckBottom",
-                $"将 {n} 张手牌放置到卡组最下方（可放弃）", cands.Select(c => c.Id.ToString()).ToList(), 0, n, extra);
+                $"将 {n} 张手牌放置到卡组最下方（可放弃）", cands.Select(c => c.Id.ToString()).ToList(), 0, n, ordered: true, extra);
             if (chosen.Count < n) return false;
             foreach (var cid in chosen)
             {
@@ -658,7 +658,7 @@ public static class DslInterpreter
             var textra = new Dictionary<string, object?>
             { ["choiceCards"] = tcands.Select(c => new { id = c.Id.ToString(), number = c.Info.Number }).ToList() };
             var tchosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnTrashToDeckBottom",
-                $"将废弃区 {n} 张卡牌放回卡组最下方（可放弃）", tcands.Select(c => c.Id.ToString()).ToList(), 0, n, textra);
+                $"将废弃区 {n} 张卡牌放回卡组最下方（可放弃）", tcands.Select(c => c.Id.ToString()).ToList(), 0, n, ordered: true, textra);
             if (tchosen.Count < n) return false;
             foreach (var cid in tchosen)
             {
@@ -1309,6 +1309,7 @@ public static class DslInterpreter
                     string promptKind = op.GetProperty("prompt").GetString() ?? "OpponentCharacter";
                     int max = GetInt(op, "max", 1);
                     int min = GetInt(op, "min", 0);
+                    bool ordered = op.TryGetProperty("ordered", out var order) && order.ValueKind == JsonValueKind.True;
                     var text = op.TryGetProperty("text", out var tx) ? tx.GetString() ?? promptKind : promptKind;
                     // 旧定义把未写“原本”的场上费用/力量也编码成 original*，并且部分旧 prompt
                     // 自带卡面费用预筛。场上效果默认按当前值；明确标注 valueBasis=original（旧定义
@@ -1351,7 +1352,7 @@ public static class DslInterpreter
                         ["choiceCards"] = candidates.Select(c => new { id = c.Id.ToString(), number = c.Info.Number }).ToList(),
                     };
                     var chosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, promptKind, text,
-                        candidates.Select(c => c.Id.ToString()).ToList(), min, max, chExtra);
+                        candidates.Select(c => c.Id.ToString()).ToList(), min, max, ordered, chExtra);
                     var varName = op.TryGetProperty("as", out var v) ? v.GetString() : "$tgt";
                     if (max > 1)
                     {
@@ -1664,7 +1665,7 @@ public static class DslInterpreter
                     };
                     var chosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "LookTopReorder",
                         $"按希望的顺序依次选择卡组最上方的 {count} 张卡牌",
-                        top.Select(c => c.Id.ToString()).ToList(), count, count, extra);
+                        top.Select(c => c.Id.ToString()).ToList(), count, count, ordered: true, extra);
                     var order = chosen
                         .Select(id => top.FirstOrDefault(c => c.Id.ToString() == id))
                         .Where(c => c is not null)
@@ -2010,7 +2011,7 @@ public static class DslInterpreter
             {
                 var orderedIds = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OrderDeckCards",
                     "将剩余卡牌自选顺序排列（先选的牌在较上方）",
-                    rest.Select(c => c.Id.ToString()).ToList(), rest.Count, rest.Count,
+                    rest.Select(c => c.Id.ToString()).ToList(), rest.Count, rest.Count, ordered: true,
                     new Dictionary<string, object?>
                     {
                         ["choiceCards"] = rest.Select(c => new { id = c.Id.ToString(), number = c.Info.Number }).ToList(),
@@ -2040,7 +2041,7 @@ public static class DslInterpreter
         {
             var orderedIds = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderToDeckBottom",
                 "将剩余卡牌自选顺序放回卡组最下方（先选的牌在较上方）",
-                rest.Select(c => c.Id.ToString()).ToList(), 0, rest.Count,
+                rest.Select(c => c.Id.ToString()).ToList(), 0, rest.Count, ordered: true,
                 new Dictionary<string, object?>
                 {
                     ["choiceCards"] = rest.Select(c => new { id = c.Id.ToString(), number = c.Info.Number }).ToList(),

@@ -21,14 +21,14 @@ internal static class OP17Effects
     private static async Task<List<CardInstance>> Pick(
         EffectContext c, int chooser, string kind, string text,
         IEnumerable<CardInstance> source, int min, int max,
-        IEnumerable<CardInstance>? displaySource = null)
+        IEnumerable<CardInstance>? displaySource = null, bool ordered = false)
     {
         var cards = source.DistinctBy(x => x.Id).ToList();
         if (cards.Count == 0 || max <= 0) return new();
         max = Math.Min(max, cards.Count);
         min = Math.Min(min, max);
         var ids = await c.Prompts.ChooseCards(chooser, kind, text,
-            cards.Select(x => x.Id.ToString()).ToList(), min, max, ChoiceCards(displaySource ?? cards));
+            cards.Select(x => x.Id.ToString()).ToList(), min, max, ordered, ChoiceCards(displaySource ?? cards));
         var selected = new List<CardInstance>();
         foreach (var id in ids)
         {
@@ -148,7 +148,7 @@ internal static class OP17Effects
         {
             var orderedIds = await c.Prompts.ChooseCards(c.OwnerIndex, "ReorderToDeckBottom",
                 "将剩余卡牌自选顺序放回卡组最下方（先选的牌在较上方）",
-                top.Select(card => card.Id.ToString()).ToList(), 0, top.Count,
+                top.Select(card => card.Id.ToString()).ToList(), 0, top.Count, ordered: true,
                 new Dictionary<string, object?>
                 {
                     ["choiceCards"] = top.Select(card => new { id = card.Id.ToString(), number = card.Info.Number }).ToList(),
@@ -854,7 +854,7 @@ internal static class OP17Effects
         var targets = Opp(c).Characters.Where(x => x.Info.Cost == 1).ToList();
         if (targets.Count == 0) return;
         var ordered = await Pick(c, 1 - c.OwnerIndex, "OrderOwnCharacters", "选择放回卡组底的顺序（先选者先放入）",
-            targets, targets.Count, targets.Count);
+            targets, targets.Count, targets.Count, ordered: true);
         if (ordered.Count != targets.Count) ordered = targets;
         await AtomicOps.ProcessEffectLeavesAsync(c.State, 1 - c.OwnerIndex, ordered, c.Prompts,
             "deck-bottom", AtomicOps.ReturnFieldToDeckBottom);
@@ -977,7 +977,7 @@ internal static class OP17Effects
         if (c.Trigger != EffectTrigger.OnEnterField) return;
         var top = Me(c).Deck.Take(2).ToList();
         if (top.Count == 0) return;
-        var order = await Pick(c, c.OwnerIndex, "OrderDeckTop", "选择卡牌排列顺序（先选者在上/先放入）", top, top.Count, top.Count);
+        var order = await Pick(c, c.OwnerIndex, "OrderDeckTop", "选择卡牌排列顺序（先选者在上/先放入）", top, top.Count, top.Count, ordered: true);
         if (order.Count != top.Count) order = top;
         int where = await c.Prompts.ChooseOption(c.OwnerIndex, "将这组卡牌放置到哪里？", new[] { "卡组最上方", "卡组最下方" });
         foreach (var card in top) Me(c).Deck.Remove(card);
@@ -1000,7 +1000,7 @@ internal static class OP17Effects
         {
             var opp = Opp(c);
             int n = Math.Min(2, opp.Hand.Count);
-            var order = await Pick(c, 1 - c.OwnerIndex, "OwnHandToDeckBottom", $"选择{n}张手牌按顺序放回卡组底", opp.Hand, n, n);
+            var order = await Pick(c, 1 - c.OwnerIndex, "OwnHandToDeckBottom", $"选择{n}张手牌按顺序放回卡组底", opp.Hand, n, n, ordered: true);
             if (order.Count != n) order = opp.Hand.Take(n).ToList();
             foreach (var card in order) AtomicOps.ReturnHandToDeckBottom(opp, card);
             return;
@@ -1507,7 +1507,7 @@ internal static class OP17Effects
             || !c.Vars.TryGetValue("victimId", out var raw) || raw is not string id || !Guid.TryParse(id, out var victimId)) return;
         if (!await c.Prompts.ConfirmOptional(c.OwnerIndex, "将废弃区3张卡牌放回卡组底，使角色不离场？")) return;
         var order = await Pick(c, c.OwnerIndex, "OwnTrashToDeckBottom", "选择3张废弃区卡牌及放回顺序",
-            Me(c).Trash, 3, 3);
+            Me(c).Trash, 3, 3, ordered: true);
         if (order.Count < 3) return;
         foreach (var card in order) AtomicOps.ReturnTrashToDeckBottom(Me(c), card);
         c.State.MarkPreventEffectLeaveBatch(c.OwnerIndex, victimId, _ => true);

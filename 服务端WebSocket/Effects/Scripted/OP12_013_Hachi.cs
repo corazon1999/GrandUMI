@@ -59,7 +59,7 @@ public class OP12_013_Hachi : IScriptedEffect
         targets.AddRange(me.Characters);
         var chosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnLeaderOrCharacter",
             "选择 1 张领袖或角色，赋予最多 2 张休息状态的咚!!",
-            targets.Select(c => c.Id.ToString()).ToList(), 1, 1);
+            targets.Select(c => c.Id.ToString()).ToList(), 0, 1);
         if (chosen.Count == 0) return;
 
         var target = targets.FirstOrDefault(c => c.Id.ToString() == chosen[0]);

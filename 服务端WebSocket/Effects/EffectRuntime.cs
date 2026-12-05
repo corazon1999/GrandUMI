@@ -595,7 +595,7 @@ public static class EffectRuntime
 
     private sealed class TrackingPromptService(IPromptService inner, Action markAccepted) : IPromptService
     {
-        public async Task<List<string>> ChooseCards(
+        public Task<List<string>> ChooseCards(
             int playerIdx,
             string kind,
             string text,
@@ -603,8 +603,19 @@ public static class EffectRuntime
             int min,
             int max,
             Dictionary<string, object?>? extra = null)
+            => ChooseCards(playerIdx, kind, text, validChoices, min, max, ordered: false, extra);
+
+        public async Task<List<string>> ChooseCards(
+            int playerIdx,
+            string kind,
+            string text,
+            IReadOnlyList<string> validChoices,
+            int min,
+            int max,
+            bool ordered,
+            Dictionary<string, object?>? extra = null)
         {
-            var chosen = await inner.ChooseCards(playerIdx, kind, text, validChoices, min, max, extra);
+            var chosen = await inner.ChooseCards(playerIdx, kind, text, validChoices, min, max, ordered, extra);
             if (chosen.Count > 0) markAccepted();
             return chosen;
         }

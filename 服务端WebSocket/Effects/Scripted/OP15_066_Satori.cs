@@ -29,7 +29,7 @@ public class OP15_066_Satori : IScriptedEffect
 
         var ordered = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "DeckReorder",
             $"阿悟：确认卡组顶{count}张，自选顺序排列",
-            top.Select(c => c.Id.ToString()).ToList(), count, count, extra);
+            top.Select(c => c.Id.ToString()).ToList(), count, count, ordered: true, extra);
 
         int where = await ctx.Prompts.ChooseOption(ctx.OwnerIndex,
             "将这些卡牌放置到卡组的位置", new[] { "最上方", "最下方" });

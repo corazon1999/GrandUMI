@@ -499,7 +499,7 @@ public sealed class OP15_037_ResultsSpeak : IScriptedEffect
         {
             var order = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderDeckBottom",
                 "按选择顺序将剩余卡牌放回卡组最下方", rest.Select(card => card.Id.ToString()).ToList(),
-                rest.Count, rest.Count,
+                rest.Count, rest.Count, ordered: true,
                 new Dictionary<string, object?>
                 {
                     ["choiceCards"] = rest.Select(card => new { id = card.Id.ToString(), number = card.Info.Number }).ToList(),

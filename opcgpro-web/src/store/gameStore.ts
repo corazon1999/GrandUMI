@@ -170,6 +170,8 @@ export interface PromptView {
   validChoices: string[];
   minChoose: number;
   maxChoose: number;
+  allowZero?: boolean;
+  ordered?: boolean;
   extra: Record<string, unknown>;
 }
 

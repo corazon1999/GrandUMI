@@ -640,7 +640,7 @@ public static class DeclaredOmissionEffects
         if (me.Trash.Count < count || !await ctx.Prompts.ConfirmOptional(ctx.OwnerIndex, prompt)) return false;
         var selected = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "Trash",
             $"按选择顺序将废弃区 {count} 张卡牌放回卡组最下方",
-            me.Trash.Select(card => card.Id.ToString()).ToList(), count, count,
+            me.Trash.Select(card => card.Id.ToString()).ToList(), count, count, ordered: true,
             new Dictionary<string, object?>
             {
                 ["choiceCards"] = me.Trash.Select(card => new { id = card.Id.ToString(), number = card.Info.Number }).ToList(),
@@ -661,7 +661,7 @@ public static class DeclaredOmissionEffects
         if (actual == 0) return;
         var selected = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnHand",
             $"按选择顺序将 {actual} 张手牌放回卡组最下方",
-            me.Hand.Select(card => card.Id.ToString()).ToList(), actual, actual,
+            me.Hand.Select(card => card.Id.ToString()).ToList(), actual, actual, ordered: true,
             new Dictionary<string, object?>
             {
                 ["choiceCards"] = me.Hand.Select(card => new { id = card.Id.ToString(), number = card.Info.Number }).ToList(),
@@ -897,7 +897,7 @@ public static class DeclaredOmissionEffects
         if (looked.Count == 0) return;
         var orderedIds = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OrderDeckCards",
             "将剩余卡牌自选顺序排列（先选择的卡牌最靠近卡组顶或最先进入卡组底）",
-            looked.Select(card => card.Id.ToString()).ToList(), looked.Count, looked.Count,
+            looked.Select(card => card.Id.ToString()).ToList(), looked.Count, looked.Count, ordered: true,
             new Dictionary<string, object?>
             {
                 ["choiceCards"] = looked.Select(card => new { id = card.Id.ToString(), number = card.Info.Number }).ToList(),

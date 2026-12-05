@@ -61,7 +61,7 @@ public class EB03_048_Rebecca : IScriptedEffect
                 };
                 var ordered = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "RebeccaReorder",
                     "确认卡组顶部剩余卡牌，自选顺序放回卡组最下方",
-                    rest.Select(c => c.Id.ToString()).ToList(), rest.Count, rest.Count, rextra);
+                    rest.Select(c => c.Id.ToString()).ToList(), rest.Count, rest.Count, ordered: true, rextra);
                 var order = ordered
                     .Select(id => rest.FirstOrDefault(c => c.Id.ToString() == id))
                     .Where(c => c is not null)

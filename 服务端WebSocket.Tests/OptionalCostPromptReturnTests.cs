@@ -182,7 +182,7 @@ public class OptionalCostPromptReturnTests
             "OwnHand",
             "选择手牌中最多2张卡牌",
             choices,
-            min: 2,
+            min: 0,
             max: 2);
         var prompt = await WaitForPrompt(engine, pending => pending.Kind == "OwnHand");
 

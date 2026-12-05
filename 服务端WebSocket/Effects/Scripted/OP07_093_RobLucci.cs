@@ -40,7 +40,7 @@ public class OP07_093_RobLucci : IScriptedEffect
         };
         var picked = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnTrashCard",
             "将废弃区 3 张牌自选顺序放回卡组最下方",
-            me.Trash.Select(c => c.Id.ToString()).ToList(), 3, 3, extra);
+            me.Trash.Select(c => c.Id.ToString()).ToList(), 3, 3, ordered: true, extra);
         if (picked.Count < 3) return; // 成本未支付
 
         foreach (var cid in picked)

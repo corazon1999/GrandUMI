@@ -58,7 +58,7 @@ public class OP11_001_Koby : IScriptedEffect
         var candidates = me.Trash.ToList();
         var chosen = await ctx.Prompts.ChooseCards(owner, "OwnTrashToDeckBottom",
             "按放回顺序选择废弃区3张卡（选择顺序即卡组底部顺序）",
-            candidates.Select(c => c.Id.ToString()).ToList(), 3, 3);
+            candidates.Select(c => c.Id.ToString()).ToList(), 3, 3, ordered: true);
         if (chosen.Count != 3 || chosen.Distinct(StringComparer.Ordinal).Count() != 3) return;
         var payment = chosen
             .Select(id => candidates.FirstOrDefault(card => card.Id.ToString() == id))

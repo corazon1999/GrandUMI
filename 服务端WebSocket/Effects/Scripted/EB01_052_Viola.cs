@@ -40,7 +40,7 @@ public class EB01_052_Viola : IScriptedEffect
             var ordered = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ViolaLifeReorder",
                 "确认对方所有生命牌，自选顺序放置（先选者置于生命区最上方）",
                 opp.LifeArea.Select(c => c.Id.ToString()).ToList(),
-                opp.LifeArea.Count, opp.LifeArea.Count, extra);
+                opp.LifeArea.Count, opp.LifeArea.Count, ordered: true, extra);
             var order = ordered
                 .Select(id => opp.LifeArea.FirstOrDefault(c => c.Id.ToString() == id))
                 .Where(c => c is not null).Select(c => c!.Id).ToList();

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { promptSelectionRules } from "../src/lib/promptSelectionRules.ts";
 
 import {
   MAX_REPLAY_FILE_BYTES,
@@ -85,6 +86,22 @@ test("版本化回放文件可完成 meta + 完整 snapshots 往返", () => {
   assert.equal(parsed.meta.snapshotCount, snapshots.length);
   assert.deepEqual(parsed.snapshots, snapshots);
   assert.deepEqual(parsed.snapshots[0].futureOptionalField, { enabled: true });
+});
+
+test("旧回放缺少选择规则时仍可导入，新回放保留明确顺序", () => {
+  const base = { promptId: "p1", kind: "BoaHancockScry", validChoices: ["甲", "乙", "丙"], extra: {} };
+  const prompts = [
+    { ...base, minChoose: 0, maxChoose: 1, text: "选择对方角色", kind: "OpponentCharacter" },
+    { ...base, minChoose: 3, maxChoose: 3, text: "自选顺序排列" },
+    { ...base, minChoose: 3, maxChoose: 3, text: "按点选次序放回", extra: { ordered: true } },
+    { ...base, minChoose: 3, maxChoose: 3, text: "放回牌库顶", ordered: true, allowZero: false },
+  ];
+  const frames = prompts.map((pendingPrompt, i) => ({ ...snapshot(i), pendingPrompt }));
+  const imported = parseReplayText(serializeReplayDocument(createReplayDocument(meta(), [...frames, snapshot(frames.length, true)])));
+  assert.deepEqual(imported.snapshots.filter(frame => frame.pendingPrompt).map(frame => promptSelectionRules(frame.pendingPrompt)), [
+    { allowZero: true, ordered: false }, { allowZero: false, ordered: true },
+    { allowZero: false, ordered: true }, { allowZero: false, ordered: true },
+  ]);
 });
 
 test("文件名安全可读且不包含系统非法字符", () => {

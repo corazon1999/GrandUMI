@@ -32,7 +32,7 @@ public class OP08_050_Nairu : IScriptedEffect
 
         var chosen = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnHand",
             $"选择 {returnCount} 张手牌放回卡组（自选顺序）",
-            me.Hand.Select(c => c.Id.ToString()).ToList(), returnCount, returnCount);
+            me.Hand.Select(c => c.Id.ToString()).ToList(), returnCount, returnCount, ordered: true);
         if (chosen.Count < returnCount) return;
 
         // 按玩家选择的顺序取出这 2 张

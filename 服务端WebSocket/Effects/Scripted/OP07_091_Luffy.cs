@@ -54,7 +54,7 @@ public class OP07_091_Luffy : IScriptedEffect
         };
         var picked = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnTrashCharacter",
             "将废弃区中任意张数费用≥4 的角色自选顺序放回卡组最下方",
-            trashCands.Select(c => c.Id.ToString()).ToList(), 0, trashCands.Count, extra);
+            trashCands.Select(c => c.Id.ToString()).ToList(), 0, trashCands.Count, ordered: true, extra);
 
         int returned = 0;
         foreach (var cid in picked)

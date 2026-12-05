@@ -129,7 +129,7 @@ internal static class EB05UpdatedEffects
                 "将剩余卡牌自选顺序放回卡组最下方（先选的牌在较上方）",
                 remainder.Select(card => card.Id.ToString()).ToList(),
                 0,
-                remainder.Count,
+                remainder.Count, ordered: true,
                 new Dictionary<string, object?>(ChoiceCards(remainder))
                 {
                     ["allowDefaultOrder"] = true,

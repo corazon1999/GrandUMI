@@ -42,7 +42,7 @@ public class OP07_092_Josef : IScriptedEffect
         };
         var picked = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "OwnTrashCard",
             "将废弃区 2 张含<CP>特征的牌自选顺序放回卡组最下方",
-            cpCards.Select(c => c.Id.ToString()).ToList(), 2, 2, extra);
+            cpCards.Select(c => c.Id.ToString()).ToList(), 2, 2, ordered: true, extra);
         if (picked.Count < 2) return; // 成本未支付
 
         foreach (var cid in picked)

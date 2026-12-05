@@ -37,7 +37,7 @@ public class ST12_014_Dival : IScriptedEffect
         };
         var ordered = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderTop",
             "确认卡组顶 " + peek + " 张，按选择顺序排列",
-            top.Select(c => c.Id.ToString()).ToList(), 0, peek, extra);
+            top.Select(c => c.Id.ToString()).ToList(), 0, peek, ordered: true, extra);
 
         // 构建最终顺序：先按玩家所选顺序，再补齐未选中的（保持原相对顺序）
         var order = new List<Guid>();

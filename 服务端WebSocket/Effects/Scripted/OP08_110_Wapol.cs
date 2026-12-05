@@ -54,7 +54,7 @@ public class OP08_110_Wapol : IScriptedEffect
             {
                 var ordered = await ctx.Prompts.ChooseCards(ctx.OwnerIndex, "ReorderToDeckBottom",
                     "将剩余卡牌自选顺序放回卡组最下方（先选的牌在较上方）",
-                    rest.Select(card => card.Id.ToString()).ToList(), rest.Count, rest.Count,
+                    rest.Select(card => card.Id.ToString()).ToList(), rest.Count, rest.Count, ordered: true,
                     new Dictionary<string, object?>
                     {
                         ["choiceCards"] = rest.Select(card => new { id = card.Id.ToString(), number = card.Info.Number }).ToList(),
