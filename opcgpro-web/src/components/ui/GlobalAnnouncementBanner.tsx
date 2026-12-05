@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { eventBus } from "@/net/eventBus";
+import { useNetStore } from "@/store/netStore";
 import type { MsgBase, MsgGlobalAnnouncement } from "@/types/net";
 import { useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
 
@@ -22,17 +23,27 @@ export default function GlobalAnnouncementBanner() {
     const handleMessage = (message: MsgBase) => {
       if (message.proto !== "MsgGlobalAnnouncement") return;
       const { content, issuedAt, kind } = message as MsgGlobalAnnouncement;
-      if (!content) return;
+      if (!content || (kind === "rankedStreak" && useNetStore.getState().showRankedBattleReports === false)) return;
       const id = `${issuedAt ?? Date.now()}-${sequence++}`;
       setAnnouncements((current) => [...current, { id, content, kind }]);
     };
+    const unsubscribe = useNetStore.subscribe((state, previous) => {
+      if (state.showRankedBattleReports === false && previous.showRankedBattleReports !== false) {
+        setAnnouncements((current) => current.filter(({ kind }) => kind !== "rankedStreak"));
+      }
+    });
     eventBus.on("message", handleMessage);
-    return () => eventBus.off("message", handleMessage);
+    return () => {
+      unsubscribe();
+      eventBus.off("message", handleMessage);
+    };
   }, []);
 
   useEffect(() => {
     if (!announcement) return;
-    const timer = setTimeout(() => setAnnouncements((current) => current.slice(1)), 15_000);
+    const timer = setTimeout(() => {
+      setAnnouncements((current) => current[0] === announcement ? current.slice(1) : current);
+    }, 15_000);
     return () => clearTimeout(timer);
   }, [announcement]);
 

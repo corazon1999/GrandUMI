@@ -67,6 +67,7 @@ import type {
   MsgGameStart,
   MsgChatMsg,
   MsgGlobalAnnouncement,
+  MsgUpdateBattleReportSettings,
   MsgOnlineCount,
   MsgPlayerList,
   MsgFriendList,
@@ -404,6 +405,9 @@ export function registerHomeProtocols() {
       case "MsgGlobalAnnouncement":
         handleGlobalAnnouncement(msg as MsgGlobalAnnouncement);
         break;
+      case "MsgUpdateBattleReportSettings":
+        handleUpdateBattleReportSettings(msg as MsgUpdateBattleReportSettings);
+        break;
       case "MsgMaintenanceState":
         handleMaintenanceState(msg as MsgMaintenanceState);
         break;
@@ -626,7 +630,7 @@ function handleLogin(msg: MsgLogin) {
       msg.equippedChampionLeaderNumber ?? null,
       msg.decks ?? [],
     );
-    store.setLoggedIn(true, displayName, account);
+    store.setLoggedIn(true, displayName, account, msg.showRankedBattleReports);
     store.setError(null);
     clearSessionReplacedNotice();
     NetManager.finishRecovery();
@@ -1063,6 +1067,16 @@ function handleChatMsg(msg: MsgChatMsg) {
 function handleGlobalAnnouncement(msg: MsgGlobalAnnouncement) {
   if (msg.result === undefined) return;
   showMessage(msg.logStr ?? (msg.result ? "全服公告已发送" : "全服公告发送失败"), msg.result ? "info" : "error");
+}
+
+function handleUpdateBattleReportSettings(msg: MsgUpdateBattleReportSettings) {
+  const { loggedIn, account } = useNetStore.getState();
+  if (!loggedIn) return;
+  if (msg.result === true && msg.account === account && typeof msg.showRankedBattleReports === "boolean") {
+    useNetStore.setState({ showRankedBattleReports: msg.showRankedBattleReports });
+  } else if (msg.result === false) {
+    showMessage(msg.logStr ?? "保存滚动战报设置失败，请重试", "error");
+  }
 }
 
 function handleMaintenanceState(msg: MsgMaintenanceState) {
@@ -1581,6 +1595,13 @@ export const HomeRequest = {
 
   updateProfile(displayName: string, avatar: string) {
     return NetManager.send({ proto: "MsgUpdateProfile", displayName, avatar } as MsgUpdateProfile);
+  },
+
+  updateBattleReportSettings(showRankedBattleReports: boolean) {
+    const request: MsgUpdateBattleReportSettings = { proto: "MsgUpdateBattleReportSettings", showRankedBattleReports };
+    if (!NetManager.send(request)) {
+      showMessage("保存滚动战报设置失败，请重试", "error");
+    }
   },
 
   updateChampionTitle(leaderNumber: string) {

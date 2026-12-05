@@ -45,7 +45,8 @@ public sealed record PlayerDataSnapshot(
     bool CanChangeDisplayName,
     string? SelectedDeckName,
     string? EquippedChampionLeaderNumber,
-    IReadOnlyList<StoredDeck> Decks);
+    IReadOnlyList<StoredDeck> Decks,
+    bool ShowRankedBattleReports);
 
 /// <summary>卡背广场中的玩家投稿（图片本体通过只读 HTTP 地址按需获取）。</summary>
 public sealed record CardBackGalleryItem(

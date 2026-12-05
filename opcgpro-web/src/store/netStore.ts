@@ -194,6 +194,7 @@ interface NetStore {
   avatar: string;
   cardBackId: string;
   canChangeDisplayName: boolean;
+  showRankedBattleReports: boolean | null;
   championLeaderNumbers: string[];
   equippedChampionLeaderNumber: string | null;
   // 错误提示
@@ -270,7 +271,7 @@ interface NetStore {
   // actions
   setConnState: (s: NetStore["connState"]) => void;
   setReconnectCountdown: (n: number) => void;
-  setLoggedIn: (v: boolean, name?: string, account?: string) => void;
+  setLoggedIn: (v: boolean, name?: string, account?: string, showRankedBattleReports?: boolean) => void;
   setPlayerName: (name: string) => void;
   setProfile: (name: string, avatar: string, cardBackId?: string, canChangeDisplayName?: boolean) => void;
   setChampionTitles: (leaderNumbers: string[], equippedLeaderNumber: string | null) => void;
@@ -366,6 +367,7 @@ const initialState = {
   avatar: "",
   cardBackId: "classic",
   canChangeDisplayName: false,
+  showRankedBattleReports: null as boolean | null,
   championLeaderNumbers: [] as string[],
   seasonTitleNotices: [] as SeasonTitleNotice[],
   equippedChampionLeaderNumber: null as string | null,
@@ -479,11 +481,12 @@ export const useNetStore = create<NetStore>((set) => ({
   })),
   setReconnectCountdown: (n) => set({ reconnectCountdown: n }),
 
-  setLoggedIn: (v, name, account) =>
+  setLoggedIn: (v, name, account, showRankedBattleReports) =>
     set((prev) => ({
       loggedIn: v,
       playerName: name ?? prev.playerName,
       account: account ?? prev.account,
+      showRankedBattleReports: v ? showRankedBattleReports ?? null : null,
       seasonTitleNotices: v && (account === undefined || account === prev.account) ? prev.seasonTitleNotices : [],
     })),
 

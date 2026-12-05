@@ -370,6 +370,7 @@ public static partial class WebSocketBridge
             case "MsgDeleteDeck":  OnDeleteDeck(session, msg);   break;
             case "MsgSelectDeck":  OnSelectDeck(session, msg);   break;
             case "MsgUpdateProfile": OnUpdateProfile(session, msg); break;
+            case "MsgUpdateBattleReportSettings": OnUpdateBattleReportSettings(session, msg); break;
             case "MsgUpdateChampionTitle": OnUpdateChampionTitle(session, msg); break;
             case "MsgUpdateCardBack":
                 Send(session.SessionId, new { proto = "MsgPlayerData", result = false, logStr = "当前统一使用默认卡背。" });
@@ -640,6 +641,7 @@ public static partial class WebSocketBridge
                 cardBackId = PlayerDataStore.DefaultCardBackId,
                 canChangeDisplayName = playerData.CanChangeDisplayName,
                 selectedDeckName = playerData.SelectedDeckName,
+                showRankedBattleReports = playerData.ShowRankedBattleReports,
                 championLeaderNumbers,
                 equippedChampionLeaderNumber,
                 decks = playerData.Decks,
@@ -918,6 +920,35 @@ public static partial class WebSocketBridge
             SendPlayerData(s, snapshot);
         }
         catch (Exception ex) { SendPlayerDataError(s, ex, "更新玩家资料失败"); }
+    }
+
+    private static void OnUpdateBattleReportSettings(WsSession s, Dictionary<string, JsonElement> msg)
+    {
+        var account = s.Account;
+        if (account is null || !IsCurrentAccountSession(s))
+        {
+            Send(s.SessionId, new { proto = "MsgUpdateBattleReportSettings", result = false, logStr = "请先登录" });
+            return;
+        }
+        if (!msg.TryGetValue("showRankedBattleReports", out var enabled) ||
+            enabled.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            Send(s.SessionId, new { proto = "MsgUpdateBattleReportSettings", result = false, logStr = "滚动战报设置无效" });
+            return;
+        }
+
+        var showRankedBattleReports = enabled.GetBoolean();
+        try
+        {
+            _playerDataStore.SetShowRankedBattleReports(account, showRankedBattleReports);
+            Send(s.SessionId, new { proto = "MsgUpdateBattleReportSettings", result = true, account, showRankedBattleReports });
+        }
+        catch (Exception ex)
+        {
+            const string fallback = "保存滚动战报设置失败，请重试";
+            LogErr($"{fallback} {account}: {ex.Message}");
+            Send(s.SessionId, new { proto = "MsgUpdateBattleReportSettings", result = false, logStr = fallback });
+        }
     }
 
     private static void OnUpdateChampionTitle(WsSession s, Dictionary<string, JsonElement> msg)

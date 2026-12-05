@@ -8,6 +8,8 @@ import { useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
 import { useAudio } from "@/hooks/useAudio";
 import { usePrefersReducedMotion, useReducedVisualEffects } from "@/hooks/useVisualEffects";
 import { useAudioStore } from "@/store/audioStore";
+import { useNetStore } from "@/store/netStore";
+import { HomeRequest } from "@/net/HomeProtocol";
 import {
   useSettingsStore,
   type AnimationSpeed,
@@ -117,6 +119,8 @@ export default function SettingsModal({
   const setCardSize = useSettingsStore((state) => state.setCardSize);
   const setAnimationSpeed = useSettingsStore((state) => state.setAnimationSpeed);
   const setConfirmAttachDon = useSettingsStore((state) => state.setConfirmAttachDon);
+  const showRankedBattleReports = useNetStore((state) => state.showRankedBattleReports);
+  const connected = useNetStore((state) => state.connState === "connected");
   const compactLandscape = useLayoutQuarterTurn();
   const compactSectionClass = compactLandscape
     ? "rounded-xl border border-gray-800 bg-gray-950/40 p-3"
@@ -219,6 +223,41 @@ export default function SettingsModal({
           icon={<><rect x="8" y="3" width="12" height="16" rx="2" /><path d="M5 6v13a3 3 0 0 0 3 3h8m-2-15 2.5 4-2.5 4-2.5-4Z" /></>}
           bodyClassName={categoryBodyClass}
         >
+          {showRankedBattleReports !== null && (
+            <section
+              className={compactLandscape ? `${compactSectionClass} order-first col-span-2` : ""}
+              aria-labelledby="ranked-battle-reports-title"
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h3 id="ranked-battle-reports-title" className="text-sm font-bold text-white">滚动战报</h3>
+                  <p id="ranked-battle-reports-description" className="mt-1 text-sm leading-5 text-gray-500">
+                    在页面顶部显示排位战报，设置跟随账号保存。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showRankedBattleReports}
+                  aria-labelledby="ranked-battle-reports-title"
+                  aria-describedby="ranked-battle-reports-description"
+                  disabled={!connected}
+                  onClick={() => HomeRequest.updateBattleReportSettings(!showRankedBattleReports)}
+                  className={`flex min-h-12 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition-colors disabled:opacity-50 ${
+                    showRankedBattleReports
+                      ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-200 enabled:hover:bg-emerald-500/20"
+                      : "border-gray-700 bg-gray-950 text-gray-400 enabled:hover:border-gray-500"
+                  }`}
+                >
+                  <span>{showRankedBattleReports ? "已开启" : "已关闭"}</span>
+                  <span aria-hidden="true" className={`relative h-6 w-11 rounded-full ${showRankedBattleReports ? "bg-emerald-500" : "bg-gray-700"}`}>
+                    <span className={`absolute left-0 top-1 h-4 w-4 rounded-full bg-white shadow ${showRankedBattleReports ? "translate-x-6" : "translate-x-1"}`} />
+                  </span>
+                </button>
+              </div>
+            </section>
+          )}
+
           <section
             className={compactLandscape ? `${compactSectionClass} order-1` : ""}
             aria-labelledby="card-display-settings-title"

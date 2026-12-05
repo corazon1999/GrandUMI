@@ -112,6 +112,7 @@ export interface MsgLogin extends MsgBase {
   avatar?: string;
   cardBackId?: string;
   canChangeDisplayName?: boolean;
+  showRankedBattleReports?: boolean;
   selectedDeckName?: string | null;
   championLeaderNumbers?: string[];
   equippedChampionLeaderNumber?: string | null;
@@ -613,6 +614,14 @@ export interface MsgGlobalAnnouncement extends MsgBase {
   content?: string;
   kind?: "rankedStreak";
   issuedAt?: number;
+  result?: boolean;
+  logStr?: string;
+}
+
+export interface MsgUpdateBattleReportSettings extends MsgBase {
+  proto: "MsgUpdateBattleReportSettings";
+  showRankedBattleReports?: boolean;
+  account?: string;
   result?: boolean;
   logStr?: string;
 }
@@ -2179,6 +2188,7 @@ export type AnyMsg =
   | MsgCloudReplayDelete
   | MsgChatMsg
   | MsgGlobalAnnouncement
+  | MsgUpdateBattleReportSettings
   | MsgGameChat
   | MsgFriendChat
   | MsgLeaveGameChat

@@ -97,6 +97,7 @@
     "MsgSurrender",
     "MsgTournament",
     "MsgTransmit",
+    "MsgUpdateBattleReportSettings",
     "MsgUpdateCardBack",
     "MsgUpdateChampionTitle",
     "MsgUpdateProfile",
@@ -200,6 +201,7 @@
     "MsgTournamentClock",
     "MsgTournamentNotice",
     "MsgTransmit",
+    "MsgUpdateBattleReportSettings",
     "MsgUpdatePs",
     "MsgUpdateSpectateSettings"
   ],
@@ -210,6 +212,7 @@
   },
   "criticalMessages": {
     "clientToServer": {
+      "MsgUpdateBattleReportSettings": ["proto", "showRankedBattleReports"],
       "MsgEnterMatch": ["proto", "deck", "queueKind"],
       "MsgEquipSeasonTitle": ["proto", "requestId", "title"],
       "MsgAckSeasonTitleNotice": ["proto", "id"],
@@ -231,6 +234,8 @@
       "MsgRequestState": ["proto"]
     },
     "serverToClient": {
+      "MsgLogin": ["proto", "showRankedBattleReports"],
+      "MsgUpdateBattleReportSettings": ["proto", "result", "account", "showRankedBattleReports"],
       "MsgEquipSeasonTitle": ["proto", "requestId", "result", "profiles", "snapshots"],
       "MsgSeasonTitleNotices": ["proto", "notices"],
       "MsgPublicPlayerIdentities": ["proto", "identities"],

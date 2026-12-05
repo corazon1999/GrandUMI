@@ -48,6 +48,32 @@ public sealed class PlayerDataStoreTests : IDisposable
     }
 
     [Fact]
+    public void 滚动战报设置升级后默认开启并随各自账号保存()
+    {
+        var existing = CreateStore();
+        existing.Login("Alice");
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_databasePath};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "ALTER TABLE players DROP COLUMN show_ranked_battle_reports;";
+            command.ExecuteNonQuery();
+        }
+
+        var upgraded = CreateStore();
+        Assert.True(upgraded.Login(" Alice ").ShowRankedBattleReports);
+        Assert.True(upgraded.Login("Bob").ShowRankedBattleReports);
+        upgraded.SetShowRankedBattleReports("alice", false);
+        Assert.Throws<PlayerDataValidationException>(() => upgraded.SetShowRankedBattleReports("unknown", false));
+
+        var reopened = CreateStore();
+        Assert.False(reopened.Login("Alice").ShowRankedBattleReports);
+        Assert.True(reopened.Login("Bob").ShowRankedBattleReports);
+        reopened.SetShowRankedBattleReports("Alice", true);
+        Assert.True(CreateStore().Login("Alice").ShowRankedBattleReports);
+    }
+
+    [Fact]
     public void 管理员可搜索并改名且保留玩家自己的改名机会和审计记录()
     {
         var store = CreateStore();

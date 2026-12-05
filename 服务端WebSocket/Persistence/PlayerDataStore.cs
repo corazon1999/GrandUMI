@@ -151,6 +151,7 @@ public sealed partial class PlayerDataStore
                 card_back_id       TEXT NOT NULL DEFAULT 'classic',
                 selected_deck_name TEXT NULL,
                 equipped_champion_leader_number TEXT NULL,
+                show_ranked_battle_reports INTEGER NOT NULL DEFAULT 1,
                 created_at         INTEGER NOT NULL,
                 updated_at         INTEGER NOT NULL,
                 last_login_at      INTEGER NOT NULL
@@ -330,6 +331,7 @@ public sealed partial class PlayerDataStore
         EnsureColumn(connection, "players", "display_name_change_used", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(connection, "players", "display_name_revision", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(connection, "players", "equipped_champion_leader_number", "TEXT NULL");
+        EnsureColumn(connection, "players", "show_ranked_battle_reports", "INTEGER NOT NULL DEFAULT 1");
         EnsureColumn(connection, "card_backs", "review_status", "TEXT NOT NULL DEFAULT 'approved'");
         EnsureColumn(connection, "card_backs", "review_reason", "TEXT NOT NULL DEFAULT ''");
         EnsureColumn(connection, "card_backs", "reviewed_by_account", "TEXT NULL");
@@ -2030,6 +2032,17 @@ public sealed partial class PlayerDataStore
         transaction.Commit();
     }
 
+    public void SetShowRankedBattleReports(string account, bool enabled)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE players SET show_ranked_battle_reports=$enabled WHERE account_key=$accountKey;";
+        command.Parameters.AddWithValue("$enabled", enabled);
+        command.Parameters.AddWithValue("$accountKey", NormalizeAccountKey(account));
+        if (command.ExecuteNonQuery() == 0)
+            throw new PlayerDataValidationException("账号不存在，请重新登录。");
+    }
+
     public PlayerDataSnapshot GetPlayerData(string account)
     {
         using var connection = OpenConnection();
@@ -3092,13 +3105,14 @@ public sealed partial class PlayerDataStore
         bool canChangeDisplayName;
         string? selectedDeckName;
         string? equippedChampionLeaderNumber;
+        bool showRankedBattleReports;
 
         using (var player = connection.CreateCommand())
         {
             player.Transaction = transaction;
             player.CommandText = """
                 SELECT account, display_name, avatar, card_back_id, display_name_change_used,
-                       selected_deck_name, equipped_champion_leader_number
+                       selected_deck_name, equipped_champion_leader_number, show_ranked_battle_reports
                 FROM players WHERE id=$id;
                 """;
             player.Parameters.AddWithValue("$id", playerId);
@@ -3111,6 +3125,7 @@ public sealed partial class PlayerDataStore
             canChangeDisplayName = reader.GetInt64(4) == 0;
             selectedDeckName = reader.IsDBNull(5) ? null : reader.GetString(5);
             equippedChampionLeaderNumber = reader.IsDBNull(6) ? null : reader.GetString(6);
+            showRankedBattleReports = reader.GetBoolean(7);
         }
 
         var decks = new List<StoredDeck>();
@@ -3138,6 +3153,7 @@ public sealed partial class PlayerDataStore
             canChangeDisplayName,
             selectedDeckName,
             equippedChampionLeaderNumber,
-            decks);
+            decks,
+            showRankedBattleReports);
     }
 }
