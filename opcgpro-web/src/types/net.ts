@@ -356,6 +356,18 @@ export type RankedMode = "standard" | "wild";
 // casual 保留为旧客户端兼容值，语义等同超限休闲；新客户端默认使用 casualStandard。
 export type MatchQueueKind = "ranked" | "rankedWild" | "casualStandard" | "casual" | "hex";
 
+export interface MatchEnvironment {
+  name: string;
+  allowedSets: string[];
+  bannedCards: string[];
+}
+
+export interface MsgMatchEnvironment extends MsgBase {
+  proto: "MsgMatchEnvironment";
+  revision: number;
+  queues: Record<Exclude<MatchQueueKind, "hex">, MatchEnvironment>;
+}
+
 export interface MsgSelectRankFaction extends MsgBase {
   proto: "MsgSelectRankFaction";
   faction: RankFaction;
@@ -2127,6 +2139,7 @@ export type AnyMsg =
   | MsgDeleteDeckPlaza
   | MsgImportDecks
   | MsgEnterMatch
+  | MsgMatchEnvironment
   | MsgCancelMatch
   | MsgSelectRankFaction
   | MsgEquipSeasonTitle

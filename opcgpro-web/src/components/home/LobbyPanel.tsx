@@ -104,6 +104,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const selectedDeck  = useNetStore((s) => s.selectedDeck);
   const opponentName  = useNetStore((s) => s.opponentName);
   const matchQueueKind = useNetStore((s) => s.matchQueueKind);
+  const environment = useNetStore((s) => s.matchQueueKind === "hex" ? null : s.matchEnvironment?.queues[s.matchQueueKind]);
   const rankedMode: RankedMode = matchQueueKind === "rankedWild" || matchQueueKind === "casual" ? "wild" : "standard";
   const rankProfile = useNetStore((s) => s.rankProfiles[rankedMode]);
   const isHunterSeason = rankProfile?.seasonId === "S2";
@@ -351,6 +352,22 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                           </button>
                         </div>}
 
+                      {environment && <details className="rounded-lg border border-violet-900/40 px-3 text-sm">
+                        <summary className="py-2 font-bold text-violet-300" data-match-environment aria-live="polite">
+                          当前环境 {environment.name}
+                        </summary>
+                        <dl className="grid gap-2 pb-3 text-xs leading-5 text-gray-400">
+                          <div>
+                            <dt className="font-bold">可用卡集</dt>
+                            <dd>{environment.allowedSets.join("、") || "按当前模式规则开放"}</dd>
+                          </div>
+                          <div>
+                            <dt className="font-bold">额外禁卡</dt>
+                            <dd>{environment.bannedCards.join("、") || "无"}</dd>
+                          </div>
+                        </dl>
+                      </details>}
+
                       {isRanked && rankProfile && (isHunterSeason ? <HunterSeasonPanel profile={rankProfile} mode={rankedMode} /> : (
                         <div className="rounded-xl border border-violet-800/70 bg-violet-950/25 p-3">
                           {!rankProfile.faction ? (
@@ -452,6 +469,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                     <div className="flex flex-col items-center gap-3 py-2" role="status">
                       <div className="h-6 w-6 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
                       <p className="font-bold text-orange-300">正在寻找{matchQueueLabel}对手…</p>
+                      {environment && <p className="text-sm text-gray-400">当前环境 {environment.name}</p>}
                       <button type="button" onClick={handleCancelMatch} className="min-h-11 rounded-lg px-4 text-sm text-gray-400 hover:bg-gray-800 hover:text-white">
                         取消匹配
                       </button>

@@ -226,5 +226,21 @@ with game() as game_port, server("connected", maintenance=True) as admin_port:
     subprocess.run(["node", str(site / "tests" / "verify-title-notices.mjs"), str(game_port), grant_id, change_id],
                    env={**child_env, "GRANDUMI_FIXTURE_PLAYER_PASSWORD": password}, check=True)
 
+    environment_path = "/api/work/match-environment"
+    assert request(game_port, "GET", "/internal/admin/match-environment")[0] == 404
+    invoke("GET", environment_path, code=401, extra={"Cookie": ""})
+    environment, _ = invoke("GET", environment_path)
+    assert environment["snapshot"]["revision"] == 0 and "OP15" in environment["availableSets"]
+    update = {"queue": "ranked", "name": "隔离配置验证", "nodeId": environment["nodeId"],
+              "expectedRevision": 0, "requestId": str(uuid.uuid4()), "allowedSets": [], "bannedCards": []}
+    invoke("POST", environment_path, update, code=403, extra={"Origin": "https://grand-umi.com"})
+    invoke("POST", environment_path, {**update, "allowedSets": ["UNKNOWN"]}, code=400)
+    subprocess.run(["node", str(site / "tests" / "verify-match-environment.mjs"), str(game_port), str(admin_port),
+                    str(site.parent / "卡牌数据" / "OP15.json")],
+                   env={**child_env, "GRANDUMI_FIXTURE_PLAYER_PASSWORD": password,
+                        "GRANDUMI_FIXTURE_ADMIN_COOKIE": headers["Cookie"]}, check=True)
+    records, _ = invoke("GET", "/api/work/audit")
+    assert sum(row["operation"] == "match_environment_publish" and row["result"] == "success" for row in records) == 3
+
 print("通过：Unix 套接字维护开关、TCP 拒绝、跨站拒绝、状态冲突、运行状态同步及审计。")
 print("通过：目录限制、重复授予、替换及登录提醒确认。")

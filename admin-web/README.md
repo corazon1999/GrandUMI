@@ -24,6 +24,8 @@
 
 在玩家账号详情中可从正式称号目录授予称号，也可替换此前由后台授予的称号。操作由同机游戏服务保存并记录审计。玩家登录时会看到称号获取或变更弹窗，点「知道了」后记录为已读。
 
+在「玩法规则 → 匹配环境」可分别发布标准排位、超限排位、标准休闲和超限休闲的环境名称、可用卡集及额外禁卡。留空可用卡集时开放符合该模式规则的卡集。发布由活动游戏后端按版本保存并审计，同步通知已连接的玩家。等待中卡组不再符合新环境时退出匹配，已成立的对局继续运行。
+
 ## 正式服
 
 入口为 `https://admin.grand-umi.com`。独立的 `grandumi-admin.service` 从 `/opt/grandumi-admin/current` 启动，仅监听本机 4173。Nginx 终结 TLS。服务只接受指定主机，写请求需要同源标头；管理会话使用仅限本主机的安全 Cookie。
@@ -34,4 +36,4 @@
 
 本机验证可携带正式 Host 向管理服务请求 `/internal/ready`，就绪处理以只读方式核对共享账号、运营、赛事表。外部代理封闭该路径。公网验收包括严格 TLS、独立登录页、正式会话标识、未登录数据请求返回 401 和演练登录返回 404。生产写操作的回归使用隔离库测试。
 
-隔离业务验证命令为 `py admin-web/tests/verify-connected.py <已构建的管理站 DLL> <新的验证目录>`。称号协议验证使用 Node.js 自带的 WebSocket。Windows 验证目录通过仓库的 `Get-GrandUmiTempDirectory` 获取父路径。
+隔离业务验证命令为 `py admin-web/tests/verify-connected.py <已构建的管理站 DLL> <新的验证目录>`。称号和匹配环境的协议验证使用 Node.js 自带的 WebSocket。Windows 验证目录通过仓库的 `Get-GrandUmiTempDirectory` 获取父路径。

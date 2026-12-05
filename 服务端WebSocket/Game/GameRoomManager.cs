@@ -337,6 +337,9 @@ public static partial class GameRoomManager
         if (pinnedRuleset is not null && content.Rules != pinnedRuleset) throw new InvalidDataException("房间规则与锁定的内容版本不符");
         EnsureNewGameDeckPlayable("玩家 1", p0Deck, content.Rules, matchKind);
         EnsureNewGameDeckPlayable(vsBot ? "机器人" : "玩家 2", p1Deck, content.Rules, matchKind);
+        if (MatchEnvironmentStore.Shared.Current.For(matchKind) is { } environment &&
+            (environment.RejectDeck(p0Deck, content.Rules) ?? environment.RejectDeck(p1Deck, content.Rules)) is { } reason)
+            throw new MatchEnvironmentDeckException(reason);
 
         using var accountAdmission = ReserveAccountSeats(
             vsBot ? [p0Account] : [p0Account, p1Account]);

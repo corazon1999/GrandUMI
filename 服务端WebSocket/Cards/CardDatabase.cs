@@ -16,6 +16,7 @@ public static class CardDatabase
     private static bool _loaded;
 
     public static int Count => _byNumber.Count;
+    internal static IEnumerable<string> SetCodes => _bySet.Keys;
     /// <summary>启动时一次性计算的“规范相对路径 + 原始文件字节”SHA-256。</summary>
     public static string ContentHash { get; private set; } = string.Empty;
 

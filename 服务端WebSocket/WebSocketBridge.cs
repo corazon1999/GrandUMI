@@ -654,6 +654,7 @@ public static partial class WebSocketBridge
             PushQueuedFriendMessages(s);
             SendRankSnapshot(s);
             SendMaintenanceState(s);
+            Send(s.SessionId, MatchEnvironmentMessage(MatchEnvironmentStore.Shared.Current));
             Log($"登录 ✅ {playerData.Account}");
 
             // 两个登录请求并发时，只有当前账号索引指向的最新连接有权恢复房间。
@@ -1247,6 +1248,12 @@ public static partial class WebSocketBridge
         var queue = QueueFor(queueKind);
         lock (MatchQueueGate)
         {
+            if (MatchEnvironmentStore.Shared.Current.For(MatchKindForQueue(queueKind))
+                    ?.RejectDeck(deck, CardRulesetManager.Current) is { } reason)
+            {
+                SendMatchEnvironmentDenial(s, reason);
+                return;
+            }
             // 从“校验空闲”到“加入队列”必须是账号级原子操作。配对取出后、房间索引建立前，
             // IsMatching 会短暂为 false，账号占位仍保留，防止另一条并发请求进入其它队列。
             if (StatusOf(s) != "idle" || !TryReserveMatchAccount(s))
@@ -1264,8 +1271,8 @@ public static partial class WebSocketBridge
             s.MatchRankPoints = rankedProfile?.RankPoints ?? 0;
             s.IsMatching = true;
             queue.Enqueue(s);
+            Send(s.SessionId, new { proto = "MsgEnterMatch", result = true, queueKind });
         }
-        Send(s.SessionId, new { proto = "MsgEnterMatch", result = true, queueKind });
         Log($"{QueueLabel(queueKind)}匹配加入 {s.Account}");
         TryMatch(queueKind);
         _ = RetryMatchSweepAsync(s, queueKind);
@@ -1416,6 +1423,11 @@ public static partial class WebSocketBridge
             {
                 Send(p1.SessionId, new { proto = "MsgEnterMatch", result = false, logStr = ex.Message });
                 Send(p2.SessionId, new { proto = "MsgEnterMatch", result = false, logStr = ex.Message });
+            }
+            catch (MatchEnvironmentDeckException ex)
+            {
+                SendMatchEnvironmentDenial(p1, ex.Message);
+                SendMatchEnvironmentDenial(p2, ex.Message);
             }
             catch (AccountRoomOccupiedException ex)
             {

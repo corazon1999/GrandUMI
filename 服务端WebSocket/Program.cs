@@ -6,6 +6,7 @@ using GrandUMI.Game.Logging;
 using GrandUMI.Game.Ranked;
 using GrandUMI.Game.Tournaments;
 using GrandUMI.Game.Stats;
+using GrandUMI.Game.Validation;
 using GrandUMI.Effects.Rules;
 using GrandUMI.Persistence;
 using GrandUMI.Training;
@@ -251,6 +252,10 @@ var adminOperationsMetricsCache = new AdminOperationsMetricsCache(
 
 var tournamentStore = new TournamentStore(Path.Combine(Path.GetDirectoryName(playerDataStore.DatabasePath)!, "tournaments.db"));
 TournamentRuntime.Initialize(tournamentStore);
+var matchEnvironmentDirectory = Environment.GetEnvironmentVariable("GRANDUMI_DATA_DIR");
+MatchEnvironmentStore.Initialize(Path.Combine(
+    string.IsNullOrWhiteSpace(matchEnvironmentDirectory) ? Path.GetDirectoryName(playerDataStore.DatabasePath)! : matchEnvironmentDirectory,
+    "match-environment.json"));
 GameRoomManager.InitializeMaintenance(Path.Combine(
     Path.GetDirectoryName(playerDataStore.DatabasePath)!,
     "maintenance-state.json"));
@@ -291,6 +296,7 @@ if (!string.IsNullOrEmpty(adminSocket))
 {
     MaintenanceControlEndpoints.Map(app);
     AdminTitleEndpoints.Map(app, sharedAccountDatabase);
+    MatchEnvironmentEndpoints.Map(app);
 }
 InternationalAuthEndpoints.Map(app, internationalAuth, accountAuthenticationStore);
 app.UseWebSockets(new WebSocketOptions

@@ -62,6 +62,28 @@ internal sealed class AdminGameClient(AdminData data)
 {
     private readonly string? connectedSocket = Environment.GetEnvironmentVariable("GRANDUMI_ADMIN_GAME_SOCKET");
 
+    internal async Task<IResult> ForwardJson(Func<HttpClient, Task<HttpResponseMessage>> send, string unavailable,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var client = Open();
+            if (client is not null)
+            {
+                using var response = await send(client);
+                if (response.Content.Headers.ContentType?.MediaType == "application/json")
+                {
+                    var payload = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(cancellationToken);
+                    return Results.Json(payload, statusCode: (int)response.StatusCode);
+                }
+            }
+        }
+        catch (HttpRequestException) { }
+        catch (IOException) { }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+        return Results.Json(new { error = unavailable }, statusCode: 503);
+    }
+
     internal HttpClient? Open()
     {
         if (data.Demo) return null;

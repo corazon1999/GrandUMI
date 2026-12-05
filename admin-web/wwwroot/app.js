@@ -17,7 +17,8 @@ const penaltyKinds = {mute:"禁言",match_ban:"禁止匹配",spectate_chat_ban:"
 function environmentName() { return identity.demo ? "本地演练库" : identity.production ? "正式服" : "已配置业务库"; }
 const eventStatuses = {pending:"待审核",approved:"开放报名",swiss:"瑞士轮",cut:"淘汰赛",completed:"已结束",cancelled:"已取消",rejected:"已驳回"};
 const tiers = {Silver:"银色",Gold:"金色",Rainbow:"棱彩"};
-const auditNames = {case_transition:"案件状态变更",admin_player_search:"查询玩家",create_case:"创建案件",maintenance_set_intent:"请求变更维护模式",maintenance_set:"维护模式变更",player_title_grant_intent:"请求变更称号",player_title_grant:"玩家称号变更"};
+const auditNames = {case_transition:"案件状态变更",admin_player_search:"查询玩家",create_case:"创建案件",maintenance_set_intent:"请求变更维护模式",maintenance_set:"维护模式变更",player_title_grant_intent:"请求变更称号",player_title_grant:"玩家称号变更",match_environment_publish_intent:"请求发布匹配环境",match_environment_publish:"发布匹配环境"};
+const matchQueueLabels = {ranked:"标准排位",rankedWild:"超限排位",casualStandard:"标准休闲",casual:"超限休闲"};
 let identity = {account:null, demo:false};
 let generation = 0;
 let noticeTimer;
@@ -296,9 +297,59 @@ function bindNotices() {
   f.onsubmit=e=>{e.preventDefault();localStorage.setItem(draftKey(),input.value);message("草稿已保存在本机。");};
 }
 async function rules(q) {
+  const match=q.get("view")==="match";
+  const tabs='<div class="chips" aria-label="玩法规则分类">'+
+    '<a class="chip" href="#rules" aria-pressed="'+!match+'">海克斯品质</a>'+
+    '<a class="chip" href="#rules?view=match" aria-pressed="'+match+'">匹配环境</a></div>';
+  if (match) return title("玩法规则","配置排位与休闲使用的卡池") + tabs + await matchEnvironment(q);
   const items=await api("work/rules"), tier=q.get("tier")||"", filtered=items.filter(h=>!tier||h.tier===tier);
-  return title("玩法规则","当前数据环境使用的海克斯品质配置")+'<div class="chips">'+[["","全部"],...Object.entries(tiers)].map(([key,label])=>'<a class="chip" aria-pressed="'+(tier===key)+'" href="'+esc(href("rules",{tier:key}))+'">'+label+'</a>').join("")+'</div>'+
+  return title("玩法规则","当前数据环境使用的海克斯品质配置")+tabs+'<div class="chips">'+[["","全部"],...Object.entries(tiers)].map(([key,label])=>'<a class="chip" aria-pressed="'+(tier===key)+'" href="'+esc(href("rules",{tier:key}))+'">'+label+'</a>').join("")+'</div>'+
     panel("海克斯目录",filtered.map(h=>'<div class="row"><div class="row-title"><b>'+esc(h.name)+'</b><small>'+esc(h.description)+'</small></div>'+badge(tiers[h.tier]??h.tier)+'</div>').join("")||blank("没有该品质的条目。"),'<small>'+filtered.length+' 项</small>');
+}
+async function matchEnvironment(q) {
+  try {
+    const {nodeId,snapshot,availableSets}=await api("work/match-environment");
+    const selected=q.get("queue");
+    const queue=Object.hasOwn(matchQueueLabels,selected)?selected:"ranked";
+    const environment=snapshot.queues[queue];
+    const links='<div class="chips" aria-label="匹配队列">'+Object.entries(matchQueueLabels).map(([key,label])=>
+      '<a class="chip" aria-pressed="'+(queue===key)+'" href="'+esc(href("rules",{view:"match",queue:key}))+'">'+label+'</a>').join("")+'</div>';
+    return links + panel(matchQueueLabels[queue],
+      '<form class="pane-body stack" id="match-environment-form" data-node="'+esc(nodeId)+'" data-queue="'+queue+
+      '" data-revision="'+esc(snapshot.revision)+'">'+
+      '<label class="field">环境名称<input name="name" required maxlength="32" value="'+esc(environment.name)+'"></label>'+
+      '<label class="field">可用卡集<textarea name="allowedSets" rows="3" placeholder="例如 OP18, ST37, ST38">'+esc(environment.allowedSets.join(", "))+'</textarea>'+
+      '<small>用逗号、空格或换行分隔。留空时开放所有符合当前规则的卡集。</small></label>'+
+      '<details><summary>查看卡集编号</summary><p>'+esc(availableSets.join("、"))+'</p></details>'+
+      '<label class="field">额外禁卡<textarea name="bannedCards" rows="3" placeholder="例如 OP18-118">'+esc(environment.bannedCards.join(", "))+'</textarea>'+
+      '<small>填写卡牌编号，适用于领航和主卡组。该队列的现有轮换及禁卡规则同时生效。</small></label>'+
+      '<div class="actions"><button type="submit" class="btn primary">发布环境</button></div></form>',
+      '<small>生效版本 '+esc(snapshot.revision)+'</small>');
+  } catch(error) {
+    return panel("匹配环境",blank(error.message));
+  }
+}
+function bindMatchEnvironment() {
+  const form=workspace.querySelector("#match-environment-form");
+  if (!form) return;
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const {node,queue,revision}=form.dataset;
+    const name=form.elements.name.value.trim();
+    const tokens=field=>form.elements[field].value.split(/[\s,，、]+/).filter(Boolean);
+    if (!window.confirm("发布「"+matchQueueLabels[queue]+"」的环境「"+name+"」？玩家大厅将立即同步。")) return;
+    const button=form.querySelector("button");
+    button.disabled=true;
+    try {
+      await api("work/match-environment",{queue,name,allowedSets:tokens("allowedSets"),bannedCards:tokens("bannedCards"),
+        nodeId:node,expectedRevision:Number(revision),requestId:crypto.randomUUID()});
+      message("匹配环境已发布。");
+      if (workspace.contains(form)) await route();
+    } catch(error) {
+      message(error.message);
+      button.disabled=false;
+    }
+  };
 }
 async function operations() {
   const [d, rt, findings, control] = await Promise.all([
@@ -363,6 +414,7 @@ async function route() {
     if(page==="players")bindPlayers();
     if(page==="cases")bindCases(q);
     if(page==="notices")bindNotices();
+    if(page==="rules")bindMatchEnvironment();
     if(page==="operations")bindOperations();
     if(page==="audit")workspace.querySelector("#verify-audit").onclick=async e=>{
       const b=e.currentTarget; b.disabled=true;

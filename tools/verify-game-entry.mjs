@@ -90,6 +90,20 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
       matched = true;
       const send = value => sockets.at(-1).send(JSON.stringify(value));
       if (mode === "storage-failure") {
+        const environment = (name, allowedSets = [], bannedCards = []) => ({ name, allowedSets, bannedCards });
+        const queues = { ranked: environment("常规排位"), rankedWild: environment("超限排位"),
+          casualStandard: environment("常规休闲"), casual: environment("超限休闲") };
+        send({ proto: "MsgMatchEnvironment", revision: 1, queues });
+        await current.getByText("当前环境 常规休闲", { exact: true }).waitFor();
+        send({ proto: "MsgMatchEnvironment", revision: 2, queues: { ...queues,
+          ranked: environment("周末排位"), casualStandard: environment("周末休闲", ["OP15"], ["OP15-002"]) } });
+        await current.getByText("当前环境 周末休闲", { exact: true }).click();
+        await current.getByText("OP15-002", { exact: true }).waitFor();
+        send({ proto: "MsgMatchEnvironment", revision: 1, queues });
+        await current.getByRole("button", { name: "排位匹配", exact: true }).click();
+        await current.getByText("当前环境 周末排位", { exact: true }).waitFor();
+        await current.getByRole("button", { name: "休闲匹配", exact: true }).click();
+        await current.getByText("当前环境 周末休闲", { exact: true }).waitFor();
         const start = current.getByRole("button", { name: /^开始.*匹配$/ });
         await start.evaluate(button => { button.click(); button.click(); });
         await current.getByText("正在提交匹配…", { exact: true }).waitFor();

@@ -11,6 +11,7 @@ var data = new AdminData();
 var game = new AdminGameClient(data);
 var maintenance = new AdminMaintenance(game);
 var titles = new AdminTitles(game);
+var matchEnvironment = new AdminMatchEnvironment(game);
 var builder = WebApplication.CreateBuilder(args);
 var port = int.Parse(Environment.GetEnvironmentVariable("GRANDUMI_ADMIN_PORT") ?? "4173");
 builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
@@ -181,6 +182,9 @@ api.MapGet("/player-titles", (string? account, CancellationToken ct) => titles.R
 api.MapPost("/player-titles", (AdminTitles.Grant command, HttpContext c) =>
     titles.Write((string)c.Items["actor"]!, command, c.RequestAborted));
 api.MapGet("/events", () => new { available = data.HasEvents, items = data.Events() });
+api.MapGet("/match-environment", (CancellationToken ct) => matchEnvironment.Read(ct));
+api.MapPost("/match-environment", (AdminMatchEnvironment.Change command, HttpContext c) =>
+    matchEnvironment.Write((string)c.Items["actor"]!, command, c.RequestAborted));
 api.MapGet("/rules", () =>
 {
     var active = data.ActiveHex();

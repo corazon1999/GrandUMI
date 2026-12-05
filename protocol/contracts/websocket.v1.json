@@ -163,6 +163,7 @@
     "MsgLikeDeckPlaza",
     "MsgLogin",
     "MsgMaintenanceState",
+    "MsgMatchEnvironment",
     "MsgMatchFound",
     "MsgOnlineCount",
     "MsgOperationsCaseAppeal",
