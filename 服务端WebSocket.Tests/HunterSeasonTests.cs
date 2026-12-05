@@ -44,6 +44,35 @@ public sealed class HunterSeasonTests : IDisposable
         Assert.Equal("云赛事冠军 I", restarted.GetProfileSnapshot("易云", "易云", Now).EquippedSeasonTitle);
     }
 
+    [Fact]
+    public void 管理站可升级历史云赛事冠军并在重启后保留佩戴和登录提醒()
+    {
+        SeedCloudChampionProfiles();
+        var store = TestHonorStore(false);
+        const string previous = "云赛事冠军 III";
+        const string upgraded = "云赛事冠军 V";
+        const string account = "凤梨";
+        const string actor = "释迦";
+        var id = Guid.NewGuid().ToString();
+        Assert.Equal(previous, Assert.Single(store.GetAdminTitleState(account).UpgradeableCloudTitles));
+        Assert.Throws<SeasonTitleValidationException>(() =>
+            store.GrantAdminTitle(actor, account, "S1 海贼王", previous, Guid.NewGuid().ToString()));
+        Assert.Throws<SeasonTitleValidationException>(() =>
+            store.GrantAdminTitle(actor, "其他玩家", upgraded, previous, Guid.NewGuid().ToString()));
+
+        store.GrantAdminTitle(actor, account, upgraded, previous, id);
+        store.GrantAdminTitle(actor, account, upgraded, previous, id);
+        var restarted = TestHonorStore(false);
+        var snapshot = restarted.GetProfileSnapshot(account, account, Now);
+        Assert.Equal(upgraded, Assert.Single(snapshot.SeasonTitles));
+        Assert.Equal(upgraded, snapshot.EquippedSeasonTitle);
+        Assert.Equal(upgraded, restarted.GetPublicEquippedSeasonTitle(account));
+        Assert.Equal(new SeasonTitleNotice(id, upgraded, previous), Assert.Single(restarted.ReadSeasonTitleNotices(account)));
+        Assert.Empty(restarted.ReadSeasonTitleNotices("ling"));
+        restarted.AcknowledgeSeasonTitleNotice(account, id);
+        Assert.Empty(restarted.ReadSeasonTitleNotices(account));
+    }
+
     private void SeedCloudChampionProfiles()
     {
         using var connection = new SqliteConnection($"Data Source={_path}");

@@ -221,15 +221,18 @@ async function players() {
 async function playerTitles(player) {
   if (identity.demo) return panel("玩家称号",blank("接入游戏服务后可授予和替换称号。"));
   try {
-    const {catalog,owned,granted}=await api("work/player-titles?account="+encodeURIComponent(player.account));
+      const {catalog,owned,granted,upgradeableCloudTitles=[]}=await api("work/player-titles?account="+encodeURIComponent(player.account));
     const option=title=>'<option value="'+esc(title)+'">'+esc(title)+'</option>';
     const available=catalog.filter(title=>!owned.includes(title));
+      const cloudUpgrade="云赛事冠军 V";
+      const priorCloudOptions=available.includes(cloudUpgrade)?upgradeableCloudTitles:[];
     const current='<div class="pane-body">'+details([["已拥有",owned.join("、")||"暂无"],["后台授予",granted.join("、")||"暂无"]]);
     if (!available.length) return panel("玩家称号",current+'<p>该玩家已拥有全部可选称号。</p></div>');
     return panel("玩家称号",current+
       '<form id="player-title-grant" class="stack" data-account="'+esc(player.account)+'" data-name="'+esc(player.displayName)+'">'+
       '<label class="field">选择称号<select name="title" required><option value="">请选择</option>'+available.map(option).join("")+'</select></label>'+
-      (granted.length?'<label class="field">替换后台授予的称号<select name="previousTitle"><option value="">新增称号</option>'+granted.map(option).join("")+'</select></label>':"")+
+        (granted.length||priorCloudOptions.length?'<label class="field">替换已有称号<select name="previousTitle"><option value="">新增称号</option>'+granted.map(option).join("")+
+          priorCloudOptions.map(title=>'<option value="'+esc(title)+'" data-upgrade-target="'+esc(cloudUpgrade)+'" disabled>'+esc(title)+'（可升级为 V）</option>').join("")+'</select></label>':"")+
       '<p>玩家下次登录时会收到提醒。</p><button type="submit" class="btn primary">核对并授予</button></form></div>');
   } catch(error) {
     return panel("玩家称号",blank(error.message));
@@ -242,6 +245,13 @@ function bindPlayers() {
   workspace.querySelectorAll("[data-player]").forEach(b=>b.onclick=()=>{playerSearch.selected=b.dataset.player;route();});
   const grant=workspace.querySelector("#player-title-grant");
   if (!grant) return;
+    const previous=grant.elements.previousTitle;
+    if (previous) grant.elements.title.onchange=()=>{
+      for (const option of previous.querySelectorAll("[data-upgrade-target]")) {
+        option.disabled=option.dataset.upgradeTarget!==grant.elements.title.value;
+        if (option.disabled&&option.selected) previous.value="";
+      }
+    };
   let pending;
   grant.onsubmit=async event=>{
     event.preventDefault();

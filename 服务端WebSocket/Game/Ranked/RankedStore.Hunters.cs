@@ -175,11 +175,14 @@ public sealed partial class RankedStore
             update.CommandText = """
                 UPDATE rank_season_title_equipment
                 SET title=$title,updated_at_utc=$now
-                WHERE account_key=$key AND title<>$title;
+                WHERE account_key=$key AND title<>$title AND title IN ($cloud1,$cloud2,$cloud3);
                 """;
             update.Parameters.AddWithValue("$key", accountKey);
             update.Parameters.AddWithValue("$title", title);
             update.Parameters.AddWithValue("$now", ChatDecorationUtcText(DateTime.UtcNow));
+            update.Parameters.AddWithValue("$cloud1", LegacyCloudChampionTitles[0]);
+            update.Parameters.AddWithValue("$cloud2", LegacyCloudChampionTitles[1]);
+            update.Parameters.AddWithValue("$cloud3", LegacyCloudChampionTitles[2]);
             changed |= update.ExecuteNonQuery() > 0;
         }
         if (changed)
@@ -211,7 +214,11 @@ public sealed partial class RankedStore
         using var reader = read.ExecuteReader();
         while (reader.Read()) titles.Add(reader.GetString(1));
         titles.AddRange(ReadOtherSeasonTitles(key).Select(item => item.Title));
-        if (includeAdminGrants) titles.AddRange(ReadActiveAdminTitles(key).Select(item => item.Title));
+        if (includeAdminGrants)
+        {
+            foreach (var (_, title, upgradedTitle) in ReadActiveAdminTitles(key))
+                ApplyAdminTitle(titles, title, upgradedTitle);
+        }
         return titles.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
     }
 
@@ -259,13 +266,27 @@ public sealed partial class RankedStore
                 list.Add(reader.GetString(1));
             }
         }
-        foreach (var (key, title) in ReadOtherSeasonTitles().Concat(HasSeasonArchives
-            ? ReadActiveAdminTitles() : []))
+        foreach (var (key, title) in ReadOtherSeasonTitles())
         {
             if (!titles.TryGetValue(key, out var list)) titles[key] = list = new List<string>();
             if (!list.Contains(title, StringComparer.Ordinal)) list.Add(title);
         }
+        if (HasSeasonArchives)
+        {
+            foreach (var (key, title, upgradedTitle) in ReadActiveAdminTitles())
+            {
+                if (!titles.TryGetValue(key, out var list)) titles[key] = list = new List<string>();
+                ApplyAdminTitle(list, title, upgradedTitle);
+            }
+        }
         return titles.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value, StringComparer.Ordinal);
+    }
+
+    private static void ApplyAdminTitle(List<string> titles, string title, string? upgradedTitle)
+    {
+        // 升级只改变称号柜与展示，历史赛事归档保持原记录。
+        if (upgradedTitle is not null) titles.RemoveAll(item => item == upgradedTitle);
+        if (!titles.Contains(title, StringComparer.Ordinal)) titles.Add(title);
     }
 
     private RankSnapshot? SelectHunterSea(string account, string? name, string sea, DateTime observedAtUtc)

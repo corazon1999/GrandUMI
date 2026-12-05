@@ -106,7 +106,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
             if (message.proto === "MsgAckSeasonTitleNotice") {
               if (message.id === "title-grant") {
                 reply = { proto: "MsgSeasonTitleNotices", notices: [
-                  { id: "title-replace", title: "云赛事冠军 II", previousTitle: "云赛事冠军 I" },
+                  { id: "title-replace", title: "云赛事冠军 V", previousTitle: "云赛事冠军 I" },
                 ] };
               } else if (message.id === "title-replace") {
                 reply = { proto: "MsgSeasonTitleNotices", notices: [] };
@@ -143,7 +143,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
               if (reply.proto === "MsgLogin" && reply.result && reply.account === "google-fixture") {
                 this.onmessage?.({ data: JSON.stringify({ proto: "MsgSeasonTitleNotices", notices: [
                   { id: "title-grant", title: "云赛事冠军 I", previousTitle: null },
-                  { id: "title-replace", title: "云赛事冠军 II", previousTitle: "云赛事冠军 I" },
+                  { id: "title-replace", title: "云赛事冠军 V", previousTitle: "云赛事冠军 I" },
                 ] }) });
               }
             }, 0);
@@ -546,7 +546,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await assertVisibleTouchTarget(grantOk);
         await grantOk.click();
         const replacement = page.getByRole("dialog", { name: "称号已变更" });
-        await replacement.getByText("云赛事冠军 II", { exact: true }).waitFor();
+        await replacement.locator('[data-season-honor="云赛事冠军 V"]').waitFor();
         await replacement.getByRole("button", { name: "知道了" }).click();
         await replacement.waitFor({ state: "hidden" });
         assert.deepEqual(errors, [], "登录和进入大厅出现浏览器异常。");
