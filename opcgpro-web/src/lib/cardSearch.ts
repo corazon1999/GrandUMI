@@ -1,43 +1,15 @@
 import { ALL_SET_NAMES } from "@/data/cardSets";
 import { parseCardColors, sharesCardColor } from "@/lib/colorMap";
 import { normalizeAttackAttributes } from "@/lib/attackAttributeEffects";
+import { cardSetReleaseRank, isSubscriptOneHiddenByDefault } from "./cardCatalogRules.mjs";
 import type { CardData } from "@/types/card";
+
+export { isSubscriptOneHiddenByDefault, STANDARD_LEGAL_SUBSCRIPT_ONE_CARDS } from "./cardCatalogRules.mjs";
 
 export const CARD_PROPERTIES = ["", "斩", "打", "射", "知", "特"];
 export const CARD_TYPES = ["", "Character", "Stage", "Event"];
 export const CARD_RARITIES = ["", "L", "SR", "R", "UC", "C", "SEC", "P"];
 export const CARD_COSTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-
-/**
- * 官方确认可在当前标准环境继续使用的角标 1 卡。
- * 这些卡保留真实角标数据，但不受“默认隐藏角标 1 卡”的浏览筛选影响。
- */
-export const STANDARD_LEGAL_SUBSCRIPT_ONE_CARDS = new Set<string>([
-  "OP01-016",
-  "OP01-039",
-  "OP01-055",
-  "OP01-120",
-  "OP02-005",
-  "OP02-013",
-  "OP02-068",
-  "OP03-008",
-  "OP03-025",
-  "OP03-044",
-  "OP03-048",
-  "OP03-072",
-  "OP03-097",
-  "OP04-016",
-  "OP04-077",
-  "OP04-083",
-  "OP04-096",
-  "ST01-011",
-  "ST02-007",
-  "ST06-008",
-]);
-
-export function isSubscriptOneHiddenByDefault(card: CardData): boolean {
-  return card.subscript === 1 && !STANDARD_LEGAL_SUBSCRIPT_ONE_CARDS.has(card.number);
-}
 
 export const CARD_SET_GROUPS: { label: string; sets: string[] }[] = [
   { label: "OP 主弹", sets: ALL_SET_NAMES.filter((set) => set.startsWith("OP")) },
@@ -94,44 +66,9 @@ const TYPE_ORDER: Record<string, number> = {
   Stage: 2,
 };
 
-// 发售顺序：越靠后表示越晚发售，同费用下排在越前面。
-const SET_RELEASE_ORDER: Record<string, number> = (() => {
-  const order = [
-    "OP01",    "ST01","ST02","ST03","ST04","ST05","ST06",
-    "OP02",    "ST07",
-    "ST08","ST09",
-    "EB01",
-    "OP03",    "ST10",
-    "OP04",    "EB02",
-    "ST11","ST12",
-    "OP05",    "ST13",
-    "ST14",
-    "OP06",
-    "EB03",
-    "OP07",    "ST15","ST16","ST17",
-    "OP08",    "ST18","ST19","ST20",
-    "OP09",    "ST21",
-    "PRB01",
-    "OP10",    "ST22","ST23","ST24","ST25","ST26",
-    "OP11",    "EB04",
-    "OP12",    "ST27","ST28",
-    "OP13",    "PRB02",
-    "OP14",    "ST29","ST30",
-    "OP15",
-    "OP16",    "ST31","ST32","ST33","ST34","ST35","ST36",
-    "OP17",    "EB05", "OP18", "ST37", "ST38", "EB06",
-    "P",
-  ];
-  const map: Record<string, number> = {};
-  order.forEach((code, index) => {
-    map[code] = index + 1;
-  });
-  return map;
-})();
-
 function compareSetNewness(a: string, b: string): number {
-  const orderA = SET_RELEASE_ORDER[a] ?? 0;
-  const orderB = SET_RELEASE_ORDER[b] ?? 0;
+  const orderA = cardSetReleaseRank(a);
+  const orderB = cardSetReleaseRank(b);
   if (orderA !== orderB) return orderB - orderA;
   return b.localeCompare(a);
 }

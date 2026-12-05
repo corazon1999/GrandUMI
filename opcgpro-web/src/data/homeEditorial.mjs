@@ -1,25 +1,49 @@
 // 首页策展内容。卡名、颜色、费用、卡图及可用状态统一从当前卡库读取。
+import { cardSetReleaseRank, isSubscriptOneHiddenByDefault } from "../lib/cardCatalogRules.mjs";
 
 export const HOME_CARD_BATCHES = [
   {
-    id: "op18-alt-art",
-    name: "OP18 主卡集",
-    sets: ["OP18"],
-    cards: ["OP18-001", "OP18-005", "OP18-016", "OP18-046", "OP18-060", "OP18-097", "OP18-117"],
+    id: "eb06",
+    name: "EB06 补充包",
+    sets: ["EB06"],
   },
   {
     id: "st37-st38",
     name: "ST37 / ST38 预组",
     sets: ["ST37", "ST38"],
-    cards: ["ST37-001", "ST37-005", "ST37-006", "ST37-013", "ST38-001", "ST38-003", "ST38-008"],
+    previewPerSet: 4,
   },
   {
-    id: "eb06",
-    name: "EB06 补充包",
-    sets: ["EB06"],
-    cards: ["EB06-001"],
+    id: "op18-alt-art",
+    name: "OP18 主卡集",
+    sets: ["OP18"],
+    previewPerSet: 7,
   },
-];
+].sort((a, b) => Math.max(...b.sets.map(cardSetReleaseRank)) - Math.max(...a.sets.map(cardSetReleaseRank)));
+
+/**
+ * @template {{ number: string, subscript?: number | string }} T
+ * @param {{ sets: string[], previewPerSet?: number }} batch
+ * @param {Iterable<T>} catalog
+ */
+export function selectHomeBatchCards(batch, catalog) {
+  /** @type {Map<string, Map<string, T>>} */
+  const cardsBySet = new Map(batch.sets.map((set) => [set, new Map()]));
+  for (const card of catalog) {
+    cardsBySet.get(card.number.split("-")[0])?.set(card.number, card);
+  }
+  let count = 0;
+  /** @type {T[]} */
+  const cards = [];
+  for (const setCards of cardsBySet.values()) {
+    const sorted = [...setCards.values()]
+      .filter((card) => !isSubscriptOneHiddenByDefault(card))
+      .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
+    count += sorted.length;
+    cards.push(...sorted.slice(0, batch.previewPerSet));
+  }
+  return { count, cards };
+}
 
 /** @type {{ id:string, title:string, leader:string, description:string, core:string[], entries:[string, number][] }[]} */
 export const HOME_DECK_TEMPLATES = [

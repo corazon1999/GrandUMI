@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { createLucideIcon, Flame, Leaf, Moon, Waves } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { loadCardSet } from "@/data/CardLoader";
 import type { HomeUpdates } from "@/data/changelog";
+import { selectHomeBatchCards } from "@/data/homeEditorial.mjs";
 import { CLIENT_BUILD_COMMIT } from "@/lib/clientBuild";
 import homeCatalog from "@/data/homeCatalog.generated.json";
+import { useContentVersion } from "@/hooks/useCardArtVersion";
 import HomeCardImage, { type HomeCardPreview } from "./HomeCardImage";
 import VolumeCoverCarousel from "./VolumeCoverCarousel";
 import HomeMarketPreview from "./HomeMarketPreview";
@@ -82,6 +85,32 @@ function MiniCard({ card, onClick }: { card: HomeCardPreview; onClick: () => voi
 export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChangelog, onOpenFeedback }: HomeLandingProps) {
   const [batchIndex, setBatchIndex] = useState(0);
   const batch = homeCatalog.batches[batchIndex];
+  const contentVersion = useContentVersion();
+  const [loadedBatch, setLoadedBatch] = useState<{ id: string; count: number; cards: HomeCardPreview[] }>();
+  const recent = loadedBatch?.id === batch.id ? loadedBatch : batch;
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all(batch.sets.map(loadCardSet)).then((sets) => {
+      if (!active) return;
+      const { count, cards } = selectHomeBatchCards(batch, sets.flat());
+      setLoadedBatch({
+        id: batch.id,
+        count,
+        cards: cards.map((card) => ({
+          number: card.number,
+          name: card.name,
+          color: card.color,
+          rarity: card.rarity,
+          image: card.sprites[0] ?? card.sprite,
+          fallbackImage: card.image,
+          pending: card.playability === "pending",
+        })),
+      });
+    }).catch(() => { /* 资料暂不可用时保留已有预览。 */ });
+    return () => { active = false; };
+  }, [batch, contentVersion]);
+
   const showCard = (number: string) => onNavigate({ view: "catalog", catalog: { query: number, card: number } });
   const play = () => onNavigate({ view: "lobby" });
 
@@ -121,9 +150,9 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
           <div role="group" aria-label="切换收录批次" className="mb-3 flex flex-wrap gap-1.5">
             {homeCatalog.batches.map((option, index) => <button key={option.id} type="button" aria-pressed={batchIndex === index} onClick={() => setBatchIndex(index)} className={ACTION}><span aria-hidden="true" className={styles.selectionMark} />{option.name}</button>)}
           </div>
-          <p className={styles.muted + " mb-2 text-xs"}>{batch.name} · 当前收录 {batch.count} 张</p>
+          <p className={styles.muted + " mb-2 text-xs"}>{batch.name} · 当前收录 {recent.count} 张</p>
           <div className="grid grid-cols-2 gap-2 @[640px]:grid-cols-4 @[1024px]:grid-cols-7 @[1024px]:gap-3">
-            {batch.cards.map((card) => <MiniCard key={card.number} card={card} onClick={() => showCard(card.number)} />)}
+            {recent.cards.map((card) => <MiniCard key={card.number} card={card} onClick={() => showCard(card.number)} />)}
           </div>
         </section>
 

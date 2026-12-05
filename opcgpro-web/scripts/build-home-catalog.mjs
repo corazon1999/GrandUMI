@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cardArtPaths } from "../src/lib/catalogImageVariants.mjs";
-import { HOME_CARD_BATCHES, HOME_DECK_TEMPLATES } from "../src/data/homeEditorial.mjs";
+import { HOME_CARD_BATCHES, HOME_DECK_TEMPLATES, selectHomeBatchCards } from "../src/data/homeEditorial.mjs";
 
 const COLORS = ["红", "绿", "蓝", "紫", "黑", "黄"];
 
@@ -62,11 +62,10 @@ function buildHomeCatalog(root, sourceCards, manifest, pendingNumbers) {
     cardCount: cards.size,
     setCount: groups.size,
     leaders,
-    batches: HOME_CARD_BATCHES.map((batch) => ({
-      ...batch,
-      count: batch.sets.reduce((sum, set) => sum + (groups.get(set) ?? 0), 0),
-      cards: batch.cards.map((number) => preview(cardByNumber(number))),
-    })),
+    batches: HOME_CARD_BATCHES.map((batch) => {
+      const { count, cards: selected } = selectHomeBatchCards(batch, cards.values());
+      return { ...batch, count, cards: selected.map(preview) };
+    }),
   };
 
   writeFileSync(join(root, "src", "data", "homeCatalog.generated.json"), JSON.stringify(catalog));

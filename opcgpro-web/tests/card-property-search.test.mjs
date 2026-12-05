@@ -14,7 +14,12 @@ function loadModule(file) {
   const compiled = ts.transpileModule(readFileSync(file, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const require = (specifier) => loadModule(path.join(sourceRoot, `${specifier.slice(2)}.ts`));
+  const require = (specifier) => {
+    const dependency = specifier.startsWith("@/")
+      ? path.resolve(sourceRoot, specifier.slice(2))
+      : path.resolve(path.dirname(file), specifier);
+    return loadModule(path.extname(dependency) ? dependency : dependency + ".ts");
+  };
   Function("module", "exports", "require", compiled)(module, module.exports, require);
   return module.exports;
 }

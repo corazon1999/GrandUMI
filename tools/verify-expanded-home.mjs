@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { isSubscriptOneHiddenByDefault } from "../opcgpro-web/src/lib/cardCatalogRules.mjs";
 import { getHomeUpdates } from "../opcgpro-web/src/data/changelog.ts";
 import {installMetaStatsFixture} from "./meta-stats-browser-fixture.mjs";
 
 const sections = ["hero", "recent", "market", "updates"];
+const eb06 = JSON.parse(await readFile(new URL("../opcgpro-web/public/data/EB06.json", import.meta.url), "utf8"));
+const eb06Count = eb06.filter(card => !isSubscriptOneHiddenByDefault(card)).length;
 
 /** 在发布构建中验证真实路由、页面密度和匿名组卡。 */
 export async function verifyExpandedHome(browser, baseUrl, viewport) {
@@ -43,7 +47,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       }));
     }));
     // 首屏图片可能先于 React 接管就返回 404，必须仍能显示同一张卡的高清 WebP。
-    await page.route("**/cards-thumb/catalog-v1/**/OP18-046.avif*", route => route.fulfill({ status: 404 }));
+    await page.route("**/cards-thumb/catalog-v1/**/EB06-001.avif*", route => route.fulfill({ status: 404 }));
     await page.goto(baseUrl + "/home", { waitUntil: "load" });
     const landing = page.locator("[data-home-landing]");
     const section = name => landing.locator('[data-home-section="' + name + '"]');
@@ -53,7 +57,13 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const brand = siteHeader.getByRole("button", { name: "返回首页", exact: true });
     const headerTop = (await siteHeader.boundingBox()).y;
     assert.deepEqual(await landing.locator("[data-home-section]").evaluateAll(nodes => nodes.map(node => node.dataset.homeSection)), sections);
-    assert.equal(await section("recent").locator("img").count(), 7);
+    const recent = section("recent");
+    const batchTabs = recent.getByRole("group", { name: "切换收录批次" });
+    const eb06Tab = batchTabs.getByRole("button", { name: "EB06 补充包" });
+    assert.deepEqual(await batchTabs.getByRole("button").allTextContents(), ["EB06 补充包", "ST37 / ST38 预组", "OP18 主卡集"]);
+    assert.equal(await eb06Tab.getAttribute("aria-pressed"), "true");
+    await recent.getByText(`EB06 补充包 · 当前收录 ${eb06Count} 张`, { exact: true }).waitFor();
+    assert.equal(await recent.locator("img").count(), eb06Count);
     const expectedUpdates = getHomeUpdates();
     assert.deepEqual(await section("updates").locator("article h3").allTextContents(), expectedUpdates.map(update => update.title));
     const first = (await section("recent").locator("img").first().boundingBox());
@@ -159,10 +169,10 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     assert.equal((await siteHeader.boundingBox()).y, headerTop, "滚动首页时主导航需要始终留在顶部");
     await landing.evaluate(element => { element.scrollTop = 0; });
 
-    const missingVariant = section("recent").getByRole("button", { name: /OP18-046.*详情/ }).locator("img");
+    const missingVariant = recent.getByRole("button", { name: /EB06-001.*详情/ }).locator("img");
     await missingVariant.scrollIntoViewIfNeeded();
     await page.waitForFunction(image => image?.complete && image.naturalWidth > 0
-      && image.currentSrc.includes("/cards-webp/op18/OP18-046.webp"), await missingVariant.elementHandle());
+      && image.currentSrc.includes("/cards-webp/eb06/EB06-001.webp"), await missingVariant.elementHandle());
 
     await hero.getByRole("button", { name: "查看蓝色卡牌" }).click();
     await page.waitForURL(url => url.searchParams.get("color") === "蓝");
@@ -283,6 +293,22 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     }
     await log.getByRole("button", { name:"我知道了" }).click();
     await log.waitFor({ state: "hidden" });
+
+    if (viewport.width === 1280) {
+      const addition = { ...eb06[0], number: "EB06-999", name: "在线收录验证" };
+      const contentRelease = "cc-" + "a".repeat(64);
+      await page.route(/\/backend\/version(?:\?|$)/, route => {
+        const catalog = new URL(route.request().url()).searchParams.get("catalog");
+        return route.fulfill({ json: catalog ? [addition] : { contentRelease, artManifest: "builtin" } });
+      });
+      await eb06Tab.click();
+      await recent.getByText(`EB06 补充包 · 当前收录 ${eb06Count + 1} 张`, { exact: true }).waitFor();
+      await recent.getByRole("button", { name: /在线收录验证 EB06-999 详情/ }).click();
+      const addedCard = page.getByRole("dialog", { name: "在线收录验证", exact: true });
+      await addedCard.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+      await brand.click();
+      await landing.waitFor();
+    }
 
     // 旧模板分享链接仍可直接载入完整卡组。
     await page.goto(baseUrl + "/home?view=builder&new=1&template=green-mihawk");

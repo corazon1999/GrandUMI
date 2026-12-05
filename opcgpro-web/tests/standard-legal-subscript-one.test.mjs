@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { isSubscriptOneHiddenByDefault, STANDARD_LEGAL_SUBSCRIPT_ONE_CARDS } from "../src/lib/cardCatalogRules.mjs";
 
 const source = await readFile(
   new URL("../src/lib/cardSearch.ts", import.meta.url),
@@ -30,14 +31,6 @@ const EXPECTED_STANDARD_LEGAL_CARDS = [
   "ST06-008",
 ];
 
-function extractWhitelist() {
-  const block = source.match(
-    /STANDARD_LEGAL_SUBSCRIPT_ONE_CARDS = new Set<string>\(\[([\s\S]*?)\]\);/,
-  )?.[1];
-  assert.ok(block, "应定义已过标角标 1 卡白名单");
-  return [...block.matchAll(/"([A-Z0-9-]+)"/g)].map((match) => match[1]);
-}
-
 async function loadCard(cardNumber, root) {
   const setCode = cardNumber.split("-")[0];
   const cards = JSON.parse(
@@ -47,7 +40,7 @@ async function loadCard(cardNumber, root) {
 }
 
 test("已确认的20张角标1卡使用精确白名单", () => {
-  const actual = extractWhitelist();
+  const actual = [...STANDARD_LEGAL_SUBSCRIPT_ONE_CARDS];
   assert.deepEqual(actual, EXPECTED_STANDARD_LEGAL_CARDS);
   assert.equal(new Set(actual).size, 20);
 });
@@ -62,12 +55,10 @@ test("过标白名单只绕过默认隐藏，不修改真实角标数据", async
     assert.ok(webCard, `前端数据应包含 ${cardNumber}`);
     assert.equal(sourceCard.subscript, 1, `${cardNumber} 源数据应保留角标 1`);
     assert.equal(webCard.subscript, 1, `${cardNumber} 前端数据应保留角标 1`);
+    assert.equal(isSubscriptOneHiddenByDefault(webCard), false);
   }
 
-  assert.match(
-    source,
-    /card\.subscript === 1 && !STANDARD_LEGAL_SUBSCRIPT_ONE_CARDS\.has\(card\.number\)/,
-  );
+  assert.equal(isSubscriptOneHiddenByDefault({ number: "OP01-001", subscript: 1 }), true);
   assert.match(
     source,
     /if \(!filterShowSub1 && isSubscriptOneHiddenByDefault\(card\)\) return false;/,
