@@ -10,6 +10,7 @@ import { RARITY_STYLES } from "@/components/deck-editor/CardHoverPreview";
 import { CARD_BACK_SRC, displaySrc, nextCardImageSrc } from "@/lib/sprite";
 import { useSettingsStore } from "@/store/settingsStore";
 import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
+import CardEffectText from "@/components/ui/CardEffectText";
 
 const TYPE_LABELS: Record<string, string> = {
   Leader: "领航", Character: "角色", Stage: "舞台", Event: "事件",
@@ -60,7 +61,7 @@ export default function CardZoomOverlay({
 
   return (
     <motion.div
-      className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center bg-black/75 px-[calc(1rem+var(--layout-safe-left,env(safe-area-inset-left)))] py-[calc(1rem+var(--layout-safe-top,env(safe-area-inset-top)))] [padding-bottom:calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] [padding-right:calc(1rem+var(--layout-safe-right,env(safe-area-inset-right)))] backdrop-blur-sm"
+      className="pointer-events-auto fixed inset-0 z-[10001] flex items-center justify-center bg-black/75 px-[calc(1rem+var(--layout-safe-left,env(safe-area-inset-left)))] py-[calc(1rem+var(--layout-safe-top,env(safe-area-inset-top)))] [padding-bottom:calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] [padding-right:calc(1rem+var(--layout-safe-right,env(safe-area-inset-right)))] backdrop-blur-sm"
       onClick={onClose}
       onContextMenu={(e) => { e.preventDefault(); onClose(); }}
       initial={{ opacity: 0 }}
@@ -87,7 +88,7 @@ export default function CardZoomOverlay({
       >
         {/* 大卡图：高度跟随视口，宽按 0.717 卡牌比例；#162 同时按 88vw 约束高度，防竖屏窄屏派生宽度超屏横向溢出 */}
         <div
-          className="relative overflow-hidden rounded-2xl border border-gray-600 shadow-2xl"
+          className="relative shrink-0 overflow-hidden rounded-2xl border border-gray-600 shadow-2xl"
           style={{
             height: cardSize === "sm"
               ? "min(62cqh, 520px, calc(88cqw / 0.717))"
@@ -116,9 +117,6 @@ export default function CardZoomOverlay({
             <div className="absolute inset-0 flex flex-col bg-gradient-to-b from-slate-800 to-slate-950 p-5 text-slate-100">
               <p className="text-lg font-black">{card.name}</p>
               <p className="mt-1 text-xs text-slate-400">{card.number} · 卡图暂不可用</p>
-              <p className="mt-5 overflow-y-auto whitespace-pre-wrap text-sm leading-6 text-slate-200">
-                {card.effectEvent || card.trigger || card.abilities.join(" / ") || "此卡暂无效果文字。"}
-              </p>
             </div>
           )}
         </div>
@@ -180,17 +178,7 @@ export default function CardZoomOverlay({
             </div>
           )}
 
-          {card.trigger && (
-            // #179 触发文本字号响应式：手机端从 12px 提升到 sm/base
-            <p className="mt-2 text-sm sm:text-base leading-snug text-amber-200">
-              <span className="font-bold">触发</span> {card.trigger}
-            </p>
-          )}
-          {card.effectEvent && (
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-200 sm:text-base">
-              {card.effectEvent}
-            </p>
-          )}
+          <CardEffectText card={card} />
         </div>
       </motion.div>
     </motion.div>

@@ -3,6 +3,7 @@
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { useEffect, useState, useRef } from "react";
 import type { CardData } from "@/types/card";
+import CardEffectText from "@/components/ui/CardEffectText";
 import Modal from "@/components/ui/Modal";
 import { toDisplayColor, primaryDisplayColor, COLOR_STYLES } from "@/lib/colorMap";
 import { CARD_BACK_SRC, displaySrc, nextCardImageSrc, withContentArtwork } from "@/lib/sprite";
@@ -257,14 +258,7 @@ function CardInfoContent({
             </div>
           )}
 
-          {card.trigger && (
-            <div className="rounded-lg border border-amber-800/50 bg-amber-950/30 p-3">
-              <p className="mb-1 text-xs font-bold text-amber-400">触发</p>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-amber-100">
-                {card.trigger}
-              </p>
-            </div>
-          )}
+          <CardEffectText card={card} />
         </div>
       </div>
     </div>
