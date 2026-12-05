@@ -1,7 +1,7 @@
 {
   "schemaVersion": "grandumi.card-effect-registry.v1",
-  "cardContentSha256": "9fa5fee13ad830800a43ac333f4ebd6933122d34401790e5dc1357cf190f9dd6",
-  "implementationCardCount": 2721,
+  "cardContentSha256": "c0839e15332b9bda4244882d2f2428810902d04566d7f5851cb8d3588b6f55d3",
+  "implementationCardCount": 2728,
   "scriptedSources": [
     {
       "source": "服务端WebSocket/Effects/Scripted/ConfirmedMissingEffects.cs",
@@ -7209,6 +7209,24 @@
       ]
     },
     {
+      "source": "服务端WebSocket/Effects/Scripted/P_154_Luffy.cs",
+      "cards": [
+        "P-154"
+      ]
+    },
+    {
+      "source": "服务端WebSocket/Effects/Scripted/P_159_Luffy.cs",
+      "cards": [
+        "P-159"
+      ]
+    },
+    {
+      "source": "服务端WebSocket/Effects/Scripted/P_163_Mihawk.cs",
+      "cards": [
+        "P-163"
+      ]
+    },
+    {
       "source": "服务端WebSocket/Effects/Scripted/PlayerFeedbackAugust2026.cs",
       "cards": [
         "EB01-009",
@@ -8952,6 +8970,15 @@
       ]
     },
     {
+      "source": "服务端WebSocket/Effects/Definitions/P_152_163.json",
+      "cards": [
+        "P-152",
+        "P-153",
+        "P-160",
+        "P-162"
+      ]
+    },
+    {
       "source": "服务端WebSocket/Effects/Definitions/PRB01.json",
       "cards": [
         "PRB01-001"
@@ -9390,5 +9417,5 @@
   "unresolvedTaggedCards": [],
   "orphanImplementations": [],
   "duplicateScripted": [],
-  "registrySha256": "402e786d8517ec1d5f0fcbd5ba6f784088364f6d017fe3c970098a8f92e1d1b5"
+  "registrySha256": "3615f532f1fae7260ce069128d3bc274ad5505de4dcc1f8b76ee9bb6ea35b25d"
 }

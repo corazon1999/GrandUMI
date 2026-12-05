@@ -1,7 +1,7 @@
 {
   "schemaVersion": "grandumi.card-effect-audit.v1",
-  "cardContentSha256": "9fa5fee13ad830800a43ac333f4ebd6933122d34401790e5dc1357cf190f9dd6",
-  "cardCount": 3061,
+  "cardContentSha256": "c0839e15332b9bda4244882d2f2428810902d04566d7f5851cb8d3588b6f55d3",
+  "cardCount": 3070,
   "cardsWithoutOriginalReference": [
     "ST18-004",
     "ST31-001",
@@ -1411,6 +1411,8 @@
     "P-130",
     "P-134",
     "P-151",
+    "P-160",
+    "P-162",
     "PRB02-007",
     "PRB02-012",
     "ST02-007",
@@ -1443,5 +1445,5 @@
     "ST30-004",
     "ST30-017"
   ],
-  "auditManifestSha256": "0fb0a7a79ead8ab484ac9c0bc70fbdf44a651237d7f174a8895b885a0aec5f71"
+  "auditManifestSha256": "09be813e47da3729a1761bd36485888b2fe43bb1cd7b039e3475f5f030949ffd"
 }

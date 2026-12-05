@@ -76,6 +76,7 @@ const ABILITY_OVERRIDES = new Map([
 ])
 
 const ALSO_NAME_OVERRIDES = new Map([
+  ['P-162', ['山智']],
   ['EB02-016', ['托尼托尼·乔巴']],
   ['OP02-042', ['光月御殿']],
   ['OP03-122', ['撒谎布']],

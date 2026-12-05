@@ -1,0 +1,107 @@
+{
+  "P-152": {
+    "triggers": [
+      {
+        "on": "OnEnterField",
+        "then": [
+          {
+            "op": "AddPowerAll",
+            "side": "self",
+            "delta": 2000
+          },
+          {
+            "op": "Choose",
+            "prompt": "OpponentCharacter",
+            "min": 0,
+            "max": 1,
+            "as": "$target",
+            "filter": {
+              "currentPowerLte": 3000
+            },
+            "text": "选择最多1张力量不高于3000的对方角色KO"
+          },
+          {
+            "op": "KO",
+            "target": "$target"
+          }
+        ]
+      }
+    ]
+  },
+  "P-153": {
+    "triggers": [
+      {
+        "on": "OnEnterField",
+        "then": [
+          {
+            "op": "Choose",
+            "prompt": "OpponentCharacter",
+            "min": 0,
+            "max": 2,
+            "as": "$targets",
+            "text": "选择最多2张对方角色，本回合力量−3000"
+          },
+          {
+            "op": "AddPowerThisTurn",
+            "target": "$targets",
+            "delta": -3000
+          }
+        ]
+      }
+    ]
+  },
+  "P-160": {
+    "triggers": [
+      {
+        "on": "OnEnterField",
+        "then": [
+          {
+            "op": "LookTopReveal",
+            "count": 5,
+            "max": 1,
+            "match": {
+              "property": "知"
+            },
+            "restTo": "bottom"
+          },
+          {
+            "op": "DiscardOwnChosen",
+            "n": 1
+          }
+        ]
+      }
+    ],
+    "trigger": {
+      "if": {
+        "oppLifeCountLte": 2
+      },
+      "then": [
+        {
+          "op": "PlaySelf"
+        }
+      ]
+    }
+  },
+  "P-162": {
+    "triggers": [
+      {
+        "on": "OnEnterField",
+        "then": [
+          {
+            "op": "LookTopReveal",
+            "count": 5,
+            "max": 1,
+            "match": {
+              "keyword": "阿拉巴斯坦王国"
+            },
+            "restTo": "bottom"
+          },
+          {
+            "op": "DiscardOwnChosen",
+            "n": 1
+          }
+        ]
+      }
+    ]
+  }
+}
