@@ -50,6 +50,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const nav = page.getByRole("navigation", { name: "访客导航" });
     await landing.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
     const siteHeader = page.locator("[data-site-header]");
+    const brand = siteHeader.getByRole("button", { name: "返回首页", exact: true });
     const headerTop = (await siteHeader.boundingBox()).y;
     assert.deepEqual(await landing.locator("[data-home-section]").evaluateAll(nodes => nodes.map(node => node.dataset.homeSection)), sections);
     assert.equal(await section("recent").locator("img").count(), 7);
@@ -121,10 +122,14 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       assert.equal(await playback.locator("img").count(), 1, "淡出后应只保留新卷插画");
       await playbackPage.close();
     }
-    const activeNav = nav.getByRole("button", { name: "主页", exact: true });
-    assert.equal(await activeNav.getAttribute("aria-current"), "page");
-    const marker = activeNav.locator("span[aria-hidden=true]");
-    assert.ok(await marker.isVisible(), "当前导航的选中标记应可见");
+    assert.equal(await brand.getAttribute("aria-current"), "page");
+    const homeTab = nav.getByRole("button", { name: "主页", exact: true });
+    if (viewport.width < 768) {
+      assert.equal(await homeTab.getAttribute("aria-current"), "page");
+      assert.ok(await homeTab.locator("span[aria-hidden=true]").isVisible(), "底栏主页的选中标记应可见");
+    } else {
+      assert.equal(await homeTab.count(), 0, "顶部导航应通过站点标志返回主页");
+    }
     assert.equal(await nav.locator(":not([aria-current]) > span[aria-hidden=true]").count(), 0);
     const colorMarks = { 红: "flame", 绿: "leaf", 蓝: "waves", 紫: "moon", 黑: "twin-rocks", 黄: "starlight" };
     assert.equal(await landing.locator("[data-card-color]").count(), 6);
@@ -175,7 +180,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await page.waitForURL(url => url.searchParams.get("view") === "catalog");
     assert.deepEqual(new URL(page.url()).searchParams.getAll("set"), ["ST37", "ST38"]);
     await page.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
-    await nav.getByRole("button", { name: "主页", exact: true }).click();
+    await brand.click();
     await section("recent").getByRole("button", { name: "ST37 / ST38 预组" }).click();
     assert.equal(await section("recent").getByRole("button", { name: /ST38-003.*详情/ }).count(), 1);
     await section("recent").getByRole("button", { name: /ST38-003.*详情/ }).click();
@@ -183,7 +188,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await card.getByRole("heading", { name: "Miss.全周日", exact: true }).waitFor();
     await card.getByRole("button", { name: "关闭弹窗" }).click();
     await card.waitFor({ state: "hidden" });
-    await nav.getByRole("button", { name: "主页", exact: true }).click();
+    await brand.click();
 
     await section("market").scrollIntoViewIfNeeded();
     await section("market").getByText("1,232", { exact: true }).waitFor();
@@ -263,7 +268,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await picker.fill("op01-003");
     await picker.press("Enter");
     await page.waitForURL(url => url.searchParams.get("leader") === "OP01-003");
-    await nav.getByRole("button", { name: "主页", exact: true }).click();
+    await brand.click();
     const log = page.getByRole("dialog", { name: "更新日志", exact: true });
     if (expectedUpdates.length > 0) {
       const update = expectedUpdates[1] ?? expectedUpdates[0];

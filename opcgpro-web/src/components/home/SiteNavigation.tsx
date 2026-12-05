@@ -38,13 +38,14 @@ function SiteNavigation({ active, actions, guest }: {
   const entries = actions.tournaments ? playerEntries : publicEntries;
   return (
     <nav aria-label={guest ? "访客导航" : "主要导航"} data-site-navigation="header"
-      className={styles.siteNav + (actions.tournaments ? " grid-cols-6 " : " grid-cols-5 ") + "col-span-2 row-start-2 grid min-w-0 gap-1 pb-1.5 @[1200px]:flex @[1200px]:items-center @[1200px]:self-stretch @[1200px]:pb-0"}>
+      className={styles.siteNav + (actions.tournaments ? " grid-cols-5 " : " grid-cols-4 ") + "col-span-2 row-start-2 grid min-w-0 gap-1 pb-1.5 @[1200px]:flex @[1200px]:items-center @[1200px]:self-stretch @[1200px]:pb-0"}>
       {entries.map(({ id, label, path }) => {
         const action = actions[id];
         const current = active === id ? "page" : undefined;
         const className = [
           "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-1 text-[11px] leading-tight font-bold @[1200px]:flex-row @[1200px]:gap-2 @[1200px]:px-3",
           styles.control,
+          id === "home" ? "@[768px]:hidden" : "",
           id === "tournaments" ? styles.desktopTournament : "",
           id === "lobby" ? styles.primary : "",
         ].join(" ");
@@ -81,12 +82,13 @@ export function SiteHeader({ active, actions, guest = false, children }: {
     </>
   );
   const label = styles.control + " " + styles.brand + " flex min-h-11 w-fit items-center gap-2 font-black tracking-tight";
+  const homeCurrent = active === "home" ? "page" : undefined;
   return (
     <header data-site-header data-cover={active === "home"} className={styles.header + " sticky top-0 z-20 shrink-0 border-b"}>
       <div className={styles.headerInner + " mx-auto grid min-h-16 max-w-[117rem] grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 px-2 pt-1.5 @[1200px]:flex @[1200px]:gap-5 @[1200px]:pr-16 @[1200px]:pt-0"}>
         {typeof actions.home === "string"
-          ? <Link href={actions.home} aria-label="返回首页" className={label}>{brand}</Link>
-          : <button type="button" onClick={actions.home} aria-label="返回首页" className={label}>{brand}</button>}
+          ? <Link href={actions.home} aria-label="返回首页" aria-current={homeCurrent} className={label}>{brand}</Link>
+          : <button type="button" onClick={actions.home} aria-label="返回首页" aria-current={homeCurrent} className={label}>{brand}</button>}
         <SiteNavigation active={active} actions={actions} guest={guest} />
         <div className={styles.headerTools + " col-start-2 row-start-1 ml-auto flex min-h-12 shrink-0 items-center gap-1 pr-13 @[1200px]:pr-0"}>
           {actions.tournaments && <button type="button" aria-label="赛事" title="赛事" aria-current={active === "tournaments" ? "page" : undefined}

@@ -72,9 +72,9 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   const nav = header.getByRole("navigation", { name: "主要导航", exact: true });
   assert.equal(await nav.getAttribute("data-site-navigation"), "header");
   const bottomNav = viewport.width < 768;
-  const entries = ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战"];
+  const entries = ["卡牌图鉴", "构建卡组", "数据统计", "对战"];
   assert.deepEqual(await nav.locator(":scope > :visible").allTextContents(),
-    bottomNav ? entries : [...entries, "赛事"]);
+    bottomNav ? ["主页", ...entries] : [...entries, "赛事"]);
   const profile = header.getByRole("button", { name: "个人中心", exact: true });
   for (const name of ["构建卡组", "赛事", "数据统计"]) await header.getByRole("button", { name, exact: true }).waitFor();
   const social = page.getByRole("complementary", { name: "好友与聊天" });
@@ -153,7 +153,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await page.getByRole("heading", { name: "经典卡背", exact: true }).waitFor();
   assert.equal(await page.locator("main img[src*=card-back-images]").count(), 0);
   assert.equal(await page.getByRole("main").getByRole("button", { name: /在线玩家/ }).count(), 0);
-  const home = nav.getByRole("button", { name: "主页", exact: true });
+  const home = header.getByRole("button", { name: "返回首页", exact: true });
   await home.click({ trial: true });
   const homeBox = await home.boundingBox();
   assert.ok(homeBox && homeBox.width >= 44 && homeBox.height >= 44, "主页入口触控范围不足。");
@@ -224,8 +224,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
       await page.setViewportSize({ width, height: viewport.height });
       await page.locator("[data-catalog-columns=\"7\"]").waitFor();
       assert.equal(await nav.getAttribute("data-site-navigation"), "header");
-      assert.deepEqual(await nav.locator(":scope > button, :scope > a").allTextContents(),
-        ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战", "赛事"]);
+      assert.deepEqual(await nav.locator(":scope > :visible").allTextContents(), [...entries, "赛事"]);
     }
     await page.setViewportSize(viewport);
     const density = page.getByRole("group", { name: "每行卡牌数量", exact: true });
@@ -292,7 +291,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   assert.equal(await battle.getAttribute("aria-current"), "page");
   const roomHeader = await header.elementHandle();
   assert.ok(roomHeader, "友谊战等候房没有站内顶栏。");
-  await nav.getByRole("button", { name: "主页", exact: true }).click();
+  await home.click();
   await landing.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
   await battle.click();
   await roomCode.waitFor();

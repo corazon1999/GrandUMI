@@ -203,14 +203,14 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const emailSignUp = authTabs.getByRole("tab", { name: "邮箱注册", exact: true });
       const guestNav = guest.getByRole("navigation", { name: "访客导航" });
       assert.equal(await guestNav.getAttribute("data-site-navigation"), "header");
-      assert.deepEqual(await guestNav.locator(":scope > button, :scope > a").allTextContents(),
-        ["主页", "卡牌图鉴", "构建卡组", "数据统计", "对战"]);
+      assert.deepEqual(await guestNav.locator(":scope > :visible").allTextContents(),
+        [...(bottomNav ? ["主页"] : []), "卡牌图鉴", "构建卡组", "数据统计", "对战"]);
       const hero = guest.locator('[data-home-section="hero"]');
       assert.equal(await hero.locator("figure, [data-roger-card]").count(), 0, "首页搜索区仍渲染了展示面板。");
       const heroBox = await hero.boundingBox();
       const searchBox = await hero.getByRole("searchbox").boundingBox();
       assert.ok(heroBox && searchBox && searchBox.y < viewport.height / 2 && searchBox.width > 150, "查卡入口应在首屏上半部可用。");
-      const homeTab = guestNav.getByRole("button", { name: "主页", exact: true });
+      const homeTab = guest.getByRole("button", { name: "返回首页", exact: true });
       const deckLink = guestNav.getByRole("button", { name: "构建卡组" });
       const statsButton = guestNav.getByRole("button", { name: "数据统计" });
       async function assertVisibleTouchTarget(control) {
