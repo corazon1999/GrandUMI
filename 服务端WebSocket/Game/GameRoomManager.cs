@@ -338,8 +338,8 @@ public static partial class GameRoomManager
         EnsureNewGameDeckPlayable("玩家 1", p0Deck, content.Rules, matchKind);
         EnsureNewGameDeckPlayable(vsBot ? "机器人" : "玩家 2", p1Deck, content.Rules, matchKind);
         if (MatchEnvironmentStore.Shared.Current.For(matchKind) is { } environment &&
-            (environment.RejectDeck(p0Deck, content.Rules) ?? environment.RejectDeck(p1Deck, content.Rules)) is { } reason)
-            throw new MatchEnvironmentDeckException(reason);
+            (environment.RejectDeck(p0Deck, content.Rules) ?? environment.RejectDeck(p1Deck, content.Rules)) is not null)
+            throw new MatchEnvironmentDeckException();
 
         using var accountAdmission = ReserveAccountSeats(
             vsBot ? [p0Account] : [p0Account, p1Account]);

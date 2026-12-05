@@ -4,7 +4,8 @@ using GrandUMI.Effects.Rules;
 
 namespace GrandUMI.Game.Validation;
 
-internal sealed class MatchEnvironmentDeckException(string message) : InvalidOperationException(message);
+internal sealed class MatchEnvironmentDeckException()
+    : InvalidOperationException("匹配环境已更新，请核对卡组后重新匹配。");
 
 internal sealed record MatchEnvironment(string Name, string[] AllowedSets, string[] BannedCards)
 {
