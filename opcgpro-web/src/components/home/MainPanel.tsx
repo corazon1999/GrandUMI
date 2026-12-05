@@ -321,6 +321,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
   const friendlyRoomId = useNetStore((s) => s.friendlyRoom?.roomId);
   const lastFriendlyRoomId = useRef<string | undefined>(undefined);
   const connState = useNetStore((s) => s.connState);
+  const onlineCount = useNetStore((s) => s.onlineCount);
   const incomingFriendCount = useNetStore((s) => s.incomingFriendRequests.length);
   const maintenance = useNetStore((s) => s.maintenance);
   const unread = useNetStore((s) => Object.values(s.friendChatUnreadByAccount).reduce((a,b) => a + b, 0));
@@ -372,6 +373,17 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
         }}
       >
         <SiteHeader active={activePrimaryPage} actions={navigation}>
+          <button
+            type="button"
+            aria-label={`查看 ${onlineCount} 名在线玩家`}
+            aria-haspopup="dialog"
+            title="查看在线玩家"
+            onClick={() => setShowPlayerList(true)}
+            className={`${toolClass} ${styles.onlinePlayers} min-w-11 justify-center`}
+          >
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-green-400" />
+            {onlineCount}
+          </button>
           <button type="button" aria-expanded={socialOpen} onClick={() => setSocialOpen(!socialOpen)} className={toolClass}>
             <MessagesSquare size={18} aria-hidden="true" /><span className="sr-only @[768px]:not-sr-only">好友与聊天</span>
             {incomingFriendCount + unread > 0 && <span className="rounded-full bg-red-600 px-1 text-xs text-white">{incomingFriendCount + unread}</span>}
@@ -422,7 +434,6 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
               {view === "profile" && (
                 <div className="min-h-0 flex-1"><ProfilePanel
                   profileEditor={<PlayerAvatar variant="profile" />}
-                  onOpenPlayers={() => setShowPlayerList(true)}
                   onOpenAdmin={maintenance.canManage ? () => setView("admin") : undefined}
                   onOpenSettings={openSettings}
                   onOpenFeedback={onOpenFeedback}

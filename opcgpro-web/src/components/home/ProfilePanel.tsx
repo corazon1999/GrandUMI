@@ -100,7 +100,6 @@ function CardBackPreview() {
 
 export default function ProfilePanel({
   profileEditor,
-  onOpenPlayers,
   onOpenAdmin,
   onOpenSettings,
   onOpenFeedback,
@@ -108,7 +107,6 @@ export default function ProfilePanel({
 }: {
   onEquipSeasonTitle?: (title: string | null) => string | null;
   profileEditor: ReactNode;
-  onOpenPlayers: () => void;
   onOpenAdmin?: () => void;
   onOpenSettings: () => void;
   onOpenFeedback: () => void;
@@ -118,7 +116,6 @@ export default function ProfilePanel({
   const rankProfile = useNetStore((state) => state.rankProfile);
   const isHunterSeason = rankProfile?.seasonId === "S2";
   const connected = useNetStore((state) => state.connState === "connected");
-  const onlineCount = useNetStore((state) => state.onlineCount);
   const championLeaderNumbers = useNetStore((state) => state.championLeaderNumbers);
   const equippedChampionLeaderNumber = useNetStore((state) => state.equippedChampionLeaderNumber);
   const leaderChampionQuery = useNetStore((state) => state.leaderChampionQuery);
@@ -589,7 +586,6 @@ export default function ProfilePanel({
           <article className={styles.panel + " p-4"}>
             <h3 className="font-bold text-white">更多</h3>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" onClick={onOpenPlayers} className={shortcutClass}><span><strong className="block text-green-400">{onlineCount}</strong><span className="mt-1 block text-xs text-gray-500">在线玩家</span></span><span className="text-gray-600">›</span></button>
               <button type="button" onClick={onOpenSettings} className={shortcutClass}><span><strong className="block text-gray-200">设置</strong><span className="mt-1 block text-xs text-gray-500">界面布局</span></span><span className="text-gray-600">›</span></button>
               {onOpenAdmin && <button type="button" onClick={onOpenAdmin} className={shortcutClass}>管理中心<span aria-hidden="true">›</span></button>}
             </div>

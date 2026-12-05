@@ -37,6 +37,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
     else await route.fulfill({ status: 404, body: "验证场景：图片不存在" });
   });
   const friendActions = [];
+  let onlineListRequests = 0;
   const roster = [
     { account: "idle-mate", name: "航海士", online: true, status: "idle" },
     { account: "busy-mate", name: "剑士", online: true, status: "playing", roomId: "fixture-room", seatIndex: 1, spectateMode: "password" },
@@ -48,6 +49,11 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
       socket.send(JSON.stringify({ proto: "MsgSecret", result: true }));
       socket.send(JSON.stringify({ proto: "MsgLogin", result: true,
         account: "card-image-fixture", name: "卡图验证", decks: [], authToken: "card-image-fixture" }));
+      socket.send(JSON.stringify({ proto: "MsgOnlineCount", count: 42 }));
+    } else if (message.proto === "MsgPlayerList") {
+      onlineListRequests++;
+      socket.send(JSON.stringify({ proto: "MsgPlayerList", players: [{ account: "online-fixture", name: "在线名单验证玩家", status: "idle" }] }));
+      socket.send(JSON.stringify({ proto: "MsgOnlineCount", count: 43 }));
     } else if (message.proto === "MsgFriendList") {
       socket.send(JSON.stringify({ proto: "MsgFriendList", friends: roster }));
     } else if (message.proto === "MsgFriendChat") {
@@ -146,6 +152,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await profileNav.getByRole("button", { name: "个人资料" }).click();
   await page.getByRole("heading", { name: "经典卡背", exact: true }).waitFor();
   assert.equal(await page.locator("main img[src*=card-back-images]").count(), 0);
+  assert.equal(await page.getByRole("main").getByRole("button", { name: /在线玩家/ }).count(), 0);
   const home = nav.getByRole("button", { name: "主页", exact: true });
   await home.click({ trial: true });
   const homeBox = await home.boundingBox();
@@ -154,6 +161,28 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   const landing = page.locator("[data-home-landing]");
   await landing.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
   assert.equal(await home.getAttribute("aria-current"), "page");
+  const onlinePlayers = header.getByRole("button", { name: "查看 42 名在线玩家", exact: true });
+  await onlinePlayers.waitFor();
+  assert.equal((await onlinePlayers.textContent()).trim(), "42");
+  const onlineBox = await onlinePlayers.boundingBox();
+  const socialBox = await header.getByRole("button", { name: "好友与聊天" }).boundingBox();
+  assert.ok(onlineBox && socialBox && onlineBox.width >= 44 && onlineBox.height >= 44
+    && onlineBox.x >= 0 && onlineBox.x + onlineBox.width <= socialBox.x,
+  "在线人数入口应在好友与聊天左侧，并保留完整的触控范围。");
+  if (bottomNav) {
+    const brandBox = await header.getByRole("button", { name: "返回首页", exact: true }).boundingBox();
+    const tournamentBox = await header.getByRole("button", { name: "赛事", exact: true }).boundingBox();
+    assert.ok(brandBox && tournamentBox && brandBox.width >= 44 && brandBox.x + brandBox.width <= tournamentBox.x,
+      "窄屏站标应保留触控范围，并避开右侧操作入口。");
+  }
+  assert.equal(onlineListRequests, 0, "显示在线人数时不应主动拉取玩家名单。");
+  await onlinePlayers.click();
+  const onlineDialog = page.getByRole("dialog", { name: "在线玩家", exact: true });
+  await onlineDialog.getByText("在线名单验证玩家", { exact: true }).waitFor();
+  await onlineDialog.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+  await onlineDialog.waitFor({ state: "hidden" });
+  assert.equal(onlineListRequests, 1);
+  await header.getByRole("button", { name: "查看 43 名在线玩家", exact: true }).waitFor();
   await landing.getByRole("button", { name: /查看完整数据/ }).click();
   await page.getByRole("button", { name: "环境排行", exact: true, pressed: true }).waitFor();
   await home.click();

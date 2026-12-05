@@ -61,6 +61,7 @@
 .headerInner nav > :is(button,a) { text-overflow: ellipsis; }
 .brand { font: bold clamp(1.3rem, 2.1cqw, 2.3rem)/1 Georgia, serif; letter-spacing: -.05em; }
 .brandMark { color: inherit; }
+.onlinePlayers { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .header .control { border-color: transparent; background: transparent; color: inherit; }
 .header .control:is(:hover,[aria-current="page"]) { background: #ffffff18; }
 .header .muted { color: #e7def3; }
@@ -103,6 +104,10 @@
   .header .siteNav .control { color: var(--ink); background: transparent; }
   .header .siteNav .control[aria-current="page"] { color: var(--brand); background: var(--brand-tint); }
   .header .siteNav .control:focus-visible { outline-color: var(--focus); }
+}
+@container (max-width: 420px) {
+  .headerInner:has(.onlinePlayers) .brand { min-width: 44px; justify-content: center; }
+  .headerInner:has(.onlinePlayers) .brand > span { display: none; }
 }
 .control:disabled { opacity: .55; cursor: not-allowed; }
 .focus:focus-visible, .control:focus-visible, .theme :where(button,a,input,select,textarea):focus-visible {
