@@ -18,7 +18,9 @@ internal static class Program
         if (args.Length >= 1 && string.Equals(args[0], "child-loop", StringComparison.Ordinal))
         {
             if (args.Length != 2) return 2;
-            await File.WriteAllTextAsync(args[1], Environment.ProcessId.ToString());
+            var marker = args[1] + ".tmp";
+            await File.WriteAllTextAsync(marker, Environment.ProcessId.ToString());
+            File.Move(marker, args[1]);
             await Task.Delay(Timeout.InfiniteTimeSpan);
             return 0;
         }

@@ -253,8 +253,9 @@ public sealed class ArtifactReplayProcessWorkerTests
         var marker = Path.Combine(fixture.Root, "timeout-child.pid");
         var worker = CreateFixtureWorker(archive, "hang-child", marker);
 
+        // 真实进程树包含两次 dotnet 冷启动，给子进程留出写入 PID 的时间。
         var error = await Assert.ThrowsAsync<ArtifactReplayProcessException>(
-            () => worker.ProbeAsync(TimeSpan.FromMilliseconds(750)));
+            () => worker.ProbeAsync(TimeSpan.FromSeconds(5)));
 
         Assert.Equal(ReplayQuarantineCodes.WorkerTimeout, error.ReasonCode);
         Assert.False(error.SystemicProtocolFailure);
@@ -269,12 +270,19 @@ public sealed class ArtifactReplayProcessWorkerTests
         var archive = CaptureAndVerify(fixture);
         var marker = Path.Combine(fixture.Root, "cancel-child.pid");
         var worker = CreateFixtureWorker(archive, "hang-child", marker);
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(750));
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => worker.ProbeAsync(TimeSpan.FromSeconds(10), cancellation.Token));
-
-        var childProcessId = await ReadProcessIdAsync(marker);
+        using var cancellation = new CancellationTokenSource();
+        var probe = worker.ProbeAsync(TimeSpan.FromSeconds(10), cancellation.Token);
+        int childProcessId;
+        try
+        {
+            childProcessId = await ReadProcessIdAsync(marker);
+        }
+        finally
+        {
+            // 子进程就绪后再取消，夹具失败时也等待 worker 清理。
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => probe);
+        }
         await AssertProcessExitedAsync(childProcessId);
     }
 
@@ -591,9 +599,10 @@ public sealed class ArtifactReplayProcessWorkerTests
 
     private static async Task<int> ReadProcessIdAsync(string marker)
     {
-        for (var attempt = 0; attempt < 50 && !File.Exists(marker); attempt++)
+        var deadline = Environment.TickCount64 + 5000;
+        while (!File.Exists(marker) && Environment.TickCount64 < deadline)
             await Task.Delay(20);
-        Assert.True(File.Exists(marker), "子进程必须在超时或取消前写入 PID 标记。");
+        Assert.True(File.Exists(marker), "等待子进程写入 PID 标记超时。");
         return int.Parse(await File.ReadAllTextAsync(marker));
     }
 
