@@ -1,2 +1,2 @@
 // 此文件由 scripts/build-card-bundle.mjs 自动生成，请勿手动修改。
-export const DATA_VERSION = "23ab286ca433";
+export const DATA_VERSION = "eb7c852556c2";
