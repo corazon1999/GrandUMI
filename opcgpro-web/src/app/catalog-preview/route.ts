@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseCard, type CardBundle, type CardCatalogPreview } from "@/data/CardLoader";
-import { compareCatalogCards, isSubscriptOneHiddenByDefault } from "@/lib/cardSearch";
+import { compareCatalogCardsDescending, isSubscriptOneHiddenByDefault } from "@/lib/cardSearch";
 
 export const dynamic = "force-static";
 
@@ -13,7 +13,7 @@ export async function GET() {
   ));
   const uniqueCards = new Map(cards.map((card) => [card.number, parseCard(card, manifest, pending)]));
   const visibleCards = [...uniqueCards.values()].filter((card) => !isSubscriptOneHiddenByDefault(card));
-  visibleCards.sort(compareCatalogCards);
+  visibleCards.sort(compareCatalogCardsDescending);
   const preview: CardCatalogPreview = {
     // 支持当前最宽的八列布局先显示完整两排。
     cards: visibleCards.slice(0, 16),

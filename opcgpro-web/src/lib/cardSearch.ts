@@ -99,19 +99,21 @@ const CATALOG_SET_ORDER = new Map(
   ALL_SET_NAMES.map((setName, index) => [setName, index]),
 );
 
-/** 图鉴排序：按卡集分组，每个卡集内按卡号数字从低到高排列。 */
-export function compareCatalogCards(a: CardData, b: CardData): number {
-  const setA = cardSetOf(a);
-  const setB = cardSetOf(b);
+function compareCatalogSets(setA: string, setB: string): number {
   const orderA = CATALOG_SET_ORDER.get(setA) ?? Number.MAX_SAFE_INTEGER;
   const orderB = CATALOG_SET_ORDER.get(setB) ?? Number.MAX_SAFE_INTEGER;
 
-  if (orderA !== orderB) return orderA - orderB;
+  return orderA - orderB || setA.localeCompare(setB, undefined, { numeric: true });
+}
 
-  const setComparison = setA.localeCompare(setB, undefined, { numeric: true });
-  if (setComparison !== 0) return setComparison;
+/** 按卡集分组，每个卡集内按卡号数字从低到高排列。 */
+export function compareCatalogCards(a: CardData, b: CardData): number {
+  return compareCatalogSets(cardSetOf(a), cardSetOf(b)) || a.number.localeCompare(b.number, undefined, { numeric: true });
+}
 
-  return a.number.localeCompare(b.number, undefined, { numeric: true });
+/** 按相同卡集顺序分组，每个卡集内按卡号数字从高到低排列。 */
+export function compareCatalogCardsDescending(a: CardData, b: CardData): number {
+  return compareCatalogSets(cardSetOf(a), cardSetOf(b)) || b.number.localeCompare(a.number, undefined, { numeric: true });
 }
 
 /** 图鉴与组卡界面共用的筛选和排序入口。 */

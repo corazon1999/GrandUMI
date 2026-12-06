@@ -153,6 +153,32 @@ async function verifyChatDecorationExchange(page, baseUrl, viewport, view, expec
     `${view} 购买按钮触控区域不足：${JSON.stringify(purchaseBox)}`);
 }
 
+async function verifyCatalogNumberSort(page, baseUrl) {
+  const bundleReady = Promise.withResolvers();
+  await page.route("**/data/allCards.json*", async (route) => {
+    await bundleReady.promise;
+    await route.continue();
+  });
+
+  await page.goto(`${baseUrl}/layout-verification/card-playability`, { waitUntil: "domcontentloaded" });
+  const sort = page.getByRole("combobox", { name: "排序方式", exact: true });
+  const firstCard = page.locator('[data-card-catalog] button[aria-label^="查看 "]').first();
+  try {
+    assert.equal(await sort.locator("option:checked").textContent(), "卡集顺序 · 卡号降序");
+    await firstCard.waitFor({ state: "visible" });
+    assert.match(await firstCard.getAttribute("aria-label"), /OP01-120/, "首屏预览应按卡号降序显示。");
+  } finally {
+    bundleReady.resolve();
+  }
+
+  await sort.selectOption({ label: "卡集顺序 · 卡号升序" });
+  await firstCard.waitFor({ state: "visible" });
+  assert.match(await firstCard.getAttribute("aria-label"), /OP01-016/, "全量图鉴应支持切换至卡号升序。");
+
+  await sort.selectOption({ label: "卡集顺序 · 卡号降序" });
+  assert.match(await firstCard.getAttribute("aria-label"), /OP01-120/, "全量图鉴的降序应与首屏预览一致。");
+}
+
 async function verifyKnowledgePropertySearch(page, baseUrl, viewport) {
   await page.goto(`${baseUrl}/layout-verification/card-playability`, { waitUntil: "domcontentloaded" });
   const search = page.getByRole("searchbox", { name: "搜索卡名、卡号或关键词" });
@@ -439,6 +465,7 @@ try {
   await verifyVisualEffects(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyLobbyEffects(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyAudioIdle(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
+  await verifyCatalogNumberSort(await desktop.newPage(), baseUrl);
   await verifyKnowledgePropertySearch(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyHunters(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyChangelog(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });

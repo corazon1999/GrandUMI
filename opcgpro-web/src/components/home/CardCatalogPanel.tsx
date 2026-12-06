@@ -20,6 +20,7 @@ import {
   CARD_SET_GROUPS,
   compareCards,
   compareCatalogCards,
+  compareCatalogCardsDescending,
   filterAndSortCards,
 } from "@/lib/cardSearch";
 
@@ -43,10 +44,11 @@ const COLOR_OPTIONS = [
 
 const COLOR_SWATCH_MAP: Record<string, string> = Object.fromEntries(COLOR_OPTIONS.map((c) => [c.name, c.swatch]));
 
-type SortMode = "catalog" | "recommended" | "costAsc" | "powerDesc";
+type SortMode = "catalogDesc" | "catalogAsc" | "recommended" | "costAsc" | "powerDesc";
 
 const SORT_OPTIONS: { value: SortMode; label: string }[] = [
-  { value: "catalog", label: "卡集顺序 · 卡号升序" },
+  { value: "catalogDesc", label: "卡集顺序 · 卡号降序" },
+  { value: "catalogAsc", label: "卡集顺序 · 卡号升序" },
   { value: "recommended", label: "构筑常用 · 费用升序" },
   { value: "costAsc", label: "费用从低到高" },
   { value: "powerDesc", label: "战力从高到低" },
@@ -67,7 +69,7 @@ type LoadState = "loading" | "done" | "error";
 let previewRequest: Promise<CardCatalogPreview> | undefined;
 
 function loadCatalogPreview() {
-  return previewRequest ??= fetchCardData<CardCatalogPreview>("/catalog-preview?format=1").catch((error) => {
+  return previewRequest ??= fetchCardData<CardCatalogPreview>("/catalog-preview?format=2").catch((error) => {
     previewRequest = undefined;
     throw error;
   });
@@ -75,15 +77,16 @@ function loadCatalogPreview() {
 
 function getSortComparator(sortMode: SortMode): (a: CardData, b: CardData) => number {
   switch (sortMode) {
+    case "catalogDesc":
+      return compareCatalogCardsDescending;
+    case "catalogAsc":
+      return compareCatalogCards;
     case "recommended":
       return compareCards;
     case "costAsc":
       return (a, b) => a.cost - b.cost || compareCatalogCards(a, b);
     case "powerDesc":
       return (a, b) => b.power - a.power || compareCatalogCards(a, b);
-    case "catalog":
-    default:
-      return compareCatalogCards;
   }
 }
 
@@ -96,7 +99,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
 
   const [query, setQuery] = useState(initialFilters?.query ?? initialQuery);
   const [desktopColumns, setDesktopColumns] = useState<number>(7);
-  const [sortMode, setSortMode] = useState<SortMode>("catalog");
+  const [sortMode, setSortMode] = useState<SortMode>("catalogDesc");
   const [filterSets, setFilterSets] = useState<string[]>(initialFilters?.sets ?? []);
   const [filterColors, setFilterColors] = useState<string[]>(initialFilters?.color ? [initialFilters.color] : []);
   const [filterType, setFilterType] = useState(initialFilters?.leaders ? "Leader" : "");
@@ -159,7 +162,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
       filterCost !== null ||
       filterShowSub1,
   );
-  const canShowPreview = !hasFilters && !initialFilters?.card && sortMode === "catalog";
+  const canShowPreview = !hasFilters && !initialFilters?.card && sortMode === "catalogDesc";
 
   useEffect(() => {
     if (!canShowPreview || loadState !== "loading" || preview) return;
