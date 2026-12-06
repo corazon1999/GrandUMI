@@ -20,6 +20,26 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-07-catalog-title-update",
+    version: "2026.12.07.1",
+    date: "2026-12-07",
+    title: "卡牌图鉴排序与最强称号显示",
+    sections: [
+      {
+        category: "修复",
+        items: [
+          "好友列表和在线玩家弹窗的最强称号都使用深橙底和亮色文字，称号名和卡号更清晰。",
+        ],
+      },
+      {
+        category: "优化",
+        items: [
+          "卡牌图鉴默认在每个卡集内按卡号从高到低显示，可通过排序菜单切换为升序。",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-06-east-blue-card-details",
     version: "2026.12.06.1",
     date: "2026-12-06",
