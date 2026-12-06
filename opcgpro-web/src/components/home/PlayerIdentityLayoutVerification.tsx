@@ -38,6 +38,7 @@ export default function PlayerIdentityLayoutVerification({ view }: { view: strin
   return <main data-player-identities-verification className="@container flex h-dvh w-full flex-col overflow-y-auto bg-[#050811] p-3 text-white">
     {view === "players" ? <PlayerListPanel open onClose={() => {}} />
       : view === "friends" ? <FriendsPanel open onClose={() => {}} />
+      : view === "roster" ? <aside data-paper-ui className="h-full w-full max-w-xs p-3"><FriendsPanel open embedded onClose={() => {}} /></aside>
       : view === "chat" ? <ChatPanel />
       : <>
         <div className="mb-4 flex flex-wrap gap-2">

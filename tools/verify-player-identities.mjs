@@ -3,7 +3,8 @@ import path from "node:path";
 
 export async function verifyPublicPlayerIdentities(page, baseUrl, viewport) {
   await page.routeWebSocket("**", socket => { socket.onMessage(() => {}); });
-  for (const view of ["names", "players", "friends", "chat", "game", "intro"]) {
+  let onlineBadgeStyle;
+  for (const view of ["names", "players", "roster", "friends", "chat", "game", "intro"]) {
     await page.goto(`${baseUrl}/layout-verification/player-identities?view=${view}`, { waitUntil: "domcontentloaded" });
     const scope = view === "intro" ? page.locator('[data-leader-clash="playing"]') : page.locator("body");
     await scope.locator('[data-equipped-season-title="S1 海贼王"]').first().waitFor({ state: "visible" });
@@ -50,6 +51,30 @@ export async function verifyPublicPlayerIdentities(page, baseUrl, viewport) {
     assert.ok(layout.playerActions.every(bounds => bounds.width >= 43.9 && bounds.height >= 43.9
       && bounds.x >= 0 && bounds.y >= 0 && bounds.right <= viewport.width && bounds.bottom <= viewport.height),
     `${view} 玩家操作按钮太小或超出可视区：${JSON.stringify(layout.playerActions)}`);
+    if (view === "players" || view === "roster") {
+      const champion = scope.locator('[data-leader-champion="OP01-001"]').first();
+      const badgeStyle = await champion.evaluate(badge => {
+        const [name, number] = badge.children;
+        const { backgroundImage, borderColor } = getComputedStyle(badge);
+        return {
+          backgroundImage,
+          borderColor,
+          nameColor: getComputedStyle(name).color,
+          nameSize: getComputedStyle(name).fontSize,
+          numberColor: getComputedStyle(number).color,
+          numberSize: getComputedStyle(number).fontSize,
+          starColor: getComputedStyle(name.firstElementChild).color,
+        };
+      });
+      if (view === "players") {
+        onlineBadgeStyle = badgeStyle;
+        assert.match(badgeStyle.backgroundImage, /rgb\(96, 46, 23\).*rgb\(136, 64, 28\)/, "称号应使用深橙渐变背景。");
+        assert.equal(badgeStyle.nameColor, "rgb(255, 247, 230)", "浅色主题应保留称号亮字。");
+        assert.equal(badgeStyle.numberColor, "rgb(255, 227, 185)", "浅色主题应保留卡号亮字。");
+      } else {
+        assert.deepEqual(badgeStyle, onlineBadgeStyle, "好友列表和在线玩家弹窗的最强称号样式应一致。");
+      }
+    }
     if (view === "names") {
       await page.locator("[data-title-fixture-change]").click();
       await page.locator('[data-equipped-season-title="S1 五老星"]').first().waitFor();

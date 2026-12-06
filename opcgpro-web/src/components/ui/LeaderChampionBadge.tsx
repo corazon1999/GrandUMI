@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getCard, loadCardSet } from "@/data/CardLoader";
+import styles from "./LeaderChampionBadge.module.css";
 
 /** 取角色名的最后一段：波特卡斯·D·艾斯 → 艾斯，多弗朗明哥保持完整。 */
 export function leaderChampionName(leaderNumber: string): string {
@@ -38,13 +39,13 @@ export function LeaderChampionBadge({
   return (
     <span
       data-leader-champion={leaderNumber}
-      className={`inline-flex max-w-full shrink-0 flex-col overflow-hidden rounded-md border border-amber-200/55 bg-[linear-gradient(135deg,rgba(120,53,15,.94),rgba(234,88,12,.78))] px-1.5 py-0.5 leading-none shadow-[0_1px_8px_rgba(251,191,36,.25)] ${className}`}
+      className={`${styles.badge} inline-flex max-w-full shrink-0 flex-col overflow-hidden rounded-md border px-1.5 py-0.5 leading-none shadow-[0_1px_8px_rgba(251,191,36,.25)] ${className}`}
       title={`${title}（${leaderNumber}）`}
     >
-      <span className="truncate text-[10px] font-black tracking-wide text-amber-50">
-        <span className="mr-0.5 text-amber-200" aria-hidden="true">✦</span>{title}
+      <span className={`${styles.name} truncate font-black tracking-wide`}>
+        <span className={`${styles.star} mr-0.5`} aria-hidden="true">✦</span>{title}
       </span>
-      <span className="mt-0.5 truncate font-mono text-[8px] font-bold tracking-[0.08em] text-amber-100/80">{leaderNumber}</span>
+      <span className={`${styles.number} mt-0.5 truncate font-mono font-bold tracking-[0.08em]`}>{leaderNumber}</span>
     </span>
   );
 }
@@ -63,7 +64,7 @@ export function LeaderChampionBadgeList({
   const visible = unique.slice(0, maxVisible);
   const remaining = unique.length - visible.length;
   return (
-    <span className={`flex min-w-0 flex-wrap items-center gap-1 ${className}`}>
+    <span className={`${styles.list} flex min-w-0 flex-wrap items-center gap-1 ${className}`}>
       {visible.map((leaderNumber) => <LeaderChampionBadge key={leaderNumber} leaderNumber={leaderNumber} />)}
       {remaining > 0 && <span className="rounded bg-amber-500/15 px-1.5 py-1 text-[10px] font-bold text-amber-200">+{remaining}</span>}
     </span>

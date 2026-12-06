@@ -1,0 +1,28 @@
+.badge {
+  border-color: #bf8a54;
+  background: linear-gradient(135deg, #602e17, #88401c);
+}
+
+.name {
+  color: #fff7e6;
+  font-size: .625rem;
+}
+
+.star {
+  color: #ffd391;
+}
+
+.number {
+  color: #ffe3b9;
+  font-size: .5rem;
+}
+
+.list .name {
+  font-size: .8125rem;
+  line-height: 1.25;
+}
+
+.list .number {
+  font-size: .6875rem;
+  line-height: 1.25;
+}
