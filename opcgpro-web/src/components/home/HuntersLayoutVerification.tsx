@@ -31,7 +31,7 @@ export default function HuntersLayoutVerification({ view, previewDeck = false }:
     const titles = HUNTER_FIXTURE_TITLES;
     const profile: RankProfileSnapshot = { seasonId: "S2", seasonStartsAtUtc: "2026-10-08T00:00:00Z", seasonEndsAtUtc: "2026-11-30T16:00:00Z",
       faction: view === "choice" || view === "effects" ? null : "east", tier: "十人斩", division: null, rankPoints: 16, highestRankPoints: 16,
-      placementGames: 5, placementRequired: 0, games: 8, wins: 6, losses: 2, seasonTitles: titles,
+      matchRating: 1631.7, placementGames: 5, placementRequired: 0, games: 8, wins: 6, losses: 2, seasonTitles: titles,
       equippedSeasonTitle: view === "profile" ? null : titles[0] };
     if (view === "lobby-zero") Object.assign(profile, { faction: "west", tier: "见习猎人", rankPoints: 0,
       highestRankPoints: 0, games: 0, wins: 0, losses: 0, equippedSeasonTitle: null });
@@ -42,6 +42,7 @@ export default function HuntersLayoutVerification({ view, previewDeck = false }:
     const standings: FactionStanding[] = seas.map((sea, i) => ({ faction: sea, rank: i+1, totalRankPoints: 500-i*60, playerCount: 30, games: 100, wins: 50 }));
     const store = useNetStore.getState();
     store.setRankSnapshot("standard", profile, items, standings, { snapshotVersion: 1, generatedAtUtc: new Date().toISOString() });
+    if (view === "profile") store.setRankProfile("wild", { ...profile, matchRating: 1487.2 });
     store.setLastRankResult(HUNTER_FIXTURE_RESULT);
     useNetStore.setState({ matchQueueKind: "ranked", playerName: "四海猎人", connState: "connected", account: "hunter",
       selectedDeck: previewDeck
@@ -59,10 +60,12 @@ export default function HuntersLayoutVerification({ view, previewDeck = false }:
     setTimeout(() => {
       const state = useNetStore.getState();
       const profile = { ...state.rankProfiles.standard!, equippedSeasonTitle: title };
+      const wildProfile = { ...state.rankProfiles.wild!, equippedSeasonTitle: title };
       const leaderboard = state.rankLeaderboards.standard.map(item => item.isCurrentPlayer ? { ...item, equippedSeasonTitle: title } : item);
+      const profiles = { standard: profile, wild: wildProfile };
       eventBus.emit("message", { proto: "MsgEquipSeasonTitle", requestId, title, result: true,
-        profiles: { standard: profile, wild: profile },
-        snapshots: ["standard", "wild"].map(mode => ({ mode, profile, leaderboard, factionStandings: [], snapshotVersion: Date.now(), generatedAtUtc: new Date().toISOString() })),
+        profiles,
+        snapshots: (["standard", "wild"] as const).map(mode => ({ mode, profile: profiles[mode], leaderboard, factionStandings: [], snapshotVersion: Date.now(), generatedAtUtc: new Date().toISOString() })),
       } as MsgEquipSeasonTitle);
     }, 100);
     return requestId;

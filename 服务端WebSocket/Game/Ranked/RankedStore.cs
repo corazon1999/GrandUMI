@@ -1390,6 +1390,7 @@ public sealed record RankProfileSnapshot(
     int PlacementGames,
     int PlacementRequired,
     int RankPoints,
+    double MatchRating,
     string? Faction,
     string Tier,
     int? Division,
@@ -1492,6 +1493,7 @@ public static class RankWire
         placementGames = value.PlacementGames,
         placementRequired = value.PlacementRequired,
         rankPoints = value.RankPoints,
+        matchRating = value.MatchRating,
         faction = value.Faction,
         tier = value.Tier,
         division = value.Division,
@@ -2246,7 +2248,7 @@ public sealed partial class RankedStore
         }
         var seasonTitles = ReadSeasonTitles(profile.AccountKey);
         return new RankProfileSnapshot(season.Id, season.StartsAtUtc, season.EndsAtUtc,
-            profile.PlacementGames, season.IsHunter ? 0 : PlacementRequired, profile.RankPoints, faction, tier, division,
+            profile.PlacementGames, season.IsHunter ? 0 : PlacementRequired, profile.RankPoints, profile.Rating, faction, tier, division,
             profile.Games, profile.Wins, profile.Losses, profile.HighestRankPoints, championLeaderNumbers)
         { SeasonTitles = seasonTitles, EquippedSeasonTitle = ReadEquippedSeasonTitle(profile.AccountKey, seasonTitles) };
     }

@@ -41,6 +41,10 @@ function percent(value: number | null | undefined): string {
   return value == null ? "—" : `${(value * 100).toFixed(1)}%`;
 }
 
+function formatMatchRating(value: number | undefined): string {
+  return value === undefined ? "—" : value.toLocaleString("zh-CN", { maximumFractionDigits: 0 });
+}
+
 function latestLeaderSprite(card: ReturnType<typeof getCard>): string {
   if (card?.sprites?.length) return card.sprites[card.sprites.length - 1];
   return card?.sprite ?? "";
@@ -114,6 +118,7 @@ export default function ProfilePanel({
   const account = useNetStore((state) => state.account);
   const stats = useNetStore((state) => state.playerProfileStats);
   const rankProfile = useNetStore((state) => state.rankProfile);
+  const wildMatchRating = useNetStore((state) => state.rankProfiles.wild?.matchRating);
   const isHunterSeason = rankProfile?.seasonId === "S2";
   const connected = useNetStore((state) => state.connState === "connected");
   const championLeaderNumbers = useNetStore((state) => state.championLeaderNumbers);
@@ -133,6 +138,10 @@ export default function ProfilePanel({
   useEffect(() => {
     HomeRequest.requestPlayerProfileStats(period);
   }, [period]);
+
+  useEffect(() => {
+    if (connected && account) HomeRequest.requestRankSnapshot("wild");
+  }, [account, connected]);
 
   const topLeaders = useMemo(
     () => Array.isArray(stats?.topLeaders)
@@ -345,6 +354,19 @@ export default function ProfilePanel({
                 <p className="mt-3 text-xs text-gray-500">北京时间 {dateLabel(rankProfile.seasonEndsAtUtc)} 截止</p>
               </>
             )}
+            <section aria-labelledby="profile-mmr-heading" className="mt-3 rounded-xl border border-gray-800 bg-gray-950/45 p-4">
+              <h3 id="profile-mmr-heading" className="text-xs font-bold text-violet-300">隐藏分（MMR）</h3>
+              <dl className="mt-2 grid grid-cols-2 gap-2">
+                <div>
+                  <dt className="text-xs text-gray-400">标准排位</dt>
+                  <dd className="font-bold tabular-nums text-white">{formatMatchRating(rankProfile?.matchRating)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-gray-400">超限排位</dt>
+                  <dd className="font-bold tabular-nums text-white">{formatMatchRating(wildMatchRating)}</dd>
+                </div>
+              </dl>
+            </section>
             <SeasonTitleCenter profile={rankProfile} onEquip={onEquipSeasonTitle} />
           </article>
 

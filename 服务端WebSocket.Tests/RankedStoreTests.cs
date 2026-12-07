@@ -1,3 +1,4 @@
+using System.Text.Json;
 using GrandUMI.Game.Ranked;
 using GrandUMI.Game;
 using GrandUMI.Game.Stats;
@@ -210,6 +211,9 @@ public class RankedStoreTests
         {
             var store = CreateEnabledStore(path);
             var now = new DateTime(2026, 8, 28, 12, 0, 0, DateTimeKind.Utc);
+            var initial = store.GetProfileSnapshot("alice", "爱丽丝", now);
+            Assert.Null(initial.Faction);
+            Assert.Equal(1500, initial.MatchRating);
             Assert.NotNull(store.SelectFaction("alice", "爱丽丝", RankedStore.PirateFaction, now));
             for (var i = 0; i < RankedStore.PlacementRequired; i++)
             {
@@ -224,6 +228,13 @@ public class RankedStoreTests
             Assert.Equal(RankedStore.PlacementRequired, profile.PlacementGames);
             Assert.Equal(RankedStore.NewWorldRankPoints, profile.RankPoints);
             Assert.Equal(RankedStore.PirateFaction, profile.Faction);
+
+            Assert.True(store.TryRefreshLeaderboardSnapshot(now.AddMinutes(11)));
+            var snapshot = store.GetSnapshot("alice", "爱丽丝", now.AddMinutes(11));
+            var privateProfile = JsonSerializer.SerializeToElement(RankWire.Profile(snapshot.Profile));
+            Assert.Equal(profile.Rating, privateProfile.GetProperty("matchRating").GetDouble());
+            var publicEntry = Assert.Single(RankWire.Leaderboard(snapshot.Leaderboard));
+            Assert.False(JsonSerializer.SerializeToElement(publicEntry).TryGetProperty("matchRating", out _));
         }
         finally
         {

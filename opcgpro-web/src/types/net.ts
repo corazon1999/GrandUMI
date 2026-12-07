@@ -450,6 +450,7 @@ export interface RankProfileSnapshot {
   placementGames: number;
   placementRequired: number;
   rankPoints: number;
+  matchRating?: number;
   faction: RankFaction | null;
   tier: string;
   division: number | null;

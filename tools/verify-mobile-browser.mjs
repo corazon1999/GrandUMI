@@ -272,6 +272,10 @@ async function verifyHunters(page, baseUrl, viewport) {
       await page.emulateMedia({ reducedMotion: "no-preference" });
     }
     if (view === "profile") {
+      const ratings = page.getByRole("region", { name: "隐藏分（MMR）" });
+      await ratings.scrollIntoViewIfNeeded();
+      assert.deepEqual(await ratings.locator("dt").allTextContents(), ["标准排位", "超限排位"]);
+      assert.deepEqual(await ratings.locator("dd").allTextContents(), ["1,632", "1,487"]);
       const center = page.locator("[data-season-title-center]");
       assert.equal(await center.locator("[data-title-choice]").count(), 7, "称号中心未收录全部称号。");
       const ornaments = center.locator("[data-title-choice] [data-title-ornament]");
