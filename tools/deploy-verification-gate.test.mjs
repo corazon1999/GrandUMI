@@ -109,7 +109,8 @@ function resolveBashPath(bash, inputPath) {
     bash,
     [
       "-c",
-      'if command -v cygpath >/dev/null; then cygpath -u "$1"; '
+      // 保留盘符绝对路径，避免不同 Git Bash 进程将 /tmp 挂载到不同目录。
+      'if command -v cygpath >/dev/null; then cygpath -m "$1"; '
         + 'elif command -v wslpath >/dev/null; then wslpath -a "$1"; else exit 127; fi',
       "grandumi-bash-path",
       inputPath,
@@ -117,7 +118,7 @@ function resolveBashPath(bash, inputPath) {
     { encoding: "utf8" },
   );
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  return result.stdout.trim();
+  return result.stdout.trim().replace(/^([A-Za-z]):(?=\/)/, (_, drive) => `/${drive.toLowerCase()}`);
 }
 
 function checkRecoveryCompatibility(
@@ -214,8 +215,8 @@ test("正式服入口只发布精确 main，并显式区分排空与紧急 A/B �
   assert.match(source, /\[bool\]\$Drained -eq \[bool\]\$Emergency/);
   assert.match(source, /\$Direct -and -not \$Drained/);
   assert.match(source, /-not \$Direct -and \$ProofPath/);
-  assert.match(source, /root@186\.241\.65\.7/);
-  assert.match(source, /\$Server -ne "root@186\.241\.65\.7"/);
+  assert.match(source, /root@154\.94\.235\.179/);
+  assert.match(source, /\$Server -ne "root@154\.94\.235\.179"/);
   assert.match(source, /direct\.grand-umi\.com/);
   assert.match(source, /\$remoteMode = if \(\$Drained\) \{ "--drained" \} else \{ "--emergency" \}/);
   assert.match(source, /git merge --ff-only refs\/remotes\/origin\/main/);
