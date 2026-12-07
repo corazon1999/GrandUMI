@@ -1,9 +1,71 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
+import mitt from "mitt";
 import ts from "typescript";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
+const endpoints = ["wss://direct.grand-umi.com/ws", "wss://grand-umi.com/ws"];
+
+async function createConnectionFixture(t) {
+  const compiled = new Map(await Promise.all(["NetManager", "eventBus", "endpointPreference", "sessionReplacement"].map(async (name) => {
+    const source = await readSource(`../src/net/${name}.ts`);
+    const { outputText } = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+    });
+    return [`./${name}`, outputText];
+  })));
+  const sockets = [];
+  class Socket {
+    static OPEN = 1;
+    readyState = 0;
+    sent = [];
+
+    constructor(url) {
+      this.url = url;
+      sockets.push(this);
+    }
+
+    open() {
+      this.readyState = Socket.OPEN;
+      this.onopen();
+    }
+
+    send(data) {
+      const message = JSON.parse(data);
+      this.sent.push(message);
+      if (message.proto === "MsgPing") setTimeout(() => this.receive(message), 50);
+    }
+
+    receive(message) {
+      this.onmessage({ data: JSON.stringify(message) });
+    }
+
+    close(code) {
+      this.readyState = 3;
+      this.closeCode = code;
+      this.onclose({ code });
+    }
+  }
+
+  t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"] });
+  const globals = {
+    WebSocket: Socket, Date, URL, setTimeout, clearTimeout, setInterval, clearInterval,
+    console: { ...console, info() {}, log() {}, warn() {} },
+  };
+  const modules = new Map([["mitt", mitt]]);
+  function load(name) {
+    if (!modules.has(name)) {
+      const module = { exports: {} };
+      runInNewContext(`(function (require, module, exports) {${compiled.get(name)}\n})`, globals)(load, module, module.exports);
+      modules.set(name, module.exports);
+    }
+    return modules.get(name);
+  }
+
+  return { ...load("./NetManager"), ...load("./eventBus"), sockets };
+}
 
 test("新正式主域、直连域和切换前旧域均优先香港直连，新主域作为兜底", async () => {
   const source = await readSource("../src/net/wsEndpoint.ts");
@@ -35,19 +97,52 @@ test("新正式主域、直连域和切换前旧域均优先香港直连，新�
   );
 });
 
-test("连接层快速放弃异常首选线路，并为最后一条线路保留完整握手时间", async () => {
-  const source = await readSource("../src/net/NetManager.ts");
+test("弱网握手可在首选线路完成，握手完全无回包仍会切换备用线路", async (t) => {
+  const { NetManager, sockets } = await createConnectionFixture(t);
+  NetManager.connect(endpoints);
+  sockets[0].open();
+  t.mock.timers.tick(2_800);
+  assert.equal(sockets.length, 1);
+  sockets[0].receive({ proto: "MsgSecret", result: true });
+  assert.equal(NetManager.state, "connected");
+  t.mock.timers.tick(5_201);
+  assert.equal(sockets[0].closeCode, undefined);
 
-  assert.match(source, /connect\(url: string \| readonly string\[\]/);
-  assert.match(source, /CONNECTION_TIMEOUT_MS = 5_000/);
-  assert.match(source, /FALLBACK_SWITCH_TIMEOUT_MS = 1_500/);
-  assert.match(source, /HEARTBEAT_INTERVAL_MS = 5_000/);
-  assert.match(source, /HEARTBEAT_TIMEOUT_MS = 8_000/);
-  assert.match(source, /Date\.now\(\) - this\.lastPongAt > this\.HEARTBEAT_TIMEOUT_MS/);
-  assert.match(source, /hasUnusedFallback[\s\S]*FALLBACK_SWITCH_TIMEOUT_MS[\s\S]*CONNECTION_TIMEOUT_MS/);
-  assert.match(source, /this\.ws = null;\s*this\.socketGeneration\+\+;/);
-  assert.match(source, /socket\.close\(4001, "连接握手超时"\)/);
-  assert.match(source, /this\.endpointIndex = \(this\.endpointIndex \+ 1\) % this\.endpoints\.length/);
+  sockets[0].close(1006);
+  sockets[1].open();
+  t.mock.timers.tick(8_000);
+  assert.equal(sockets[1].closeCode, 4001);
+  t.mock.timers.tick(2_000);
+  assert.equal(sockets[2].url, endpoints[0]);
+});
+
+test("心跳正常但登录回包丢失时自动换线，迟到回包和旧计时器不影响新会话", async (t) => {
+  const { NetManager, eventBus, sockets } = await createConnectionFixture(t);
+  eventBus.on("message", ({ proto }) => {
+    if (proto === "MsgSecret" && NetManager.send({ proto: "MsgLogin", resume: true })) NetManager.startLoginRecovery();
+    if (proto === "MsgLogin") NetManager.finishRecovery();
+  });
+
+  NetManager.connect(endpoints);
+  sockets[0].open();
+  sockets[0].receive({ proto: "MsgSecret", result: true });
+  assert.equal(NetManager.state, "recovering");
+  t.mock.timers.tick(5_001);
+  t.mock.timers.tick(4_998);
+  assert.equal(NetManager.state, "recovering");
+  assert.ok(sockets[0].sent.filter(({ proto }) => proto === "MsgPing").length >= 2);
+  t.mock.timers.tick(1);
+  assert.equal(sockets[0].closeCode, 4004);
+  assert.equal(sockets[1].url, endpoints[1]);
+  sockets[1].open();
+  sockets[1].receive({ proto: "MsgSecret", result: true });
+  sockets[0].receive({ proto: "MsgLogin", result: true });
+  assert.equal(NetManager.state, "recovering");
+  sockets[1].receive({ proto: "MsgLogin", result: true });
+  assert.equal(NetManager.state, "connected");
+  t.mock.timers.tick(5_051);
+  t.mock.timers.tick(5_051);
+  assert.equal(sockets.length, 2);
 });
 
 test("重连等待可以由玩家或浏览器恢复联网事件立即打断", async () => {

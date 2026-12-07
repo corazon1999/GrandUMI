@@ -22,8 +22,10 @@ function loginFixture(session = new Map()) {
     reset() { this.account = ""; this.loggedIn = false; },
   };
   const manager = {
+    startedRecoveries: 0,
     completedRecoveries: 0,
     send(message) { sent.push({ ...message }); return true; },
+    startLoginRecovery() { this.startedRecoveries++; },
     finishRecovery() { this.completedRecoveries++; },
   };
   const browser = {
@@ -74,6 +76,7 @@ test("刷新后在握手成功时用本标签页的账号和令牌恢复登录",
     clientInstanceId: "原标签页编号", resume: true,
   }]);
   assert.equal(fixture.net.loggedIn, false, "需要等服务端确认登录");
+  assert.equal(fixture.manager.startedRecoveries, 1);
   assert.equal(fixture.manager.completedRecoveries, 0);
 });
 
@@ -81,6 +84,7 @@ test("只有记住的账号或握手被拒绝时不会自动登录", () => {
   const guest = loginFixture(new Map([["grandumi_auth_account", "已登录玩家"]]));
   guest.receive({ proto: "MsgSecret", result: true });
   assert.deepEqual(guest.sent, []);
+  assert.equal(guest.manager.startedRecoveries, 0);
   assert.equal(guest.manager.completedRecoveries, 1);
 
   const rejectedHandshake = loginFixture(savedSession());

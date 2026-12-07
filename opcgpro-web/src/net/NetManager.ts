@@ -63,12 +63,10 @@ class NetManagerClass {
   private reconnectAttempts = 0;
   private readonly RECONNECT_BASE_DELAY = 1500; // ms
   private readonly RECONNECT_MAX_DELAY = 5000; // 赛前房保留 30 秒，重试间隔不能膨胀到窗口之外
-  private readonly CONNECTION_TIMEOUT_MS = 5_000;
+  private readonly HANDSHAKE_TIMEOUT_MS = 8_000;
+  private readonly LOGIN_RECOVERY_TIMEOUT_MS = 10_000;
   private readonly HEARTBEAT_INTERVAL_MS = 5_000;
   private readonly HEARTBEAT_TIMEOUT_MS = 8_000;
-  // 正式服首选直连通常数百毫秒即可完成握手。它发生故障时应尽快切到备用线路，
-  // 不能让玩家每轮都先被坏线路完整阻塞五秒。
-  private readonly FALLBACK_SWITCH_TIMEOUT_MS = 1_500;
   private readonly CIRCUIT_FAILURE_THRESHOLD = 2;
   private readonly CIRCUIT_OPEN_MS = 45_000;
   /// 标记重连：握手完成后会自动触发 reconnected 事件，由 NetProvider 决定是否重新登录 + 请求状态
@@ -159,7 +157,7 @@ class NetManagerClass {
    */
   retryNow(url?: string | readonly string[]) {
     const socketUsable = this.ws?.readyState === WebSocket.OPEN;
-    if (socketUsable && (this._state === "connected" || this._state === "recovering")) return;
+    if (socketUsable && this._state === "connected") return;
     this.restartConnectionNow(url, "立即切换线路重连");
   }
 
@@ -187,10 +185,7 @@ class NetManagerClass {
     this.deltaResyncRequested = false;
     this.pendingPings.clear();
     this.lastDisconnectReason = closeReason;
-    if (this.wasConnectedBefore && !this.lossNotified) {
-      this.lossNotified = true;
-      eventBus.emit("close");
-    }
+    this.notifyConnectionLoss();
     try {
       socket?.close(4002, closeReason);
     } catch {
@@ -221,11 +216,11 @@ class NetManagerClass {
       return;
     }
 
-    this.startConnectionTimeout(socket, generation);
+    this.startConnectionTimeout(socket, generation, "handshake");
 
     socket.onopen = () => {
       if (!this.isCurrentSocket(socket, generation)) return;
-      this.setState(isReconnectAttempt ? "recovering" : "handshaking");
+      if (!isReconnectAttempt) this.setState("handshaking");
       // 连接后立即发送握手消息（对应 C# ConnectCallback 中的 SecretRequest）
       this.sendOn(socket, {
         proto: "MsgSecret",
@@ -252,10 +247,7 @@ class NetManagerClass {
         return;
       }
 
-      if (this.wasConnectedBefore && !this.lossNotified) {
-        this.lossNotified = true;
-        eventBus.emit("close");
-      }
+      this.notifyConnectionLoss();
       this.onConnectionFailed();
     };
 
@@ -328,7 +320,7 @@ class NetManagerClass {
 
     // 握手回包：更新状态后继续分发
     if (msg.proto === "MsgSecret") {
-      if (this._state === "handshaking" || this._state === "recovering") {
+      if (this._state === "handshaking" || this._state === "reconnecting") {
         this.clearConnectionTimeout();
         this.endpointFailuresInCycle = 0;
         const isReconnect = this.wasConnectedBefore;
@@ -395,14 +387,24 @@ class NetManagerClass {
     }
   }
 
+  startLoginRecovery() {
+    const socket = this.ws;
+    if (socket?.readyState !== WebSocket.OPEN) return;
+    this.setState("recovering");
+    this.startConnectionTimeout(socket, this.socketGeneration, "login");
+  }
+
   finishRecovery() {
-    if (this._state === "recovering") this.setState("connected");
+    if (this._state !== "recovering") return;
+    this.clearConnectionTimeout();
+    this.setState("connected");
   }
 
   /** 浏览器从后台或休眠恢复时立即验证当前连接，坏连接不再等待下一轮定时心跳。 */
   handleForegroundResume(url?: string | readonly string[]) {
     if (url !== undefined) this.endpoints = this.rankEndpoints(normalizeEndpoints(url));
     const socket = this.ws;
+    if (socket?.readyState === WebSocket.OPEN && this._state === "recovering") return;
     if (socket?.readyState === WebSocket.OPEN && this.isConnected) {
       if (Date.now() - this.lastPongAt > 20_000) {
         socket.close(4003, "页面恢复时心跳已过期");
@@ -464,20 +466,30 @@ class NetManagerClass {
     this.scheduleReconnect();
   }
 
-  private startConnectionTimeout(socket: WebSocket, generation: number) {
+  private notifyConnectionLoss() {
+    if (this.wasConnectedBefore && !this.lossNotified) {
+      this.lossNotified = true;
+      eventBus.emit("close");
+    }
+  }
+
+  private startConnectionTimeout(socket: WebSocket, generation: number, phase: "handshake" | "login") {
     this.clearConnectionTimeout();
-    const hasUnusedFallback = this.endpointFailuresInCycle < this.endpoints.length - 1;
-    const timeoutMs = hasUnusedFallback
-      ? this.FALLBACK_SWITCH_TIMEOUT_MS
-      : this.CONNECTION_TIMEOUT_MS;
+    const waitingForLogin = phase === "login";
+    const timeoutMs = waitingForLogin ? this.LOGIN_RECOVERY_TIMEOUT_MS : this.HANDSHAKE_TIMEOUT_MS;
+    const reason = waitingForLogin ? "恢复登录超时" : "连接握手超时";
     this.connectionTimeoutTimer = setTimeout(() => {
       if (!this.isCurrentSocket(socket, generation)) return;
-      console.warn(`[NetManager] 连接握手超时，准备切换线路：${this.url}`);
+      console.warn(`[NetManager] ${reason}，准备切换线路：${this.url}`);
       this.ws = null;
       this.socketGeneration++;
       this.connectionTimeoutTimer = null;
+      this.stopHeartbeat();
+      this.stateBaseline = null;
+      this.lastDisconnectReason = reason;
+      this.notifyConnectionLoss();
       try {
-        socket.close(4001, "连接握手超时");
+        socket.close(waitingForLogin ? 4004 : 4001, reason);
       } finally {
         this.onConnectionFailed();
       }

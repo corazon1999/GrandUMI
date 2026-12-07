@@ -601,7 +601,10 @@ function handleSecret(msg: MsgSecret) {
     store.setError(null);
     // 刷新前的登录态只取本标签页的会话凭据。断线重连仍沿用当前账号。
     const account = store.loggedIn ? store.account : getSavedLoginAccount();
-    if (account && HomeRequest.login(account, undefined, true)) return;
+    if (account && HomeRequest.login(account, undefined, true)) {
+      NetManager.startLoginRecovery();
+      return;
+    }
   }
   NetManager.finishRecovery();
 }
