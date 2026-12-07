@@ -5,14 +5,14 @@ repo=/opt/grandumi
 stage_script="$(readlink -f "${BASH_SOURCE[0]}")"
 source_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 target="${1:-}"
-production_ip="${GRANDUMI_PRODUCTION_IP:-186.241.65.7}"
+production_ip="${GRANDUMI_PRODUCTION_IP:-154.94.235.179}"
 drained_mode="${GRANDUMI_PRODUCTION_DRAINED:-0}"
 shared_asset_root=/www
 production_asset_root="$repo/opcgpro-web/public"
 card_asset_dirs=(cards-thumb cards-webp)
 
 die() { echo "错误：$*" >&2; exit 1; }
-[[ "$production_ip" == "186.241.65.7" ]] || die "拒绝部署到未登记主机：$production_ip"
+[[ "$production_ip" == "154.94.235.179" ]] || die "拒绝部署到未登记主机：$production_ip"
 [[ "$drained_mode" == 0 || "$drained_mode" == 1 ]] || die "GRANDUMI_PRODUCTION_DRAINED 必须为 0 或 1"
 [[ "$target" =~ ^[0-9a-f]{40}$ ]] || die "必须提供 40 位提交号"
 git -C "$repo" cat-file -e "$target^{commit}" 2>/dev/null || die "新正式服仓库中不存在提交 $target"

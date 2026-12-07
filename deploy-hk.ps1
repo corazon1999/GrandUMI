@@ -21,7 +21,7 @@ param(
   [switch]$Emergency,
   [switch]$Direct,
   [string]$ProofPath = "",
-  [string]$Server = "root@186.241.65.7"
+  [string]$Server = "root@154.94.235.179"
 )
 
 $ErrorActionPreference = "Stop"
@@ -49,8 +49,8 @@ if ($Direct -and -not $ProofPath) {
 if (-not $Direct -and $ProofPath) {
   Die "-ProofPath 只能与显式 -Direct 一起使用，默认流程不会隐式跳过测试服门禁。"
 }
-if ($Server -ne "root@186.241.65.7") {
-  Die "安全检查失败：正式服发布只允许 root@186.241.65.7。"
+if ($Server -ne "root@154.94.235.179") {
+  Die "安全检查失败：正式服发布只允许 root@154.94.235.179。"
 }
 $directAddresses = @(Resolve-DnsName -Type A direct.grand-umi.com -ErrorAction Stop |
   Where-Object {
@@ -63,8 +63,8 @@ $directAddresses = @(Resolve-DnsName -Type A direct.grand-umi.com -ErrorAction S
       [StringComparison]::OrdinalIgnoreCase)
   } |
   ForEach-Object { $_.IPAddress } | Sort-Object -Unique)
-if ($directAddresses.Count -ne 1 -or $directAddresses[0] -ne "186.241.65.7") {
-  Die "安全检查失败：direct.grand-umi.com 必须独占解析到 186.241.65.7，当前为 $($directAddresses -join ', ')。"
+if ($directAddresses.Count -ne 1 -or $directAddresses[0] -ne "154.94.235.179") {
+  Die "安全检查失败：direct.grand-umi.com 必须独占解析到 154.94.235.179，当前为 $($directAddresses -join ', ')。"
 }
 if ($Commit) {
   Write-Host "提示：-Commit 自动暂存功能已停用；发布入口只接受已经提交且边界清晰的干净工作区。" -ForegroundColor Yellow
@@ -230,7 +230,7 @@ trap cleanup EXIT
 if [[ -n "`$proof" ]]; then chmod 0600 "`$proof"; fi
 git -C /opt/grandumi show '${localHead}:$serverScriptPath' > "`$script"
 chmod 0700 "`$script"
-GRANDUMI_PRODUCTION_IP=186.241.65.7 bash "`$script" '$remoteMode' '$localHead'$remoteDirectArguments
+GRANDUMI_PRODUCTION_IP=154.94.235.179 bash "`$script" '$remoteMode' '$localHead'$remoteDirectArguments
 "@
 # Windows PowerShell 的 here-string 使用 CRLF；ssh 会原样交给 Linux shell，首行的
 # `pipefail\r` 会在任何远端门禁运行前失败。只归一化命令载荷，不修改目标提交内的脚本。

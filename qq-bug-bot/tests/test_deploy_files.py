@@ -460,10 +460,10 @@ class DeployFileTests(unittest.TestCase):
 
     def test_白名单同步域名固定直连各自服务器且不使用弃用正式域名(self):
         compose = (BOT_DIR / "docker-compose.yml").read_text(encoding="utf-8")
-        self.assertIn('- "test.grand-umi.com:186.241.65.7"', compose)
+        self.assertIn('- "test.grand-umi.com:154.94.235.179"', compose)
         self.assertNotIn('- "test.grand-umi.com:103.146.230.37"', compose)
-        self.assertIn('- "ygo.grand-umi.com:186.241.65.7"', compose)
-        self.assertIn('- "direct.grand-umi.com:186.241.65.7"', compose)
+        self.assertIn('- "ygo.grand-umi.com:154.94.235.179"', compose)
+        self.assertIn('- "direct.grand-umi.com:154.94.235.179"', compose)
         self.assertNotIn('- "ygo.grand-umi.com:103.146.230.37"', compose)
         self.assertNotIn('- "direct.grand-umi.com:103.146.230.37"', compose)
         self.assertNotIn('- "grand-umi.com:', compose)
@@ -508,9 +508,9 @@ class DeployFileTests(unittest.TestCase):
                 'X-GrandUMI-Internal-Source "qq-bug-bot@103.146.230.37"',
                 nginx,
             )
-        self.assertEqual(4, production_nginx.count("allow 186.241.65.7;"))
+        self.assertEqual(4, production_nginx.count("allow 154.94.235.179;"))
         self.assertNotIn("allow 103.146.230.37;", production_nginx)
-        self.assertEqual(4, test_nginx.count("allow 186.241.65.7;"))
+        self.assertEqual(4, test_nginx.count("allow 154.94.235.179;"))
         self.assertNotIn("allow 103.146.230.37;", test_nginx)
         for path in (
             "/internal/qq-whitelist/sync",
@@ -527,7 +527,7 @@ class DeployFileTests(unittest.TestCase):
                 self.assertIsNotNone(block, path)
                 body = block.group("body")
                 self.assertEqual(
-                    {"186.241.65.7", "127.0.0.1", "::1"},
+                    {"154.94.235.179", "127.0.0.1", "::1"},
                     set(re.findall(r"^\s*allow\s+([^;]+);", body, re.MULTILINE)),
                     path,
                 )

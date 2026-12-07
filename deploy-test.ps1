@@ -2,7 +2,7 @@
 param(
   [switch]$All,
   [switch]$FrontendOnly,
-  [string]$Server = "root@186.241.65.7"
+  [string]$Server = "root@154.94.235.179"
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,8 +19,8 @@ function Stop-WithError([string]$Message) {
   exit 1
 }
 if ($FrontendOnly -and $All) { Stop-WithError "仅前端模式与全量部署不能同时使用。" }
-if ($Server -ne "root@186.241.65.7") {
-  Stop-WithError "安全检查失败：测试服部署只允许 root@186.241.65.7。"
+if ($Server -ne "root@154.94.235.179") {
+  Stop-WithError "安全检查失败：测试服部署只允许 root@154.94.235.179。"
 }
 
 $gitCommand = Get-Command git.exe -ErrorAction SilentlyContinue

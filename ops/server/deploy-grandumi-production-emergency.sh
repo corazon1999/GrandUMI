@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 repo=/opt/grandumi
 git_url=https://github.com/corazon1999/GrandUMI.git
-production_ip="${GRANDUMI_PRODUCTION_IP:-186.241.65.7}"
+production_ip="${GRANDUMI_PRODUCTION_IP:-154.94.235.179}"
 test_state_dir=/var/lib/grandumi-test-release
 production_deployed_file=/var/lib/grandumi-production-deployed
 production_staged_file=/var/lib/grandumi-production-staged
@@ -53,7 +53,7 @@ if [[ "${3:-}" == --direct-proof ]]; then
 elif [[ $# -ne 2 ]]; then
   die "用法：deploy-grandumi-production-emergency.sh --preflight|--drained|--emergency <40位提交号> [--direct-proof <受控证明路径> <SHA-256>]"
 fi
-[[ "$production_ip" == 186.241.65.7 ]] || die "拒绝部署到未登记正式服主机：$production_ip"
+[[ "$production_ip" == 154.94.235.179 ]] || die "拒绝部署到未登记正式服主机：$production_ip"
 [[ "$target" =~ ^[0-9a-f]{40}$ ]] || die "必须提供 40 位目标提交号"
 [[ "$(id -u)" == 0 ]] || die "正式服紧急发布必须由 root 执行"
 [[ -d "$repo/.git" ]] || die "正式服仓库不存在：$repo"

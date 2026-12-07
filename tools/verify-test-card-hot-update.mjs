@@ -21,7 +21,7 @@ async function version() {
   return response.json();
 }
 async function activate(target, expected) {
-  await remote("ssh", ["-o", "BatchMode=yes", "root@186.241.65.7",
+  await remote("ssh", ["-o", "BatchMode=yes", "root@154.94.235.179",
     "python3 /opt/grandumi-test/ops/server/test-card-content.py activate " + target + " " + expected], { timeout: 170000 });
   assert.equal((await version()).contentRelease, target);
 }

@@ -30,7 +30,7 @@ location ~ "^/card-assets/([a-f0-9]{64}\.(?:webp|avif|json))$" {
 # 仅当前 QQ 机器人固定出口与本机运维可进入；代理标记是兼容既有密钥配置的稳定标识。
 location = /internal/qq-whitelist/sync {
     if ($host != "direct.grand-umi.com") { return 404; }
-    allow 186.241.65.7;
+    allow 154.94.235.179;
     allow 127.0.0.1;
     allow ::1;
     deny all;
@@ -44,7 +44,7 @@ location = /internal/qq-whitelist/sync {
 
 location = /internal/qq-whitelist/sync/status {
     if ($host != "direct.grand-umi.com") { return 404; }
-    allow 186.241.65.7;
+    allow 154.94.235.179;
     allow 127.0.0.1;
     allow ::1;
     deny all;
@@ -57,7 +57,7 @@ location = /internal/qq-whitelist/sync/status {
 
 location = /internal/qq-whitelist/sync/failure {
     if ($host != "direct.grand-umi.com") { return 404; }
-    allow 186.241.65.7;
+    allow 154.94.235.179;
     allow 127.0.0.1;
     allow ::1;
     deny all;
@@ -71,7 +71,7 @@ location = /internal/qq-whitelist/sync/failure {
 
 location = /internal/qq-whitelist/sync/notification-ack {
     if ($host != "direct.grand-umi.com") { return 404; }
-    allow 186.241.65.7;
+    allow 154.94.235.179;
     allow 127.0.0.1;
     allow ::1;
     deny all;
