@@ -1,10 +1,19 @@
-/* 首页、玩家工作区和牌桌共用的印刷色、纸面与交互轮廓。 */
+/*
+ * 首页、玩家工作区和牌桌共用的印刷色、纸面与交互轮廓。
+ *
+ * 取值以 Stitch 参考稿（项目 5218067742491369923）内联 tailwind.config 为唯一基准：
+ *   on-surface #18181B / surface-background #F5F5F7 / surface-subtle #ECECF0
+ *   on-surface-muted #52525B / outline #D4D4DC / outline-strong #B4B4C2
+ * 早先这里是自研的紫调纸面（#201d29 / #f3f2f6 / #d8d5dd），与参考稿的中性灰
+ * 有色差；既然像素基准是参考稿，纸面层让位。--rule 取 outline 的同一值，
+ * 保持「描边只有一个灰阶」的单一来源。
+ */
 .theme {
-  --ink: #201d29;
+  --ink: #18181b;
   --paper: #fff;
-  --wash: #f3f2f6;
-  --muted-ink: #55515e;
-  --rule: #d8d5dd;
+  --wash: #f5f5f7;
+  --muted-ink: #52525b;
+  --rule: #d4d4dc;
   --brand-source: var(--day-accent, #563879);
   --brand: var(--brand-source);
   --brand-fill: var(--brand);
@@ -110,7 +119,7 @@
   .headerInner:has(.onlinePlayers) .brand > span { display: none; }
 }
 .control:disabled { opacity: .55; cursor: not-allowed; }
-.focus:focus-visible, .control:focus-visible, .theme :where(button,a,input,select,textarea):focus-visible {
+.focus:focus-visible, .control:focus-visible, :where(.theme) :where(button,a,select):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -129,8 +138,10 @@
 .coverGallery, .lobbyGallery {
   position: absolute;
   inset: 0;
-  z-index: -1;
 }
+.lobbyGallery { z-index: -1; }
+/* 首页轮播作为 Hero 底图：在白底与亮色蒙版之间，右侧透出插画。 */
+.coverGallery { z-index: 0; }
 .lobbyGallery {
   left: 32%;
   pointer-events: none;
@@ -143,12 +154,14 @@
     mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .16) 28%, rgb(0 0 0 / .72) 56%, black 72%, black 90%, transparent);
   }
 }
+/* 首页 Hero 已是白底 + 亮色蒙版结构，轮播不再压深色渐变，避免盖住插画。
+   这层只是给插画左缘抹掉硬边，收在 32% 内，右半幅保持原样。 */
 .coverGallery::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--cover-deep) 72%, transparent), color-mix(in srgb, var(--cover) 25%, transparent) 55%, transparent 80%);
+  background: linear-gradient(90deg, rgb(255 255 255 / .1), transparent 32%, transparent 100%);
 }
 .artWindow, .artLayer {
   position: absolute;
@@ -158,7 +171,8 @@
 }
 .artWindow {
   container-type: size;
-  mask-image: linear-gradient(to bottom, transparent, black 16%, black 78%, transparent);
+  /* 首页靠左右蒙版控制对比，只需上下轻微收边，避免插画上下被削平。 */
+  mask-image: linear-gradient(to bottom, transparent, black 6%, black 94%, transparent);
 }
 .artCrop {
   position: absolute;
@@ -224,17 +238,15 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
     grid-template-columns: minmax(0, min(42rem, 49%));
     padding: 7.5rem 4.2% 1.25rem;
   }
-  .coverGallery { top: 6.25rem; }
 }
 @container (min-width: 1200px) {
   .hero { padding-top: 5.5rem; }
-  .coverGallery { top: 4rem; }
 }
-.searchBox, .sitePanel input[type="search"], .editor input[type="search"] {
-  border-radius: 999px;
-  background: var(--wash);
-  color: var(--ink);
-}
+/*
+ * 站内表单控件统一走 Stitch 参考稿的底线式：透明底、无框、无圆角，只留 1px 底线。
+ * 这里覆盖的是没有显式写 Tailwind 类的历史输入框；已带类的控件由组件类名表达同一形态，
+ * 两处规则视觉一致，不会互相打架。
+ */
 .searchBox { background: var(--paper); padding-inline: 1.15rem; }
 .searchBox input { background: transparent; color: inherit; outline: none; }
 .searchBox input::placeholder { color: var(--muted-ink); }
@@ -269,11 +281,19 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
 .editorBar { padding-inline: clamp(.75rem,2vw,2rem); border-bottom: 1px solid var(--rule); background: var(--paper); }
 .editorGrid { width: min(100%,108rem); margin-inline: auto; padding: .65rem; }
 .editorGrid > div { gap: .5rem; }
-.sitePanel :where(input:not([type]),input[type="text"],input[type="search"],select,textarea),
-.editor :where(input:not([type]),input[type="text"],input[type="search"],select,textarea) {
-  color: var(--ink); background-color: var(--wash); border: 1px solid #938d9a;
+/* 历史输入框的兜底形态：底线式，与 FormControls 的 FIELD_BASE 取值一致。不动内边距，交给组件类名控制。 */
+:where(.sitePanel) :where(input:not([type]),input[type="text"],input[type="search"],select,textarea),
+:where(.editor) :where(input:not([type]),input[type="text"],input[type="search"],select,textarea) {
+  color: var(--ink);
+  background-color: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-outline, #d4d4dc);
+  border-radius: 0;
 }
-.sitePanel :where(input[type="search"]), .editor :where(input[type="search"]) { padding-inline: 1rem; }
+:where(.sitePanel) :where(input:not([type]),input[type="text"],input[type="search"],select,textarea):focus,
+:where(.editor) :where(input:not([type]),input[type="text"],input[type="search"],select,textarea):focus {
+  border-bottom-color: var(--brand);
+}
 .settings section[aria-labelledby] { padding: .9rem; border: 1px solid var(--rule); background: var(--paper); border-radius: .5rem; margin-bottom: .8rem; }
 .modeChoice {
   min-height: 2.75rem;
@@ -314,27 +334,41 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
 }
 .customColor input { width: 2.75rem; height: 2.75rem; cursor: pointer; }
 .settings input[type="range"] { accent-color: var(--brand); }
-.theme :global([data-modal-dialog]) { border: 1px solid #97909f; border-top: 4px solid var(--brand); box-shadow: 0 14px 48px #19132142; }
-.theme :global([data-layout-settings-trigger]) { background: #221d2f; border: 1px solid #fff9; border-radius: 50%; color: #fff; }
-.sitePanel :where(button[aria-pressed="true"],[role="tab"][aria-selected="true"]), .editor button[aria-pressed="true"] {
-  outline: 2px solid var(--brand); outline-offset: -2px;
+/* 弹窗统一为参考稿的细描边纸面卡片，不再用 4px 品牌色顶边。 */
+.theme :global([data-modal-dialog]) { border: 1px solid var(--rule); box-shadow: 0 14px 48px #19132142; }
+/* 设置齿轮跟随浅色纸面：白底细描边，hover 转主色。原先是写死的深紫底 + 白字。 */
+.theme :global([data-layout-settings-trigger]) {
+  background: color-mix(in srgb, var(--paper) 95%, transparent);
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  color: var(--ink);
 }
+.theme :global([data-layout-settings-trigger]):hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+/*
+ * 选中态不再由这里加品牌色内描边。
+ * 旧规则给 `.sitePanel` 里所有 aria-pressed/aria-selected 元素加 outline，
+ * 于是同一套标签页在不同面板里一个是纯实色底、一个多一圈紫边，看起来像两套控件。
+ * 选中态统一由 SiteChrome 的 TAB_ACTIVE / CHIP_ACTIVE 用实色底 + 反白字表达。
+ */
 .catalogHeader {
   background: var(--paper);
   border: 1px solid var(--rule);
-  border-top: 0;
-  border-radius: 0 0 .5rem .5rem;
+  border-radius: .75rem;
 }
 .catalogTitle {
   color: white;
   background: linear-gradient(100deg,var(--cover-deep),var(--cover) 70%,color-mix(in srgb, var(--cover) 85%, transparent)),url("/home-preview/campaign-chart.webp") right center / 18rem auto no-repeat;
+  border-radius: calc(.75rem - 1px) calc(.75rem - 1px) 0 0;
   padding: .75rem clamp(1rem,2cqw,1.75rem);
   margin: 0 0 .65rem;
 }
 .catalogTitle h1 { color: white; letter-spacing: -.045em; }
 .catalogTitle p { color: #f4eefb; }
 .catalogFields { padding: 0 clamp(.75rem,1.6cqw,1.5rem) .75rem; }
-.catalogFields input[type="search"] { border-radius: .5rem; padding-inline: 2.1rem 2.1rem; }
+/* 图鉴搜索框的内边距由 SearchField 组件自身控制，这里不再按元素选择器改 padding。 */
 .authAlert {
   border: 1px solid light-dark(#f3b4c0, #7d3345);
   background: light-dark(#fef2f4, #331924);

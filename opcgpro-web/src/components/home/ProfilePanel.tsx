@@ -6,6 +6,7 @@ import styles from "./PlayerCollection.module.css";
 import { isHunterAffiliation } from "@/lib/rankAffiliation";
 import HunterDefeatCount from "@/components/ui/HunterDefeatCount";
 import { AffiliationBadge } from "@/components/ui/HunterIdentity";
+import { Field, TextField } from "@/components/ui/FormControls";
 import SeasonTitleCenter from "./SeasonTitleCenter";
 
 import NextImage from "next/image";
@@ -471,19 +472,17 @@ export default function ProfilePanel({
                   className="mt-3 flex flex-col gap-2 @[480px]:flex-row"
                   onSubmit={(event) => { event.preventDefault(); queryChampionTitle(); }}
                 >
-                  <label className="min-w-0 flex-1">
-                    <span className="sr-only">Leader 编号</span>
-                    <input
-                      value={championQueryInput}
-                      onChange={(event) => setChampionQueryInput(event.target.value.toUpperCase())}
-                      maxLength={32}
-                      autoCapitalize="characters"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      placeholder="例如 OP01-001"
-                      className="h-11 w-full rounded-xl border border-gray-700 bg-gray-950 px-3 font-mono text-sm uppercase text-white outline-none placeholder:font-sans placeholder:text-gray-700 focus:border-amber-500 focus-visible:ring-2 focus-visible:ring-amber-500/30"
-                    />
-                  </label>
+                  <TextField
+                    aria-label="Leader 编号"
+                    value={championQueryInput}
+                    onChange={(event) => setChampionQueryInput(event.target.value.toUpperCase())}
+                    maxLength={32}
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder="例如 OP01-001"
+                    className="min-w-0 flex-1 font-mono uppercase placeholder:font-sans"
+                  />
                   <button
                     type="submit"
                     disabled={!championQueryInput.trim() || (leaderChampionQuery?.leaderNumber === championQueryInput.trim().toUpperCase() && leaderChampionQuery.result === undefined)}
@@ -529,45 +528,42 @@ export default function ProfilePanel({
                 <h3 className="font-bold text-white">账户安全</h3>
                 <p className="mt-1 text-xs text-gray-500">修改后，其他已登录会话将失效</p>
               </div>
-              <span className="rounded-full border border-green-900/70 bg-green-950/30 px-2 py-1 text-[10px] text-green-400">密码已保护</span>
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-success/40 bg-success/10 px-2.5 py-1 text-sm font-bold text-success">密码已保护</span>
             </div>
             <div className="mt-4 grid gap-3">
-              <label className="grid gap-1.5 text-xs font-medium text-gray-400">
-                当前密码
-                <input
+              <Field label="当前密码">
+                <TextField
                   type="password"
                   value={currentPassword}
                   onChange={(event) => setCurrentPassword(event.target.value)}
                   autoComplete="current-password"
                   maxLength={128}
-                  className="h-11 rounded-xl border border-gray-700 bg-gray-950 px-3 text-sm text-white outline-none focus:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/30"
+                  invalid={Boolean(passwordError)}
                 />
-              </label>
+              </Field>
               <div className="grid gap-3">
-                <label className="grid gap-1.5 text-xs font-medium text-gray-400">
-                  新密码
-                  <input
+                <Field label="新密码">
+                  <TextField
                     type="password"
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
                     autoComplete="new-password"
                     maxLength={128}
                     placeholder="8–128 个字符"
-                    className="h-11 rounded-xl border border-gray-700 bg-gray-950 px-3 text-sm text-white outline-none placeholder:text-gray-700 focus:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/30"
+                    invalid={Boolean(passwordError)}
                   />
-                </label>
-                <label className="grid gap-1.5 text-xs font-medium text-gray-400">
-                  确认新密码
-                  <input
+                </Field>
+                <Field label="确认新密码">
+                  <TextField
                     type="password"
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     onKeyDown={(event) => event.key === "Enter" && changePassword()}
                     autoComplete="new-password"
                     maxLength={128}
-                    className="h-11 rounded-xl border border-gray-700 bg-gray-950 px-3 text-sm text-white outline-none focus:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/30"
+                    invalid={Boolean(passwordError)}
                   />
-                </label>
+                </Field>
               </div>
             </div>
             {passwordError && <p role="alert" className="mt-3 text-xs text-red-300">{passwordError}</p>}

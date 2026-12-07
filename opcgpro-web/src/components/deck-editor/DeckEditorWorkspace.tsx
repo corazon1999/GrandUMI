@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import styles from "@/components/home/Campaign.module.css";
+import { SelectField } from "@/components/ui/FormControls";
+import { PillTabList } from "@/components/ui/PillTabList";
+import { TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 import type { DeckDraft } from "@/components/home/homeLocation";
 import { getCard, loadAllCards, loadCardSet } from "@/data/CardLoader";
 import { deckExists, getSelectedDeckName, loadDeck, nextDeckName } from "@/data/DeckMapper";
@@ -148,36 +151,68 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
   }
 
   if (loadState === "error") {
-    return <p role="alert" className="grid h-full place-items-center text-rose-200">卡牌数据加载失败，请刷新页面重试</p>;
+    return <p role="alert" className="grid h-full place-items-center px-4 text-center text-error">卡牌数据加载失败，请刷新页面重试</p>;
   }
+
+  const languagePicker = (
+    <label className="inline-flex items-center gap-2 text-label-sm text-on-surface-muted">
+      <span>语言</span>
+      <SelectField
+        aria-label="卡片语言"
+        value={language}
+        onChange={e => {
+          const value = e.target.value as CardLanguage;
+          setLanguage(value);
+          localStorage.setItem("deckEditor_cardLanguage", value);
+        }}
+        className="min-h-9 w-auto px-0 py-1 text-xs"
+        wrapperClassName="w-auto min-w-[7rem]"
+      >
+        <option value="zh">简体中文</option><option value="ja">日本語</option><option value="en">English</option>
+      </SelectField>
+    </label>
+  );
 
   return (
     <div data-paper-ui data-deck-editor-page className={ui.page}>
-      <div className={ui.inner}>
-        <header className={ui.heading}>
-          <div><h1>卡组构筑器</h1><p>选择领袖，按当前轮换与禁卡表构筑、验证并保存卡组。</p></div>
-          <label>卡片语言
-            <select aria-label="卡片语言" value={language} onChange={e => {
-              const value = e.target.value as CardLanguage;
-              setLanguage(value);
-              localStorage.setItem("deckEditor_cardLanguage", value);
-            }}>
-              <option value="zh">简体中文</option><option value="ja">日本語</option><option value="en">English</option>
-            </select>
-          </label>
-        </header>
-        {draftError && <p role="alert">{draftError}</p>}
-        <div data-deck-mobile-nav className={ui.mobileTabs} aria-label="卡组编辑视图">
-          <button onClick={() => setMobilePanel("cards")} aria-pressed={mobilePanel === "cards"}>牌池</button>
-          <button onClick={() => setMobilePanel("deck")} aria-pressed={mobilePanel === "deck"}>卡组 · {cardCount}</button>
-        </div>
-        <div data-deck-workspace className={ui.workspace}>
-          <section data-deck-card-pool aria-label="牌池" className={ui.panel} data-mobile={mobilePanel === "cards"}>
-            <SearchResultPanel key={JSON.stringify([leaderNumber, poolRevision])} language={language}/>
+      <div className="stitch-workbench mx-auto flex flex-col gap-gutter-lg px-page-margin py-6">
+        {draftError && <p role="alert" className="rounded-[8px] border border-error/30 bg-error/10 px-4 py-2 text-body-sm text-error">{draftError}</p>}
+        <PillTabList data-deck-mobile-nav className="grid w-full grid-cols-2 lg:hidden" role="tablist" aria-label="卡组编辑视图">
+          <button
+            type="button"
+            role="tab"
+            onClick={() => setMobilePanel("cards")}
+            aria-selected={mobilePanel === "cards"}
+            className={TAB_BASE + " " + (mobilePanel === "cards" ? TAB_ACTIVE : TAB_IDLE)}
+          >
+            牌池
+          </button>
+          <button
+            type="button"
+            role="tab"
+            onClick={() => setMobilePanel("deck")}
+            aria-selected={mobilePanel === "deck"}
+            className={TAB_BASE + " " + (mobilePanel === "deck" ? TAB_ACTIVE : TAB_IDLE)}
+          >
+            卡组 · {cardCount}
+          </button>
+        </PillTabList>
+        <div data-deck-workspace className="grid grid-cols-1 items-start gap-gutter-lg lg:grid-cols-12">
+          <DeckInfoPanel
+        data-deck-editor-panel
+            initialName={draftName || undefined}
+            language={language}
+            languageSlot={languagePicker}
+            mobileHidden={mobilePanel !== "deck"}
+            onPickLeader={() => { setMobilePanel("cards"); setPoolRevision(n => n + 1); useDeckStore.setState({ filterType: "Leader", searchQuery: "", filterHasTrigger: false }); }}
+          />
+          <section
+            data-deck-card-pool
+            aria-label="卡牌池"
+            className={`lg:col-span-7 flex-col gap-4 rounded-[12px] border border-outline bg-surface p-5 shadow-sm ${mobilePanel === "cards" ? "flex" : "hidden lg:flex"}`}
+          >
+            <SearchResultPanel key={JSON.stringify([leaderNumber, poolRevision])} language={language} />
           </section>
-          <aside data-deck-editor-panel aria-label="卡组" className={ui.panel} data-mobile={mobilePanel === "deck"}>
-            <DeckInfoPanel initialName={draftName || undefined} language={language} onPickLeader={() => { setMobilePanel("cards"); setPoolRevision(n => n + 1); useDeckStore.setState({ filterType: "Leader", searchQuery: "", filterHasTrigger: false }); }}/>
-          </aside>
         </div>
       </div>
     </div>

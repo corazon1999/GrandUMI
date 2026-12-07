@@ -1,9 +1,9 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { useCardArtVersion, useContentVersion } from "@/hooks/useCardArtVersion";
 import port from "./Campaign.module.css";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { HomeCatalogFilters } from "./homeLocation";
 import type { CardData } from "@/types/card";
 import { getAllCachedCards, loadAllCards, type CardCatalogPreview } from "@/data/CardLoader";
@@ -12,6 +12,9 @@ import { useVirtualList } from "@/hooks/useVirtualList";
 import { CARD_BACK_SRC, catalogImageSrcSet, nextCardImageSrc, displaySrc, withContentArtwork } from "@/lib/sprite";
 import { parseCardColors } from "@/lib/colorMap";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
+import { SelectField, SearchField } from "@/components/ui/FormControls";
+import { BTN_INLINE, CHIP_IDLE } from "@/components/ui/SiteChrome";
+import CatalogFilterModal, { CATALOG_SORT_OPTIONS, type CatalogSortMode } from "./CatalogFilterModal";
 import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
 import {
   CARD_COSTS,
@@ -44,25 +47,28 @@ const COLOR_OPTIONS = [
 
 const COLOR_SWATCH_MAP: Record<string, string> = Object.fromEntries(COLOR_OPTIONS.map((c) => [c.name, c.swatch]));
 
-type SortMode = "catalogDesc" | "catalogAsc" | "recommended" | "costAsc" | "powerDesc";
+type SortMode = CatalogSortMode;
 
-const SORT_OPTIONS: { value: SortMode; label: string }[] = [
-  { value: "catalogDesc", label: "卡集顺序 · 卡号降序" },
-  { value: "catalogAsc", label: "卡集顺序 · 卡号升序" },
-  { value: "recommended", label: "构筑常用 · 费用升序" },
-  { value: "costAsc", label: "费用从低到高" },
-  { value: "powerDesc", label: "战力从高到低" },
-];
+const SORT_OPTIONS = CATALOG_SORT_OPTIONS;
 
 const CARD_WIDTH = 118;
 const CARD_HEIGHT = 198;
-const CARD_METADATA_HEIGHT = 54;
+const CARD_METADATA_HEIGHT = 60;
 const DENSITY_OPTIONS = [5, 7, 8] as const;
-const CARD_GAP = 12;
+const CARD_GAP = 14;
+/** 目标卡片宽度（px）：按容器宽度反推列数，宽屏兼顾更大卡面与更多列数。 */
+const TARGET_TILE = 210;
+/** 手动列数的生效下限（px）：容器放不下这个宽度就退回自适应，避免窄窗口把网格压成细条。 */
+const MIN_TILE = 96;
+const MAX_COLUMNS = 12;
 const CARD_IMAGE_TIMEOUT_MS = 15_000;
 
+/*
+ * 图鉴筛选控件与站点表单同一形态：底线式（无框体、无圆角、透明底）。
+ * 高度保留 44px 触控区，桌面端收到 36px，和筛选栏其余控件对齐。
+ */
 const CONTROL_BASE =
-  "h-11 w-full rounded-lg border border-[var(--rule)] bg-[var(--wash)] px-2.5 text-xs font-medium text-[var(--ink)] outline-none transition-colors hover:border-[#938d9a] focus:border-[var(--brand)] focus-visible:outline-2 focus-visible:outline-[var(--focus)] @[1024px]:h-9";
+  "h-11 w-full cursor-pointer appearance-none rounded-none border-0 border-b border-[var(--rule)] bg-transparent pl-0 pr-6 text-body-md font-normal text-[var(--ink)] outline-none transition-colors hover:border-[var(--muted-ink)] focus:border-[var(--brand)] focus:ring-0 focus-visible:outline-2 focus-visible:outline-[var(--focus)] @[1024px]:h-9";
 
 type LoadState = "loading" | "done" | "error";
 
@@ -98,7 +104,10 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   const [selectedCard, setSelectedCard] = useState<CardData | null>(null);
 
   const [query, setQuery] = useState(initialFilters?.query ?? initialQuery);
-  const [desktopColumns, setDesktopColumns] = useState<number>(7);
+  // 输入框保持即时反馈，全量筛选排序走低优先级渲染，避免连打时主线程被 3000+ 张卡的过滤排序打断。
+  const deferredQuery = useDeferredValue(query);
+  // null 表示跟随容器宽度自适应；默认钉在 8 列。
+  const [manualColumns, setManualColumns] = useState<number | null>(8);
   const [sortMode, setSortMode] = useState<SortMode>("catalogDesc");
   const [filterSets, setFilterSets] = useState<string[]>(initialFilters?.sets ?? []);
   const [filterColors, setFilterColors] = useState<string[]>(initialFilters?.color ? [initialFilters.color] : []);
@@ -107,6 +116,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   const [filterRarity, setFilterRarity] = useState("");
   const [filterCost, setFilterCost] = useState<number | null>(null);
   const [filterShowSub1, setFilterShowSub1] = useState(false);
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
 
   const loadCards = useCallback(async () => {
     setLoadState("loading");
@@ -125,7 +135,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
     return filterAndSortCards(
       cards,
       {
-        searchQuery: query,
+        searchQuery: deferredQuery,
         filterColors,
         filterType,
         filterProperty,
@@ -141,7 +151,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
     );
   }, [
     cards,
-    query,
+    deferredQuery,
     filterColors,
     filterType,
     filterProperty,
@@ -205,6 +215,12 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
     );
   };
 
+  // 稀有度选到 L 时同步切到领航，侧栏两处与弹窗共用同一份联动。
+  const handleRarityChange = (rarity: string) => {
+    setFilterRarity(rarity);
+    if (rarity === "L") setFilterType("Leader");
+  };
+
   const activeChips: { key: string; label: string; onRemove: () => void }[] = [];
   if (query.trim()) activeChips.push({ key: "q", label: `关键词：${query.trim()}`, onRemove: () => setQuery("") });
   for (const color of filterColors) activeChips.push({ key: `c-${color}`, label: `颜色：${color}`, onRemove: () => toggleFilterColor(color) });
@@ -222,8 +238,13 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
     Number(filterCost !== null) +
     Number(filterShowSub1);
 
+  // 弹窗头部与 footer 用同一份统计：总数取预览包或已加载卡表，结果数取当前列表。
+  const catalogTotalCount = showPreview ? showPreview.totalCount : cards.length;
+  const catalogResultCount = showPreview ? showPreview.visibleCount : filteredCards.length;
+  const catalogSetCount = CARD_SET_GROUPS.reduce((count, group) => count + group.sets.length, 0);
+
   const filters = (
-    <header className={port.catalogHeader + " -mx-3 shadow-xs @[640px]:-mx-4"}>
+    <header className={port.catalogHeader + " relative z-20 mb-3 shrink-0 shadow-xs"}>
       <div className={port.catalogTitle + " flex flex-wrap items-center justify-between gap-2"}>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <h1 className="text-xl font-black tracking-tight text-white @[1024px]:text-2xl">卡牌图鉴</h1>
@@ -235,15 +256,27 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
         </div>
 
         <div className="hidden items-center gap-2 @[1024px]:flex">
-          <div role="group" aria-label="每行卡牌数量" className="inline-flex rounded-lg bg-black/25 p-0.5">
+          <button
+            type="button"
+            onClick={() => setFilterModalOpen(true)}
+            aria-haspopup="dialog"
+            className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/25 bg-black/35 px-3 py-2 text-label-md text-white [--fill-text:#fff] backdrop-blur-[2px] transition-colors hover:bg-black/50"
+          >
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            <span>筛选</span>
+            {secondaryFilterCount > 0 && (
+              <span className="rounded-full bg-white px-1.5 text-[11px] leading-4 text-[#241b32]">{secondaryFilterCount}</span>
+            )}
+          </button>
+          <div role="group" aria-label="每行卡牌数量" className="inline-flex items-center gap-0.5 rounded-[8px] bg-black/25 p-0.5">
             {DENSITY_OPTIONS.map((columns) => (
               <button
                 key={columns}
                 type="button"
-                aria-pressed={desktopColumns === columns}
-                onClick={() => setDesktopColumns(columns)}
-                className={`rounded-md px-2.5 py-1 text-xs font-bold transition-colors ${
-                  desktopColumns === columns ? "bg-white text-[#241b32]" : "text-white/85 hover:bg-white/15 hover:text-white"
+                aria-pressed={manualColumns === columns}
+                onClick={() => setManualColumns((current) => (current === columns ? null : columns))}
+                className={`rounded-[6px] px-2.5 py-1.5 text-label-md transition-colors ${
+                  manualColumns === columns ? "bg-white text-[#241b32]" : "text-white/85 hover:bg-white/15 hover:text-white"
                 }`}
               >
                 {columns}列
@@ -257,23 +290,19 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
         {/* 搜索 + 颜色快捷筛 + 弹数 + 排序（全端复用同一套主控件） */}
         <div className="flex flex-col gap-2 @[1024px]:flex-row @[1024px]:items-center">
           <div className="relative min-w-0 flex-1">
-            <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-ink)]" />
-            <label>
-              <span className="sr-only">搜索卡名、卡号或关键词</span>
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜索卡名、卡号或关键词"
-                className="h-11 w-full rounded-lg border border-[var(--rule)] bg-[var(--wash)] pl-9 pr-8 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted-ink)] focus:border-[var(--brand)] focus:bg-[var(--paper)] @[1024px]:h-9 @[1024px]:text-xs"
-              />
-            </label>
+            <SearchField
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="搜索卡名、卡号或关键词"
+              aria-label="搜索卡名、卡号或关键词"
+              className="pr-11 @[1024px]:h-9"
+            />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="清空搜索"
-                className="absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-[var(--muted-ink)] hover:bg-[var(--rule)]/40 hover:text-[var(--ink)]"
+                className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-md text-[var(--muted-ink)] hover:bg-[var(--rule)]/40 hover:text-[var(--ink)] @[1024px]:h-9 @[1024px]:w-9"
               >
                 <X size={14} aria-hidden="true" />
               </button>
@@ -289,31 +318,35 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
                   type="button"
                   aria-pressed={selected}
                   onClick={() => toggleFilterColor(color.name)}
-                  className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors @[1024px]:h-9 ${
-                    selected
-                      ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
-                      : "border-[var(--rule)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--wash)]"
-                  }`}
+                  className={
+                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-2.5 py-1 font-mono text-mono-sm " +
+                    "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
+                    (selected ? "border-primary bg-primary text-on-primary" : CHIP_IDLE)
+                  }
                 >
-                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color.swatch }} />
+                  <span
+                    aria-hidden="true"
+                    className={`size-2.5 shrink-0 rounded-full ${selected ? "ring-1 ring-on-primary/70" : ""}`}
+                    style={{ backgroundColor: color.swatch }}
+                  />
                   <span>{color.name}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 @[1024px]:flex @[1024px]:items-center">
-            <div className="@[1024px]:w-32">
+          <div className="relative grid grid-cols-2 gap-2 @[1024px]:flex @[1024px]:items-center">
+            <div className="@[1024px]:w-36">
               <CardSetFilter
                 selectedSets={filterSets}
                 onToggle={toggleFilterSet}
                 onClear={() => setFilterSets([])}
               />
             </div>
-            <div className="@[1024px]:w-40">
+            <div className="@[1024px]:w-52">
               <label>
                 <span className="sr-only">排序方式</span>
-                <select
+                <SelectField
                   aria-label="排序方式"
                   value={sortMode}
                   onChange={(event) => setSortMode(event.target.value as SortMode)}
@@ -322,26 +355,26 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
                   {SORT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
-                </select>
+                </SelectField>
               </label>
             </div>
           </div>
         </div>
 
         {/* 次级条件：桌面端平铺一行；移动端折叠 */}
-        <details className="group rounded-lg border border-[var(--rule)] bg-[var(--wash)] @[1024px]:hidden">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-bold text-[var(--ink)] [&::-webkit-details-marker]:hidden">
+        <details className="group border-b border-[var(--rule)] pb-2 @[1024px]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-1 text-label-md text-[var(--ink)] [&::-webkit-details-marker]:hidden">
             <span>更多筛选{secondaryFilterCount > 0 ? `（已选 ${secondaryFilterCount} 项）` : ""}</span>
             <span className="text-[var(--muted-ink)] transition-transform group-open:rotate-180">▾</span>
           </summary>
-          <div className="grid grid-cols-2 gap-2 border-t border-[var(--rule)] p-2.5">
+          <div className="grid grid-cols-2 gap-2 pt-2">
             <FilterSelect label="类型" value={filterType} onChange={setFilterType}>
               {TYPE_OPTIONS.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
             </FilterSelect>
             <FilterSelect label="属性" value={filterProperty} onChange={setFilterProperty}>
               {CARD_PROPERTIES.filter(Boolean).map((property) => <option key={property} value={property}>{property}</option>)}
             </FilterSelect>
-            <FilterSelect label="稀有度" value={filterRarity} onChange={(rarity) => { setFilterRarity(rarity); if (rarity === "L") setFilterType("Leader"); }}>
+            <FilterSelect label="稀有度" value={filterRarity} onChange={handleRarityChange}>
               {CARD_RARITIES.filter(Boolean).map((rarity) => <option key={rarity} value={rarity}>{rarity}</option>)}
             </FilterSelect>
             <FilterSelect label="费用" value={filterCost ?? ""} onChange={(value) => setFilterCost(value === "" ? null : Number(value))}>
@@ -351,50 +384,51 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
               type="button"
               aria-pressed={filterShowSub1}
               onClick={() => setFilterShowSub1((current) => !current)}
-              className={`col-span-2 min-h-10 rounded-lg border px-3 text-xs font-bold transition-colors ${
-                filterShowSub1
-                  ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
-                  : "border-[var(--rule)] bg-[var(--paper)] text-[var(--muted-ink)]"
-              }`}
+              className={BTN_INLINE + " col-span-2 border " + (filterShowSub1
+                ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
+                : "border-[var(--rule)] bg-[var(--paper)] text-[var(--muted-ink)]")}
             >
               {filterShowSub1 ? "✓ 已显示角标 1 卡" : "已隐藏角标 1 卡（点击显示）"}
             </button>
           </div>
         </details>
 
-        <div className="hidden items-center gap-2 @[1024px]:grid @[1024px]:grid-cols-[repeat(4,minmax(105px,1fr))_auto]">
-          <FilterSelect label="类型" value={filterType} onChange={setFilterType}>
-            {TYPE_OPTIONS.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-          </FilterSelect>
-          <FilterSelect label="属性" value={filterProperty} onChange={setFilterProperty}>
-            {CARD_PROPERTIES.filter(Boolean).map((property) => <option key={property} value={property}>{property}</option>)}
-          </FilterSelect>
-          <FilterSelect
-            label="稀有度"
-            value={filterRarity}
-            onChange={(rarity) => {
-              setFilterRarity(rarity);
-              if (rarity === "L") setFilterType("Leader");
-            }}
-          >
-            {CARD_RARITIES.filter(Boolean).map((rarity) => <option key={rarity} value={rarity}>{rarity}</option>)}
-          </FilterSelect>
-          <FilterSelect
-            label="费用"
-            value={filterCost ?? ""}
-            onChange={(value) => setFilterCost(value === "" ? null : Number(value))}
-          >
-            {CARD_COSTS.map((cost) => <option key={cost} value={cost}>{cost}</option>)}
-          </FilterSelect>
+        <div className="hidden flex-wrap items-center gap-2 @[1024px]:flex">
+          <div className="w-44">
+            <FilterSelect label="类型" value={filterType} onChange={setFilterType}>
+              {TYPE_OPTIONS.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+            </FilterSelect>
+          </div>
+          <div className="w-44">
+            <FilterSelect label="属性" value={filterProperty} onChange={setFilterProperty}>
+              {CARD_PROPERTIES.filter(Boolean).map((property) => <option key={property} value={property}>{property}</option>)}
+            </FilterSelect>
+          </div>
+          <div className="w-44">
+            <FilterSelect
+              label="稀有度"
+              value={filterRarity}
+              onChange={handleRarityChange}
+            >
+              {CARD_RARITIES.filter(Boolean).map((rarity) => <option key={rarity} value={rarity}>{rarity}</option>)}
+            </FilterSelect>
+          </div>
+          <div className="w-44">
+            <FilterSelect
+              label="费用"
+              value={filterCost ?? ""}
+              onChange={(value) => setFilterCost(value === "" ? null : Number(value))}
+            >
+              {CARD_COSTS.map((cost) => <option key={cost} value={cost}>{cost}</option>)}
+            </FilterSelect>
+          </div>
           <button
             type="button"
             aria-pressed={filterShowSub1}
             onClick={() => setFilterShowSub1((current) => !current)}
-            className={`h-9 whitespace-nowrap rounded-lg border px-3 text-xs font-bold transition-colors ${
-              filterShowSub1
-                ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
-                : "border-[var(--rule)] bg-[var(--paper)] text-[var(--muted-ink)] hover:text-[var(--ink)]"
-            }`}
+            className={BTN_INLINE + " border px-3 " + (filterShowSub1
+              ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
+              : "border-[var(--rule)] bg-[var(--paper)] text-[var(--muted-ink)] hover:text-[var(--ink)]")}
             title="角标 1 通常是旧环境或早期版本卡，默认隐藏"
           >
             {filterShowSub1 ? "✓ 显示角标 1 卡" : "已隐藏角标 1 卡"}
@@ -417,7 +451,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
             <button
               type="button"
               onClick={resetFilters}
-              className="px-2 py-1 text-xs font-semibold text-[var(--muted-ink)] underline-offset-2 hover:text-[var(--brand)] hover:underline"
+              className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-[var(--muted-ink)] underline-offset-2 hover:text-[var(--brand)] hover:underline"
             >
               全部重置
             </button>
@@ -428,18 +462,17 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   );
 
   return (
-    <section data-paper-ui data-card-catalog className={port.sitePanel + " mx-auto flex h-full w-full max-w-[92rem] min-w-0 flex-col @[1024px]:px-5"}>
-
+    <section data-paper-ui data-card-catalog className={port.sitePanel + " mx-auto flex h-full w-full max-w-[2240px] min-w-0 flex-col px-3 pt-4 @[640px]:px-6 @[1024px]:px-8 @[1024px]:pt-5"}>
+      {filters}
       <CatalogGrid
-        filters={filters}
         cards={visibleCards}
-        desktopColumns={desktopColumns}
+        desktopColumns={manualColumns}
         loading={loadState === "loading"}
         onRetry={loadState === "error" ? loadCards : undefined}
         onSelect={setSelectedCard}
         onReset={resetFilters}
         resetSignal={[
-          query,
+          deferredQuery,
           filterSets.join(","),
           filterColors.join(","),
           filterType,
@@ -457,12 +490,40 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
         mobileSheet
         initialArtwork="latest"
       />
+
+      <CatalogFilterModal
+        open={filterModalOpen}
+        onClose={() => setFilterModalOpen(false)}
+        onReset={resetFilters}
+        resultCount={catalogResultCount}
+        totalCount={catalogTotalCount}
+        setCount={catalogSetCount}
+        query={query}
+        onQueryChange={setQuery}
+        filterColors={filterColors}
+        onToggleColor={toggleFilterColor}
+        filterSets={filterSets}
+        onToggleSet={toggleFilterSet}
+        onClearSets={() => setFilterSets([])}
+        filterType={filterType}
+        onTypeChange={setFilterType}
+        filterProperty={filterProperty}
+        onPropertyChange={setFilterProperty}
+        filterRarity={filterRarity}
+        onRarityChange={handleRarityChange}
+        filterCost={filterCost}
+        onCostChange={setFilterCost}
+        filterShowSub1={filterShowSub1}
+        onShowSub1Change={setFilterShowSub1}
+        sortMode={sortMode}
+        onSortModeChange={setSortMode}
+        activeChips={activeChips}
+      />
     </section>
   );
 }
 
 function CatalogGrid({
-  filters,
   cards,
   desktopColumns,
   loading,
@@ -471,29 +532,41 @@ function CatalogGrid({
   onReset,
   resetSignal,
 }: {
-  filters: ReactNode;
   cards: CardData[];
-  desktopColumns: number;
+  desktopColumns: number | null;
   loading: boolean;
   onRetry?: () => void;
   onSelect: (card: CardData) => void;
   onReset: () => void;
   resetSignal: string;
 }) {
+  // 字号断点只在窗口尺寸变化时改变，读一次就够；放进 render 会让每次滚动都重新解析根元素计算样式。
+  const [fontScale, setFontScale] = useState(1);
+  useEffect(() => {
+    const readFontScale = () => setFontScale(
+      Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-font-scale")) || 1,
+    );
+    readFontScale();
+    window.addEventListener("resize", readFontScale);
+    return () => window.removeEventListener("resize", readFontScale);
+  }, []);
+
   const getGridMetrics = useCallback((width: number) => {
-    const columns = width >= 930 ? desktopColumns : width >= 700 ? 5 : width >= 560 ? 4 : width >= 450 ? 3 : 2;
+    // 宽屏按目标卡宽自适应列数；手选密度只在容器放得下最小卡宽时生效，避免窄窗口把 8 列压成细条。
+    const fitted = Math.max(3, Math.min(MAX_COLUMNS, Math.round((width + CARD_GAP) / (TARGET_TILE + CARD_GAP))));
+    const columns = width >= 700
+      ? (desktopColumns !== null && width >= desktopColumns * MIN_TILE ? desktopColumns : fitted)
+      : width >= 560 ? 4 : width >= 450 ? 3 : 2;
     const itemWidth = Math.max(1, (width - (columns - 1) * CARD_GAP) / columns);
-    return { columns, itemWidth, itemHeight: Math.ceil(itemWidth * 179 / 128) + CARD_METADATA_HEIGHT };
-  }, [desktopColumns]);
-  const filtersRef = useRef<HTMLDivElement>(null);
+    return { columns, itemWidth, itemHeight: Math.ceil(itemWidth * 179 / 128) + Math.ceil(CARD_METADATA_HEIGHT * fontScale) };
+  }, [desktopColumns, fontScale]);
   const { containerRef, totalHeight, visibleItems, columns, itemWidth, itemHeight, measured } = useVirtualList({
     itemCount: cards.length,
     itemHeight: CARD_HEIGHT,
     rowWidth: CARD_WIDTH,
     columns: 1,
     gap: CARD_GAP,
-    overscan: 1,
-    leadingContentRef: filtersRef,
+    overscan: 2,
     getGridMetrics,
   });
 
@@ -502,17 +575,13 @@ function CatalogGrid({
   }, [resetSignal, desktopColumns, containerRef]);
 
   return (
-    <div ref={containerRef} data-catalog-columns={columns} className="min-h-0 flex-1 overscroll-contain overflow-y-auto overflow-x-hidden px-3 pb-4 [overflow-anchor:none] @[640px]:px-4">
-      <div ref={filtersRef} className="relative z-10 @[1024px]:sticky @[1024px]:top-0">
-        {filters}
-        <div aria-hidden="true" className="h-3" />
-        {onRetry && (
-          <div role="status" className="mb-3 flex items-center gap-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-[#a0283d]">
-            <span>卡牌数据加载失败</span>
-            <button type="button" onClick={onRetry} className="rounded-md bg-[var(--brand-fill)] px-3 py-1.5 text-xs font-bold text-white [--fill-text:#fff] hover:opacity-90">重新加载</button>
-          </div>
-        )}
-      </div>
+    <div ref={containerRef} data-catalog-columns={columns} className="mb-3 min-h-0 flex-1 overscroll-contain overflow-y-auto overflow-x-hidden px-2 pb-6 [overflow-anchor:none]">
+      {onRetry && (
+        <div role="status" className="mb-3 flex items-center gap-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-[#a0283d]">
+          <span>卡牌数据加载失败</span>
+          <button type="button" onClick={onRetry} className="rounded-md bg-[var(--brand-fill)] px-3 py-1.5 text-xs font-bold text-white [--fill-text:#fff] hover:opacity-90">重新加载</button>
+        </div>
+      )}
       {cards.length === 0 && loading && <p role="status" className="p-4 text-sm text-[var(--muted-ink)]">正在加载卡牌图鉴…</p>}
       {cards.length === 0 && !loading && !onRetry && (
         <div className="flex h-52 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--rule)] bg-[var(--paper)]">
@@ -547,8 +616,8 @@ function CatalogGrid({
                   card={card}
                   imageWidth={Math.max(1, Math.round(itemWidth - 2))}
                   loadImage={measured}
-                  prioritize={row === 0}
-                  onClick={() => onSelect(card)}
+                  prioritize={row === 0 && col < 3}
+                  onSelect={onSelect}
                 />
               </div>
             );
@@ -592,12 +661,12 @@ function CardSetFilter({
   }, []);
 
   return (
-    <details ref={detailsRef} className="group relative">
+    <details ref={detailsRef} className="group relative max-[1023px]:static">
       <summary className={CONTROL_BASE + " flex cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden"}>
         <span className="truncate">{selectedSets.length === 0 ? "弹数：全部" : `弹数：已选 ${selectedSets.length}`}</span>
         <span className="ml-1 shrink-0 text-[var(--muted-ink)] transition-transform group-open:rotate-180">▾</span>
       </summary>
-      <div className="absolute left-0 top-full z-40 mt-1 w-72 rounded-xl border border-[var(--rule)] bg-[var(--paper)] p-3 shadow-2xl">
+      <div className="absolute left-0 top-full z-40 mt-1 w-[min(18rem,100%)] rounded-xl border border-[var(--rule)] bg-[var(--paper)] p-3 shadow-2xl @[1024px]:w-72">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-bold text-[var(--muted-ink)]">弹数（可多选）</span>
           {selectedSets.length > 0 && (
@@ -622,7 +691,7 @@ function CardSetFilter({
                       key={setName}
                       type="button"
                       onClick={() => onToggle(setName)}
-                      className={`min-h-8 rounded-md px-2 py-1 text-xs font-bold transition-colors ${
+                      className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-2.5 text-xs font-bold transition-colors ${
                         selected
                           ? "bg-[var(--brand-fill)] text-white [--fill-text:#fff]"
                           : "bg-[var(--wash)] text-[var(--ink)] hover:bg-[var(--brand-tint)]"
@@ -655,14 +724,15 @@ function FilterSelect({
   return (
     <label>
       <span className="sr-only">{label}</span>
-      <select
+      <SelectField
+        aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className={CONTROL_BASE}
       >
         <option value="">{label}：全部</option>
         {children}
-      </select>
+      </SelectField>
     </label>
   );
 }
@@ -674,12 +744,13 @@ function colorBarStyle(colorValue: string): string {
   return `linear-gradient(90deg, ${colors.map((c, idx) => `${c} ${Math.round((idx * 100) / colors.length)}% ${Math.round(((idx + 1) * 100) / colors.length)}%`).join(", ")})`;
 }
 
-function CatalogCard({ card: baseCard, imageWidth, loadImage, prioritize, onClick }: {
+/** 卡片按 card 引用与网格尺寸记忆：滚动只改位置时跳过整批卡片的 render。 */
+const CatalogCard = memo(function CatalogCard({ card: baseCard, imageWidth, loadImage, prioritize, onSelect }: {
   card: CardData;
   imageWidth: number;
   loadImage: boolean;
   prioritize: boolean;
-  onClick: () => void;
+  onSelect: (card: CardData) => void;
 }) {
   const artVersion = useCardArtVersion();
   const card = withContentArtwork(baseCard);
@@ -729,10 +800,12 @@ function CatalogCard({ card: baseCard, imageWidth, loadImage, prioritize, onClic
     return clearLoadTimeout;
   }, [clearLoadTimeout, handleImageFailure, imageSrc, imageUnavailable, loadImage]);
 
+  const handleClick = useCallback(() => onSelect(card), [onSelect, card]);
+
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={handleClick}
       className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-[var(--rule)] bg-[var(--paper)] text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-md focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
       aria-label={`查看 ${card.name}（${card.number}）详情`}
     >
@@ -760,33 +833,33 @@ function CatalogCard({ card: baseCard, imageWidth, loadImage, prioritize, onClic
         {card.playability === "pending" && (
           <span
             data-card-playability="pending"
-            className="absolute inset-x-1 bottom-1 rounded bg-amber-500/95 px-1.5 py-0.5 text-center text-[11px] font-black leading-tight text-gray-950"
+            className="absolute inset-x-1 bottom-1 rounded bg-amber-500/95 px-1.5 py-0.5 text-center text-[0.6875rem] font-black leading-tight text-gray-950"
           >
             效果开发中 · 暂不可对战
           </span>
         )}
         {card.sprites.length > 1 && (
-          <span className={`absolute right-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-[2px] ${card.playability === "pending" ? "bottom-7" : "bottom-1"}`}>
+          <span className={`absolute right-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[0.6875rem] font-bold text-white backdrop-blur-[2px] ${card.playability === "pending" ? "bottom-7" : "bottom-1"}`}>
             {card.sprites.length} 画
           </span>
         )}
       </span>
-      <span className="flex flex-1 flex-col justify-center gap-0.5 px-2.5 py-1.5">
+      <span className="flex flex-1 flex-col justify-center gap-0.5 px-2.5 py-2">
         <span className="flex items-center gap-1">
-          <span className="min-w-0 flex-1 truncate text-xs font-bold leading-snug text-[var(--ink)] group-hover:text-[var(--brand)]" title={card.name}>
+          <span className="min-w-0 flex-1 truncate text-sm font-bold leading-snug text-[var(--ink)] group-hover:text-[var(--brand)]" title={card.name}>
             {card.name}
           </span>
           {life !== null && (
-            <span data-catalog-leader-life className="shrink-0 rounded bg-[var(--wash)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[var(--ink)]">
+            <span data-catalog-leader-life className="shrink-0 rounded bg-[var(--wash)] px-1.5 py-0.5 text-[0.6875rem] font-bold leading-none text-[var(--ink)]">
               生命 {life}
             </span>
           )}
         </span>
         <span className="flex items-center justify-between gap-1 text-xs leading-tight">
-          <span className="font-mono text-[11px] text-[var(--muted-ink)]">{card.number}</span>
+          <span className="font-mono text-xs text-[var(--muted-ink)]">{card.number}</span>
           {card.rarity && <span className="font-bold text-[var(--brand)]">{card.rarity}</span>}
         </span>
       </span>
     </button>
   );
-}
+});

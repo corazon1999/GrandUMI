@@ -1,6 +1,8 @@
 "use client";
 
 import PlayerName from "@/components/ui/PlayerName";
+import { PillTabList } from "@/components/ui/PillTabList";
+import { TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import FriendChatView from "@/components/chat/FriendChatView";
@@ -91,25 +93,27 @@ export default function ChatPanel({ showHeader = true, lobbyOnly = false }: { sh
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="lobby-chat-panel">
       {showHeader && (
-        <div className="border-b border-gray-800 px-3 py-3">
-          <h3 className="text-sm font-bold text-white">聊天</h3>
+        <div className="border-b border-outline px-3 py-3">
+          <h3 className="text-sm font-bold text-on-surface">聊天</h3>
         </div>
       )}
 
-      {!lobbyOnly && <div className="grid grid-cols-2 gap-1 border-b border-gray-800 bg-gray-950/70 p-1" aria-label="聊天频道">
+      {!lobbyOnly && <PillTabList className="grid w-full grid-cols-2" role="tablist" aria-label="聊天频道">
         <button
           type="button"
+          role="tab"
           onClick={() => setActiveTab("lobby")}
-          aria-pressed={activeTab === "lobby"}
-          className={`min-h-10 rounded-lg text-xs font-bold transition-colors ${activeTab === "lobby" ? "bg-orange-500 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}
+          aria-selected={activeTab === "lobby"}
+          className={TAB_BASE + " " + (activeTab === "lobby" ? TAB_ACTIVE : TAB_IDLE)}
         >
           大厅
         </button>
         <button
           type="button"
+          role="tab"
           onClick={() => setActiveTab("friends")}
-          aria-pressed={activeTab === "friends"}
-          className={`relative min-h-10 rounded-lg text-xs font-bold transition-colors ${activeTab === "friends" ? "bg-sky-700 text-white" : "text-gray-500 hover:bg-gray-800 hover:text-gray-200"}`}
+          aria-selected={activeTab === "friends"}
+          className={TAB_BASE + " relative " + (activeTab === "friends" ? TAB_ACTIVE : TAB_IDLE)}
         >
           好友
           {totalFriendUnread > 0 && (
@@ -118,20 +122,20 @@ export default function ChatPanel({ showHeader = true, lobbyOnly = false }: { sh
             </span>
           )}
         </button>
-      </div>}
+      </PillTabList>}
 
       {activeTab === "lobby" ? (
         <>
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-3" aria-live="polite">
             {chatMessages.length === 0 && (
-              <p className="my-auto text-center text-sm text-gray-600">还没有消息，来打个招呼吧</p>
+              <p className="my-auto text-center text-sm text-on-surface-muted">还没有消息，来打个招呼吧</p>
             )}
             {chatMessages.map((msg, i) => (
-              <div key={i} className="text-sm leading-5 @[1024px]:text-xs">
-                <span className={msg.Name === playerName ? "text-orange-400" : "text-blue-400"}>
+              <div key={i} className="min-w-0 break-all text-sm leading-5 @[1024px]:text-xs">
+                <span className={msg.Name === playerName ? "text-primary" : "text-on-surface"}>
                   {msg.Name ? <PlayerName name={msg.Name} /> : "系统"}
                 </span>
-                <span data-no-i18n={msg.Name ? true : undefined} className="ml-1 text-gray-300">{msg.Msg}</span>
+                <span data-no-i18n={msg.Name ? true : undefined} className="ml-1 text-on-surface">{msg.Msg}</span>
               </div>
             ))}
             <div ref={bottomRef} />
@@ -177,9 +181,9 @@ function ChatInput({ value, onChange, onSend, disabled, placeholder }: {
   placeholder: string;
 }) {
   return (
-    <div className="flex gap-2 border-t border-gray-800 p-2">
+    <div className="flex gap-2 border-t border-outline bg-surface p-2">
       <input
-        className="h-12 min-w-0 flex-1 rounded-xl border border-gray-700 bg-gray-800 px-3 text-base text-white outline-none transition-colors placeholder:text-gray-600 focus:border-orange-500 disabled:cursor-not-allowed disabled:opacity-60 @[1024px]:h-10 @[1024px]:text-sm"
+        className="h-12 min-w-0 flex-1 rounded-none border-0 border-b border-outline bg-transparent px-0 text-base text-on-surface outline-none transition-colors placeholder:text-on-surface-muted focus:border-primary disabled:cursor-not-allowed disabled:opacity-60 @[1024px]:h-10 @[1024px]:text-sm"
         placeholder={placeholder}
         aria-label="聊天消息"
         value={value}
@@ -194,7 +198,7 @@ function ChatInput({ value, onChange, onSend, disabled, placeholder }: {
         type="button"
         onClick={onSend}
         disabled={disabled || !value.trim()}
-        className="h-12 min-w-16 rounded-xl bg-orange-500 px-3 text-sm font-bold text-white transition-colors hover:bg-orange-400 disabled:bg-gray-800 disabled:text-gray-600 @[1024px]:h-10"
+        className="h-12 min-w-16 rounded-md bg-primary px-3 text-sm font-bold text-on-primary transition-colors hover:bg-primary-hover disabled:bg-surface-subtle disabled:text-on-surface-muted @[1024px]:h-10"
       >
         发送
       </button>

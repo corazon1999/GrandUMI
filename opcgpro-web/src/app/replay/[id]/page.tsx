@@ -122,7 +122,7 @@ export default function ReplayPage() {
         <p>未找到该回放数据（可能已被清理或在其它设备录制）</p>
         <button
           onClick={() => router.push("/home")}
-          className="rounded-full bg-white px-5 py-2 font-bold text-violet-950 hover:bg-violet-100"
+          className="inline-flex min-h-11 items-center rounded-full bg-white px-5 font-bold text-violet-950 hover:bg-violet-100"
         >
           返回大厅
         </button>
@@ -135,11 +135,11 @@ export default function ReplayPage() {
       {/* 顶部返回与标识 */}
       <button
         onClick={() => router.push("/home")}
-        className="absolute left-4 top-4 z-30 rounded-full bg-gray-800/80 px-3 py-1 text-xs text-white backdrop-blur-sm transition-colors hover:bg-gray-700"
+        className="absolute left-[max(1rem,var(--layout-safe-left,env(safe-area-inset-left)))] top-[max(1rem,var(--layout-safe-top,env(safe-area-inset-top)))] z-30 inline-flex min-h-11 items-center rounded-full bg-gray-800/80 px-4 text-sm text-white backdrop-blur-sm transition-colors hover:bg-gray-700"
       >
         ← 返回大厅
       </button>
-      <div className="absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-full bg-violet-800/95 px-3 py-1 text-xs text-white">
+      <div className="absolute left-1/2 top-[max(1rem,var(--layout-safe-top,env(safe-area-inset-top)))] z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-violet-800/95 px-3 py-1 text-xs text-white">
         回放模式
       </div>
 

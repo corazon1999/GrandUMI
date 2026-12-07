@@ -3,6 +3,7 @@
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { PillTabList } from "@/components/ui/PillTabList";
 import { thumbSrc } from "@/lib/sprite";
 import { parseCardColors } from "@/lib/colorMap";
 import { normalizeAttackAttributes } from "@/lib/attackAttributeEffects";
@@ -96,10 +97,10 @@ export default function SearchPanel({ filters, setFilters, options, leaderMode, 
       {leader ? <button className={styles.leaderLink} onClick={() => onLeaderMode(!leaderMode)} aria-pressed={leaderMode} title={leaderMode ? "返回主卡牌池" : "更换领袖"}>
         <img src={thumbSrc(leader.sprite)} alt=""/><span><small>领袖</small><strong title={leader.name}>{leader.name}</strong></span><ChevronDown size={15}/>
       </button> : <span>选择一位领袖开始构建卡组。</span>}
-      <div className={styles.segment} aria-label="构筑赛制">
+      <PillTabList bare className={styles.segment} aria-label="构筑赛制">
         <button aria-pressed={!filterShowSub1} onClick={() => setFilterShowSub1(false)}>标准</button>
         <button aria-pressed={filterShowSub1} onClick={() => setFilterShowSub1(true)}>超限</button>
-      </div>
+      </PillTabList>
     </div>
     <div ref={root} className={styles.filters} data-deck-search-panel>
       <div className={styles.search}>
@@ -118,14 +119,14 @@ export default function SearchPanel({ filters, setFilters, options, leaderMode, 
               {key}{chosen.length > 0 && <b>{chosen.length}</b>}<ChevronDown size={12}/>
             </button>
             {open === key && <div className={styles.popover} role="group" aria-label={key + "筛选"}>
-              {values.length > 15 && <input autoFocus placeholder={"查找" + key} value={term} onChange={e => setTerm(e.target.value)}/>}
+              {values.length > 15 && <input autoFocus placeholder={"查找" + key} value={term} onChange={e => setTerm(e.target.value)} />}
               {values.filter(v => v.toLowerCase().includes(term.toLowerCase())).map(v =>
-                <label key={v}><input type="checkbox" checked={chosen.includes(v)}
+                <label key={v}><input type="checkbox" checked={chosen.includes(v)} className="accent-primary"
                   onChange={() => {
                     if (key === "类型" && v !== "领袖" && leaderMode) onLeaderMode(false);
                     toggle(key, v);
                   }}/>{v}</label>)}
-              {key === "关键词" && <label><input type="checkbox" checked={filterHasTrigger} onChange={e => setFilterHasTrigger(e.target.checked)}/>仅显示拥有【触发】的卡</label>}
+              {key === "关键词" && <label><input type="checkbox" checked={filterHasTrigger} className="accent-primary" onChange={e => setFilterHasTrigger(e.target.checked)}/>仅显示拥有【触发】的卡</label>}
             </div>}
           </div>;
         })}

@@ -80,7 +80,7 @@ export default function CardZoomOverlay({
     >
       <button
         type="button"
-        className="absolute right-[calc(0.75rem+var(--layout-safe-right,env(safe-area-inset-right)))] top-[calc(0.75rem+var(--layout-safe-top,env(safe-area-inset-top)))] z-10 flex min-h-12 min-w-12 items-center justify-center rounded-full border border-white/30 bg-slate-950/95 text-xl font-black text-white shadow-xl hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-white"
+        className="absolute right-[calc(0.75rem+var(--layout-safe-right,env(safe-area-inset-right)))] top-[calc(0.75rem+var(--layout-safe-top,env(safe-area-inset-top)))] z-10 flex min-h-12 min-w-12 items-center justify-center rounded-full border border-white/30 bg-slate-950/95 text-xl font-black text-effect-fg shadow-xl hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-white"
         aria-label="关闭卡牌详情"
         title="关闭卡牌详情"
       >
@@ -132,37 +132,37 @@ export default function CardZoomOverlay({
         {/* 信息条 */}
         <div className="w-full max-w-[92cqw] rounded-xl bg-gray-900/95 px-4 py-3 shadow-xl ring-1 ring-white/10 @[640px]:mt-1 @[640px]:w-[22rem] @[640px]:max-w-[34cqw]">
           <div className="flex items-center gap-2 flex-wrap">
-            <p className="text-white font-bold text-base leading-tight">{card.name}</p>
+            <p className="text-effect-fg font-bold text-base leading-tight">{card.name}</p>
             {colorStyle && (
               // #179 信息条字号响应式上调一档：手机可读
-              <span className={`text-xs sm:text-sm font-bold px-1.5 py-0.5 rounded ${colorStyle.bg} text-white`}>
+              <span className={`text-xs sm:text-sm font-bold px-1.5 py-0.5 rounded ${colorStyle.bg} text-effect-fg`}>
                 {displayColor}
               </span>
             )}
-            <span className="text-gray-400 text-xs sm:text-sm">
+            <span className="text-effect-muted text-xs sm:text-sm">
               {TYPE_LABELS[card.type] ?? card.type}
             </span>
             {card.property && (
-              <span className="text-gray-400 text-xs sm:text-sm">{card.property}</span>
+              <span className="text-effect-muted text-xs sm:text-sm">{card.property}</span>
             )}
             {card.rarity && (
-              <span className={`text-xs sm:text-sm font-bold px-1 rounded ${RARITY_STYLES[card.rarity] ?? "bg-gray-700 text-white"}`}>
+              <span className={`text-xs sm:text-sm font-bold px-1 rounded ${RARITY_STYLES[card.rarity] ?? "bg-gray-700 text-effect-fg"}`}>
                 {card.rarity}
               </span>
             )}
-            <span className="text-gray-500 text-xs sm:text-sm ml-auto">{card.number}</span>
+            <span className="text-effect-muted text-xs sm:text-sm ml-auto">{card.number}</span>
           </div>
 
           {/* #179 费/力/反信息行字号响应式：手机端更大 */}
           <div className="mt-1.5 flex items-center gap-4 text-sm sm:text-base">
             {card.cost > 0 && (
-              <span className="text-gray-300">费 <span className="text-white font-bold">{card.cost}</span></span>
+              <span className="text-effect-muted">费 <span className="text-effect-fg font-bold">{card.cost}</span></span>
             )}
             {(card.type === "Character" || card.type === "Leader") && (
-              <span className="text-gray-300">力 <span className="text-white font-bold">{card.power.toLocaleString()}</span></span>
+              <span className="text-effect-muted">力 <span className="text-effect-fg font-bold">{card.power.toLocaleString()}</span></span>
             )}
             {displayCounter > 0 && (
-              <span className="text-gray-300">反 <span className="text-white font-bold">+{displayCounter}</span></span>
+              <span className="text-effect-muted">反 <span className="text-effect-fg font-bold">+{displayCounter}</span></span>
             )}
           </div>
 

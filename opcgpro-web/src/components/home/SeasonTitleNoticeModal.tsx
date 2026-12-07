@@ -30,13 +30,13 @@ export default function SeasonTitleNoticeModal() {
   return (
     <GameOverlayPortal>
       <Modal open title={notice.previousTitle ? "称号已变更" : "获得新称号"}
-        maxWidthClass="max-w-sm" layerClassName="z-[95]">
+        size="sm" layerClassName="z-[95]">
         <div className="grid justify-items-center gap-4 text-center">
-          {notice.previousTitle && <p className="text-sm text-gray-300">原称号「{notice.previousTitle}」已替换为</p>}
+          {notice.previousTitle && <p className="text-body-sm text-on-surface-muted">原称号「{notice.previousTitle}」已替换为</p>}
           <SeasonHonorBadge title={notice.title} />
-          <p className="text-sm text-gray-300">可在个人资料的称号展柜选择佩戴。</p>
+          <p className="text-body-sm text-on-surface-muted">可在个人资料的称号展柜选择佩戴。</p>
           <button type="button" onClick={acknowledge} disabled={!connected || pending}
-            className="min-h-11 w-full rounded-lg bg-amber-400 px-4 py-2 font-bold text-gray-950 disabled:opacity-50">
+            className="min-h-11 w-full rounded-[8px] bg-primary px-4 py-2 text-label-md text-on-primary disabled:opacity-50">
             {pending ? "正在确认…" : connected ? "知道了" : "等待连接"}
           </button>
         </div>

@@ -100,7 +100,7 @@
   color: white;
   box-shadow: none;
 }
-.choices button[aria-pressed="true"]:hover:enabled { background: #3c3149; color: white; }
+.choices button[aria-pressed="true"]:hover:enabled { background: var(--cover, var(--brand)); color: white; }
 .primary, .secondary {
   display: inline-flex;
   align-items: center;
@@ -115,7 +115,7 @@
 }
 .primary { color: white; background: var(--brand-fill); border-color: var(--brand); }
 .secondary { color: var(--ink); background: var(--paper); }
-.primary:hover:enabled { background: var(--cover); }
+.primary:hover:enabled { background: var(--cover, var(--brand)); }
 .secondary:hover:enabled { background: var(--wash); }
 .primary:disabled, .secondary:disabled {
   background: var(--wash);
@@ -166,7 +166,9 @@
 .permission:hover:enabled { border-color: var(--brand); }
 .permission[aria-pressed="true"] { border-color: var(--ink); background: var(--brand-fill); color: white; }
 .handsToggle { justify-content: space-between; cursor: pointer; }
-.handsToggle input {
+/* 观战手牌开关同时出现在内联行与观战设置弹窗（.switch），共用同一套外观。 */
+.handsToggle input,
+.switch {
   appearance: none;
   position: relative;
   width: 2.5rem;
@@ -176,7 +178,8 @@
   background: var(--wash);
   cursor: pointer;
 }
-.handsToggle input::before {
+.handsToggle input::before,
+.switch::before {
   content: "";
   position: absolute;
   top: 50%;
@@ -187,9 +190,12 @@
   border-radius: 50%;
   background: var(--muted-ink);
 }
-.handsToggle input:checked { background: var(--brand-fill); border-color: var(--brand); }
-.handsToggle input:checked::before { left: auto; right: 3px; background: white; }
-.handsToggle input:disabled { opacity: .6; cursor: not-allowed; }
+.handsToggle input:checked,
+.switch:checked { background: var(--brand-fill); border-color: var(--brand); }
+.handsToggle input:checked::before,
+.switch:checked::before { left: auto; right: 3px; background: white; }
+.handsToggle input:disabled,
+.switch:disabled { opacity: .6; cursor: not-allowed; }
 .codeRow { flex-wrap: wrap; }
 .codeRow > span { color: var(--muted-ink); }
 .hint { margin-top: .8rem; font-size: .85rem; color: var(--muted-ink); }
