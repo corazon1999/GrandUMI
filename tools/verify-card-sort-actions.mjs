@@ -29,8 +29,9 @@ export async function verifyCardSortActions(page, baseUrl, viewport) {
     assert.equal(clear, true, `操作被遮挡：${await button.getAttribute("aria-label") || await button.innerText()}`);
   }
   await clickable(end);
-  assert.equal(await sort.evaluate(element => !!element.closest("[data-game-control-dock]")), true,
-    "整理入口应位于聊天工具栏，避免占用回合操作空间");
+  const sortContainer = mobile ? "[data-game-control-dock]" : "[data-hand-toolbar]";
+  assert.equal(await sort.evaluate((element, selector) => !!element.closest(selector), sortContainer), true,
+    "整理入口应位于对应布局的工具栏");
   await clickable(sort);
   assert.equal(await page.locator("[data-game-chat-root]").getAttribute("data-layout-rotated"), String(mobile));
   const before = await page.locator("[data-hand-order-id]").evaluateAll(cards => cards.map(card => card.dataset.handOrderId));
@@ -39,6 +40,12 @@ export async function verifyCardSortActions(page, baseUrl, viewport) {
   await page.waitForFunction(() => document.querySelector("[data-hand-order-id]")?.getAttribute("data-hand-order-id") === "sort-hand-1");
   const after = await page.locator("[data-hand-order-id]").evaluateAll(cards => cards.map(card => card.dataset.handOrderId));
   assert.deepEqual(after, ["sort-hand-1", "sort-hand-3", "sort-hand-0", "sort-hand-4", "sort-hand-2"]);
+  if (!mobile) {
+    await page.locator("[data-hand-order-id='sort-hand-1']").locator("[data-card-cost]").click();
+    assert.equal(await page.locator("[data-card-sort-verification]").getAttribute("data-card-sort-selected"), "1");
+    await page.getByRole("button", { name: "恢复手牌原顺序", exact: true }).click();
+    assert.deepEqual(await page.locator("[data-hand-order-id]").evaluateAll(cards => cards.map(card => card.dataset.handOrderId)), before);
+  }
   const dockButtons = page.locator("[data-game-control-dock] button:visible");
   for (const button of await dockButtons.all()) await clickable(button);
   const dockBounds = await page.locator("[data-game-control-dock]").boundingBox();
@@ -60,6 +67,74 @@ export async function verifyCardSortActions(page, baseUrl, viewport) {
   await page.goto(`${address}&observer=1`, { waitUntil: "domcontentloaded" });
   await page.locator("[data-game-right-rail]").waitFor({ state: "visible" });
   assert.equal(await page.locator("[data-sort-hand]").count(), 0, "观战不得显示整理他人手牌的入口");
+  if (!mobile) await verifyDesktopHandCosts(page, baseUrl, viewport);
   assert.deepEqual(errors, [], "整理与回合控制出现浏览器异常");
   console.log(`整理手牌与回合结束回归通过：${viewport.width}×${viewport.height}，旋转=${mobile}。`);
+}
+
+async function verifyDesktopHandCosts(page, baseUrl, viewport) {
+  await page.goto(`${baseUrl}/layout-verification/card-sort?dense=1`, { waitUntil: "domcontentloaded" });
+  const cards = page.locator("[data-hand-order-id]");
+  await cards.nth(16).waitFor({ state: "visible" });
+  await page.mouse.move(0, 0);
+  assert.equal(await cards.count(), 17);
+  const board = page.locator("[data-desktop-player-mat][data-side='opponent']");
+  assert.equal(await board.locator("[data-zone='hand'][data-zone-index]").count(), 0);
+  assert.equal(await board.locator("[data-opponent-hand-count]").innerText(), "手牌 7");
+  assert.ok(await board.locator("[data-opponent-hand-count]").evaluate(element =>
+    element.getBoundingClientRect().left > element.parentElement.querySelector("[data-stage-slot-group]").getBoundingClientRect().right));
+  for (const side of ["my", "opponent"]) {
+    for (const zone of ["deck", "trash"]) {
+      const pile = page.locator(`[data-desktop-player-mat][data-side="${side}"] [data-zone="${zone}"]`);
+      assert.ok(await pile.evaluate((element, name) => {
+        const label = element.parentElement.querySelector(`[data-pile-label="${name}"]`);
+        return !!label && label.getBoundingClientRect().right < element.getBoundingClientRect().left;
+      }, zone), `${side} 的 ${zone} 标签应在卡堆左边`);
+    }
+  }
+  const allCostsVisible = () => page.waitForFunction(() => {
+    const row = document.querySelector("[data-zone='hand'][data-zone-side='my']");
+    if (!row) return false;
+    const cards = [...row.querySelectorAll("[data-hand-order-id]")];
+    const bounds = row.getBoundingClientRect();
+    const mat = row.closest("[data-desktop-player-mat]").getBoundingClientRect();
+    return cards.length === 17
+      && bounds.bottom <= mat.bottom && bounds.right <= mat.right
+      && cards[0].getBoundingClientRect().left - bounds.left < 16
+      && bounds.right - cards[16].getBoundingClientRect().right < 16
+      && cards.every((card, index) => {
+        const cardBounds = card.getBoundingClientRect();
+        if (index > 0) {
+          const previous = cards[index - 1].getBoundingClientRect();
+          if (Math.abs(cardBounds.bottom - previous.bottom) > 1
+            || cardBounds.left <= previous.left || cardBounds.left >= previous.right) return false;
+        }
+        const cost = card.querySelector("[data-card-cost]");
+        if (!cost || !/^\d+$/.test(cost.textContent.trim())) return false;
+        const rect = cost.getBoundingClientRect();
+        return [rect.left + 1, rect.right - 1].every(x =>
+          cost.contains(document.elementFromPoint(x, rect.y + rect.height / 2)));
+      });
+  }, null, { timeout: 10_000 });
+  await allCostsVisible();
+  if (process.env.GRANDUMI_SCREENSHOT_DIR) {
+    await page.screenshot({ path: path.join(process.env.GRANDUMI_SCREENSHOT_DIR, `hand-17-${viewport.width}.png`) });
+  }
+  const savedSettings = await page.evaluate(() => localStorage.getItem("grandumi_settings"));
+  try {
+    for (const cardSize of ["md", "lg"]) {
+      await page.evaluate((size) => {
+        const settings = JSON.parse(localStorage.getItem("grandumi_settings") || "{}");
+        localStorage.setItem("grandumi_settings", JSON.stringify({ ...settings, cardSize: size }));
+      }, cardSize);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await allCostsVisible();
+    }
+  } finally {
+    await page.evaluate((saved) => {
+      if (saved === null) localStorage.removeItem("grandumi_settings");
+      else localStorage.setItem("grandumi_settings", saved);
+    }, savedSettings);
+  }
+  console.log(`电脑端 ${viewport.width}×${viewport.height} 默认、中档和大档的 17 张手牌费用逐张可见。`);
 }

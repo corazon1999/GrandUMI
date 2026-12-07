@@ -27,6 +27,7 @@ import CardZoneTransitionLayer from "@/components/game/CardZoneTransitionLayer";
 import RevealOverlay from "@/components/game/RevealOverlay";
 import GameChatPanel from "@/components/game/GameChatPanel";
 import { useGameStore } from "@/store/gameStore";
+import { useSettingsStore } from "@/store/settingsStore";
 import { elapsedMillisecondsFromServerSync } from "@/lib/serverCountdown.mjs";
 import { useStageScale } from "@/hooks/useStageScale";
 import { CardSizeOverride } from "@/hooks/useResponsive";
@@ -42,6 +43,21 @@ import { LeaderCinematicAnchor } from "@/components/game/GameCinematicLayer";
 // 对战页固定设计画布尺寸：内容按此基准布局，整体等比缩放铺满视口
 const STAGE_W = 1280;
 const STAGE_H = 720;
+const DESKTOP_STAGE_SIZES = {
+  auto: { width: 1340, height: 720 },
+  sm: { width: 1340, height: 720 },
+  md: { width: 1540, height: 900 },
+  lg: { width: 1740, height: 1130 },
+};
+
+function OpponentHandCount() {
+  const count = useGameStore((state) => state.opponent?.handCount ?? 0);
+  return (
+    <span data-opponent-hand-count data-zone="hand" data-zone-side="opponent" className="shrink-0 whitespace-nowrap rounded-md border border-violet-200/25 bg-violet-400/10 px-2.5 py-1.5 text-xs font-bold text-violet-100">
+      手牌 <span className="text-sm tabular-nums text-white">{count}</span>
+    </span>
+  );
+}
 
 function PlayerMat({
   side,
@@ -50,6 +66,7 @@ function PlayerMat({
   revealHands,
   revealObserverHand = false,
   handSortRequest = 0,
+  desktop = false,
 }: {
   side: "my" | "opponent";
   isObserver: boolean;
@@ -57,20 +74,24 @@ function PlayerMat({
   revealHands: boolean;
   revealObserverHand?: boolean;
   handSortRequest?: number;
+  desktop?: boolean;
 }) {
   const isOpponent = side === "opponent";
+  const leader = (
+    <div className="relative">
+      <LeaderCard side={side} />
+      <LeaderCinematicAnchor side={side === "my" ? "self" : "opponent"} />
+    </div>
+  );
   const leaderStage = (
     <div className="flex items-end justify-center gap-4 md:gap-5">
-      <div className="relative">
-        <LeaderCard side={side} />
-        <LeaderCinematicAnchor side={side === "my" ? "self" : "opponent"} />
-      </div>
+      {leader}
       <StageSlot side={side} />
     </div>
   );
   // 回放快照同样携带双方费用区与咚卡组数量；保持可见才能完整复盘出牌和贴咚。
   const donZone = (
-    <div className="flex w-full max-w-[32rem] items-center gap-2">
+    <div className={desktop ? "flex shrink-0 items-center gap-2" : "flex w-full max-w-[32rem] items-center gap-2"}>
       <DonDeckPile side={side} />
       <div className="min-w-0 flex-1">
         <DonArea side={side} />
@@ -82,6 +103,55 @@ function PlayerMat({
       <FieldArea side={side} />
     </div>
   );
+
+  const hideMyHand = isObserver && !revealHands && !revealObserverHand;
+  if (desktop) {
+    const fieldRow = (
+      <div data-desktop-field-row className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4">
+        <LifeArea side={side} />
+        {fieldZone}
+        {isOpponent ? <TrashPile side={side} labelOnLeft /> : <DeckPile side={side} labelOnLeft />}
+      </div>
+    );
+    const resourceRow = (
+      <div data-desktop-resource-row className="flex min-w-0 items-center justify-between gap-3">
+        {donZone}
+        {isOpponent ? (
+          <>
+            <div className="flex flex-1 items-center justify-end gap-6">
+              {leader}
+              <StageSlot side={side} />
+              <OpponentHandCount />
+            </div>
+            <DeckPile side={side} labelOnLeft />
+          </>
+        ) : (
+          <>
+            <div className="flex flex-1 justify-center">{leaderStage}</div>
+            <TrashPile side={side} labelOnLeft />
+          </>
+        )}
+      </div>
+    );
+
+    return (
+      <section
+        data-side={side}
+        data-desktop-player-mat
+        className={styles.fieldSide + " relative flex min-w-0 flex-col gap-3 p-3 " + (isOpponent ? "shrink-0" : "min-h-0 flex-1")}
+      >
+        {isOpponent ? <>{resourceRow}{fieldRow}</> : (
+          <>
+            {fieldRow}
+            {resourceRow}
+            <div className="mt-auto min-w-0">
+              <HandArea side={side} desktop showSort={!isObserver} hidden={hideMyHand} />
+            </div>
+          </>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section
@@ -123,7 +193,7 @@ function PlayerMat({
           </div>
         ) : (
           <div className="relative -ml-[233px] min-h-0 min-w-0">
-            <HandArea side={side} hidden={isObserver && !revealHands && !revealObserverHand} sortRequest={handSortRequest} />
+            <HandArea side={side} hidden={hideMyHand} sortRequest={handSortRequest} />
           </div>
         )}
       </div>
@@ -428,8 +498,15 @@ export default function GameBoard({
   const cinematicPhase = useGameStore((s) => s.cinematic.phase);
   const [handSortRequest, setHandSortRequest] = useState(0);
 
+  const rotateQuarterTurn = useLayoutQuarterTurn();
+  const preferredCardSize = useSettingsStore((state) => state.cardSize);
+  // 回放和结算后仍可查看已经公开的双方手牌。
+  const desktop = !rotateQuarterTurn && !isPlayback && !isGameOver;
+  const { width: stageWidth, height: stageHeight } = desktop
+    ? DESKTOP_STAGE_SIZES[preferredCardSize]
+    : { width: STAGE_W, height: STAGE_H };
   const viewportRef = useRef<HTMLDivElement>(null);
-  const stageScale = useStageScale(STAGE_W, STAGE_H, viewportRef);
+  const stageScale = useStageScale(stageWidth, stageHeight, viewportRef);
   const stageRef = useRef<HTMLDivElement>(null);
 
   const handleBoardBlankClick = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -462,8 +539,8 @@ export default function GameBoard({
             ref={stageRef}
             className="relative shrink-0"
             style={{
-              width: STAGE_W,
-              height: STAGE_H,
+              width: stageWidth,
+              height: stageHeight,
               transform: `scale(${stageScale})`,
               transformOrigin: "center",
             }}
@@ -481,6 +558,7 @@ export default function GameBoard({
                 <main className="relative z-0 flex min-w-0 flex-1 flex-col gap-2">
                   <PlayerMat
                     side="opponent"
+                    desktop={desktop}
                     isObserver={isObserver}
                     isPlayback={isPlayback}
                     revealHands={isGameOver}
@@ -493,6 +571,7 @@ export default function GameBoard({
 
                   <PlayerMat
                     side="my"
+                    desktop={desktop}
                     isObserver={isObserver}
                     isPlayback={isPlayback}
                     revealHands={isGameOver}
@@ -524,7 +603,7 @@ export default function GameBoard({
         isPlayback={isPlayback}
         isObserver={isObserver}
         onOpenFeedback={onOpenFeedback}
-        onSortHand={() => setHandSortRequest((request) => request + 1)}
+        onSortHand={desktop ? undefined : () => setHandSortRequest((request) => request + 1)}
       />
     </TournamentGameContacts>
   );

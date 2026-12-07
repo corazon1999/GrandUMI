@@ -6,6 +6,7 @@ import CardBack from "@/components/ui/CardBack";
 
 interface Props {
   side: "my" | "opponent";
+  labelOnLeft?: boolean;
 }
 
 const pileSizes = {
@@ -14,14 +15,16 @@ const pileSizes = {
   lg: "h-[11.2rem] w-[8rem]",
 };
 
-export default function DeckPile({ side }: Props) {
+export default function DeckPile({ side, labelOnLeft = false }: Props) {
   const player = useGameStore((s) => (side === "my" ? s.my : s.opponent));
   const count = player?.deckCount ?? 0;
   const { cardSize } = useResponsive();
 
   return (
-    <div className="flex flex-col items-center gap-2 rounded-md border border-sky-200/15 bg-black/30 px-2.5 py-2 shadow-lg shadow-black/25">
-      <span className="text-[11px] font-semibold text-slate-300">牌库</span>
+    <div className={labelOnLeft
+      ? "flex shrink-0 items-center gap-3 pr-3"
+      : "flex flex-col items-center gap-2 rounded-md border border-sky-200/15 bg-black/30 px-2.5 py-2 shadow-lg shadow-black/25"}>
+      <span data-pile-label="deck" className="shrink-0 text-[11px] font-semibold text-slate-300">牌库</span>
       <div
         className={`relative ${pileSizes[cardSize]}`}
         data-zone="deck"

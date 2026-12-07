@@ -36,6 +36,7 @@ interface Props {
   hideCounter?: boolean;
   /** 当前有效反击值（含场上静态效果）；未提供时使用卡牌印刷值 */
   counterValue?: number;
+  counterOnLeft?: boolean;
   /** 隐藏力量值（手牌中的角色不显示力量） */
   hidePower?: boolean;
   /** 隐藏费用值（领袖无费用） */
@@ -80,6 +81,7 @@ export default function CardItem({
   cardBackSide,
   hideCounter = false,
   counterValue,
+  counterOnLeft = false,
   hidePower = false,
   hideCost = false,
   liftOnSelect = true,
@@ -365,6 +367,7 @@ export default function CardItem({
           {/* 费用 → 左上角（与卡面一致）；保留 costBuff 升降色。领袖无费用→隐藏 */}
           {!hideCost && (
             <span
+              data-card-cost
               className={clsx(
                 "absolute left-[2px] top-[2px] z-10 rounded bg-black/85 px-1.5 text-[11px] font-bold leading-tight ring-1 ring-white/15",
                 costBuff > 0
@@ -387,7 +390,7 @@ export default function CardItem({
 
           {/* 反击值 → 底部右侧（避开左下角阻挡者盾牌）；仅手牌防御时显示 */}
           {displayCounter > 0 && !hideCounter && (
-            <span className="absolute bottom-1 right-1 z-10 rounded bg-amber-500/90 px-1 text-[10px] font-black leading-tight text-black shadow ring-1 ring-black/20">
+            <span className={clsx("absolute bottom-1 z-10 rounded bg-amber-500/90 px-1 text-[10px] font-black leading-tight text-black shadow ring-1 ring-black/20", counterOnLeft ? "left-1" : "right-1")}>
               反{displayCounter}
             </span>
           )}

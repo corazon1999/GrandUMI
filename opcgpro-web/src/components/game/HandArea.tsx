@@ -18,9 +18,17 @@ interface Props {
   side: "my" | "opponent";
   hidden?: boolean;
   sortRequest?: number;
+  desktop?: boolean;
+  showSort?: boolean;
 }
 
-export default function HandArea({ side, hidden = false, sortRequest = 0 }: Props) {
+const desktopCardRowHeights = {
+  sm: "h-[7.5rem]",
+  md: "h-[9.6rem]",
+  lg: "h-[12.4rem]",
+};
+
+export default function HandArea({ side, hidden = false, sortRequest = 0, desktop = false, showSort = false }: Props) {
   const player = useGameStore((s) => (side === "my" ? s.my : s.opponent));
   const currentTurn = useGameStore((s) => s.currentTurn);
   const firstPlayerChosen = useGameStore((s) => s.firstPlayerChosen);
@@ -33,6 +41,7 @@ export default function HandArea({ side, hidden = false, sortRequest = 0 }: Prop
   const isDefender = useIsDefender();
   const animationSpeed = useAnimationSpeed();
   const [localOrder, setLocalOrder] = useState<string[]>([]);
+  const [sortByCost, setSortByCost] = useState(false);
   const [pendingCounterEvent, setPendingCounterEvent] = useState<PendingCounterEvent | null>(null);
   // 触控按下即临时抬高未选中的重叠手牌，让首次长按不依赖“先短按选中”。
   const [raisedTouchHandId, setRaisedTouchHandId] = useState<string | null>(null);
@@ -93,21 +102,26 @@ export default function HandArea({ side, hidden = false, sortRequest = 0 }: Prop
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, []);
 
-  if (!player) return <div className="min-h-20" />;
-
   // 实时对局和观战按 handCount 生成卡背；回放合并终局时间线后，双方都会有完整牌号。
   // 旧回放缺少对手牌号时继续安全回退为卡背，不尝试推断隐藏信息。
-  const hasCompleteHandIdentity = player.handCardNumbers.length === player.handCount;
-  const serverCards = !firstPlayerChosen
+  const hasCompleteHandIdentity = !!player && player.handCardNumbers.length === player.handCount;
+  const useSortedOrder = showSort && sortByCost && hasCompleteHandIds && hasCompleteHandIdentity && !hidden;
+  const canToggleSort = firstPlayerChosen && hasCompleteHandIds && hasCompleteHandIdentity && !hidden
+    && (sortByCost || serverHandIds.length > 1);
+  const serverCards = !firstPlayerChosen || !player
     ? []
     : hidden
       ? Array.from({ length: player.handCount }, () => null)
       : hasCompleteHandIdentity
         ? player.handCardNumbers.map((n) => getGameCard(n, player.spriteMap) ?? null)
         : Array.from({ length: player.handCount }, () => null);
-  const displayIndices = hasCompleteHandIds && !hidden
-    ? orderedHandIds.map((id) => serverHandIds.indexOf(id)).filter((index) => index >= 0)
-    : serverCards.map((_, index) => index);
+  const displayIndices = !firstPlayerChosen || !player
+    ? []
+    : useSortedOrder
+      ? sortCardDisplayIndices(player.handCardNumbers, (number) => getCard(number)?.cost)
+      : hasCompleteHandIds && !hidden
+        ? orderedHandIds.map((id) => serverHandIds.indexOf(id)).filter((index) => index >= 0)
+        : serverCards.map((_, index) => index);
   const cards = displayIndices.map((serverIndex) => serverCards[serverIndex]);
 
   // 稳定 key：按卡号 + 同名出现次序，不含数组下标。
@@ -116,10 +130,12 @@ export default function HandArea({ side, hidden = false, sortRequest = 0 }: Prop
   const stableKeys = cards.map((card, i) => {
     const serverIndex = displayIndices[i];
     if (hasCompleteHandIds && serverHandIds[serverIndex]) return serverHandIds[serverIndex];
-    const base = hasCompleteHandIdentity ? player.handCardNumbers[serverIndex] ?? "null" : "back";
+    const base = hasCompleteHandIdentity ? player?.handCardNumbers[serverIndex] ?? "null" : "back";
     const occ = (seen[base] = (seen[base] ?? 0) + 1);
     return `${base}#${occ}`;
   });
+
+  if (!player) return <div ref={wrapRef} className={desktop ? desktopCardRowHeights[cardSize] : "min-h-20"} />;
 
   // 反击步骤：防守方可点击带反击值的手牌丢弃加反击；
   // 或点击「反击事件」（带 EventCounter 标签且费用可付）从手牌打出。
@@ -143,8 +159,9 @@ export default function HandArea({ side, hidden = false, sortRequest = 0 }: Prop
   // step = 每张相对前一张的水平步进（露出的宽度）；step<cardW 即重叠。
   const cardW = cardSize === "sm" ? 72 : cardSize === "md" ? 96 : 128; // CardItem 各档宽度(px)
   const GAP = 8;                       // 不重叠时的卡间距（≈gap-2）
-  const PAD = 24;                      // 容器左右内边距(px-3 各 12)
-  const minStep = Math.round(cardW * 0.22); // 重叠下限：每张至少露出 ~22%（手牌很多时也能铺下不溢出）
+  const PAD = desktop ? 8 : 24;
+  // 电脑端给费用徽标保留完整宽度。超过可容纳张数时可横向滚动，仍然只排一行。
+  const minStep = desktop ? 32 : Math.round(cardW * 0.22);
   const avail = Math.max(0, wrapW - PAD);
   const n = cards.length;
   let step = cardW + GAP;              // 默认：满间距、零重叠
@@ -152,13 +169,14 @@ export default function HandArea({ side, hidden = false, sortRequest = 0 }: Prop
     const fitStep = (avail - cardW) / (n - 1);
     step = Math.max(minStep, Math.min(cardW + GAP, fitStep));
   }
-  step = Math.round(step);             // 整数步进，杜绝亚像素
+  step = desktop ? Math.floor(step) : Math.round(step);
   // 整数像素绝对定位（替代 flex 居中 + 负 marginLeft + framer-motion layout）：
   // 每张卡的 x 由整数公式算出，motion.div 用 animate={{x}} 平移到位，不挂 layout、
   // 不依赖浏览器 justify-center → 无亚像素居中、无 layout 反复测量 → 手牌再多也不漂移（#161）。
   const totalW = cardW + (n - 1) * step;
   const startX = Math.round(Math.max(PAD / 2, (wrapW - totalW) / 2)); // 居中起点；溢出则贴左内边距
-  const xOf = (i: number) => startX + i * step;                       // 已是整数
+  const xOf = (i: number) => startX + i * step;
+  const scrollHand = desktop && wrapW > 0 && totalW > avail;
 
   const handleClick = (i: number) => {
     if (suppressClickRef.current) {
@@ -185,11 +203,13 @@ export default function HandArea({ side, hidden = false, sortRequest = 0 }: Prop
 
   const moveHandCard = (sourceId: string, targetId: string) => {
     if (sourceId === targetId) return;
+    if (useSortedOrder) setSortByCost(false);
     setLocalOrder((current) => {
-      const sourceIndex = current.indexOf(sourceId);
-      const targetIndex = current.indexOf(targetId);
+      const order = useSortedOrder ? displayIndices.map((index) => serverHandIds[index]) : current;
+      const sourceIndex = order.indexOf(sourceId);
+      const targetIndex = order.indexOf(targetId);
       if (sourceIndex < 0 || targetIndex < 0) return current;
-      const next = [...current];
+      const next = [...order];
       next.splice(sourceIndex, 1);
       next.splice(targetIndex, 0, sourceId);
       return next;
@@ -198,9 +218,28 @@ export default function HandArea({ side, hidden = false, sortRequest = 0 }: Prop
 
   return (
     <>
+      {desktop && (
+        <div data-hand-toolbar className="flex h-11 items-center justify-between border-b border-white/10 px-1">
+          <span className="text-xs font-bold text-slate-300">手牌 {player.handCount}</span>
+          {showSort && (
+            <button
+              type="button"
+              data-sort-hand
+              onClick={() => setSortByCost((current) => !current)}
+              disabled={!canToggleSort}
+              aria-pressed={sortByCost}
+              aria-label={sortByCost ? "恢复手牌原顺序" : "整理手牌"}
+              title={sortByCost ? "恢复整理前的手牌顺序" : "按卡面费用从低到高整理，相同卡号放在一起"}
+              className="min-h-11 rounded-lg bg-sky-700 px-4 py-1.5 text-sm font-bold text-white hover:bg-sky-600 focus-visible:outline-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {sortByCost ? "恢复原顺序" : "一键整理"}
+            </button>
+          )}
+        </div>
+      )}
       <div
       ref={wrapRef}
-      className="relative z-30 h-full w-full min-w-0 overflow-visible"
+      className={`relative z-30 w-full min-w-0 ${desktop ? desktopCardRowHeights[cardSize] : "h-full"} ${scrollHand ? "overflow-x-auto" : "overflow-visible"}`}
       data-zone="hand"
       data-zone-side={side}
     >
@@ -288,6 +327,7 @@ export default function HandArea({ side, hidden = false, sortRequest = 0 }: Prop
                 cardBackId={player.cardBackId}
                 cardBackSide={side}
                 hidePower
+                counterOnLeft={desktop}
                 counterValue={effectiveCounter(card, serverIndex)}
                 onClick={() => handleClick(serverIndex)}
                 size={cardSize}
@@ -309,7 +349,7 @@ export default function HandArea({ side, hidden = false, sortRequest = 0 }: Prop
       )}
 
       {/* #188 手牌数量角标：我方底部/对手顶部，避开右栏(left 定位)，z-30 + pointer-events-none 不遮点击 */}
-      <span
+      {!desktop && <span
         className={[
           "pointer-events-none absolute left-1 z-30",
           "rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold text-white ring-1 ring-white/20",
@@ -317,7 +357,7 @@ export default function HandArea({ side, hidden = false, sortRequest = 0 }: Prop
         ].join(" ")}
       >
         {cards.length}
-      </span>
+      </span>}
       </div>
 
       <CounterEventConfirmModal

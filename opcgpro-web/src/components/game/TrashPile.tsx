@@ -11,6 +11,7 @@ import GameOverlayPortal from "@/components/ui/GameOverlayPortal";
 
 interface Props {
   side: "my" | "opponent";
+  labelOnLeft?: boolean;
 }
 
 // 稳定的空数组引用：避免在 selector 里用 `?? []` 每次返回新数组，
@@ -24,7 +25,7 @@ const pileSizes = {
   lg: "h-[11.2rem] w-[8rem]",
 };
 
-export default function TrashPile({ side }: Props) {
+export default function TrashPile({ side, labelOnLeft = false }: Props) {
   // 订阅完整墓地数组：数组最后一张 = 最近送入墓地的卡（服务端 Trash.Add 逐张追加）
   const trash = useGameStore((s) => (side === "my" ? s.my?.trashNumbers : s.opponent?.trashNumbers) ?? EMPTY);
   const spriteMap = useGameStore((s) => (side === "my" ? s.my?.spriteMap : s.opponent?.spriteMap));
@@ -40,8 +41,10 @@ export default function TrashPile({ side }: Props) {
     : Array.from({ length: count }, (_, index) => count - 1 - index);
 
   return (
-    <div className="flex flex-col items-center gap-2 rounded-md border border-zinc-300/15 bg-black/30 px-2.5 py-2 shadow-lg shadow-black/25">
-      <span className="text-[11px] font-semibold text-slate-300">墓地</span>
+    <div className={labelOnLeft
+      ? "flex shrink-0 items-center gap-3 pr-3"
+      : "flex flex-col items-center gap-2 rounded-md border border-zinc-300/15 bg-black/30 px-2.5 py-2 shadow-lg shadow-black/25"}>
+      <span data-pile-label="trash" className="shrink-0 text-[11px] font-semibold text-slate-300">墓地</span>
       <div
         className={`relative cursor-pointer ${pileSizes[cardSize]}`}
         data-zone="trash"
