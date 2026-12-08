@@ -446,6 +446,14 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
 .fieldSide[data-desktop-player-mat][data-side="my"] { padding-bottom: 1rem; }
 .fieldSide [data-desktop-field-row] { flex: 1 0 auto; }
 .fieldSide [data-desktop-field-row] > div > [data-zone="field"] { padding-block: .25rem; }
+.fieldSide [data-desktop-resource-row] > :has([data-stage-slot-group]) { container-type: inline-size; }
+.fieldSide [data-desktop-resource-row] [data-stage-slot-group] {
+  translate: clamp(0px, calc(50cqw - var(--stage-slot-span, 100%) - 1rem), 3.875rem);
+}
+/* 任一方有第二个舞台时，两边按双卡宽度限位，首个舞台仍对齐。 */
+[data-game-cinematic-board]:has([data-desktop-player-mat] [data-stage-index="1"]) .fieldSide {
+  --stage-slot-span: 200%;
+}
 .battlePanel {
   color: #f7f4fc;
   background-color: #211e2ff2;

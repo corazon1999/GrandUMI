@@ -83,9 +83,15 @@ export async function verifyCardSortActions(page, baseUrl, viewport) {
 async function verifyDesktopResourceAlignment(page, opponentStageCount) {
   const [opponent, mine] = await page.locator("[data-desktop-resource-row]").evaluateAll(rows => rows.map(row => {
     const box = element => element.getBoundingClientRect();
-    const leader = box(row.querySelector("[data-battle-card-id]"));
-    const stages = [...row.querySelectorAll("[data-stage-index]")].map(box);
-    return { leader, stages, pileLabel: box(row.querySelector("[data-pile-label]")) };
+    const leaderSlot = row.querySelector("[data-battle-card-id]");
+    const stageGroup = row.querySelector("[data-stage-slot-group]");
+    const leader = box(leaderSlot);
+    const stages = [...stageGroup.children].map(box);
+    const scale = leader.width / leaderSlot.offsetWidth;
+    const gap = parseFloat(getComputedStyle(stageGroup.parentElement).columnGap);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const stageOffset = ((stages[0].left - leader.right) / scale - gap) / rem;
+    return { leader, stages, stageOffset, pileLabel: box(row.querySelector("[data-pile-label]")) };
   }));
   assert.equal(opponent.stages.length, opponentStageCount);
   assert.ok(Math.abs(opponent.leader.left - mine.leader.left) < 1, "双方 Leader 应纵向对齐");
@@ -93,6 +99,8 @@ async function verifyDesktopResourceAlignment(page, opponentStageCount) {
   if (opponentStageCount > 1) {
     assert.ok(opponent.stages[1].left > opponent.stages[0].right
       && opponent.stages[1].right < opponent.pileLabel.left, "额外 Stage 应向右展开并与牌库分开");
+  } else {
+    assert.ok(Math.abs(opponent.stageOffset - 3.875) < 0.08, `单 Stage 应向右移约 62 个设计像素，实际为 ${opponent.stageOffset}rem`);
   }
 }
 
