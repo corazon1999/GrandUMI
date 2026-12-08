@@ -3,7 +3,7 @@
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { BookOpen, Plus, Upload } from "lucide-react";
 import port from "./Campaign.module.css";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   loadAllDecks,
@@ -19,7 +19,7 @@ import { COLOR_DISPLAY_NAMES, COLOR_STYLES, parseCardColors } from "@/lib/colorM
 import { useNetStore } from "@/store/netStore";
 import { HomeRequest } from "@/net/HomeProtocol";
 import Link from "next/link";
-import { builderHref } from "./homeLocation";
+import { builderHref, type DeckDraft } from "./homeLocation";
 import Modal from "@/components/ui/Modal";
 import { CARD_BACK_SRC } from "@/lib/sprite";
 import CardArtImage from "@/components/ui/CardArtImage";
@@ -48,15 +48,17 @@ const DECK_UPDATED_WINDOW: Record<Exclude<DeckUpdatedWindow, "">, number> = {
   "30": 30 * 24 * 60 * 60 * 1000,
 };
 
-export default function DeckChoosePanel({ children, onDeckSelected }: {
+export default function DeckChoosePanel({ children, onDeckSelected, onOpenDraft }: {
   children: ReactNode;
   onDeckSelected: () => void;
+  onOpenDraft: (draft: DeckDraft) => void;
 }) {
   const params = useSearchParams();
   const section = params.get("tab");
   const tab: DeckTab = section === "plaza" ? "plaza"
     : section === "mine" || params.get("view") === "deck" ? "mine" : "editor";
   const [keepEditor, setKeepEditor] = useState(tab === "editor");
+  const [editorRevision, setEditorRevision] = useState(0);
   const [publishDeckName, setPublishDeckName] = useState<string | null>(null);
 
   useEffect(() => {
@@ -74,6 +76,14 @@ export default function DeckChoosePanel({ children, onDeckSelected }: {
   const openPublish = (name: string) => {
     setPublishDeckName(name);
     setTab("plaza");
+  };
+
+  const openDraft = (draft: DeckDraft) => {
+    startTransition(() => {
+      onOpenDraft(draft);
+      // 从列表再次编辑同一副卡组时，也要从已保存内容重新载入。
+      setEditorRevision(revision => revision + 1);
+    });
   };
 
   return (
@@ -99,11 +109,11 @@ export default function DeckChoosePanel({ children, onDeckSelected }: {
         </div>
       </div>
       {(tab === "editor" || keepEditor) && (
-        <div hidden={tab !== "editor"} className="min-h-0 flex-1">{children}</div>
+        <div key={editorRevision} hidden={tab !== "editor"} className="min-h-0 flex-1">{children}</div>
       )}
       {tab !== "editor" && <div className={"min-h-0 flex-1 " + port.sitePanel}>
         {tab === "mine" ? (
-          <MyDeckPanel onDeckSelected={onDeckSelected} onPublishDeck={openPublish} onOpenDraft={() => setKeepEditor(false)} />
+          <MyDeckPanel onDeckSelected={onDeckSelected} onPublishDeck={openPublish} onOpenDraft={openDraft} onImport={() => setKeepEditor(false)} />
         ) : (
           <DeckPlazaPanel
             publishDeckName={publishDeckName}
@@ -126,10 +136,11 @@ function formatDeckEditedAt(timestamp: number): string {
   return new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" }).format(timestamp);
 }
 
-function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft }: {
+function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
   onDeckSelected: () => void;
   onPublishDeck: (name: string) => void;
-  onOpenDraft: () => void;
+  onOpenDraft: (draft: DeckDraft) => void;
+  onImport: () => void;
 }) {
   useCardArtVersion();
   const [decks, setDecks] = useState<Record<string, SavedDeck>>({});
@@ -235,6 +246,10 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft }: {
     setDeckLeader("");
     setDeckUpdated("");
   };
+  const navigateToDraft = (draft: DeckDraft) => (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    onOpenDraft(draft);
+  };
 
   return (
     <section aria-labelledby="deck-library-title" className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
@@ -252,11 +267,11 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft }: {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={onOpenDraft} className={BTN_SECONDARY + " gap-1.5 px-4 py-2"}>
+            <button type="button" onClick={onImport} className={BTN_SECONDARY + " gap-1.5 px-4 py-2"}>
               <Upload size={17} aria-hidden="true" className="text-primary" />
               导入卡组
             </button>
-            <Link href={builderHref({ fresh: true })} onNavigate={onOpenDraft} className={BTN_PRIMARY + " gap-1.5 px-5 py-2"}>
+            <Link href={builderHref({ fresh: true })} prefetch={false} onNavigate={navigateToDraft({ fresh: true })} className={BTN_PRIMARY + " gap-1.5 px-5 py-2"}>
               <Plus size={17} aria-hidden="true" />
               新建卡组
             </Link>
@@ -342,7 +357,7 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft }: {
             <BookOpen aria-hidden="true" size={32} className="text-on-surface-muted" />
             <h2 className="font-display text-headline-md text-on-surface">还没有卡组</h2>
             <p className="text-body-sm text-on-surface-muted">新建卡组后，你可以在这里选用或发布它。</p>
-            <Link href={builderHref({ fresh: true })} onNavigate={onOpenDraft} className={BTN_PRIMARY + " mt-1 gap-1.5"}>
+            <Link href={builderHref({ fresh: true })} prefetch={false} onNavigate={navigateToDraft({ fresh: true })} className={BTN_PRIMARY + " mt-1 gap-1.5"}>
               <Plus size={16} aria-hidden="true" />新建卡组
             </Link>
           </section>
@@ -422,7 +437,8 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft }: {
                     </button>
                     <Link
                       href={builderHref({ edit: name })}
-                      onNavigate={onOpenDraft}
+                      prefetch={false}
+                      onNavigate={navigateToDraft({ edit: name })}
                       aria-label={`编辑卡组 ${name}`}
                       className={BTN_INLINE + " border border-outline bg-surface text-on-surface hover:bg-surface-subtle"}
                     >

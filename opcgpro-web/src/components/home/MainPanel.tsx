@@ -40,7 +40,9 @@ import { MaintenanceNotice } from "./MaintenanceControlPanel";
 const AdminPanel = dynamic(() => import("./AdminPanel"));
 const HistoryPanel = dynamic(() => import("./HistoryPanel"));
 const ProfilePanel = dynamic(() => import("./ProfilePanel"));
-const DeckEditorWorkspace = dynamic(() => import("@/components/deck-editor/DeckEditorWorkspace"));
+const DeckEditorWorkspace = dynamic(() => import("@/components/deck-editor/DeckEditorWorkspace"), {
+  loading: () => <p role="status" className="grid h-full place-items-center text-sm text-on-surface-muted">正在打开卡组编辑器…</p>,
+});
 const CardCatalogPanel = dynamic(() => import("./CardCatalogPanel"));
 const LeaderLeaderboardPanel = dynamic(() => import("./LeaderLeaderboardPanel"));
 const ChangelogModal = dynamic(() => import("./ChangelogModal"));
@@ -437,7 +439,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
                 ? <FriendlyRoomPanel />
                 : <LobbyPanel key={destination.battleMode} initialMode={destination.battleMode} onGoToDeck={() => setView("deck")} />)}
               {(view === "builder" || view === "deck") && (
-                <DeckChoosePanel onDeckSelected={() => setView("lobby")}>
+                <DeckChoosePanel onDeckSelected={() => setView("lobby")} onOpenDraft={(draft) => open({ view: "builder", builder: draft })}>
                   <DeckEditorWorkspace draft={destination.builder} />
                 </DeckChoosePanel>
               )}

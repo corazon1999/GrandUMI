@@ -645,12 +645,33 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await page.goBack();
         assert.equal(await editorName.inputValue(), "未保存的构筑");
         await mine.click();
-        await editAccountDeck.click();
-        await page.waitForURL(url => url.searchParams.get("edit") === "账号构筑 & 1");
-        await page.getByRole("button", { name: "超限", exact: true }).click();
-        if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("tab", { name: /^卡组/ }).click();
-        await editor.getByText("50/50", { exact: true }).waitFor();
-        assert.equal(await editorName.inputValue(), "账号构筑 & 1");
+        const draftUrl = url => url.pathname === "/home" && url.searchParams.has("edit");
+        let releaseDraftNavigation;
+        const heldDraftNavigation = new Promise(resolve => { releaseDraftNavigation = resolve; });
+        const holdDraftNavigation = async route => {
+          if (route.request().headers().rsc !== "1") return route.fallback();
+          await heldDraftNavigation;
+          await route.abort();
+        };
+        // 列表内的编辑入口即使遇到迟迟未响应的页面请求也应立即切换。
+        await page.route(draftUrl, holdDraftNavigation);
+        try {
+          for (const firstOpen of [true, false]) {
+            await editAccountDeck.click();
+            await page.waitForURL(url => url.searchParams.get("edit") === "账号构筑 & 1" && !url.searchParams.has("tab"), { timeout: 5_000 });
+            await page.getByRole("button", { name: "超限", exact: true }).click();
+            if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("tab", { name: /^卡组/ }).click();
+            await editor.getByText("50/50", { exact: true }).waitFor();
+            assert.equal(await editorName.inputValue(), "账号构筑 & 1");
+            if (firstOpen) {
+              await editorName.fill("再次编辑前的未保存修改");
+              await mine.click();
+            }
+          }
+        } finally {
+          releaseDraftNavigation();
+          await page.unroute(draftUrl, holdDraftNavigation);
+        }
         await save.click();
         await editor.getByRole("button", { name: "已保存", exact: true }).waitFor();
         const deckRequests = await page.evaluate(() => window.guestFixtureRequests);
