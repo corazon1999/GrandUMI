@@ -1,5 +1,32 @@
 import assert from "node:assert/strict";
 
+export async function verifyLobbyModeExpansion(page) {
+  const modes = page.getByRole("group", { name: "对战模式", exact: true });
+  const scenarios = [
+    ["ranked", "开始标准排位匹配"],
+    ["casual", "开始标准休闲匹配"],
+    ["friend", "创建房间"],
+    ["expansion", "开始新卡扩展匹配"],
+    ["practice", "开始练习"],
+    ["hex", "开始海克斯匹配"],
+    ["ranked", "开始标准排位匹配"],
+  ];
+  for (const [mode, action] of scenarios) {
+    const trigger = modes.locator(`button[data-mode="${mode}"]`);
+    await trigger.click();
+    assert.equal(await trigger.getAttribute("aria-expanded"), "true", `${mode} 未展开。`);
+    assert.equal(await modes.locator('button[data-mode][aria-expanded="true"]').count(), 1, "上一个模式未收起。");
+    const panelId = await trigger.getAttribute("aria-controls");
+    const panel = page.locator(`[id="${panelId}"]`);
+    await panel.getByRole("button", { name: action, exact: true }).waitFor({ state: "visible" });
+    assert.ok(await trigger.evaluate((button, id) => {
+      const panel = button.nextElementSibling;
+      return panel?.id === id && Math.abs(panel.getBoundingClientRect().top - button.getBoundingClientRect().bottom) <= 1;
+    }, panelId), `${mode} 的选项没有紧贴入口下方。`);
+    assert.equal(await modes.locator(":scope > div > section:visible").count(), 1, "存在多个可见的模式面板。");
+  }
+}
+
 /** 验证新旧卡组从同一个入口入队，以及排位操作的触控布局。 */
 export async function verifyStandardRanked(page, baseUrl, viewport) {
   const requests = [];
@@ -65,5 +92,6 @@ export async function verifyStandardRanked(page, baseUrl, viewport) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "排位界面出现横向溢出。");
   await page.goto(lobbyUrl, { waitUntil: "domcontentloaded" });
   await start.waitFor();
+  await verifyLobbyModeExpansion(page);
   console.log(`标准排位统一入队与触控布局通过：${viewport.width}×${viewport.height}`);
 }
