@@ -234,9 +234,13 @@ export function registerGameProtocols() {
 
       case "MsgSpectatorKicked": {
         const kicked = msg as MsgSpectatorKicked;
-        useNetStore.getState().setSpectate("idle");
+        const store = useNetStore.getState();
+        if (store.spectateState !== "watching") break;
+        const returnTo = store.spectateReturnTo;
+        store.setSpectate("idle");
         useGameStore.getState().resetGame();
-        useNetStore.getState().setNavigateTo("/home");
+        useGameStore.getState().setMode("Player");
+        store.setNavigateTo(returnTo);
         showMessage(kicked.logStr ?? "你已被移出观战", "error");
         break;
       }

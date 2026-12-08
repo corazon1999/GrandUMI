@@ -98,6 +98,7 @@ export default function GamePage() {
   }), []);
 
   const returnToHome = () => {
+    const returnTo = isObserver ? useNetStore.getState().spectateReturnTo : "/home";
     if (practice) GameRequest.practiceControl("leave");
     else GameRequest.leaveGameChat();
     if (isObserver) HomeRequest.leaveSpectate();
@@ -105,7 +106,7 @@ export default function GamePage() {
     useGameStore.getState().setMode("Player");
     useNetStore.getState().setMatchState("idle");
     useNetStore.getState().setOpponentName("");
-    router.push("/home");
+    router.push(returnTo);
   };
 
   return (

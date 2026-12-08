@@ -443,7 +443,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
                   <DeckEditorWorkspace draft={destination.builder} />
                 </DeckChoosePanel>
               )}
-              {view === "tournaments" && <TournamentView />}
+              {view === "tournaments" && <TournamentView key={destination.tournamentId} tournamentId={destination.tournamentId} />}
               {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
               {view === "stats" && <LeaderLeaderboardPanel initialLeader={destination.leader} initialMatchups={destination.matchups} />}
               {view === "admin" && (

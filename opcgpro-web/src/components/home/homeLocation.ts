@@ -46,7 +46,7 @@ export interface HomeLocation {
 
 const VIEWS: readonly HomeView[] = ["home", "catalog", "stats", "lobby", "tournaments", "deck", "leaderboard", "profile", "history", "admin", "builder"];
 const QUERY_KEYS = ["view", "q", "set", "color", "type", "card", "leader", "matchups", "mode", "new", "template", "edit",
-  "build", "title", "extended", "don", "tab", "sub", "period", "era", "queue", "format", "level", "min", "sort", "mq", "opponent", "from", "pin"];
+  "build", "title", "extended", "don", "tab", "sub", "period", "era", "queue", "format", "level", "min", "sort", "mq", "opponent", "from", "pin", "tournament"];
 const CARD_NUMBER = /^[A-Z0-9]{1,8}-\d{3}$/;
 const SET_NAME = /^(?:OP|ST|EB|PRB)\d{2}$|^P$/;
 
@@ -103,8 +103,10 @@ export function useHomeLocation(defaultView: "home" | "lobby") {
   }, [defaultView]);
 
   const battleMode: HomeBattleMode = view === "lobby" && (mode === "friend" || mode === "bot") ? mode : "match";
+  const tournament = params.get("tournament") ?? "";
   return {
     view, catalog, open,
+    tournamentId: view === "tournaments" && /^[a-zA-Z0-9_-]{1,64}$/.test(tournament) ? tournament : undefined,
     builder: view === "builder" ? {
       edit: params.get("edit") || undefined,
       shared: params.get("build") ?? undefined,

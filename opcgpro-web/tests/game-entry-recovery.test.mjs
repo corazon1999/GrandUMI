@@ -127,11 +127,11 @@ test("离开入场阶段或卸载时取消所有恢复任务", () => {
 
 const providerSource = await readFile(new URL("../src/components/NetProvider.tsx", import.meta.url), "utf8");
 
-function providerFixture(pathname) {
+function providerFixture(pathname, navigateTo = "/game", search = "") {
   const effects = [];
   const navigation = [];
   let recoveries = 0;
-  const net = { loggedIn: true, matchState: "matched", navigateTo: "/game",
+  const net = { loggedIn: true, matchState: navigateTo === "/game" ? "matched" : "idle", navigateTo,
     setNavigateTo(value) { this.navigateTo = value; } };
   const useNetStore = selector => selector(net);
   useNetStore.getState = () => net;
@@ -141,6 +141,7 @@ function providerFixture(pathname) {
     "next/navigation": { usePathname: () => pathname, useRouter: () => ({
       prefetch() {}, push: path => navigation.push(path), replace() {},
     }) },
+    "@/lib/uiRelease": { UI_BASE_PATH: "/ui/fixture" },
     "@/hooks/useNet": { useNet() {} },
     "@/store/netStore": { useNetStore },
     "@/net/gameEntryRecovery": { startGameEntryRecovery() { recoveries++; return () => {}; } },
@@ -148,7 +149,10 @@ function providerFixture(pathname) {
   const module = { exports: {} };
   vm.runInNewContext(ts.transpileModule(providerSource, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText, { module, exports: module.exports, require: name => dependencies[name] ?? {} });
+  }).outputText, {
+    module, exports: module.exports, require: name => dependencies[name] ?? {},
+    window: { location: { search }, history: { replaceState: (_state, _title, url) => navigation.push(url) } },
+  });
   module.exports.default({ children: null });
   for (const effect of effects) effect();
   return { net, navigation, recoveries };
@@ -166,4 +170,18 @@ test("确认到达对局页后消费导航请求，不再启动入场恢复", ()
   assert.equal(f.net.navigateTo, null);
   assert.equal(f.recoveries, 0);
   assert.deepEqual(f.navigation, []);
+});
+
+test("含赛事参数的返回请求到达首页后消费，同路由时补齐目标参数", () => {
+  const query = "?view=tournaments&tournament=fixture";
+  const target = "/home" + query;
+  const departing = providerFixture("/game", target);
+  assert.deepEqual(departing.navigation, [target]);
+  assert.equal(departing.net.navigateTo, target);
+  const arrived = providerFixture("/home", target, query);
+  assert.equal(arrived.net.navigateTo, null);
+  assert.deepEqual(arrived.navigation, []);
+  const alreadyHome = providerFixture("/home", target, "?view=lobby");
+  assert.equal(alreadyHome.net.navigateTo, null);
+  assert.deepEqual(alreadyHome.navigation, ["/ui/fixture" + target]);
 });
