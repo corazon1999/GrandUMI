@@ -1740,7 +1740,7 @@ export const HomeRequest = {
     return NetManager.send({ proto: "MsgDeleteDeckPlaza", publicationId } as MsgDeleteDeckPlaza);
   },
 
-  enterPractice(deck: string, goFirst: boolean, opponentDeck?: string) {
+  enterPractice(deck: string, goFirst?: boolean, opponentDeck?: string) {
     const store = useNetStore.getState();
     if (store.matchState !== "idle") return true;
     const sent = NetManager.send({ proto: "MsgEnterPractice", deck, opponentDeck, goFirst } as MsgBase);

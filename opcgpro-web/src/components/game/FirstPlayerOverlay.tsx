@@ -90,6 +90,7 @@ export default function FirstPlayerOverlay() {
   const my = useGameStore((s) => s.my);
   const opponent = useGameStore((s) => s.opponent);
   const firstPlayerChosen = useGameStore((s) => s.firstPlayerChosen);
+  const isPractice = useGameStore((s) => Boolean(s.practice));
   const openingStage = useGameStore((s) => s.openingStage);
   const pendingPrompt = useGameStore((s) => s.pendingPrompt);
   const canChooseFirstPlayer = useGameStore((s) => s.canChooseFirstPlayer);
@@ -115,7 +116,8 @@ export default function FirstPlayerOverlay() {
     Boolean(startingPlayerChoiceDeadlineUtc && !firstPlayerChosen),
   );
   const isExpiring = remainingSeconds <= 10;
-  const timedOut = remainingSeconds === 0;
+  const timedOut = Boolean(startingPlayerChoiceDeadlineUtc && remainingSeconds === 0);
+  const skipRollAnimation = reduced || (!isPractice && canChooseFirstPlayer);
 
   // 开局提示或完成快照缺失时补取权威状态；同阶段的重复快照不能重置次数或等待时间。
   // 只刷新快照，不取消卡牌动作，也不替玩家跳过开局效果。
@@ -164,7 +166,7 @@ export default function FirstPlayerOverlay() {
 
   useEffect(() => {
     if (firstPlayerChosen || startingDiceRolls.length === 0) return;
-    if (reduced || canChooseFirstPlayer) {
+    if (skipRollAnimation) {
       setRoundIndex(startingDiceRolls.length - 1);
       setSettled(true);
       setAnimationComplete(!startingDiceRolls[startingDiceRolls.length - 1].tie);
@@ -203,7 +205,7 @@ export default function FirstPlayerOverlay() {
       cancelled = true;
       timers.forEach((timer) => window.clearTimeout(timer));
     };
-  }, [firstPlayerChosen, reduced, canChooseFirstPlayer, startingDiceRolls]);
+  }, [firstPlayerChosen, skipRollAnimation, startingDiceRolls]);
 
   // 开局卡效选择优先于骰子遮罩；重连快照同时带回 PendingPrompt 时必须让选择框接管画面。
   if (!my || firstPlayerChosen || pendingPrompt) return null;
@@ -285,14 +287,18 @@ export default function FirstPlayerOverlay() {
               点数相同，即将重新投掷
             </motion.p>
           )}
-          {(canChooseFirstPlayer || (animationComplete && !isTie)) && (
+          {((!isPractice && canChooseFirstPlayer) || (animationComplete && !isTie)) && (
             <>
               <p className={`text-lg font-black ${diceWinnerIsMe ? "text-emerald-300" : "text-orange-300"}`}>
-                {diceWinnerIsMe ? "你的点数更大，请选择先后手" : "对手点数更大，获得先后手选择权"}
+                {isPractice
+                  ? `${diceWinnerIsMe ? my.name : opponent?.name ?? "另一方"}点数更大，请选择先后手`
+                  : diceWinnerIsMe ? "你的点数更大，请选择先后手" : "对手点数更大，获得先后手选择权"}
               </p>
-              <p className={`text-sm font-black tabular-nums ${isExpiring ? "text-rose-300" : "text-amber-200"}`}>
-                选择剩余 {remainingSeconds} 秒
-              </p>
+              {startingPlayerChoiceDeadlineUtc && (
+                <p className={`text-sm font-black tabular-nums ${isExpiring ? "text-rose-300" : "text-amber-200"}`}>
+                  选择剩余 {remainingSeconds} 秒
+                </p>
+              )}
               {canChooseFirstPlayer ? (
                 <div className="flex gap-4">
                   <button
@@ -315,16 +321,18 @@ export default function FirstPlayerOverlay() {
               ) : (
                 <div className="flex items-center gap-3 text-sm text-slate-300">
                   <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                  {timedOut
+                  {isPractice ? "请切换到点数更大的一方" : timedOut
                     ? "时间到，正在同步自动选择结果..."
                     : canChooseFirstPlayer
                       ? "正在提交选择..."
                       : "等待对手选择先后手..."}
                 </div>
               )}
-              <p className="text-xs text-slate-500">
-                {timedOut ? "服务器正在确认超时结果，完成前仍可选择" : "超时后将默认由骰点胜者先手"}
-              </p>
+              {startingPlayerChoiceDeadlineUtc && (
+                <p className="text-xs text-slate-500">
+                  {timedOut ? "服务器正在确认超时结果，完成前仍可选择" : "超时后将默认由骰点胜者先手"}
+                </p>
+              )}
             </>
           )}
         </div>

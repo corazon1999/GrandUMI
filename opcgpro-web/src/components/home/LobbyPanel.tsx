@@ -159,7 +159,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const [friendHexMode, setFriendHexMode] = useState(false);
   const [opponentDeckName, setOpponentDeckName] = useState("");
   const [savedDecks, setSavedDecks] = useState<ReturnType<typeof loadAllDecks>>({});
-  const [practiceGoFirst, setPracticeGoFirst] = useState(true);
+  const [practiceGoFirst, setPracticeGoFirst] = useState<boolean | undefined>(undefined);
   const [pendingFaction, setPendingFaction] = useState<RankFaction | null>(null);
   const [factionEditorOpen, setFactionEditorOpen] = useState(false);
   const [rankRulesOpen, setRankRulesOpen] = useState(false);
@@ -483,9 +483,10 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
           <ModeHeading title="单人练习" helpLabel="单人练习说明" onClick={() => setPracticeRuleOpen(true)} />
           <div>
             <p className="mb-2 text-sm text-on-surface-muted">先手方</p>
-            <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="练习先手方">
-              <button type="button" onClick={() => setPracticeGoFirst(true)} aria-pressed={practiceGoFirst} className="min-h-11 rounded-lg text-sm font-bold">一号位</button>
-              <button type="button" onClick={() => setPracticeGoFirst(false)} aria-pressed={!practiceGoFirst} className="min-h-11 rounded-lg text-sm font-bold">二号位</button>
+            <div className={styles.choices + " grid grid-cols-3"} role="group" aria-label="练习先手方">
+              <button type="button" onClick={() => setPracticeGoFirst(undefined)} aria-pressed={practiceGoFirst === undefined} className="min-h-11 rounded-lg text-sm font-bold">投骰决定</button>
+              <button type="button" onClick={() => setPracticeGoFirst(true)} aria-pressed={practiceGoFirst === true} className="min-h-11 rounded-lg text-sm font-bold">一号位</button>
+              <button type="button" onClick={() => setPracticeGoFirst(false)} aria-pressed={practiceGoFirst === false} className="min-h-11 rounded-lg text-sm font-bold">二号位</button>
             </div>
           </div>
           <label className="grid gap-2 text-sm text-on-surface-muted">

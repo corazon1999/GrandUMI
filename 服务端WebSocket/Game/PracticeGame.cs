@@ -51,7 +51,10 @@ internal sealed class PracticeGame(
     }
 
     internal async Task StartAsync()
-        => _engine = await BuildAsync(0);
+    {
+        _engine = await BuildAsync(0);
+        FocusSeat(_engine.State, followTurn: true);
+    }
 
     internal void SelectSeat(int seat)
     {
@@ -67,6 +70,7 @@ internal sealed class PracticeGame(
         _engine = await BuildAsync(step);
         _steps.RemoveRange(step, _steps.Count - step);
         CloseEngine(previous);
+        FocusSeat(_engine.State, followTurn: true);
     }
 
     internal async Task<string?> ApplyAsync(int revision, string action, JsonElement data)
@@ -75,6 +79,8 @@ internal sealed class PracticeGame(
         if (action.StartsWith("Debug", StringComparison.Ordinal)) return "练习对局不支持调试指令";
 
         var engine = _engine ?? throw new InvalidOperationException("练习尚未开始");
+        var previousTurn = engine.State.TurnCount;
+        var previousPhase = engine.State.Phase;
         var promptId = action == "PromptResponse" ? engine.State.PendingPrompt?.PromptId : null;
         var receipt = engine.HandleActionWithReceipt(Seat, action, data);
         if (!receipt.Accepted) return receipt.RejectionReason ?? "动作不合法";
@@ -90,13 +96,28 @@ internal sealed class PracticeGame(
             throw;
         }
         _steps.Add(new MatchReplay.ActionEntry(Seat, action, data));
+        FocusSeat(engine.State, followTurn: engine.State.TurnCount != previousTurn
+            || (engine.State.Phase == Phase.Main && previousPhase != Phase.Main));
         return null;
+    }
+
+    private void FocusSeat(GameState state, bool followTurn)
+    {
+        if (state.PendingPrompt is { } prompt)
+            Seat = prompt.PlayerIndex;
+        else if (!state.StartingPlayerChosen && state.StartingPlayerChooser is 0 or 1)
+            Seat = state.StartingPlayerChooser;
+        else if (state.OpeningStage == OpeningStage.Mulligan && state.Players[Seat].MulliganDone)
+            Seat = 1 - Seat;
+        else if (followTurn && state.OpeningStage == OpeningStage.Playing && !state.IsGameOver)
+            Seat = state.CurrentTurnPlayer;
     }
 
     internal JsonObject Snapshot(string? requestId = null)
     {
         var engine = _engine ?? throw new InvalidOperationException("练习尚未开始");
         // 练习没有超时自动操作，双方的每个选择都由当前玩家完成。
+        engine.State.StartingPlayerChoiceDeadlineUtc = null;
         engine.State.MulliganDeadlineUtc = null;
         var snapshot = JsonSerializer.SerializeToNode(
             StateSnapshotBuilder.Build(engine.State, Seat, requestId: requestId))!.AsObject();
@@ -124,6 +145,7 @@ internal sealed class PracticeGame(
             ("practice-2", "二号位", secondDeck),
             firstSeat,
             _seed,
+            deferOpeningSetupUntilFirstPlayerChosen: true,
             deferInitialSetupUntilStart: true,
             ruleset: ruleset);
         try

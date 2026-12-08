@@ -152,6 +152,7 @@ export function PracticeRuleModal({ open, onClose }: { open: boolean; onClose: (
       footer={<button type="button" onClick={onClose} className={RULE_SECONDARY}>关闭</button>}
     >
       <div className="flex flex-col">
+        <RuleRow label="开局">默认投骰，点数较大的一方选择先后手，再分别决定双方是否更换起始手牌。</RuleRow>
         <RuleRow label="对局操作">由你控制双方，可以回到之前的任意一步继续练习。</RuleRow>
         <RuleRow label="卡组">一号位使用当前卡组。二号位可选择另一副完整卡组。</RuleRow>
         <RuleRow label="战绩">练习结果不计入排位或胜率榜。</RuleRow>

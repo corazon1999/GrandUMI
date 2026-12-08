@@ -18,6 +18,8 @@ export default function MulliganOverlay() {
   const opp = useGameStore((s) => s.opponent);
   const firstPlayerChosen = useGameStore((s) => s.firstPlayerChosen);
   const isFirst = useGameStore((s) => s.isFirstPlayer);
+  const isPractice = useGameStore((s) => Boolean(s.practice));
+  const openingStage = useGameStore((s) => s.openingStage);
   const mulliganBothDone = useGameStore((s) => s.mulliganBothDone);
   const mulliganDeadlineUtc = useGameStore((s) => s.mulliganDeadlineUtc);
   const serverNowUtc = useGameStore((s) => s.serverNowUtc);
@@ -26,7 +28,7 @@ export default function MulliganOverlay() {
   const { cardSize } = useResponsive();
   const [recoveryAttempts, setRecoveryAttempts] = useState(0);
   const opponentRedrawNotified = useRef(false);
-  const opponentRedrew = opp?.mulliganDone === true && opp.hasReDraw === false;
+  const opponentRedrew = !isPractice && opp?.mulliganDone === true && opp.hasReDraw === false;
 
   const remainingSeconds = useServerCountdown(
     mulliganDeadlineUtc,
@@ -34,7 +36,7 @@ export default function MulliganOverlay() {
     Boolean(mulliganDeadlineUtc && !mulliganBothDone),
   );
   const isExpiring = remainingSeconds <= 10;
-  const timedOut = remainingSeconds === 0;
+  const timedOut = Boolean(mulliganDeadlineUtc && remainingSeconds === 0);
 
   useEffect(() => {
     if (!timedOut || mulliganBothDone || !mulliganDeadlineUtc) {
@@ -74,7 +76,7 @@ export default function MulliganOverlay() {
   if (isGameOver) return null;
   if (!my) return null;
   if (!firstPlayerChosen) return null;
-  if (!mulliganDeadlineUtc) return null;
+  if (isPractice ? openingStage !== "Mulligan" : !mulliganDeadlineUtc) return null;
   if (mulliganBothDone) return null;
 
   const myDone = my.mulliganDone;
@@ -95,16 +97,20 @@ export default function MulliganOverlay() {
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       >
         <div className="text-center">
-          <p className="text-white text-lg font-bold mb-1">{isFirst ? "你是先手" : "你是后手"}</p>
-          <p className={`mb-2 text-sm font-black tabular-nums ${isExpiring ? "text-rose-300" : "text-amber-200"}`}>
-            调度剩余 {remainingSeconds} 秒
+          <p className="text-white text-lg font-bold mb-1">
+            {isPractice ? `${my.name} · ${isFirst ? "先手" : "后手"}` : isFirst ? "你是先手" : "你是后手"}
           </p>
+          {mulliganDeadlineUtc && (
+            <p className={`mb-2 text-sm font-black tabular-nums ${isExpiring ? "text-rose-300" : "text-amber-200"}`}>
+              调度剩余 {remainingSeconds} 秒
+            </p>
+          )}
           <p className="text-gray-400 text-sm">
             {timedOut && choosing
               ? "时间到，服务器正在自动保留；完成前仍可提交选择"
               : timedOut
                 ? "对手选择已超时，正在恢复对局状态…"
-              : choosing ? "是否要更换起始手牌？" : oppDone ? "进入对局..." : "等待对手选择..."}
+                : choosing ? "是否要更换起始手牌？" : oppDone ? "进入对局..." : isPractice ? "请切换到另一方完成调度" : "等待对手选择..."}
           </p>
         </div>
 
@@ -146,7 +152,7 @@ export default function MulliganOverlay() {
           </motion.div>
         )}
 
-        {!choosing && (
+        {!choosing && !isPractice && (
           <motion.div className="flex items-center gap-3"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />

@@ -25,9 +25,10 @@ test("单人练习入口在手机竖屏保持可触控且不使用固定定位",
   const section = lobby.match(/\{playMode === "practice" && \([\s\S]*?\{playMode === "friend" && \(/)?.[0];
 
   assert.ok(section, "应存在独立的练习操作区");
-  assert.match(section, /grid grid-cols-2/);
-  assert.match(section, /aria-pressed=\{practiceGoFirst\}/);
-  assert.match(section, /aria-pressed=\{!practiceGoFirst\}/);
+  assert.match(lobby, /useState<boolean \| undefined>\(undefined\)/);
+  assert.match(section, /aria-pressed=\{practiceGoFirst === undefined\}[^>]*>投骰决定/);
+  assert.match(section, /aria-pressed=\{practiceGoFirst === true\}/);
+  assert.match(section, /aria-pressed=\{practiceGoFirst === false\}/);
   assert.match(section, /min-h-11/);
   assert.match(section, /h-12 w-full/);
   assert.doesNotMatch(section, /\bfixed\b|\bsticky\b|\babsolute\b/);

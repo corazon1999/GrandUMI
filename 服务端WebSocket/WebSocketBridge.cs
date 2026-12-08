@@ -1351,7 +1351,13 @@ public static partial class WebSocketBridge
             return;
         }
 
-        var practice = new PracticeGame(firstDeck, secondDeck, Bool(msg, "goFirst", true) ? 0 : 1, rules);
+        var firstSeat = msg.TryGetValue("goFirst", out var goFirst) ? goFirst.ValueKind switch
+        {
+            JsonValueKind.True => 0,
+            JsonValueKind.False => 1,
+            _ => -1,
+        } : -1;
+        var practice = new PracticeGame(firstDeck, secondDeck, firstSeat, rules);
         session.Practice = practice;
         practice.TryRun(async () =>
         {
