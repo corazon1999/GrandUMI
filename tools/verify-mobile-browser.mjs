@@ -18,7 +18,7 @@ import { verifyAppearance } from "./verify-appearance.mjs";
 import { verifyVisualEffects } from "./verify-visual-effects.mjs";
 import { verifyLobbyEffects } from "./verify-lobby-effects.mjs";
 import { verifyAudioIdle } from "./verify-audio-idle.mjs";
-import { verifyTournaments } from "./verify-tournaments.mjs";
+import { verifyTournamentEntry, verifyTournaments } from "./verify-tournaments.mjs";
 import { verifyDonDeckVisibility } from "./verify-don-deck-visibility.mjs";
 import { verifyExpandedHome } from "./verify-expanded-home.mjs";
 import { verifyLoginBrowser } from "./verify-login-browser.mjs";
@@ -481,6 +481,7 @@ try {
   await verifyEventCost(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyPublicPlayerIdentities(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyGamePreparation(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
+  await verifyTournamentEntry(await desktop.newPage(), baseUrl);
   await verifyTournaments(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyGameEntry(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyOpeningEffects(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });

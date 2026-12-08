@@ -18,6 +18,7 @@ import FriendsPanel from "./FriendsPanel";
 import InviteNotifyOverlay from "./InviteNotifyOverlay";
 import FriendlyRoomPanel from "./FriendlyRoomPanel";
 import UiUpdateNotice from "./UiUpdateNotice";
+import TournamentView from "./TournamentView";
 import HomeLanding from "./HomeLanding";
 import styles from "./Campaign.module.css";
 import { useHomeLocation, type HomeView } from "./homeLocation";
@@ -37,7 +38,6 @@ import { useLayoutSettings } from "./LayoutSettingsProvider";
 import { MaintenanceNotice } from "./MaintenanceControlPanel";
 
 const AdminPanel = dynamic(() => import("./AdminPanel"));
-const TournamentPanel = dynamic(() => import("./TournamentPanel"));
 const HistoryPanel = dynamic(() => import("./HistoryPanel"));
 const ProfilePanel = dynamic(() => import("./ProfilePanel"));
 const DeckEditorWorkspace = dynamic(() => import("@/components/deck-editor/DeckEditorWorkspace"));
@@ -441,7 +441,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
                   <DeckEditorWorkspace draft={destination.builder} />
                 </DeckChoosePanel>
               )}
-              {view === "tournaments" && <TournamentPanel />}
+              {view === "tournaments" && <TournamentView />}
               {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
               {view === "stats" && <LeaderLeaderboardPanel initialLeader={destination.leader} initialMatchups={destination.matchups} />}
               {view === "admin" && (

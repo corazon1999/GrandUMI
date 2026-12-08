@@ -2,6 +2,61 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { verifyTournamentChatChannels } from "./verify-tournament-chat.mjs";
 
+/** 通过玩家端真实入口验证赛事脚本加载失败和重试。 */
+export async function verifyTournamentEntry(page, baseUrl) {
+  let blockChunk = false;
+  let listRequests = 0;
+  const chunkResponse = Promise.withResolvers();
+  await page.routeWebSocket("**", socket => socket.onMessage(data => {
+    const message = JSON.parse(String(data));
+    const send = value => socket.send(JSON.stringify(value));
+    if (message.proto === "MsgSecret") {
+      send({ proto: "MsgSecret", result: true });
+      send({ proto: "MsgLogin", result: true, account: "tournament-entry", name: "赛事验证玩家",
+        decks: [], authToken: "tournament-entry-token" });
+    } else if (message.proto === "MsgPing") {
+      send(message);
+    } else if (message.proto === "MsgTournament" && message.action === "list") {
+      listRequests++;
+      send({ proto: "MsgTournament", result: true, requestId: message.requestId, items: [] });
+    }
+  }));
+  await page.route("**/_next/static/chunks/*.js*", async route => {
+    if (!blockChunk) return route.continue();
+    const response = await route.fetch();
+    if (!(await response.text()).includes("tournament-panel-header")) return route.fulfill({ response });
+    await chunkResponse.promise;
+    return route.fulfill({ status: 503, body: "模拟赛事脚本暂不可用" });
+  });
+  try {
+    await page.goto(`${baseUrl}/home?view=lobby`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
+    const entry = page.getByRole("button", { name: "赛事", exact: true });
+    blockChunk = true;
+    await entry.click();
+    await page.getByRole("status").filter({ hasText: "正在加载赛事页面…" }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("view"), "tournaments");
+    chunkResponse.resolve();
+    await page.getByRole("alert").filter({ hasText: "赛事页面加载失败" }).waitFor();
+    assert.equal(await entry.getAttribute("aria-current"), "page");
+    assert.equal(await page.locator("html#__next_error__").count(), 0, "赛事脚本失败不得卸载大厅导航");
+    assert.equal(listRequests, 0, "赛事页面未加载时不应请求列表");
+
+    blockChunk = false;
+    const documentRequest = page.waitForRequest(request => request.isNavigationRequest()
+      && new URL(request.url()).searchParams.get("view") === "tournaments");
+    await page.getByRole("link", { name: "重新加载赛事" }).click();
+    await documentRequest;
+    await page.getByRole("heading", { name: "赛事大厅", exact: true }).waitFor();
+    await page.getByText("暂无赛事数据", { exact: true }).waitFor();
+    assert.equal(listRequests, 1, "整页重试后应重新加载赛事列表");
+    console.log("赛事入口回归通过：加载提示、脚本异常隔离与整页重试。");
+  } finally {
+    chunkResponse.resolve();
+    await page.close();
+  }
+}
+
 export async function verifyTournaments(page, baseUrl, viewport) {
   await verifyTournamentSchedule(page, baseUrl, viewport);
   for (const mode of ["checkin", "checkedin"]) {
