@@ -13,6 +13,7 @@ import HomeCardImage, { type HomeCardPreview } from "./HomeCardImage";
 import VolumeCoverCarousel from "./VolumeCoverCarousel";
 import HomeMarketPreview from "./HomeMarketPreview";
 import { builderHref, HOME_COLORS, type HomeLocation } from "./homeLocation";
+import { publicSiteActions } from "./SiteNavigation";
 
 const TwinRocks = createLucideIcon("TwinRocks", [
   ["path", { d: "M15.7 10.5 14 4.8H6.2C5.6 8.3 4 11.4 2 13.5l.4 4.8h8.2", key: "back" }],
@@ -167,7 +168,6 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
   }, [batch, contentVersion]);
 
   const showCard = (number: string) => onNavigate({ view: "catalog", catalog: { query: number, card: number } });
-  const play = () => onNavigate({ view: "lobby" });
 
   return (
     <div data-home-landing className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain">
@@ -217,7 +217,14 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link href={builderHref()} className={PRIMARY_BUTTON}>构建卡组 ↗</Link>
-              <button type="button" onClick={play} className={GHOST_BUTTON}>{playLabel} →</button>
+              <Link
+                href={publicSiteActions.lobby}
+                prefetch={false}
+                onNavigate={(event) => { event.preventDefault(); onNavigate({ view: "lobby" }); }}
+                className={GHOST_BUTTON}
+              >
+                {playLabel} →
+              </Link>
             </div>
           </div>
         </div>

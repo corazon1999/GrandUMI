@@ -43,5 +43,6 @@ test("Leader 榜提供可触控的最强称号规则说明", async () => {
   assert.match(panel, /少于 8 回合、掉线结束、没有明确胜负或同账号之间的对局不计入/);
   assert.match(modal, /data-modal-scroll-region/);
   assert.match(modal, /var\(--layout-safe-bottom,env\(safe-area-inset-bottom\)\)/);
-  assert.match(modal, /calc\(100dvh - 2rem - env\(safe-area-inset-top\) - env\(safe-area-inset-bottom\)\)/);
+  assert.match(modal, /pointer-events-none fixed inset-0 h-dvh/);
+  assert.match(modal, /min-h-0 max-h-full flex-col/);
 });

@@ -9,13 +9,13 @@ type PublicPage = "home" | "catalog" | "deck" | "stats" | "lobby";
 export type PrimaryPage = PublicPage | "tournaments";
 export type PrimaryActions = Record<PublicPage, (() => void) | string> & { tournaments?: () => void };
 
-export const publicSiteActions: PrimaryActions = {
+export const publicSiteActions = {
   home: "/home",
   catalog: "/home?view=catalog",
   deck: "/home?view=builder",
   stats: "/home?view=stats",
   lobby: "/home?view=lobby",
-};
+} satisfies PrimaryActions;
 
 const publicEntries = [
   { id: "home", label: "主页", path: "M3 11.5 12 4l9 7.5M6 10v10h12V10M10 20v-6h4v6" },

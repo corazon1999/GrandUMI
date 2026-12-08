@@ -198,7 +198,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await page.setViewportSize(viewport);
         await assertPortraitFillsViewport();
       }
-      const signIn = guest.getByRole("button", { name: bottomNav ? "登录或注册" : "登录", exact: true });
+      const signIn = guest.getByRole("link", { name: bottomNav ? "登录或注册" : "登录", exact: true });
       const signUp = guest.getByRole("button", { name: "注册", exact: true });
       const authTabs = page.getByRole("tablist", { name: "认证方式", exact: true });
       const accountSignIn = authTabs.getByRole("tab", { name: "账号登录", exact: true });
@@ -250,6 +250,15 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(await guestNav.getByRole("button", { name: "更新日志" }).count(), 0, "窄屏导航应保持一排。");
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "首页横向溢出。");
+      if (!javaScriptEnabled) {
+        const startBattle = hero.getByRole("link", { name: /登录开始对战/ });
+        for (const entry of [startBattle, signIn]) {
+          await entry.click();
+          await page.waitForURL(url => url.searchParams.get("view") === "lobby");
+          await guest.getByRole("status").filter({ hasText: "正在加载登录界面" }).waitFor({ state: "visible" });
+          await page.goBack();
+        }
+      }
       if (javaScriptEnabled) {
         await guestNav.getByRole("button", { name: "卡牌图鉴", exact: true }).click();
         await guest.locator("main").getByText("卡牌图鉴", { exact: true }).waitFor({ state: "visible" });
@@ -537,7 +546,35 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(await registration.getByLabel("玩家账号").count(), 0);
         await page.keyboard.press("Escape");
         await registration.waitFor({ state: "hidden" });
+        if (mobilePortrait) {
+          // 模拟支持容器查询、但不支持 :has() 的旧浏览器及浏览器工具栏展开。
+          await page.evaluate(() => {
+            for (const sheet of document.styleSheets) {
+              if (sheet.href && new URL(sheet.href).origin !== location.origin) continue;
+              for (let index = sheet.cssRules.length - 1; index >= 0; index--) {
+                const selector = sheet.cssRules[index].selectorText;
+                if (selector?.includes(":has(") && selector.includes("[data-modal-dialog]")) sheet.deleteRule(index);
+              }
+            }
+          });
+          await page.addStyleTag({ content: 'body > div[style*="container-type"] { contain: layout; }' });
+          await page.setViewportSize({ ...viewport, height: viewport.height - 160 });
+        }
         await signIn.click();
+        if (mobilePortrait) {
+          const dialog = page.getByRole("dialog", { name: "登录 GrandUMI" });
+          await dialog.waitFor({ state: "visible" });
+          await page.waitForFunction(() => {
+            const dialog = document.querySelector("[data-modal-dialog]");
+            if (!dialog) return false;
+            const { top, bottom, height } = dialog.getBoundingClientRect();
+            return height > 160 && top >= 0 && bottom <= innerHeight && Math.abs(top + bottom - innerHeight) < 6;
+          }, null, { timeout: 5_000 });
+          const scrollRegion = dialog.locator("[data-modal-scroll-region]");
+          assert.ok(await scrollRegion.evaluate(element => element.clientHeight > 0), "登录表单应有可见滚动区。");
+          await panel.getByRole("button", { name: "登录", exact: true }).click({ trial: true });
+          await page.setViewportSize(viewport);
+        }
         const password = panel.getByLabel("密码", { exact: true });
         await panel.getByLabel("邮箱", { exact: true }).fill("unbound-fixture");
         await password.fill("safari16-fixture-password");

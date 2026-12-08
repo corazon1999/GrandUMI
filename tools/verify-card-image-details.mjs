@@ -204,7 +204,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await landing.getByRole("button", { name: /查看完整环境统计/ }).click();
   await page.getByRole("button", { name: "环境概览", exact: true, pressed: true }).waitFor();
   await home.click();
-  await landing.getByRole("button", { name: /前往对战大厅/ }).click();
+  await landing.getByRole("link", { name: /前往对战大厅/ }).click();
   await lobby.waitFor();
   const catalog = nav.getByRole("button", { name: "卡牌图鉴", exact: true });
   await catalog.click({ trial: true });

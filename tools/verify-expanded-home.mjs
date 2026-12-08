@@ -152,7 +152,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       hero.getByRole("searchbox"),
       hero.getByRole("button", { name: "搜索", exact: true }),
       hero.getByRole("link", { name: /构建卡组/ }),
-      hero.getByRole("button", { name: /登录开始对战/ }),
+      hero.getByRole("link", { name: /登录开始对战/ }),
       lobbyTab,
     ]) {
       const box = await control.boundingBox();
@@ -317,7 +317,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     assert.ok(await deckIO.getByRole("button", { name: "保存私人对战卡组", exact: true }).isEnabled());
     assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_guest_decks")), null, "预览模板不能自行覆盖或保存卡组");
     await page.goBack();
-    await hero.getByRole("button", { name: /登录开始对战/ }).click();
+    await hero.getByRole("link", { name: /登录开始对战/ }).click();
     await page.waitForURL(url => url.searchParams.get("view") === "lobby");
     const login = page.getByRole("dialog", { name: "登录 GrandUMI" });
     await login.waitFor();

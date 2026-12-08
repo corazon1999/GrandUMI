@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { ShipWheel, UserRound } from "lucide-react";
 import type { HomeUpdates } from "@/data/changelog";
 
@@ -12,7 +13,7 @@ import { PillTabList } from "@/components/ui/PillTabList";
 import { TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 import HomeLanding from "./HomeLanding";
 import { useHomeLocation, type HomeLocation } from "./homeLocation";
-import { SiteHeader, type PrimaryActions } from "./SiteNavigation";
+import { publicSiteActions, SiteHeader, type PrimaryActions } from "./SiteNavigation";
 import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import { useLayoutSettings } from "./LayoutSettingsProvider";
 import styles from "./Campaign.module.css";
@@ -59,6 +60,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
   const requestedView = destination.view === "deck" ? "builder" : destination.view;
   const view = requestedView === "catalog" || requestedView === "stats" || requestedView === "builder" ? requestedView : "home";
   const needsLogin = destination.view === "lobby" || destination.view === "tournaments";
+  const [loginReady, setLoginReady] = useState(false);
   const [loginMode, setLoginMode] = useState<"signIn" | InternationalAuthView | null>(null);
   const [emailToken, setEmailToken] = useState("");
   const [googleAvailable, setGoogleAvailable] = useState(false);
@@ -72,6 +74,10 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
     destination.open(next);
     if (next.view === "lobby" || next.view === "tournaments") setLoginMode("signIn");
   };
+
+  useEffect(() => {
+    setLoginReady(true);
+  }, []);
 
   useEffect(() => {
     if (needsLogin) setLoginMode((current) => current ?? "signIn");
@@ -168,17 +174,28 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
             </div>
           ) : (
             <>
-              <button type="button" aria-haspopup="dialog" onClick={() => setLoginMode("signIn")} className={PORT_BUTTON}>
+              <Link
+                href={publicSiteActions.lobby}
+                prefetch={false}
+                aria-haspopup="dialog"
+                onNavigate={(event) => { event.preventDefault(); setLoginMode("signIn"); }}
+                className={PORT_BUTTON}
+              >
                 <UserRound size={20} aria-hidden="true" className="@[768px]:hidden" />
                 <span className="sr-only @[768px]:hidden">登录或注册</span>
                 <span className="hidden @[768px]:inline">登录</span>
-              </button>
+              </Link>
               <button type="button" onClick={() => setLoginMode("email")} className={PORT_BUTTON_PRIMARY + " " + styles.desktopRegister}>注册</button>
             </>
           )}
         </SiteHeader>
 
         <main data-paper-ui className={"min-h-0 min-w-0 flex-1 overflow-hidden " + (view === "home" || view === "builder" ? "" : styles.sitePanel)}>
+          {needsLogin && !loginReady && (
+            <p role="status" className="border-b border-outline bg-surface px-4 py-3 text-sm text-on-surface">
+              正在加载登录界面。若长时间停在这里，请刷新网页或换用系统浏览器重试。
+            </p>
+          )}
           {view === "home" && (
             <HomeLanding
               updates={updates}
