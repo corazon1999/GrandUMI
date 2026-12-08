@@ -133,7 +133,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
                 || account === "safari16-fixture" && message.resume && message.authToken === "fixture-session" && !("password" in message)
                 || account === "email-fixture" && message.authToken === "fixture-email-token"
                 || account === "google-fixture" && message.authToken === "fixture-google-token") {
-                reply = { proto: "MsgLogin", result: true, account, name: "兼容性验证玩家", decks: [] };
+                reply = { proto: "MsgLogin", result: true, account, name: "兼容性验证玩家", authToken: message.authToken, decks: [] };
                 if (account === "safari16-fixture") {
                   reply.authToken = "fixture-session";
                   const saved = JSON.parse(localStorage.getItem("grandumi_guest_decks"))["访客测试卡组"];
