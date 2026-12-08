@@ -37,22 +37,23 @@ test("成功选定领航后清除搜索并退出领航模式", async () => {
   assert.match(source, /setLeader\(card\);[\s\S]*?leader\?\.number === card.number[\s\S]*?setSearchQuery\(""\);[\s\S]*?setFilterType\(""\);/);
 });
 
-test("卡组条目手机轻点只减卡，长按才打开详情", async () => {
+test("卡面轻点或长按可查看详情，增减由独立按钮操作", async () => {
   const source = await readSource("../src/components/deck-editor/DeckInfoPanel.tsx");
 
   assert.match(source, /const TOUCH_LONG_PRESS_DELAY = 500/);
   assert.match(source, /if \(e\.pointerType === "mouse"\) \{\s+onMouseEnter\(card/);
-  assert.match(source, /suppressClickUntil\.current = Date\.now\(\) \+ TOUCH_CLICK_SUPPRESS_DURATION;\s+onLongPress\(card\);/);
+  assert.match(source, /suppressClickUntil\.current = Date\.now\(\) \+ TOUCH_CLICK_SUPPRESS_DURATION;\s+onPreview\(card\);/);
   assert.match(source, /onClick=\{handleClick\}/);
+  assert.match(source, /onAdd=\{\(\) => addCard\(card\)\}/);
+  assert.match(source, /onRemove=\{\(\) => removeCard\(card.number\)\}/);
   assert.match(source, /<CardInfoPanel card=\{modal\} onClose=\{\(\) => setModal\(null\)\} compactMobile \/>/);
 });
 
-test("领袖独立展示，主卡按类型归组并标注张数", async () => {
+test("领袖独立展示，主卡连续铺图，编号和张数位于卡图下方", async () => {
   const source = await readSource("../src/components/deck-editor/DeckInfoPanel.tsx");
   assert.match(source, /data-deck-leader-placeholder[\s\S]*?data-deck-card-list/);
   const artwork = await readSource("../src/components/deck-editor/DeckTools.tsx");
   assert.doesNotMatch(source + artwork, /DON!!|\/deck-builder\/don-/);
-  assert.match(source, /\["Character", "Event", "Stage"\][\s\S]*?entries.filter\(e => e.card.type === type\)/);
-  assert.match(source, /data-deck-card-grid[\s\S]*?entry.count/);
-  assert.match(source, /data-deck-card-grid-item/);
+  assert.match(source, /<div data-deck-card-grid className=\{ui.deckGrid\}>\s*\{entries.map\([\s\S]*?<DeckCardGridItem\s/);
+  assert.match(source, /data-deck-card-grid-item[\s\S]*?<DeckArt [^>]+\/>\s*<\/button>[\s\S]*?>\{card.number\}<\/span>[\s\S]*?>×\{count\}<\/span>/);
 });

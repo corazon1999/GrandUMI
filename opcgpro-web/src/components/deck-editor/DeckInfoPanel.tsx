@@ -502,7 +502,7 @@ export default function DeckInfoPanel({
         )}
       </section>
 
-      {/* 2) LEFT COLUMN (lg:col-span-5): Leader + Cost Curve/Stats + Grouped Deck List */}
+      {/* 左栏展示领袖、构筑统计和主卡网格。 */}
       <div
         data-deck-editor-panel
         aria-label="卡组"
@@ -669,7 +669,6 @@ export default function DeckInfoPanel({
           </div>
         </section>
 
-        {/* (3) GROUPED DECK LIST */}
         <section aria-label="卡组列表" data-deck-card-list className="flex flex-col gap-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
           <div className="flex items-center justify-between border-b border-outline pb-2.5">
             <h2 className="flex items-center gap-1.5 font-headline text-title-md text-on-surface">
@@ -679,76 +678,22 @@ export default function DeckInfoPanel({
             <span className="font-mono text-mono-sm font-bold text-primary tabular-nums">{total} / {mainSize}</span>
           </div>
 
-          <div data-deck-card-grid className="flex flex-col gap-3">
-            {(["Character", "Event", "Stage"] as const).map((type) => {
-              const group = entries.filter(e => e.card.type === type);
-              if (!group.length) return null;
-              const groupTotal = group.reduce((n, e) => n + e.count, 0);
-              return (
-                <div key={type} className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between rounded-[6px] border border-outline bg-surface-background px-2.5 py-1">
-                    <span className="font-label text-label-sm text-on-surface">{{ Character: "角色", Event: "事件", Stage: "舞台" }[type]}</span>
-                    <span className="font-mono text-mono-sm font-bold text-primary tabular-nums">{groupTotal}</span>
-                  </div>
-                  <div className="divide-y divide-outline rounded-[8px] border border-outline bg-surface">
-                    {group.map((entry) => {
-                      const c = primaryDisplayColor(entry.card.color);
-                      const colorClass = (COLOR_STYLES[c] ?? COLOR_STYLES["紫"]).bg;
-                      const full = entry.count >= 4 && !UNLIMITED_COPY_CARDS.has(entry.card.number);
-                      return (
-                        <div
-                          key={entry.card.number}
-                          data-deck-card-grid-item
-                          data-deck-card-number={entry.card.number}
-                          data-deck-card-art
-                          onPointerEnter={(e) => {
-                            if (e.pointerType === "mouse") {
-                              handleMouseEnter(entry.card, e.currentTarget.getBoundingClientRect(), entry.card.sprite ?? entry.card.image ?? CARD_BACK_SRC);
-                            }
-                          }}
-                          onPointerLeave={() => handleMouseLeave()}
-                          className="flex items-center justify-between gap-2 px-2.5 py-2 transition-colors hover:bg-surface-background/60"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => preview(entry.card)}
-                            className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                          >
-                            <span className={`flex size-6 shrink-0 items-center justify-center rounded-[4px] font-mono text-mono-sm font-bold text-on-primary ${colorClass}`}>
-                              {entry.card.cost}
-                            </span>
-                            <span className="truncate font-label text-label-md text-on-surface" title={entry.card.name}>{entry.card.name}</span>
-                            <span className="shrink-0 font-mono text-mono-sm text-on-surface-muted">{entry.card.number}</span>
-                          </button>
-                          <div className="flex shrink-0 items-center gap-1">
-                            <button
-                              type="button"
-                              aria-label={`减少一张 ${entry.card.name} ${entry.card.number}`}
-                              onClick={() => removeCard(entry.card.number)}
-                              className="flex size-7 items-center justify-center rounded-[6px] border border-outline bg-surface-background font-mono text-mono-sm text-on-surface transition-colors hover:bg-surface-subtle"
-                            >
-                              −
-                            </button>
-                            <span className="w-8 text-center font-mono text-mono-sm font-bold text-primary tabular-nums">×{entry.count}</span>
-                            <button
-                              type="button"
-                              disabled={full}
-                              aria-label={`增加一张 ${entry.card.name} ${entry.card.number}`}
-                              onClick={() => addCard(entry.card)}
-                              className="flex size-7 items-center justify-center rounded-[6px] border border-outline bg-surface-background font-mono text-mono-sm text-on-surface transition-colors hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
+          <div data-deck-card-grid className={ui.deckGrid}>
+            {entries.map(({ card, count }) => (
+              <DeckCardGridItem
+                key={card.number}
+                card={card}
+                count={count}
+                language={language}
+                onPreview={preview}
+                onAdd={() => addCard(card)}
+                onRemove={() => removeCard(card.number)}
+                onMouseEnter={handleMouseEnter}
+                onMouseLeave={handleMouseLeave}
+              />
+            ))}
             {!entries.length && (
-              <p className="rounded-[8px] border border-dashed border-outline bg-surface-background/50 px-4 py-8 text-center text-body-sm text-on-surface-muted">
+              <p className="col-span-full rounded-[8px] border border-dashed border-outline bg-surface-background/50 px-4 py-8 text-center text-body-sm text-on-surface-muted">
                 暂无卡牌。点击右侧牌池中的「加入」即可添加。
               </p>
             )}
@@ -1148,35 +1093,24 @@ function CostCurve({ entries }: { entries: DeckEntry[] }) {
 // ── 卡组卡面网格项 ────────────────────────────────────────────────────────
 
 function DeckCardGridItem({
-  language, full, card,
-  badge,
-  badgeClassName,
-  title,
-  actionLabel,
-  actionSymbol,
-  onClick,
-  onAction,
+  language, card, count,
+  onPreview,
+  onAdd,
   onRemove,
   onMouseEnter,
   onMouseLeave,
-  onLongPress,
 }: {
   language: CardLanguage;
-  full: boolean;
   card: CardData;
-  badge: string;
-  badgeClassName: string;
-  title: string;
-  actionLabel: string;
-  actionSymbol: "+" | "✕";
-  onClick: () => void;
-  onAction: () => void;
-  onRemove?: () => void;
+  count: number;
+  onPreview: (card: CardData) => void;
+  onAdd: () => void;
+  onRemove: () => void;
   onMouseEnter: (card: CardData, rect: DOMRect, currentSprite: string) => void;
   onMouseLeave: () => void;
-  onLongPress: (card: CardData) => void;
 }) {
-  const sprite = card.sprite ?? CARD_BACK_SRC;
+  const sprite = card.sprite ?? card.image ?? CARD_BACK_SRC;
+  const full = count >= 4 && !UNLIMITED_COPY_CARDS.has(card.number);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressStart = useRef<{ x: number; y: number } | null>(null);
   const suppressClickUntil = useRef(0);
@@ -1200,7 +1134,7 @@ function DeckCardGridItem({
     longPressTimer.current = setTimeout(() => {
       longPressTimer.current = null;
       suppressClickUntil.current = Date.now() + TOUCH_CLICK_SUPPRESS_DURATION;
-      onLongPress(card);
+      onPreview(card);
     }, TOUCH_LONG_PRESS_DELAY);
   };
 
@@ -1217,12 +1151,12 @@ function DeckCardGridItem({
       e.stopPropagation();
       return;
     }
-    onClick();
+    onPreview(card);
   };
 
   return (
     <div
-      className="group min-w-0"
+      className={ui.deckTile}
       onPointerEnter={(e) => {
         if (e.pointerType === "mouse") {
           onMouseEnter(card, e.currentTarget.getBoundingClientRect(), sprite);
@@ -1244,24 +1178,19 @@ function DeckCardGridItem({
         onPointerMove={handlePointerMove}
         onPointerUp={clearLongPressTimer}
         onPointerCancel={clearLongPressTimer}
-        title={title}
-        aria-label={`${card.name}，${badge}。${title}`}
+        title={card.name}
+        aria-label={`查看 ${card.name} ${card.number}，共 ${count} 张`}
       >
-        <DeckArt card={card} language={language}/>
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/75 to-transparent" />
-        <span
-          className={`pointer-events-none absolute bottom-1 left-1/2 max-w-[calc(100%-0.35rem)] -translate-x-1/2 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[clamp(0.65rem,3vw,0.85rem)] font-black leading-none shadow-[0_1px_3px_rgba(0,0,0,0.9)] ${badgeClassName}`}
-          style={{ textShadow: "0 1px 2px rgba(0,0,0,0.95)" }}
-        >
-          {badge}
-        </span>
+        <DeckArt card={card} art={sprite} language={language} large />
       </button>
 
-      <div className="mt-1 flex gap-1">
-        {onRemove && <button type="button" aria-label={"减少一张 " + card.name + " " + card.number} title={"减少一张 " + card.name + " " + card.number} onClick={onRemove}
-          className={ui.adjust}>−</button>}
-        <button type="button" aria-label={actionLabel} title={actionLabel} disabled={full} onClick={onAction}
-          className={ui.adjust}>{actionSymbol}</button>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-1 font-bold tabular-nums">
+        <span className="text-[14px] text-on-surface">{card.number}</span>
+        <span className="rounded-md bg-blue-50 px-1.5 text-[12px] text-tcg-blue">×{count}</span>
+      </div>
+      <div className={ui.deckAdjustments}>
+        <button type="button" aria-label={`减少一张 ${card.name} ${card.number}`} onClick={onRemove} className={ui.adjust}>−</button>
+        <button type="button" aria-label={`增加一张 ${card.name} ${card.number}`} onClick={onAdd} disabled={full} className={ui.adjust}>+</button>
       </div>
     </div>
   );
