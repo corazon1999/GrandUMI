@@ -37,7 +37,8 @@ export async function verifyStandardRanked(page, baseUrl, viewport) {
     await help.click();
     await rules.waitFor();
     assert.match(await rules.innerText(), /标准排位使用统一卡池/);
-    await help.click();
+    await page.getByRole("dialog").getByRole("button", { name: "关闭", exact: true }).click();
+    await rules.waitFor({ state: "hidden" });
     assert.equal(await page.locator('[aria-label="标准排位卡池选择"]').count(), 0);
     assert.ok(await start.isEnabled(), "新旧卡组都应可直接排位。");
     await checkTouchTarget(start);

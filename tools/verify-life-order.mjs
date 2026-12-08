@@ -37,7 +37,7 @@ export async function verifyLifeOrder(page, baseUrl, viewport) {
   });
   try {
     await page.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
     socket.send(JSON.stringify({ proto: "MsgMatchFound", queueKind: "casual", opponentName: "生命顺序验证对手" }));
     socket.send(JSON.stringify({ proto: "MsgGameStart", MainDeck: "OP18-079" }));
     send();

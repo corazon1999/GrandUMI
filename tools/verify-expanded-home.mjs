@@ -59,18 +59,18 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     assert.deepEqual(await landing.locator("[data-home-section]").evaluateAll(nodes => nodes.map(node => node.dataset.homeSection)), sections);
     const recent = section("recent");
     const batchTabs = recent.getByRole("group", { name: "切换收录批次" });
-    const eb06Tab = batchTabs.getByRole("button", { name: "EB06 补充包" });
-    assert.deepEqual(await batchTabs.getByRole("button").allTextContents(), ["EB06 补充包", "ST37 / ST38 预组", "OP18 主卡集"]);
+    const eb06Tab = batchTabs.getByRole("button", { name: /^EB06 补充包/ });
+    assert.deepEqual(await batchTabs.locator("button > span:first-child").allTextContents(), ["EB06 补充包", "ST37 / ST38 预组", "OP18 主卡集"]);
     assert.equal(await eb06Tab.getAttribute("aria-pressed"), "true");
-    await recent.getByText(`EB06 补充包 · 当前收录 ${eb06Count} 张`, { exact: true }).waitFor();
+    await eb06Tab.getByText("· " + eb06Count, { exact: true }).waitFor();
     assert.equal(await recent.locator("img").count(), eb06Count);
     const expectedUpdates = getHomeUpdates();
-    assert.deepEqual(await section("updates").locator("article h3").allTextContents(), expectedUpdates.map(update => update.title));
-    const first = (await section("recent").locator("img").first().boundingBox());
-    const second = (await section("recent").locator("img").nth(1).boundingBox());
-    assert.ok(first && second && second.x > first.x && Math.abs(first.y - second.y) <= 1);
+    assert.deepEqual(await section("updates").locator("[data-home-update-title]").allTextContents(), expectedUpdates.map(update => update.title));
+    assert.ok(await recent.locator("button:has(img)").evaluateAll(([first, second]) =>
+      first && second && second.offsetLeft > first.offsetLeft && second.offsetTop === first.offsetTop),
+    "同一行卡片应从左向右排列");
     assert.ok(await section("recent").locator("img").evaluateAll(images => images.every(img => {
-      const { width, height } = img.getBoundingClientRect();
+      const { offsetWidth: width, offsetHeight: height } = img;
       const style = getComputedStyle(img);
       return style.objectFit === "contain" && !style.contain.includes("size")
         && width > 0 && Math.abs(height - width * 179 / 128) <= 1;
@@ -147,15 +147,17 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       const button = hero.getByRole("button", { name: "查看" + color + "色卡牌", exact: true });
       assert.ok(await button.locator("svg.lucide-" + icon + "[aria-hidden=true]").isVisible(), color + "色筛选应显示对应徽记");
     }
+    const lobbyTab = nav.getByRole("button", { name: "对战", exact: true });
     for (const control of [
       hero.getByRole("searchbox"),
       hero.getByRole("button", { name: "搜索", exact: true }),
       hero.getByRole("link", { name: /构建卡组/ }),
       hero.getByRole("button", { name: /登录开始对战/ }),
-      nav.getByRole("button", { name: "对战", exact: true }),
+      lobbyTab,
     ]) {
       const box = await control.boundingBox();
-      assert.ok(box && box.height >= 44 && box.width >= 44 && box.x >= -1 && box.y >= 0 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1,
+      const minimumHeight = control === lobbyTab && viewport.width >= 1200 ? 30 : 44;
+      assert.ok(box && box.height >= minimumHeight && box.width >= 44 && box.x >= -1 && box.y >= 0 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1,
         "首页首屏操作越界 " + JSON.stringify(box));
     }
     if (!mobile && viewport.height >= 900) {
@@ -201,61 +203,46 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await brand.click();
 
     await section("market").scrollIntoViewIfNeeded();
-    await section("market").getByText("1,232", { exact: true }).waitFor();
+    await section("market").getByText("1,232 场有效对局", { exact: true }).waitFor();
     assert.ok(requests.some(request => request.proto === "MsgLeaderLeaderboard" && request.filterTier === "all"), "首页使用率应包含低场次领航");
-    const usage = section("market").getByRole("region", { name: "领航使用率" });
-    const win = section("market").getByRole("region", { name: "领航胜率" });
-    assert.equal(await usage.getByRole("listitem").count(), 11);
-    assert.match(await usage.getByRole("listitem").last().innerText(), /220 场.*3 名领航/);
-    assert.equal(await win.getByRole("button").count(), 10);
-    assert.equal(await win.getByRole("button", { pressed: true }).count(), 0);
-    const arcs = win.locator("svg path");
-    const lengths = await arcs.evaluateAll(paths => paths.map(path => path.getTotalLength()));
+    const usage = section("market").getByRole("article", { name: "领航使用率" });
+    const win = section("market").getByRole("article", { name: "领航胜率" });
+    assert.equal(await usage.getByRole("button").count(), 10);
+    await usage.getByText("8.9% · 220 场", { exact: true }).waitFor();
+    const winRows = win.getByRole("button");
+    assert.equal(await winRows.count(), 10);
+    const lengths = await win.locator("button span[style^='width']").evaluateAll(bars =>
+      bars.map(bar => parseFloat(bar.style.width)));
     assert.equal(lengths.length, 10);
-    assert.ok(Math.abs(lengths[0] / lengths[1] - (110 / 174) / 0.59) < 0.001, "扇区大小应与实际胜率成正比");
-    assert.equal(await win.getByText("74.7%", { exact: true }).count(), 0, "99 次出场不能入围");
-    await win.getByRole("button", { name: /100 场/ }).click();
-    assert.match(await win.getByRole("button", { pressed: true }).innerText(), /59.0%/);
-    await win.getByText("负场 41", { exact: true }).waitFor();
-    assert.equal(await arcs.count(), 10, "选择领航后仍应展示全部入榜领航");
-    assert.equal(new URL(page.url()).searchParams.get("leader"), null, "选择胜率榜领航应停在首页");
+    assert.ok(Math.abs(lengths[0] / lengths[1] - (110 / 174) / 0.59) < 0.001, "胜率条长度应与实际胜率成正比");
+    assert.equal(await win.getByText(/74\\.7%/).count(), 0, "99 次出场不能入围");
     if (!mobile) {
-      const hoverSlice = async (region, index) => {
-        const path = region.locator("svg path").nth(index);
-        await path.scrollIntoViewIfNeeded();
-        const point = await path.evaluate(arc => {
-          const p = arc.getPointAtLength(arc.getTotalLength() / 2).matrixTransform(arc.getScreenCTM());
-          return { x: p.x, y: p.y };
-        });
-        await page.mouse.move(point.x, point.y);
-        const preview = region.getByRole("tooltip");
-        await preview.waitFor();
-        return preview;
-      };
-      for (const [region, index, number, rate] of [
+      for (const [group, index, number, rate] of [
         [usage, 0, "OP14-020", "21.9%"], [usage, 9, "OP18-060", "4.5%"],
         [win, 0, "OP18-001", "63.2%"], [win, 1, "OP05-060", "59.0%"], [win, 9, "ST38-001", "42.9%"],
       ]) {
-        const preview = await hoverSlice(region, index);
+        const row = group.getByRole("button").nth(index);
+        assert.ok((await row.innerText()).includes(rate), "榜单应显示对应领航的实际比率");
+        await row.hover();
+        const preview = page.getByRole("tooltip");
         await preview.getByText(number, { exact: true }).waitFor();
-        assert.ok((await preview.innerText()).includes(rate), "扇区应显示对应领航的实际比率");
         const image = preview.locator("img");
         await page.waitForFunction(img => img.complete && img.naturalWidth > 0, await image.elementHandle());
-        assert.ok((await image.evaluate(img => img.currentSrc)).includes(number), "扇区应显示对应领航的卡面");
+        assert.ok((await image.evaluate(img => img.currentSrc)).includes(number), "悬停时应显示对应领航的卡面");
       }
-      const aggregate = await hoverSlice(usage, 10);
-      assert.equal(await aggregate.locator("img").count(), 0);
-      assert.match(await aggregate.innerText(), /220 场 · 8.9%/);
     }
+    await winRows.filter({ hasText: "59.0% · 100 场" }).click();
+    await page.waitForURL(url => url.searchParams.get("leader") === "OP05-060");
+    await brand.click();
     await usage.getByRole("button", { name: /米霍克/ }).click();
     await page.waitForURL(url => url.searchParams.get("leader") === "OP14-020");
-    await page.getByRole("heading", { name: "数据统计" }).waitFor();
-    await page.getByRole("heading",{name:"对阵分析"}).waitFor();
-    const picker = page.getByRole("combobox", { name: "选择 Leader" });
+    await page.getByRole("heading", { name: "数据统计 · Leader分析" }).waitFor();
+    await page.getByRole("heading", { name: "对阵分析" }).waitFor();
+    const picker = page.getByRole("combobox", { name: "搜索领袖" });
     assert.match(await picker.getAttribute("placeholder"), /OP14-020/);
     const oldUrl = page.url();
     // 等各栏目完成首次取数，再统计搜索操作是否产生请求。
-    await page.getByText("正在读取统计快照…", { exact: true }).first().waitFor({ state: "hidden" });
+    await page.getByText(/^正在读取统计快照…/).first().waitFor({ state: "hidden" });
     const previousCalls = statsCalls.length;
     await picker.click();
     await picker.fill("路飞");
@@ -282,8 +269,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const log = page.getByRole("dialog", { name: "更新日志", exact: true });
     if (expectedUpdates.length > 0) {
       const update = expectedUpdates[1] ?? expectedUpdates[0];
-      const card = section("updates").locator("article").filter({ has: page.getByRole("heading", { name: update.title, exact: true }) });
-      await card.getByRole("button").click();
+      const card = section("updates").locator("button[data-home-update]").filter({ hasText: update.title });
+      await card.click();
       await log.getByRole("heading", { name: update.title, exact: true }).waitFor();
       assert.equal(await log.locator("section").count(), 1);
     } else {
@@ -291,7 +278,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       await section("updates").getByRole("button", { name: "近 30 天更新日志", exact: true }).click();
       await log.getByText("近 30 天暂无更新。").waitFor();
     }
-    await log.getByRole("button", { name:"我知道了" }).click();
+    await log.getByRole("button", { name: "知道了", exact: true }).click();
     await log.waitFor({ state: "hidden" });
 
     if (viewport.width === 1280) {
@@ -302,7 +289,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
         return route.fulfill({ json: catalog ? [addition] : { contentRelease, artManifest: "builtin" } });
       });
       await eb06Tab.click();
-      await recent.getByText(`EB06 补充包 · 当前收录 ${eb06Count + 1} 张`, { exact: true }).waitFor();
+      await eb06Tab.getByText("· " + (eb06Count + 1), { exact: true }).waitFor();
       await recent.getByRole("button", { name: /在线收录验证 EB06-999 详情/ }).click();
       const addedCard = page.getByRole("dialog", { name: "在线收录验证", exact: true });
       await addedCard.getByRole("button", { name: "关闭弹窗", exact: true }).click();
@@ -326,7 +313,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     await builder.getByText(/OP14-020.*仅限私人对战/).waitFor();
     assert.ok(await builder.getByRole("button", { name: "保存卡组", exact: true }).isDisabled());
     await builder.getByRole("button", { name: "导入/导出", exact: true }).click();
-    assert.ok(await builder.getByRole("button", { name: "保存私人对战卡组", exact: true }).isEnabled());
+    const deckIO = page.getByRole("dialog", { name: "导入 / 导出卡组", exact: true });
+    assert.ok(await deckIO.getByRole("button", { name: "保存私人对战卡组", exact: true }).isEnabled());
     assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_guest_decks")), null, "预览模板不能自行覆盖或保存卡组");
     await page.goBack();
     await hero.getByRole("button", { name: /登录开始对战/ }).click();
@@ -337,8 +325,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       await login.getByLabel("邮箱", { exact: true }).fill("expanded-home-preview");
       await login.getByLabel("密码", { exact: true }).fill("test-preview-password");
       await login.getByRole("button", { name: "登录", exact: true }).click();
-      await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
-      const banner = page.locator("[data-lobby-workspace] header");
+      await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
+      const banner = page.locator("[data-lobby-workspace] header").filter({ has: page.getByRole("heading", { name: "对战大厅", exact: true }) });
       const illustration = banner.locator("section img");
       await illustration.evaluate(img => img.decode());
       assert.ok(await illustration.evaluate(img => {

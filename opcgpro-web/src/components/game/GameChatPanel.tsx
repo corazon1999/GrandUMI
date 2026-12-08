@@ -4,6 +4,7 @@ import PlayerName from "@/components/ui/PlayerName";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import FriendsPanel from "@/components/home/FriendsPanel";
+import GameOverlayPortal from "@/components/ui/GameOverlayPortal";
 import { eventBus } from "@/net/eventBus";
 import { GameRequest } from "@/net/GameRequest";
 import { useNetStore } from "@/store/netStore";
@@ -567,10 +568,10 @@ export default function GameChatPanel({
           <button
             type="button"
             onClick={() => {
-              setActiveControl("friends");
+              setActiveControl((current) => current === "friends" ? null : "friends");
             }}
             className="relative flex h-12 w-12 items-center justify-center rounded-full text-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-300"
-            title="好友中心"
+            title={friendsOpen ? "收起好友中心" : "好友中心"}
             aria-label={`打开好友中心${totalFriendUnread ? `，${totalFriendUnread} 条好友消息` : ""}${incomingFriendCount ? `，${incomingFriendCount} 条新申请` : ""}`}
             aria-expanded={friendsOpen}
           >
@@ -700,11 +701,51 @@ export default function GameChatPanel({
           )}
         </div>
       </div>
-      <FriendsPanel
-        open={friendsOpen}
-        onClose={() => setActiveControl((current) => current === "friends" ? null : current)}
-      />
+      <GameOverlayPortal>
+        <DockOverlay
+          open={friendsOpen}
+          onClose={() => setActiveControl((current) => current === "friends" ? null : current)}
+        >
+          <FriendsPanel open={friendsOpen} embedded onClose={() => setActiveControl(null)} />
+        </DockOverlay>
+      </GameOverlayPortal>
     </>
+  );
+}
+
+/**
+ * 局内好友栏的挂载层：贴住画布右缘、左缘留出固定图标轨道，只让面板本身接收指针。
+ * 挂到 game overlay host 内，跟随对局画布一起缩放，避免固定像素面板在 1980 宽下压住牌桌。
+ */
+function DockOverlay({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeRef.current();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
+
+  return (
+    <div className="pointer-events-none absolute inset-0 z-50 overflow-clip">
+      <div
+        data-game-friends-dock
+        data-open={open ? "true" : "false"}
+        inert={!open}
+        className={"absolute inset-y-0 right-0 flex justify-end transition-transform duration-200 ease-out " +
+          (open ? "translate-x-0" : "translate-x-full")}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 

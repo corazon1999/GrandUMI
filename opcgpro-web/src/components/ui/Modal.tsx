@@ -1,15 +1,33 @@
 "use client";
 
 import { motion, AnimatePresence, type Transition } from "framer-motion";
-import { useEffect, useId, useRef } from "react";
+import { X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useContainerResponsive, useLayoutQuarterTurn } from "./ResponsiveScope";
 
 interface Props {
   open: boolean;
   onClose?: () => void;
   title?: string;
+  /** 标题上方的眉标（如 "RANKING · TOP USER RULES"），对齐参考稿三段式头部。 */
+  eyebrow?: string;
+  /** 标题右侧的补充说明文字。 */
+  subtitle?: string;
+  /** 底部动作区；传入后渲染带 border-t 的固定页脚，动作按钮放这里。 */
+  footer?: React.ReactNode;
   children: React.ReactNode;
-  /** 弹窗最大宽度类名,默认 max-w-2xl */
+  /**
+   * 弹窗宽度档位。全站只允许四档宽度，外加右侧抽屉一档，避免宽度发散：
+   * - "sm"     460px  确认框、单列表单
+   * - "md"     660px  常规内容弹窗（默认）
+   * - "lg"     800px  卡牌详情、双栏内容
+   * - "xl"     920px  图鉴筛选、卡组详情等宽内容
+   * - "drawer" 460px  右侧抽屉（需 mobileSheet + desktopDrawer）
+   * 历史调用点传入的 max-w-* 仍被采纳，但会自动映射到最接近的档位。
+   */
+  size?: ModalSize;
+  /** @deprecated 改用 size；传入 max-w-* 时自动映射到最近档位。 */
   maxWidthClass?: string;
   /** 移动端使用底部抽屉。 */
   mobileSheet?: boolean;
@@ -17,6 +35,53 @@ interface Props {
   desktopDrawer?: boolean;
   /** 覆盖遮罩层级；默认保持既有 z-50，仅特殊全局浮层按需提高。 */
   layerClassName?: string;
+}
+
+export type ModalSize =
+  | "sm" | "md" | "lg" | "xl" | "drawer"
+  | "w440" | "w480" | "w520" | "w600" | "w620" | "w640" | "w680"
+  | "w740" | "w780" | "w820" | "w880" | "w900" | "w1040";
+
+/**
+ * 宽度档位。参考稿 28 个弹窗用到 16 种宽度，这里按 px 直取，
+ * 避免为每个弹窗发明新档位名；旧 5 档保留以兼容既有调用点。
+ */
+const MODAL_SIZE_WIDTH: Record<ModalSize, string> = {
+  sm: "28.75rem",
+  md: "41.25rem",
+  lg: "50rem",
+  xl: "57.5rem",
+  drawer: "28.75rem",
+  w440: "27.5rem",
+  w480: "30rem",
+  w520: "32.5rem",
+  w600: "37.5rem",
+  w620: "38.75rem",
+  w640: "40rem",
+  w680: "42.5rem",
+  w740: "46.25rem",
+  w780: "48.75rem",
+  w820: "51.25rem",
+  w880: "55rem",
+  w900: "56.25rem",
+  w1040: "65rem",
+};
+
+/** 把历史 max-w-* 映射到最近档位，让既有调用点自动收敛。 */
+const LEGACY_WIDTH_TO_SIZE: [RegExp, ModalSize][] = [
+  [/max-w-(3xs|2xs|xs|sm)\b|max-w-\[(2[0-9]|[34][0-9])rem\]|max-w-\[[45][0-9]{2}px\]/, "sm"],
+  [/max-w-(md|lg)\b|max-w-\[[45][0-9]rem\]|max-w-\[6[0-9]{2}px\]/, "md"],
+  [/max-w-(xl|2xl)\b|max-w-\[(5[0-9]|6[0-9])rem\]|max-w-\[7[0-9]{2}px\]/, "lg"],
+  [/max-w-(3xl|4xl|5xl|6xl|7xl)\b|max-w-\[[7-9][0-9]rem\]|max-w-\[[89][0-9]{2}px\]/, "xl"],
+];
+
+function resolveModalSize(size: ModalSize | undefined, legacy?: string): ModalSize {
+  if (size) return size;
+  if (!legacy) return "md";
+  for (const [pattern, mapped] of LEGACY_WIDTH_TO_SIZE) {
+    if (pattern.test(legacy)) return mapped;
+  }
+  return "md";
 }
 
 const drawerTransition: Transition = {
@@ -27,12 +92,18 @@ export default function Modal({
   open,
   onClose,
   title,
+  eyebrow,
+  subtitle,
+  footer,
   children,
-  maxWidthClass = "max-w-2xl",
+  size,
+  maxWidthClass,
   mobileSheet = false,
   desktopDrawer = false,
   layerClassName = "z-50",
 }: Props) {
+  const resolvedSize = resolveModalSize(size, maxWidthClass);
+  const dialogWidth = MODAL_SIZE_WIDTH[resolvedSize];
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -53,7 +124,6 @@ export default function Modal({
   const closedDialog = { scale: 0.9, y: 20, ...(useDesktopDrawer && { "--drawer-offset": 1 }) };
   const openDialog = { scale: 1, y: 0, ...(useDesktopDrawer && { "--drawer-offset": 0 }) };
   const mediumDialogPadding = containerResponsive ? "@[640px]:p-6" : "sm:p-6";
-  const dialogWidthClass = containerResponsive ? "w-[calc(100cqw-2rem)]" : "w-[calc(100vw-2rem)]";
   // calc() 的加减号两侧必须保留空格。把高度写入 style，避免 Tailwind 任意值
   // 在压缩下丢失空格后整条 max-height 被浏览器判为无效，导致长设置弹窗无法滚动。
   const dialogMaxHeight = containerResponsive
@@ -77,6 +147,8 @@ export default function Modal({
     requestAnimationFrame(() => dialog?.focus());
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      // 下拉选单等子控件可先处理按键，避免关闭整个弹窗。
+      if (event.defaultPrevented) return;
       if (event.key === "Escape" && onCloseRef.current) {
         event.preventDefault();
         onCloseRef.current();
@@ -117,13 +189,18 @@ export default function Modal({
     };
   }, [open]);
 
-  return (
+  // 弹窗一律挂到 body：调用点可能位于 display:none 的侧栏/抽屉内（窄屏下侧栏收起），
+  // 那样 position:fixed 的遮罩也会跟着塌陷成 0×0。挂到 body 后不受宿主布局影响。
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  const dialog = (
     <AnimatePresence>
       {open && (
         <motion.div
           className={`pointer-events-auto fixed inset-0 ${layerClassName} flex ${
             useMobileSheet
-              ? `items-end px-0 pb-0 pt-[calc(1rem+var(--layout-safe-top,env(safe-area-inset-top)))] ${largeSheetClasses}`
+              ? `items-end justify-center px-0 pb-0 pt-[calc(1rem+var(--layout-safe-top,env(safe-area-inset-top)))] ${largeSheetClasses}`
               : "items-center justify-center px-[calc(1rem+var(--layout-safe-left,env(safe-area-inset-left)))] py-[calc(1rem+var(--layout-safe-top,env(safe-area-inset-top)))] [padding-bottom:calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] [padding-right:calc(1rem+var(--layout-safe-right,env(safe-area-inset-right)))]"
           }`}
           initial={{ opacity: 0 }}
@@ -131,7 +208,7 @@ export default function Modal({
           exit={{ opacity: 0 }}
         >
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-primary-dark/45 backdrop-blur-[2px]"
             onClick={onClose}
           />
           <motion.div
@@ -141,31 +218,38 @@ export default function Modal({
             aria-labelledby={title ? titleId : undefined}
             data-paper-ui
             data-modal-dialog
+            data-modal-size={resolvedSize}
             tabIndex={-1}
-            style={{ maxHeight: dialogMaxHeight }}
-            className={`relative z-10 flex flex-col overflow-hidden border border-gray-700 bg-gray-900 shadow-2xl outline-none ${
+            style={{ maxHeight: dialogMaxHeight, width: `min(${dialogWidth}, ${containerResponsive ? "calc(100cqw - 2rem)" : "calc(100vw - 2rem)"})` }}
+            className={`relative z-10 flex flex-col overflow-hidden border border-outline bg-surface text-on-surface shadow-xl outline-none ${
               useMobileSheet
-                ? `w-full rounded-t-2xl border-b-0 p-4 pb-[calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] ${largeDialogClasses}`
-                : `${dialogWidthClass} rounded-xl p-4 ${mediumDialogPadding}`
-            } ${maxWidthClass} ${useDesktopDrawer ? largeDrawerClasses : ""}`}
+                ? `w-full rounded-t-[16px] border-b-0 p-4 pb-[calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] ${largeDialogClasses}`
+                : `rounded-[12px] p-4 ${mediumDialogPadding}`
+            } ${useDesktopDrawer ? largeDrawerClasses : ""}`}
             initial={closedDialog}
             animate={openDialog}
             exit={closedDialog}
             transition={useDesktopDrawer ? drawerTransition : undefined}
           >
             {title && (
-              <h2 id={titleId} className="mb-4 shrink-0 pr-12 text-lg font-bold text-white">
-                {title}
-              </h2>
+              <header className="mb-4 shrink-0 border-b border-outline pb-3 pr-12">
+                {eyebrow && (
+                  <p className="mb-1 text-label-sm uppercase tracking-widest text-on-surface-muted">{eyebrow}</p>
+                )}
+                <h2 id={titleId} className="font-display text-headline-lg text-on-surface">
+                  {title}
+                  {subtitle && <span className="ml-3 font-body text-label-sm font-normal text-on-surface-muted">{subtitle}</span>}
+                </h2>
+              </header>
             )}
             {onClose && (
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="关闭弹窗"
-                className="absolute right-2 top-2 flex h-12 w-12 items-center justify-center rounded-lg text-xl text-gray-400 transition-colors hover:bg-gray-800 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-400"
+                className="absolute right-2 top-2 flex size-12 items-center justify-center rounded-[6px] text-xl text-on-surface-muted transition-colors hover:bg-surface-subtle hover:text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
               >
-                ×
+                <X aria-hidden="true" className="size-5" />
               </button>
             )}
             <div
@@ -175,9 +259,26 @@ export default function Modal({
             >
               {children}
             </div>
+            {footer && (
+              <footer
+                data-modal-footer
+                className="mt-4 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-outline pt-3"
+              >
+                {footer}
+              </footer>
+            )}
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
+  );
+
+  if (!mounted) return null;
+  // 弹窗内的响应式断点用容器查询（@[1024px] 等），必须有 container-type 的祖先才生效。
+  // 挂到 body 后祖先链上没有容器上下文，断点会整体失效（桌面端误用移动端 sheet 布局），
+  // 所以这里用一层 inline-size 容器把参照系补回来，尺寸与视口一致。
+  return createPortal(
+    <div style={{ containerType: "inline-size" }}>{dialog}</div>,
+    document.body,
   );
 }

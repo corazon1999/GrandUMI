@@ -2,6 +2,8 @@
 
 import port from "./Campaign.module.css";
 import PlayerName from "@/components/ui/PlayerName";
+import { PillTabList } from "@/components/ui/PillTabList";
+import { BTN_SECONDARY, PageHeader, PageShell, TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { showMessage } from "@/components/ui/MessageBox";
@@ -59,23 +61,23 @@ function StatusCard({
   controls?: string;
 }) {
   const toneClasses = {
-    emerald: "border-emerald-800/70 bg-emerald-950/20 text-emerald-300",
-    amber: "border-amber-800/70 bg-amber-950/20 text-amber-300",
-    cyan: "border-cyan-800/70 bg-cyan-950/20 text-cyan-300",
-    violet: "border-violet-800/70 bg-violet-950/20 text-violet-300",
+    emerald: "border-outline bg-surface text-success",
+    amber: "border-outline bg-surface text-warning",
+    cyan: "border-outline bg-surface text-primary",
+    violet: "border-outline bg-surface text-on-surface",
   }[tone];
 
   const interactiveClasses = expanded
-    ? "border-white/80 bg-gray-800/90 shadow-[0_0_0_2px_rgba(255,255,255,0.16),0_0_24px_rgba(34,211,238,0.18)]"
-    : "hover:-translate-y-0.5 hover:border-cyan-400";
+    ? "border-primary bg-primary-tint shadow-sm ring-2 ring-primary"
+    : "hover:-translate-y-0.5 hover:border-primary";
 
   const content = (
     <>
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <p className="min-w-0 text-xs font-bold tracking-[0.12em] text-gray-400">{label}</p>
+        <p className="min-w-0 text-xs font-bold tracking-[0.12em] text-on-surface-muted">{label}</p>
         {onClick && (
           <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-black leading-none ${expanded ? "border-white/60 bg-white/15 text-white" : "border-current/30 bg-black/20"}`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-black leading-none ${expanded ? "border-primary bg-primary text-on-primary" : "border-outline bg-surface-subtle text-on-surface-muted"}`}
             aria-hidden="true"
           >
             {expanded ? "已展开" : "点击查看"}
@@ -83,7 +85,7 @@ function StatusCard({
           </span>
         )}
       </div>
-      <p className="mt-3 truncate text-2xl font-black text-white">{value}</p>
+      <p className="mt-3 truncate font-display text-2xl font-black tabular-nums text-on-surface">{value}</p>
       <p className="mt-1 text-left text-xs">{detail}</p>
     </>
   );
@@ -95,13 +97,13 @@ function StatusCard({
         aria-expanded={expanded}
         aria-controls={controls}
         data-selected={expanded ? "true" : "false"}
-        className={`min-h-28 min-w-0 rounded-2xl border p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${toneClasses} ${interactiveClasses} ${className}`}
+        className={`min-h-28 min-w-0 rounded-[12px] border p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${toneClasses} ${interactiveClasses} ${className}`}
       >
         {content}
       </button>
     );
   }
-  return <article className={`min-w-0 rounded-2xl border p-4 ${toneClasses} ${className}`}>{content}</article>;
+  return <article className={`min-w-0 rounded-[12px] border p-4 ${toneClasses} ${className}`}>{content}</article>;
 }
 
 type InteractiveChartPoint = {
@@ -180,9 +182,9 @@ function InteractiveLinePoints({
       {activePoint && (
         <g data-line-tooltip={activePoint.key} pointerEvents="none" aria-hidden="true">
           <line x1={activePoint.x} x2={activePoint.x} y1="24" y2={height - 24} stroke={accent} strokeWidth="1" strokeDasharray="4 4" opacity="0.45" />
-          <rect x={tooltipPosition.x} y={tooltipPosition.y} width={tooltipWidth} height={tooltipHeight} rx="10" fill="rgb(3 7 18)" fillOpacity="0.97" stroke={accent} strokeWidth="1.5" />
-          <text x={tooltipPosition.x + 12} y={tooltipPosition.y + 21} fill="rgb(156 163 175)" fontSize="12">日期：{activePoint.label}</text>
-          <text x={tooltipPosition.x + 12} y={tooltipPosition.y + 44} fill="white" fontSize="17" fontWeight="800">{valueLabel}：{activePoint.value} {unit}</text>
+          <rect x={tooltipPosition.x} y={tooltipPosition.y} width={tooltipWidth} height={tooltipHeight} rx="10" fill="var(--color-surface, #ffffff)" fillOpacity="0.97" stroke={accent} strokeWidth="1.5" />
+          <text x={tooltipPosition.x + 12} y={tooltipPosition.y + 21} fill="var(--color-on-surface-muted, #52525b)" fontSize="12">日期：{activePoint.label}</text>
+          <text x={tooltipPosition.x + 12} y={tooltipPosition.y + 44} fill="var(--color-on-surface, #18181b)" fontSize="17" fontWeight="800">{valueLabel}：{activePoint.value} {unit}</text>
         </g>
       )}
     </>
@@ -216,7 +218,7 @@ function MatchChart({ points }: { points: DailyMatchCountPoint[] }) {
   }, [points]);
 
   if (!points.length) {
-    return <div className="flex min-h-48 items-center justify-center text-sm text-gray-500">场次数据正在初始化</div>;
+    return <div className="flex min-h-48 items-center justify-center text-body-sm text-on-surface-muted">场次数据正在初始化</div>;
   }
 
   return (
@@ -224,22 +226,22 @@ function MatchChart({ points }: { points: DailyMatchCountPoint[] }) {
       <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="h-auto min-h-48 w-full overflow-visible" role="img" aria-label={`每日完成场次折线图，最高 ${chart.displayMax} 场`}>
         {[0, 0.5, 1].map((ratio) => {
           const y = 24 + ratio * 172;
-          return <line key={ratio} x1="32" x2="688" y1={y} y2={y} stroke="rgb(31 41 55)" strokeWidth="1" />;
+          return <line key={ratio} x1="32" x2="688" y1={y} y2={y} stroke="var(--color-outline, #d4d4dc)" strokeWidth="1" />;
         })}
-        <polygon points={chart.area} fill="rgba(139,92,246,0.14)" />
-        <polyline points={chart.line} fill="none" stroke="rgb(167 139 250)" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
+        <polygon points={chart.area} fill="color-mix(in srgb, var(--color-primary, #563879) 14%, transparent)" />
+        <polyline points={chart.line} fill="none" stroke="var(--color-primary, #563879)" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
         <InteractiveLinePoints
           points={chart.coordinates.map((point) => ({ key: point.date, label: point.date, value: point.count, x: point.x, y: point.y }))}
           width={chart.width}
           height={chart.height}
           unit="场"
           valueLabel="场次"
-          dotFill="rgb(109 40 217)"
-          dotStroke="rgb(221 214 254)"
-          accent="rgb(167 139 250)"
+          dotFill="var(--color-primary, #563879)"
+          dotStroke="var(--color-surface, #ffffff)"
+          accent="var(--color-primary, #563879)"
         />
       </svg>
-      <div className="mt-2 flex justify-between text-[11px] text-gray-500">
+      <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-on-surface-muted">
         <span>{points[0]?.date.slice(5)}</span>
         <span>最高 {chart.displayMax} 场</span>
         <span>{points.at(-1)?.date.slice(5)}</span>
@@ -299,7 +301,7 @@ function PlayerCountChart({
   }, [points]);
 
   if (!points.length) {
-    return <div className="flex min-h-48 items-center justify-center px-4 text-center text-sm text-gray-500">{emptyMessage}</div>;
+    return <div className="flex min-h-48 items-center justify-center px-4 text-center text-body-sm text-on-surface-muted">{emptyMessage}</div>;
   }
 
   return (
@@ -312,22 +314,22 @@ function PlayerCountChart({
       >
         {[0, 0.5, 1].map((ratio) => {
           const y = 24 + ratio * 172;
-          return <line key={ratio} x1="32" x2="688" y1={y} y2={y} stroke="rgb(31 41 55)" strokeWidth="1" />;
+          return <line key={ratio} x1="32" x2="688" y1={y} y2={y} stroke="var(--color-outline, #d4d4dc)" strokeWidth="1" />;
         })}
-        <polygon points={chart.area} fill="rgba(34,211,238,0.12)" />
-        <polyline points={chart.line} fill="none" stroke="rgb(34 211 238)" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
+        <polygon points={chart.area} fill="color-mix(in srgb, var(--color-tcg-blue, #1565c0) 12%, transparent)" />
+        <polyline points={chart.line} fill="none" stroke="var(--color-tcg-blue, #1565c0)" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
         <InteractiveLinePoints
           points={chart.coordinates.map((point) => ({ key: point.date, label: point.date, value: point.peak, x: point.x, y: point.y }))}
           width={chart.width}
           height={chart.height}
           unit="人"
           valueLabel="人数"
-          dotFill="rgb(8 145 178)"
-          dotStroke="rgb(165 243 252)"
-          accent="rgb(34 211 238)"
+          dotFill="var(--color-tcg-blue, #1565c0)"
+          dotStroke="var(--color-surface, #ffffff)"
+          accent="var(--color-tcg-blue, #1565c0)"
         />
       </svg>
-      <div className="mt-2 flex justify-between text-[11px] text-gray-500">
+      <div className="mt-2 flex justify-between font-mono text-[11px] tabular-nums text-on-surface-muted">
         <span>{points[0]?.date.slice(5)}</span>
         <span>最高 {chart.displayMax} 人</span>
         <span>{points.at(-1)?.date.slice(5)}</span>
@@ -395,6 +397,12 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
   const todayPeak = adminOperations.peaks7.at(-1)?.peak ?? "—";
   const todayDailyActive = adminOperations.dailyActive7.at(-1)?.count ?? "—";
   const todayMatches = adminOperations.matches7.at(-1)?.count ?? "—";
+  const openCaseCount = operationsWorkbench.cases.filter((item) =>
+    item.status !== "resolved" && item.status !== "rejected" && item.status !== "closed",
+  ).length;
+  const pendingReleaseCount = [adminOperations.test, adminOperations.production].filter((status) =>
+    status.state === "queued" || status.state === "running",
+  ).length;
   const storage = adminOperations.storage;
   const usedStoragePercent = storage?.totalBytes
     ? Math.max(0, Math.min(100, ((storage.totalBytes - storage.availableBytes) / storage.totalBytes) * 100))
@@ -441,14 +449,14 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
   if (!maintenance.canManage) {
     return (
       <section className="flex h-full items-center justify-center overflow-y-auto p-4" data-testid="admin-panel-denied">
-        <div className="w-full max-w-lg rounded-2xl border border-red-800/60 bg-red-950/20 px-5 py-12 text-center">
-          <p className="text-xs font-bold tracking-[0.18em] text-red-300">ACCESS RESTRICTED</p>
-          <h1 className="mt-2 text-2xl font-black text-white">当前账号没有管理权限</h1>
-          <p className="mt-3 text-sm leading-6 text-gray-400">管理员权限由服务器校验。请确认已使用授权账号登录，并等待连接恢复。</p>
+        <div className="w-full max-w-lg rounded-md border border-outline bg-surface px-5 py-12 text-center shadow-sm">
+          <p className="font-mono text-mono-sm uppercase tracking-widest text-error">ACCESS RESTRICTED</p>
+          <h1 className="mt-2 font-display text-headline-lg text-on-surface">当前账号没有管理权限</h1>
+          <p className="mt-3 text-body-md text-on-surface-muted">管理员权限由服务器校验。请确认已使用授权账号登录，并等待连接恢复。</p>
           <button
             type="button"
             onClick={onReturnToLobby}
-            className="mt-6 min-h-11 rounded-xl bg-gray-800 px-5 text-sm font-bold text-white hover:bg-gray-700"
+            className={BTN_SECONDARY + " mt-6 min-h-11"}
           >
             返回大厅
           </button>
@@ -619,34 +627,105 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
 
   return (
     <section data-paper-ui className={port.sitePanel + " h-full overflow-y-auto"} data-testid="admin-panel">
-      <div className="mx-auto w-full max-w-6xl px-4 py-5 pb-[max(1.25rem,var(--layout-safe-bottom,env(safe-area-inset-bottom)))] @[720px]:px-6 @[720px]:py-7">
-        <header className="flex flex-col gap-4 @[640px]:flex-row @[640px]:items-end @[640px]:justify-between">
-          <div className="min-w-0">
+      <PageShell width="workbench" className="flex flex-col gap-6 py-6 pb-[max(1.25rem,var(--layout-safe-bottom,env(safe-area-inset-bottom)))]">
+        <PageHeader
+          eyebrow="ADMINISTRATION · CONSOLE"
+          title="管理中心"
+          meta={<span className="font-mono text-mono-sm text-on-surface-muted">管理员权限：已授权</span>}
+          actions={(
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-black tracking-[0.2em] text-amber-400">GRANDUMI · ADMIN CONSOLE</p>
-              <span className="rounded-full border border-amber-800/70 bg-amber-950/40 px-2 py-0.5 text-[11px] font-bold text-amber-200">管理员</span>
+              <span className="font-mono text-mono-sm text-on-surface-muted" aria-live="polite">
+                {lastRefreshAt ? `更新于 ${lastRefreshAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "等待同步"}
+              </span>
+              <button type="button" onClick={refreshDashboard} disabled={!connected} className={BTN_SECONDARY + " min-h-11"}>
+                刷新状态
+              </button>
             </div>
-            <h1 className={port.heading + " mt-2 text-2xl @[640px]:text-3xl"}>管理中心</h1>
-            <p className="mt-2 text-sm leading-6 text-gray-400">
-              <PlayerName name={playerName || account} /> · 集中查看服务状态、处理内容审核与发布全服通知。
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-gray-500" aria-live="polite">
-              {lastRefreshAt ? `更新于 ${lastRefreshAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "等待同步"}
-            </span>
-            <button
-              type="button"
-              onClick={refreshDashboard}
-              disabled={!connected}
-              className="min-h-11 rounded-xl border border-gray-700 bg-gray-900 px-4 text-sm font-bold text-gray-200 hover:border-gray-500 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              刷新状态
-            </button>
-          </div>
-        </header>
+          )}
+        />
+        <p className="text-body-sm text-on-surface-muted">
+          <PlayerName name={playerName || account} /> · 集中查看服务状态、处理内容审核与发布全服通知。
+        </p>
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <nav aria-label="管理导航" className="flex max-w-full min-w-0 flex-wrap gap-1 rounded-md border border-outline bg-surface p-2.5 sm:flex-col sm:flex-nowrap lg:sticky lg:top-4 lg:col-span-3">
+            {ADMIN_TABS.map((tab) => {
+              const selected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-current={selected ? "page" : undefined}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex min-h-11 items-center rounded px-3.5 py-2.5 text-left text-label-md transition-colors ${selected ? "bg-primary text-on-primary" : "text-on-surface hover:bg-surface-subtle"}`}
+                >
+                  {tab.id === "overview" ? "总览" : tab.label}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="flex min-w-0 flex-col gap-6 lg:col-span-9">
+            <section aria-label="平台概览指标" className="grid grid-cols-2 gap-4 min-[1680px]:grid-cols-4">
+              {([
+                ["注册玩家", "—"],
+                ["今日对局", todayMatches],
+                ["活跃赛事", "—"],
+                ["待处理队列", connected ? openCaseCount : "—"],
+              ] as const).map(([label, value]) => (
+                <div key={label} className="flex flex-col gap-1.5 rounded-md border border-outline bg-surface p-5">
+                  <span className="text-label-sm text-on-surface-muted">{label}</span>
+                  <span className="font-display text-headline-lg tabular-nums text-on-surface">{value}</span>
+                </div>
+              ))}
+            </section>
+            <section aria-label="待办工作队列" className="flex flex-col gap-4 rounded-md border border-outline bg-surface p-6">
+              <header className="flex items-center justify-between border-b border-outline pb-3">
+                <h2 className="text-title-md text-on-surface">待办工作队列</h2>
+                <span className="font-mono text-mono-sm text-on-surface-muted">实时队列</span>
+              </header>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {([
+                  { label: "赛事审核", value: "—", open: () => { if (onOpenTournaments) onOpenTournaments(); else setActiveTab("content"); } },
+                  { label: "内容审核", value: "—", open: () => setActiveTab("content") },
+                  { label: "举报处理", value: connected ? openCaseCount : "—", open: () => setActiveTab("operations") },
+                  { label: "待发布", value: connected ? pendingReleaseCount : "—", open: () => setActiveTab("rules") },
+                ] satisfies Array<{ label: string; value: string | number; open: () => void }>).map(({ label, value, open }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={open}
+                    className="flex min-h-11 items-center justify-between rounded border border-outline p-3.5 text-left transition-colors hover:border-primary"
+                  >
+                    <span className="text-label-md text-on-surface">{label}</span>
+                    <span className="font-mono text-mono-md tabular-nums text-primary">{value}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            <section aria-label="功能管理入口" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[1680px]:grid-cols-4 min-[2200px]:grid-cols-6">
+              {([
+                ["卡牌数据", "维护卡牌词条、勘误与图鉴索引", "rules"],
+                ["卡集管理", "管理规则包与海克斯品质目录", "rules"],
+                ["公告管理", "发布全服滚动公告与维护通知", "content"],
+                ["用户管理", "查询账号状态、绑定与密码重置", "operations"],
+                ["称号管理", "赛季称号由结算发放，此处核对公告与内容", "content"],
+                ["系统设置", "赛制开关、版本发布与服务健康", "rules"],
+              ] as const).map(([title, detail, tab]) => (
+                <button
+                  key={title}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
+                  className="flex flex-col justify-between gap-4 rounded-md border border-outline bg-surface p-5 text-left transition-colors hover:border-primary"
+                >
+                  <span className="font-mono text-mono-sm text-on-surface-muted">—</span>
+                  <span>
+                    <span className="block text-title-md text-on-surface">{title}</span>
+                    <span className="mt-1 block text-body-sm text-on-surface-muted">{detail}</span>
+                  </span>
+                </button>
+              ))}
+            </section>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 @[720px]:grid-cols-3 @[1040px]:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 @[720px]:grid-cols-3 @[1040px]:grid-cols-4">
           <StatusCard
             label="服务连接"
             value={connected ? "已连接" : "未连接"}
@@ -697,9 +776,9 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
 
         <nav
           aria-label="管理员功能分类"
-          className="sticky top-[var(--layout-safe-top,env(safe-area-inset-top))] z-20 -mx-1 mt-5 overflow-x-auto overscroll-x-contain rounded-2xl border border-gray-800 bg-gray-950/95 p-1 shadow-xl backdrop-blur"
+          className="sticky top-[var(--layout-safe-top,env(safe-area-inset-top))] z-20 max-w-full overflow-x-auto overscroll-x-contain"
         >
-          <div role="tablist" aria-label="管理员功能分页" className="grid min-w-[32rem] grid-cols-4 gap-1">
+          <PillTabList role="tablist" aria-label="管理员功能分页" className="w-max min-w-full sm:min-w-[32rem]">
             {ADMIN_TABS.map((tab, index) => {
               const selected = activeTab === tab.id;
               return (
@@ -714,13 +793,13 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveTab(tab.id)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`min-h-11 min-w-28 rounded-xl px-3 text-sm font-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${selected ? "bg-amber-500 text-gray-950 shadow-lg shadow-amber-950/30" : "text-gray-400 hover:bg-gray-900 hover:text-white"}`}
+                  className={TAB_BASE + " min-w-28 " + (selected ? TAB_ACTIVE : TAB_IDLE)}
                 >
                   {tab.label}
                 </button>
               );
             })}
-          </div>
+          </PillTabList>
         </nav>
 
         <div
@@ -730,10 +809,10 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
           hidden={activeTab !== "overview"}
           className={activeTab === "overview" ? "" : "hidden"}
         >
-          <section aria-label="管理概览" className="mt-6 rounded-2xl border border-gray-800 bg-gray-900/60 p-4 @[640px]:p-5">
-            <p className="text-xs font-bold tracking-[0.16em] text-amber-400">OVERVIEW</p>
-            <h2 className="mt-1 text-lg font-black text-white">管理概览</h2>
-            <p className="mt-1 text-xs leading-5 text-gray-400">点击上方统计卡可展开趋势；其他管理能力已按内容、运营安全、规则发布三个方向归类。</p>
+          <section aria-label="管理概览" className="mt-6 rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[640px]:p-5">
+            <p className="font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">OVERVIEW</p>
+            <h2 className="mt-1 text-title-md text-on-surface">管理概览</h2>
+            <p className="mt-1 text-body-sm text-on-surface-muted">点击上方统计卡可展开趋势；其他管理能力已按内容、运营安全、规则发布三个方向归类。</p>
             <div className="mt-4 grid gap-2 @[620px]:grid-cols-3">
               {ADMIN_TABS.slice(1).map((tab, index) => (
                 <button
@@ -743,7 +822,7 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
                     setActiveTab(tab.id);
                     tabRefs.current[index + 1]?.focus();
                   }}
-                  className="min-h-11 rounded-xl border border-gray-700 bg-gray-950 px-4 text-left text-sm font-bold text-gray-200 hover:border-amber-600 hover:bg-amber-950/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+                  className="min-h-11 rounded-[8px] border border-outline bg-surface-background px-4 text-left text-label-md text-on-surface transition-colors hover:border-primary hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   前往{tab.label}
                 </button>
@@ -752,26 +831,26 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
           </section>
 
         {expandedTrend === "peak" && (
-          <section id="online-peak-panel" aria-label="峰值在线玩家" className="mt-4 rounded-2xl border border-cyan-900/70 bg-cyan-950/15 p-4 @[640px]:p-5">
+          <section id="online-peak-panel" aria-label="峰值在线玩家" className="mt-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[640px]:p-5">
             <div className="flex flex-col gap-3 @[520px]:flex-row @[520px]:items-center @[520px]:justify-between">
               <div>
-                <p className="text-xs font-bold tracking-[0.16em] text-cyan-400">PLAYER TRAFFIC</p>
-                <h2 className="mt-1 text-lg font-black text-white">峰值在线玩家</h2>
-                <p className="mt-1 text-xs leading-5 text-gray-400">按 UTC+8 自然日统计正式服单日最高在线人数；测试服与正式服均展示正式服权威数据，服务端每分钟更新展示缓存。</p>
+                <p className="font-mono text-mono-sm uppercase tracking-widest text-primary">PLAYER TRAFFIC</p>
+                <h2 className="mt-1 text-title-md text-on-surface">峰值在线玩家</h2>
+                <p className="mt-1 text-body-sm text-on-surface-muted">按 UTC+8 自然日统计正式服单日最高在线人数；测试服与正式服均展示正式服权威数据，服务端每分钟更新展示缓存。</p>
               </div>
-              <div className="grid grid-cols-2 rounded-xl border border-gray-800 bg-gray-950 p-1" aria-label="统计周期">
+              <PillTabList className="grid grid-cols-2" role="group" aria-label="统计周期">
                 {([7, 30] as const).map((range) => (
                   <button
                     key={range}
                     type="button"
                     onClick={() => setPeakRange(range)}
                     aria-pressed={peakRange === range}
-                    className={`min-h-11 rounded-lg px-4 text-sm font-bold ${peakRange === range ? "bg-cyan-500 text-gray-950" : "text-gray-400 hover:text-white"}`}
+                    className={TAB_BASE + " " + (peakRange === range ? TAB_ACTIVE : TAB_IDLE)}
                   >
                     近{range === 7 ? "一周" : "一月"}
                   </button>
                 ))}
-              </div>
+              </PillTabList>
             </div>
             <div className="mt-4 overflow-x-auto">
               <div className="min-w-[34rem]">
@@ -782,57 +861,57 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
                 />
               </div>
             </div>
-            <p className="mt-2 text-[11px] text-gray-500">统计缓存更新于 {formatTimestamp(adminOperations.playerTrafficUpdatedAt)}</p>
+            <p className="mt-2 font-mono text-[11px] tabular-nums text-on-surface-muted">统计缓存更新于 {formatTimestamp(adminOperations.playerTrafficUpdatedAt)}</p>
           </section>
         )}
 
         {expandedTrend === "dailyActive" && (
-          <section id="daily-active-panel" aria-label="日活玩家" className="mt-4 rounded-2xl border border-sky-900/70 bg-sky-950/15 p-4 @[640px]:p-5">
+          <section id="daily-active-panel" aria-label="日活玩家" className="mt-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[640px]:p-5">
             <div className="flex flex-col gap-3 @[520px]:flex-row @[520px]:items-center @[520px]:justify-between">
               <div>
-                <p className="text-xs font-bold tracking-[0.16em] text-sky-400">DAILY ACTIVE PLAYERS</p>
-                <h2 className="mt-1 text-lg font-black text-white">日活玩家</h2>
-                <p className="mt-1 text-xs leading-5 text-gray-400">按 UTC+8 自然日统计正式服当天至少成功登录一次的去重玩家；测试服登录不会计入，服务端每分钟更新展示缓存。</p>
+                <p className="font-mono text-mono-sm uppercase tracking-widest text-primary">DAILY ACTIVE PLAYERS</p>
+                <h2 className="mt-1 text-title-md text-on-surface">日活玩家</h2>
+                <p className="mt-1 text-body-sm text-on-surface-muted">按 UTC+8 自然日统计正式服当天至少成功登录一次的去重玩家；测试服登录不会计入，服务端每分钟更新展示缓存。</p>
               </div>
-              <div className="grid grid-cols-2 rounded-xl border border-gray-800 bg-gray-950 p-1" aria-label="日活玩家统计周期">
+              <PillTabList className="grid grid-cols-2" role="group" aria-label="日活玩家统计周期">
                 {([7, 30] as const).map((range) => (
                   <button
                     key={range}
                     type="button"
                     onClick={() => setDailyActiveRange(range)}
                     aria-pressed={dailyActiveRange === range}
-                    className={`min-h-11 rounded-lg px-4 text-sm font-bold ${dailyActiveRange === range ? "bg-sky-500 text-gray-950" : "text-gray-400 hover:text-white"}`}
+                    className={TAB_BASE + " " + (dailyActiveRange === range ? TAB_ACTIVE : TAB_IDLE)}
                   >
                     近{range === 7 ? "一周" : "一月"}
                   </button>
                 ))}
-              </div>
+              </PillTabList>
             </div>
             <div className="mt-4 overflow-x-auto">
               <div className="min-w-[34rem]"><DailyActiveChart points={dailyActiveRange === 7 ? adminOperations.dailyActive7 : adminOperations.dailyActive30} /></div>
             </div>
-            <p className="mt-2 text-[11px] text-gray-500">统计缓存更新于 {formatTimestamp(adminOperations.playerTrafficUpdatedAt)}</p>
+            <p className="mt-2 font-mono text-[11px] tabular-nums text-on-surface-muted">统计缓存更新于 {formatTimestamp(adminOperations.playerTrafficUpdatedAt)}</p>
           </section>
         )}
 
         {expandedTrend === "matches" && (
-          <section id="daily-match-panel" aria-label="每日完成场次" className="mt-4 rounded-2xl border border-violet-900/70 bg-violet-950/15 p-4 @[640px]:p-5">
+          <section id="daily-match-panel" aria-label="每日完成场次" className="mt-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[640px]:p-5">
             <div className="flex flex-col gap-3 @[520px]:flex-row @[520px]:items-center @[520px]:justify-between">
               <div>
-                <p className="text-xs font-bold tracking-[0.16em] text-violet-400">MATCH TRAFFIC</p>
-                <h2 className="mt-1 text-lg font-black text-white">每日完成场次</h2>
-                <p className="mt-1 text-xs leading-5 text-gray-400">按 UTC+8 自然日统计已完成的真人对局，不包含机器人和同账号测试局；服务端每 10 分钟更新缓存。</p>
+                <p className="font-mono text-mono-sm uppercase tracking-widest text-primary">MATCH TRAFFIC</p>
+                <h2 className="mt-1 text-title-md text-on-surface">每日完成场次</h2>
+                <p className="mt-1 text-body-sm text-on-surface-muted">按 UTC+8 自然日统计已完成的真人对局，不包含机器人和同账号测试局；服务端每 10 分钟更新缓存。</p>
               </div>
-              <div className="grid grid-cols-2 rounded-xl border border-gray-800 bg-gray-950 p-1" aria-label="场次统计周期">
+              <PillTabList className="grid grid-cols-2" role="group" aria-label="场次统计周期">
                 {([7, 30] as const).map((range) => (
-                  <button key={range} type="button" onClick={() => setMatchRange(range)} aria-pressed={matchRange === range} className={`min-h-11 rounded-lg px-4 text-sm font-bold ${matchRange === range ? "bg-violet-500 text-white" : "text-gray-400 hover:text-white"}`}>
+                  <button key={range} type="button" onClick={() => setMatchRange(range)} aria-pressed={matchRange === range} className={TAB_BASE + " " + (matchRange === range ? TAB_ACTIVE : TAB_IDLE)}>
                     近{range === 7 ? "一周" : "一月"}
                   </button>
                 ))}
-              </div>
+              </PillTabList>
             </div>
             <div className="mt-4 overflow-x-auto"><div className="min-w-[34rem]"><MatchChart points={matchRange === 7 ? adminOperations.matches7 : adminOperations.matches30} /></div></div>
-            <p className="mt-2 text-[11px] text-gray-500">统计缓存更新于 {formatTimestamp(adminOperations.matchesUpdatedAt)}</p>
+            <p className="mt-2 font-mono text-[11px] tabular-nums text-on-surface-muted">统计缓存更新于 {formatTimestamp(adminOperations.matchesUpdatedAt)}</p>
           </section>
         )}
         </div>
@@ -844,21 +923,21 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
           hidden={activeTab !== "content"}
           className={activeTab === "content" ? "" : "hidden"}
         >
-          {onOpenTournaments && <section className="mt-6 rounded-2xl border border-amber-900/70 bg-amber-950/15 p-4">
-            <h2 className="text-lg font-black text-white">玩家自办赛事</h2>
-            <p className="mt-2 text-sm leading-6 text-gray-400">审核办赛申请、授权管理人员，查看比赛轮次和逐桌结算。</p>
-            <button type="button" onClick={onOpenTournaments} className="mt-3 min-h-11 rounded-xl bg-amber-500 px-5 text-sm font-bold text-gray-950">打开赛事管理</button>
+          {onOpenTournaments && <section className="mt-6 rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
+            <h2 className="text-title-md text-on-surface">玩家自办赛事</h2>
+            <p className="mt-2 text-body-sm leading-6 text-on-surface-muted">审核办赛申请、授权管理人员，查看比赛轮次和逐桌结算。</p>
+            <button type="button" onClick={onOpenTournaments} className="mt-3 min-h-11 rounded-[8px] bg-primary px-5 text-label-md text-on-primary shadow-sm transition-colors hover:bg-primary-hover">打开赛事管理</button>
           </section>}
 
         <div className="mt-6 grid gap-4 @[860px]:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
-          <section aria-label="全服公告" className="rounded-2xl border border-amber-800/70 bg-amber-950/20 p-4 @[640px]:p-5">
+          <section aria-label="全服公告" className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[640px]:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-bold tracking-[0.16em] text-amber-400">即时通知</p>
-                <h2 className="mt-1 text-lg font-black text-white">全服滚动公告</h2>
-                <p className="mt-1 text-xs leading-5 text-gray-400">发送后立即在所有在线页面顶部展示，内容最多 200 字。</p>
+                <p className="font-mono text-mono-sm uppercase tracking-widest text-warning">即时通知</p>
+                <h2 className="mt-1 text-title-md text-on-surface">全服滚动公告</h2>
+                <p className="mt-1 text-body-sm text-on-surface-muted">发送后立即在所有在线页面顶部展示，内容最多 200 字。</p>
               </div>
-              <span className="rounded-full bg-gray-950/70 px-2.5 py-1 text-xs text-gray-500">{announcement.length}/200</span>
+              <span className="rounded-full border border-outline bg-surface-subtle px-2.5 py-1 font-mono text-mono-sm tabular-nums text-on-surface-muted">{announcement.length}/200</span>
             </div>
             <textarea
               aria-label="公告内容"
@@ -867,35 +946,35 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
               placeholder="输入要发送给全服玩家的公告"
               maxLength={200}
               rows={4}
-              className="mt-4 min-h-28 w-full resize-y rounded-xl border border-amber-900/80 bg-gray-950 px-3 py-3 text-sm leading-6 text-white outline-none placeholder:text-gray-600 focus:border-amber-400"
+              className="mt-4 min-h-28 w-full resize-y rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0"
             />
             <div className="mt-3 flex flex-col gap-2 @[480px]:flex-row @[480px]:items-center @[480px]:justify-between">
-              <p className="text-xs leading-5 text-amber-200/70">发送后保留输入内容，便于继续编辑或重复播报。</p>
+              <p className="text-body-sm text-on-surface-muted">发送后保留输入内容，便于继续编辑或重复播报。</p>
               <button
                 type="button"
                 onClick={sendAnnouncement}
                 disabled={!announcement.trim() || !connected}
-                className="min-h-11 shrink-0 rounded-xl bg-amber-500 px-5 text-sm font-black text-gray-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-600"
+                className="min-h-11 shrink-0 rounded-[8px] bg-primary px-5 text-label-md text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted"
               >
                 发送全服公告
               </button>
             </div>
           </section>
 
-          <section aria-label="常用管理入口" className="rounded-2xl border border-gray-800 bg-gray-900/70 p-4 @[640px]:p-5">
-            <p className="text-xs font-bold tracking-[0.16em] text-gray-500">快捷入口</p>
-            <h2 className="mt-1 text-lg font-black text-white">内容与玩家</h2>
+          <section aria-label="常用管理入口" className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[640px]:p-5">
+            <p className="font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">快捷入口</p>
+            <h2 className="mt-1 text-title-md text-on-surface">内容与玩家</h2>
             <div className="mt-4 grid gap-3">
               <button
                 type="button"
                 onClick={onOpenPlayers}
-                className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-gray-800 bg-gray-950 px-4 text-left hover:border-cyan-700 hover:bg-cyan-950/20"
+                className="flex min-h-14 items-center justify-between gap-3 rounded-[8px] border border-outline bg-surface-background px-4 text-left transition-colors hover:border-primary hover:bg-primary-tint"
               >
                 <span>
-                  <span className="block text-sm font-black text-white">在线玩家</span>
-                  <span className="mt-0.5 block text-xs text-gray-500">查看玩家与当前对局状态</span>
+                  <span className="block text-sm font-black text-on-surface">在线玩家</span>
+                  <span className="mt-0.5 block text-body-sm text-on-surface-muted">查看玩家与当前对局状态</span>
                 </span>
-                <span className="text-sm font-black text-cyan-300">
+                <span className="font-mono text-mono-md font-bold tabular-nums text-primary">
                   {typeof authoritativeOnlineCount === "number" ? `${authoritativeOnlineCount} 人` : "暂无数据"}
                 </span>
               </button>
@@ -918,41 +997,41 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
         </div>
 
         <div className="mt-6 grid gap-4 @[900px]:grid-cols-[minmax(16rem,0.65fr)_minmax(0,1.35fr)]">
-          <section aria-label="服务器磁盘空间" className="rounded-2xl border border-emerald-900/70 bg-emerald-950/15 p-4 @[640px]:p-5">
-            <p className="text-xs font-bold tracking-[0.16em] text-emerald-400">STORAGE</p>
-            <h2 className="mt-1 text-lg font-black text-white">服务器磁盘空间</h2>
-            <p className="mt-1 text-xs leading-5 text-gray-400">容量快照由服务端低频缓存，不跟随页面的 5 秒状态轮询重复读取磁盘。</p>
+          <section aria-label="服务器磁盘空间" className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[640px]:p-5">
+            <p className="font-mono text-mono-sm uppercase tracking-widest text-success">STORAGE</p>
+            <h2 className="mt-1 text-title-md text-on-surface">服务器磁盘空间</h2>
+            <p className="mt-1 text-body-sm text-on-surface-muted">容量快照由服务端低频缓存，不跟随页面的 5 秒状态轮询重复读取磁盘。</p>
             {storage ? (
               <div className="mt-5">
                 <div className="flex items-end justify-between gap-3">
                   <div>
-                    <p className="text-xs text-gray-500">可用空间</p>
-                    <p className="mt-1 text-2xl font-black text-white">{formatBytes(storage.availableBytes)}</p>
+                    <p className="text-label-sm text-on-surface-muted">可用空间</p>
+                    <p className="mt-1 font-display text-2xl font-black tabular-nums text-on-surface">{formatBytes(storage.availableBytes)}</p>
                   </div>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${storage.healthy ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}`}>
+                  <span className={`rounded-full px-2.5 py-1 text-label-sm ${storage.healthy ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>
                     {storage.healthy ? "空间正常" : "需要关注"}
                   </span>
                 </div>
-                <div className="mt-4 h-2 overflow-hidden rounded-full bg-gray-800" aria-label={`磁盘已使用 ${usedStoragePercent?.toFixed(1) ?? 0}%`}>
-                  <div className={`h-full rounded-full ${storage.healthy ? "bg-emerald-400" : "bg-amber-400"}`} style={{ width: `${usedStoragePercent ?? 0}%` }} />
+                <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-subtle" aria-label={`磁盘已使用 ${usedStoragePercent?.toFixed(1) ?? 0}%`}>
+                  <div className={`h-full rounded-full ${storage.healthy ? "bg-success" : "bg-warning"}`} style={{ width: `${usedStoragePercent ?? 0}%` }} />
                 </div>
-                <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl bg-gray-950/70 p-3"><dt className="text-gray-500">总容量</dt><dd className="mt-1 font-bold text-gray-200">{formatBytes(storage.totalBytes)}</dd></div>
-                  <div className="rounded-xl bg-gray-950/70 p-3"><dt className="text-gray-500">已使用</dt><dd className="mt-1 font-bold text-gray-200">{usedStoragePercent?.toFixed(1) ?? "—"}%</dd></div>
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-body-sm">
+                  <div className="rounded-[8px] border border-outline bg-surface-background p-3"><dt className="text-on-surface-muted">总容量</dt><dd className="mt-1 font-mono font-bold tabular-nums text-on-surface">{formatBytes(storage.totalBytes)}</dd></div>
+                  <div className="rounded-[8px] border border-outline bg-surface-background p-3"><dt className="text-on-surface-muted">已使用</dt><dd className="mt-1 font-mono font-bold tabular-nums text-on-surface">{usedStoragePercent?.toFixed(1) ?? "—"}%</dd></div>
                 </dl>
-                <p className="mt-3 text-[11px] leading-5 text-gray-500">采样于 {formatTimestamp(storage.updatedAt)} · 每 {storage.refreshIntervalHours} 小时更新</p>
+                <p className="mt-3 font-mono text-[11px] tabular-nums leading-5 text-on-surface-muted">采样于 {formatTimestamp(storage.updatedAt)} · 每 {storage.refreshIntervalHours} 小时更新</p>
               </div>
             ) : (
-              <div className="mt-5 rounded-xl border border-dashed border-gray-800 px-4 py-8 text-center text-sm text-gray-500">等待首次磁盘容量采样</div>
+              <div className="mt-5 rounded-[8px] border border-dashed border-outline-strong bg-surface-background/40 px-4 py-8 text-center text-body-sm text-on-surface-muted">等待首次磁盘容量采样</div>
             )}
           </section>
 
-          <section aria-label="玩家账号管理" className="rounded-2xl border border-fuchsia-900/70 bg-fuchsia-950/10 p-4 @[640px]:p-5">
-            <p className="text-xs font-bold tracking-[0.16em] text-fuchsia-400">PLAYER ADMIN</p>
-            <h2 className="mt-1 text-lg font-black text-white">玩家账号管理</h2>
-            <p className="mt-1 text-xs leading-5 text-gray-400">可按账号/昵称模糊查询绑定 QQ，也可用完整 QQ 反查玩家。重名和模糊命中会全部列出，请同时核对账号；改绑、解绑、改名和密码重置均由服务端鉴权并审计。</p>
+          <section aria-label="玩家账号管理" className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[640px]:p-5">
+            <p className="font-mono text-mono-sm uppercase tracking-widest text-primary">PLAYER ADMIN</p>
+            <h2 className="mt-1 text-title-md text-on-surface">玩家账号管理</h2>
+            <p className="mt-1 text-body-sm text-on-surface-muted">可按账号/昵称模糊查询绑定 QQ，也可用完整 QQ 反查玩家。重名和模糊命中会全部列出，请同时核对账号；改绑、解绑、改名和密码重置均由服务端鉴权并审计。</p>
 
-            <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-gray-800 bg-gray-950 p-1" aria-label="玩家搜索方式">
+            <PillTabList className="mt-4 grid w-full grid-cols-2" role="group" aria-label="玩家搜索方式">
               {(["player", "qq"] as const).map((mode) => (
                     <button
                   key={mode}
@@ -964,12 +1043,12 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
                     useNetStore.getState().setAdminPlayerSearchResults([]);
                   }}
                   aria-pressed={playerSearchBy === mode}
-                  className={`min-h-11 rounded-lg px-3 text-sm font-bold ${playerSearchBy === mode ? "bg-fuchsia-500 text-white" : "text-gray-400 hover:bg-gray-900 hover:text-white"}`}
+                  className={TAB_BASE + " " + (playerSearchBy === mode ? TAB_ACTIVE : TAB_IDLE)}
                 >
                   {mode === "player" ? "按账号 / 昵称" : "按 QQ 反查"}
                 </button>
               ))}
-            </div>
+            </PillTabList>
 
             <form className="mt-4 flex flex-col gap-2 @[520px]:flex-row" onSubmit={(event) => { event.preventDefault(); searchPlayers(); }}>
               <input
@@ -980,13 +1059,13 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
                 inputMode={playerSearchBy === "qq" ? "numeric" : "text"}
                 autoComplete="off"
                 maxLength={playerSearchBy === "qq" ? 12 : 32}
-                className="min-h-11 min-w-0 flex-1 rounded-xl border border-gray-800 bg-gray-950 px-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-fuchsia-500"
+                className="min-h-11 min-w-0 flex-1 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0"
               />
-              <button type="submit" disabled={!connected || !playerQuery.trim()} className="min-h-11 rounded-xl bg-fuchsia-500 px-5 text-sm font-black text-white hover:bg-fuchsia-400 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-600">{playerSearchBy === "qq" ? "反查玩家" : "搜索玩家"}</button>
+              <button type="submit" disabled={!connected || !playerQuery.trim()} className="min-h-11 rounded-[8px] bg-primary px-5 text-label-md text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted">{playerSearchBy === "qq" ? "反查玩家" : "搜索玩家"}</button>
             </form>
 
             {adminPlayerSearchResults.length > 0 && (
-              <p className="mt-2 text-xs leading-5 text-gray-500" role="status">
+              <p className="mt-2 text-body-sm leading-5 text-on-surface-muted" role="status">
                 共 {adminPlayerSearchResults.length} 条结果{adminPlayerSearchResults.length > 1 ? "；存在重名或模糊命中，请按账号逐一核对。" : "。"}
               </p>
             )}
@@ -999,36 +1078,36 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
                     type="button"
                     onClick={() => selectPlayer(player)}
                     aria-pressed={selectedPlayerAccount === player.account}
-                    className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-3 text-left ${selectedPlayerAccount === player.account ? "border-fuchsia-400 bg-fuchsia-950/40" : "border-gray-800 bg-gray-950 hover:border-gray-700"}`}
+                    className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-[8px] border px-3 text-left transition-colors ${selectedPlayerAccount === player.account ? "border-primary bg-primary-tint" : "border-outline bg-surface-background hover:border-outline-strong"}`}
                   >
                     <span className="min-w-0">
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate text-sm font-bold text-white"><PlayerName name={player.displayName} /></span>
-                        {player.matchKind === "fuzzy" && <span className="shrink-0 rounded bg-gray-800 px-1.5 py-0.5 text-[10px] font-bold text-gray-400">模糊命中</span>}
-                        {player.matchKind === "nickname_exact" && <span className="shrink-0 rounded bg-fuchsia-500/15 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-300">昵称完全匹配</span>}
+                        <span className="truncate text-body-md font-bold text-on-surface"><PlayerName name={player.displayName} /></span>
+                        {player.matchKind === "fuzzy" && <span className="shrink-0 rounded bg-surface-subtle px-1.5 py-0.5 text-[10px] font-bold text-on-surface-muted">模糊命中</span>}
+                        {player.matchKind === "nickname_exact" && <span className="shrink-0 rounded bg-primary-container px-1.5 py-0.5 text-[10px] font-bold text-on-primary-container">昵称完全匹配</span>}
                       </span>
-                      <span className="mt-0.5 block truncate text-xs text-gray-500">账号 {player.account} · QQ {player.qq ?? "未绑定"}</span>
+                      <span className="mt-0.5 block truncate font-mono text-mono-sm text-on-surface-muted">账号 {player.account} · QQ {player.qq ?? "未绑定"}</span>
                     </span>
-                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${player.online ? "bg-emerald-400" : "bg-gray-700"}`} aria-label={player.online ? "在线" : "离线"} />
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${player.online ? "bg-success" : "bg-outline-strong"}`} aria-label={player.online ? "在线" : "离线"} />
                   </button>
                 )) : (
-                  <div className="flex min-h-28 items-center justify-center rounded-xl border border-dashed border-gray-800 px-4 text-center text-xs leading-5 text-gray-600">搜索结果会显示在这里；选择玩家后才会开放账号操作。</div>
+                  <div className="flex min-h-28 items-center justify-center rounded-[8px] border border-dashed border-outline-strong bg-surface-background/40 px-4 text-center text-body-sm leading-5 text-on-surface-muted">搜索结果会显示在这里；选择玩家后才会开放账号操作。</div>
                 )}
               </div>
 
-              <div className="rounded-xl border border-gray-800 bg-gray-950/70 p-4">
+              <div className="rounded-[12px] border border-outline bg-surface-background p-4">
                 {selectedPlayer ? (
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div><p className="text-sm font-black text-white"><PlayerName name={selectedPlayer.displayName} /></p><p className="mt-1 text-xs text-gray-500">账号 {selectedPlayer.account}</p></div>
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${selectedPlayer.online ? "bg-emerald-500/15 text-emerald-300" : "bg-gray-800 text-gray-400"}`}>{selectedPlayer.online ? "当前在线" : "当前离线"}</span>
+                      <div><p className="text-body-md font-black text-on-surface"><PlayerName name={selectedPlayer.displayName} /></p><p className="mt-1 font-mono text-mono-sm text-on-surface-muted">账号 {selectedPlayer.account}</p></div>
+                      <span className={`rounded-full px-2.5 py-1 text-label-sm ${selectedPlayer.online ? "bg-success/10 text-success" : "bg-surface-subtle text-on-surface-muted"}`}>{selectedPlayer.online ? "当前在线" : "当前离线"}</span>
                     </div>
-                    <p className="mt-2 text-[11px] text-gray-600">最近登录 {formatTimestamp(selectedPlayer.lastLoginAt)} · {selectedPlayer.hasPassword ? "已设置密码" : "尚未设置密码"}</p>
-                    <p className={`mt-1 text-xs font-bold ${selectedPlayer.qqBound ? "text-emerald-300" : "text-amber-300"}`}>
+                    <p className="mt-2 font-mono text-[11px] tabular-nums text-on-surface-muted">最近登录 {formatTimestamp(selectedPlayer.lastLoginAt)} · {selectedPlayer.hasPassword ? "已设置密码" : "尚未设置密码"}</p>
+                    <p className={`mt-1 text-label-sm ${selectedPlayer.qqBound ? "text-success" : "text-warning"}`}>
                       QQ：{selectedPlayer.qqBound ? (selectedPlayer.qq ?? selectedPlayer.qqMasked ?? "已绑定") : "尚未绑定"} · 绑定版本 {selectedPlayer.bindingRevision ?? 0}
                     </p>
-                    <div className="mt-4 rounded-xl border border-cyan-900/70 bg-cyan-950/15 p-3">
-                      <label htmlFor="admin-player-qq" className="text-xs font-bold text-cyan-200">修改绑定 QQ</label>
+                    <div className="mt-4 rounded-[8px] border border-outline bg-surface p-3">
+                      <label htmlFor="admin-player-qq" className="text-label-sm text-on-surface">修改绑定 QQ</label>
                       <div className="mt-2 flex flex-col gap-2 @[520px]:flex-row">
                         <input
                           id="admin-player-qq"
@@ -1038,48 +1117,48 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
                           autoComplete="off"
                           maxLength={12}
                           placeholder="5–12 位 QQ 号"
-                          className="min-h-11 min-w-0 flex-1 rounded-xl border border-gray-800 bg-gray-900 px-3 text-sm text-white outline-none focus:border-cyan-500"
+                          className="min-h-11 min-w-0 flex-1 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0"
                         />
-                        <button type="button" onClick={setPlayerQq} disabled={!qqBindingValue.trim()} className="min-h-11 rounded-xl bg-cyan-500 px-4 text-sm font-black text-gray-950 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-600">{selectedPlayer.qqBound ? "确认改绑" : "确认绑定"}</button>
+                        <button type="button" onClick={setPlayerQq} disabled={!qqBindingValue.trim()} className="min-h-11 rounded-[8px] bg-primary px-4 text-label-md text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted">{selectedPlayer.qqBound ? "确认改绑" : "确认绑定"}</button>
                       </div>
-                      <button type="button" onClick={unbindPlayerQq} disabled={!selectedPlayer.qqBound} className="mt-2 min-h-11 w-full rounded-xl border border-red-800 px-4 text-sm font-bold text-red-300 hover:bg-red-950/40 disabled:cursor-not-allowed disabled:border-gray-800 disabled:text-gray-600">解绑当前 QQ</button>
-                      <p className="mt-2 text-[11px] leading-5 text-gray-500">每个 QQ 只能绑定一个账号。更新采用绑定版本校验；页面数据过期时服务端会拒绝覆盖。改绑或解绑会同时注销测试服与正式服旧登录令牌。</p>
+                      <button type="button" onClick={unbindPlayerQq} disabled={!selectedPlayer.qqBound} className="mt-2 min-h-11 w-full rounded-[8px] border border-error/40 bg-surface px-4 text-label-md text-error transition-colors hover:border-error hover:bg-error/5 disabled:cursor-not-allowed disabled:border-outline disabled:bg-surface-subtle disabled:text-on-surface-muted">解绑当前 QQ</button>
+                      <p className="mt-2 text-[11px] leading-5 text-on-surface-muted">每个 QQ 只能绑定一个账号。更新采用绑定版本校验；页面数据过期时服务端会拒绝覆盖。改绑或解绑会同时注销测试服与正式服旧登录令牌。</p>
                     </div>
                     <div className="mt-4">
-                      <label htmlFor="admin-player-name" className="text-xs font-bold text-gray-400">修改昵称</label>
+                      <label htmlFor="admin-player-name" className="text-label-sm text-on-surface-muted">修改昵称</label>
                       <div className="mt-2 flex flex-col gap-2 @[520px]:flex-row">
-                        <input id="admin-player-name" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={32} className="min-h-11 min-w-0 flex-1 rounded-xl border border-gray-800 bg-gray-900 px-3 text-sm text-white outline-none focus:border-fuchsia-500" />
-                        <button type="button" onClick={renamePlayer} disabled={!renameValue.trim() || renameValue.trim() === selectedPlayer.displayName} className="min-h-11 rounded-xl border border-fuchsia-700 px-4 text-sm font-bold text-fuchsia-200 hover:bg-fuchsia-950/50 disabled:cursor-not-allowed disabled:border-gray-800 disabled:text-gray-600">确认改名</button>
+                        <input id="admin-player-name" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} maxLength={32} className="min-h-11 min-w-0 flex-1 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0" />
+                        <button type="button" onClick={renamePlayer} disabled={!renameValue.trim() || renameValue.trim() === selectedPlayer.displayName} className="min-h-11 rounded-[8px] border border-outline bg-surface px-4 text-label-md text-on-surface transition-colors hover:border-primary hover:bg-primary-tint hover:text-primary disabled:cursor-not-allowed disabled:border-outline disabled:bg-surface-subtle disabled:text-on-surface-muted">确认改名</button>
                       </div>
-                      <p className="mt-2 text-[11px] leading-5 text-gray-600">管理员改名不会消耗或恢复玩家自己的一次改名机会。</p>
+                      <p className="mt-2 text-[11px] leading-5 text-on-surface-muted">管理员改名不会消耗或恢复玩家自己的一次改名机会。</p>
                     </div>
-                    <div className="mt-4 border-t border-gray-800 pt-4">
+                    <div className="mt-4 border-t border-outline pt-4">
                       <button
                         type="button"
                         onClick={resetPlayerPassword}
                         disabled={selectedPlayer.account.toLocaleLowerCase() === account.toLocaleLowerCase()}
-                      className="min-h-11 w-full rounded-xl bg-red-500 px-4 text-sm font-black text-white hover:bg-red-400 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-500"
-                    >
+                        className="min-h-11 w-full rounded-[8px] bg-error px-4 text-label-md text-on-primary transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted"
+                      >
                         {selectedPlayer.account.toLocaleLowerCase() === account.toLocaleLowerCase()
                           ? "不能重置当前账号"
                           : adminApproval?.operation === "reset_password" && adminApproval.target === selectedPlayer.account && adminApproval.expiresAt > Date.now()
                             ? "二次确认并重置密码"
                             : "申请密码重置凭证"}
                       </button>
-                      <p className="mt-2 text-[11px] leading-5 text-gray-600">系统生成强随机临时密码，只在本次操作结果中展示；玩家登录后可在个人中心自行修改。</p>
+                      <p className="mt-2 text-[11px] leading-5 text-on-surface-muted">系统生成强随机临时密码，只在本次操作结果中展示；玩家登录后可在个人中心自行修改。</p>
                     </div>
                     {adminTemporaryPassword?.account === selectedPlayer.account && (
-                      <div className="mt-4 rounded-xl border border-amber-700/70 bg-amber-950/30 p-3" aria-live="polite">
-                        <p className="text-xs font-bold text-amber-300">临时密码（请立即交给玩家）</p>
+                      <div className="mt-4 rounded-[8px] border border-warning/40 bg-warning/5 p-3" aria-live="polite">
+                        <p className="text-label-sm text-warning">临时密码（请立即交给玩家）</p>
                         <div className="mt-2 flex flex-col gap-2 @[460px]:flex-row">
-                          <code className="min-h-11 min-w-0 flex-1 select-all overflow-x-auto rounded-lg bg-gray-950 px-3 py-3 text-sm text-white">{adminTemporaryPassword.password}</code>
-                          <button type="button" onClick={copyTemporaryPassword} className="min-h-11 rounded-lg bg-amber-500 px-4 text-sm font-black text-gray-950">复制密码</button>
+                          <code className="min-h-11 min-w-0 flex-1 select-all overflow-x-auto rounded-[6px] border border-outline bg-surface px-3 py-3 font-mono text-body-md text-on-surface">{adminTemporaryPassword.password}</code>
+                          <button type="button" onClick={copyTemporaryPassword} className="min-h-11 rounded-[6px] bg-warning px-4 text-label-md text-on-primary transition-colors hover:opacity-90">复制密码</button>
                         </div>
                       </div>
                     )}
                   </>
                 ) : (
-                  <div className="flex min-h-52 items-center justify-center px-4 text-center text-sm leading-6 text-gray-600">请从左侧搜索结果中选择一个玩家。所有写操作都会再次由服务端校验管理员权限。</div>
+                  <div className="flex min-h-52 items-center justify-center px-4 text-center text-body-sm leading-6 text-on-surface-muted">请从左侧搜索结果中选择一个玩家。所有写操作都会再次由服务端校验管理员权限。</div>
                 )}
               </div>
             </div>
@@ -1103,33 +1182,33 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
           <AdminHexCatalogPanel previewState={layoutVerification ? adminHexCatalog : undefined} />
         </div>
 
-        <section aria-label="版本发布" className="mt-6 rounded-2xl border border-sky-900/70 bg-sky-950/15 p-4 @[640px]:p-5">
+        <section aria-label="版本发布" className="mt-6 rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[640px]:p-5">
           <div>
-            <p className="text-xs font-bold tracking-[0.16em] text-sky-400">RELEASE CONTROL</p>
-            <h2 className="mt-1 text-lg font-black text-white">版本发布</h2>
-            <p className="mt-1 text-xs leading-5 text-gray-400">当前运行版本 {shortCommit(adminOperations.currentCommit)}。任务始终读取远端 main 最新提交，并由服务器安全执行器串行处理。</p>
+            <p className="font-mono text-mono-sm uppercase tracking-widest text-primary">RELEASE CONTROL</p>
+            <h2 className="mt-1 text-title-md text-on-surface">版本发布</h2>
+            <p className="mt-1 text-body-sm text-on-surface-muted">当前运行版本 <span className="font-mono">{shortCommit(adminOperations.currentCommit)}</span>。任务始终读取远端 main 最新提交，并由服务器安全执行器串行处理。</p>
           </div>
           <div className="mt-4 grid gap-4 @[760px]:grid-cols-2">
             {([adminOperations.test, adminOperations.production] as const).map((status) => {
               const production = status.environment === "production";
               const busy = status.state === "queued" || status.state === "running";
               return (
-                <article key={status.environment} className={`rounded-xl border p-4 ${production ? "border-red-900/70 bg-red-950/20" : "border-cyan-900/70 bg-cyan-950/20"}`}>
+                <article key={status.environment} className={`rounded-[12px] border p-4 ${production ? "border-error/40 bg-error/5" : "border-outline bg-surface-background"}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className={`text-sm font-black ${production ? "text-red-200" : "text-cyan-200"}`}>{production ? "正式服" : "测试服"}</p>
-                      <p className="mt-1 text-xs text-gray-500">已部署 {shortCommit(status.deployedCommit)} · {deploymentLabels[status.state]}</p>
+                      <p className={`text-body-md font-black ${production ? "text-error" : "text-primary"}`}>{production ? "正式服" : "测试服"}</p>
+                      <p className="mt-1 font-mono text-mono-sm text-on-surface-muted">已部署 {shortCommit(status.deployedCommit)} · {deploymentLabels[status.state]}</p>
                     </div>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${status.state === "failed" ? "bg-red-500/20 text-red-300" : busy ? "bg-amber-500/20 text-amber-300" : "bg-gray-900 text-gray-400"}`}>
+                    <span className={`rounded-full px-2.5 py-1 text-label-sm ${status.state === "failed" ? "bg-error/15 text-error" : busy ? "bg-warning/15 text-warning" : "bg-surface-subtle text-on-surface-muted"}`}>
                       {deploymentLabels[status.state]}
                     </span>
                   </div>
-                  <p className="mt-3 min-h-10 text-xs leading-5 text-gray-400" aria-live="polite">{status.message}</p>
+                  <p className="mt-3 min-h-10 text-body-sm text-on-surface-muted" aria-live="polite">{status.message}</p>
                   <button
                     type="button"
                     onClick={() => deployLatest(status.environment)}
                     disabled={!connected || !adminOperations.deploymentAvailable || busy}
-                    className={`mt-4 min-h-11 w-full rounded-xl px-4 text-sm font-black disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-600 ${production ? "bg-red-500 text-white hover:bg-red-400" : "bg-cyan-500 text-gray-950 hover:bg-cyan-400"}`}
+                    className={`mt-4 min-h-11 w-full rounded-[8px] px-4 text-label-md transition-colors disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted ${production ? "bg-error text-on-primary hover:opacity-90" : "bg-primary text-on-primary hover:bg-primary-hover"}`}
                   >
                     {busy
                       ? "发布任务处理中"
@@ -1143,14 +1222,16 @@ export default function AdminPanel({ onOpenPlayers, onReturnToLobby, onOpenTourn
               );
             })}
           </div>
-          <p className="mt-3 text-xs leading-5 text-amber-200/70">正式发布会拒绝未在测试服验证、更新日志未归档或仍有进行中房间的版本，不会绕过现有发布门禁。</p>
+          <p className="mt-3 text-body-sm text-warning">正式发布会拒绝未在测试服验证、更新日志未归档或仍有进行中房间的版本，不会绕过现有发布门禁。</p>
         </section>
         </div>
 
-        <aside className="mt-4 rounded-xl border border-gray-800 bg-gray-950/70 px-4 py-3 text-xs leading-5 text-gray-500">
+        <aside className="rounded-md border border-outline bg-surface-background px-4 py-3 text-body-sm leading-5 text-on-surface-muted">
           权限与操作结果均由服务器再次校验。维护、版本切换与内容审核等操作不会仅依赖网页端判断。
         </aside>
-      </div>
+          </div>
+        </div>
+      </PageShell>
     </section>
   );
 }

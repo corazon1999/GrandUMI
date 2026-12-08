@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import { SelectField } from "@/components/ui/FormControls";
 import Modal from "@/components/ui/Modal";
 import { HomeRequest } from "@/net/HomeProtocol";
 import type { PlayerReportCategory } from "@/types/net";
@@ -161,7 +162,7 @@ export default function PlayerSafetyActions({
               onBlur={() => setConfirmBlock(false)}
               aria-label={confirmBlock ? `确认屏蔽玩家 ${targetName}` : `屏蔽玩家 ${targetName}`}
               title={confirmBlock ? "再次点击确认屏蔽" : "屏蔽玩家"}
-              className={`${actionButtonSizeClass} rounded-lg border text-xs font-bold transition-colors ${confirmBlock ? "border-red-400 bg-red-950 text-red-200" : "border-gray-700 bg-slate-900/90 text-gray-400 hover:border-red-700 hover:text-red-300"}`}
+              className={`${actionButtonSizeClass} rounded-[8px] border text-label-sm transition-colors duration-state-change ${confirmBlock ? "border-error bg-error/10 text-error" : "border-outline bg-surface text-on-surface-muted hover:border-error/40 hover:bg-error/5 hover:text-error"}`}
             >
               {toolbar || iconOnly ? <BlockPlayerIcon /> : confirmBlock ? "确认屏蔽" : compact ? "屏蔽" : "屏蔽玩家"}
             </button>
@@ -169,7 +170,7 @@ export default function PlayerSafetyActions({
           <button
             type="button"
             onClick={openReport}
-            className={`${actionButtonSizeClass} rounded-lg border border-amber-800/80 bg-slate-900/90 text-xs font-bold text-amber-300 transition-colors hover:bg-amber-950`}
+            className={`${actionButtonSizeClass} rounded-[8px] border border-warning/40 bg-surface text-label-sm text-warning transition-colors duration-state-change hover:bg-warning/10`}
             aria-label={`举报玩家 ${targetName}`}
             title="举报玩家"
           >
@@ -183,32 +184,34 @@ export default function PlayerSafetyActions({
         onClose={() => setReportOpen(false)}
         title={`举报 ${targetName}`}
         mobileSheet
-        maxWidthClass={rotateQuarterTurn ? "max-w-4xl" : "max-w-md"}
+        size={rotateQuarterTurn ? "xl" : "sm"}
       >
         <form className={rotateQuarterTurn ? "grid grid-cols-2 items-start gap-3" : "space-y-3"} onSubmit={report}>
           <div className="space-y-3">
-            <p className="rounded-lg border border-sky-400/20 bg-sky-950/40 px-3 py-2 text-xs leading-5 text-sky-100">
+            <p className="rounded-[8px] border border-primary/25 bg-primary-tint px-3 py-2 text-body-sm text-on-primary-container">
               系统会自动附带本局编号、回合、阶段、计时与最近局内聊天，帮助管理员核查；请勿填写账号密码等隐私信息。
             </p>
-            <label className="block text-xs font-bold text-gray-400">
+            <label className="block text-label-sm text-on-surface-muted">
               举报类型
-              <select
+              <SelectField
+                aria-label="举报类型"
                 value={category}
                 onChange={(event) => {
                   setCategory(event.target.value as PlayerReportCategory);
                   setSubmitError("");
                 }}
-                className="mt-1 h-12 w-full rounded-xl border border-gray-700 bg-gray-950 px-3 text-base text-white"
+                className="h-12 w-full px-0 text-base"
+                wrapperClassName="mt-1"
               >
                 {REPORT_CATEGORIES.map((item) => (
                   <option key={item.value} value={item.value}>{item.label}</option>
                 ))}
-              </select>
-              <span className="mt-1 block font-normal leading-5 text-gray-500">{selectedCategory.help}</span>
+              </SelectField>
+              <span className="mt-1 block font-normal leading-5 text-on-surface-muted">{selectedCategory.help}</span>
             </label>
           </div>
           <div className="space-y-3">
-            <label className="block text-xs font-bold text-gray-400">
+            <label className="block text-label-sm text-on-surface-muted">
               具体说明
               <textarea
                 value={description}
@@ -221,18 +224,18 @@ export default function PlayerSafetyActions({
                 rows={rotateQuarterTurn ? 2 : 4}
                 required
                 placeholder="例如：对手连续多个回合故意耗尽操作时间"
-                className="mt-1 w-full resize-none rounded-xl border border-gray-700 bg-gray-950 p-3 text-base text-white outline-none placeholder:text-gray-600 focus:border-amber-500"
+                className="mt-1 w-full resize-none rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0"
               />
-              <span className="mt-1 flex justify-between gap-3 font-normal text-gray-500">
+              <span className="mt-1 flex justify-between gap-3 font-normal text-on-surface-muted">
                 <span>请描述可核查的具体行为</span>
                 <span className="tabular-nums">{description.length}/1000</span>
               </span>
             </label>
-            {submitError && <p role="alert" className="text-sm text-red-300">{submitError}</p>}
+            {submitError && <p role="alert" className="text-body-md text-error">{submitError}</p>}
             <button
               type="submit"
               disabled={description.trim().length < 2}
-              className="min-h-12 w-full rounded-xl bg-amber-500 px-4 text-sm font-black text-slate-950 transition-colors hover:bg-amber-400 disabled:bg-gray-800 disabled:text-gray-600"
+              className="min-h-12 w-full rounded-[8px] bg-primary px-4 text-label-lg text-on-primary shadow-sm transition-colors duration-state-change hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted"
             >
               提交举报
             </button>

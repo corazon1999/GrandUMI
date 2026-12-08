@@ -55,8 +55,8 @@ export default function SpectateJoinButton({
         onClick={() => enter()}
         disabled={blocked || spectateState === "joining"}
         className={actionClass ?? (iconOnly
-          ? "flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-lg bg-purple-600 p-0 text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-500"
-          : "min-h-11 rounded-lg bg-purple-600 px-3 text-xs font-bold text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-500")}
+          ? "flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-lg bg-purple-600 p-0 text-on-primary transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted"
+          : "min-h-11 rounded-lg bg-purple-600 px-3 text-xs font-bold text-on-primary transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted")}
         aria-label={label}
         title={label}
       >
@@ -68,10 +68,10 @@ export default function SpectateJoinButton({
         ) : label}
       </button>
       {showCode && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 px-0 pt-[env(safe-area-inset-top)] sm:items-center sm:p-4" role="presentation" onMouseDown={() => setShowCode(false)}>
-          <div className="w-full max-w-sm rounded-t-2xl border border-b-0 border-gray-700 bg-gray-900 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:border-b sm:p-6" role="dialog" aria-modal="true" aria-labelledby="spectate-code-title" onMouseDown={(event) => event.stopPropagation()}>
-            <h2 id="spectate-code-title" className="text-lg font-black text-white">输入观战码</h2>
-            <p className="mt-1 text-sm text-gray-500">观战码由主视角玩家在主页生成。</p>
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-on-surface/50 px-0 pt-[env(safe-area-inset-top)] sm:items-center sm:p-4" role="presentation" onMouseDown={() => setShowCode(false)}>
+          <div className="w-full max-w-sm rounded-t-2xl border border-b-0 border-outline bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:border-b sm:p-6" role="dialog" aria-modal="true" aria-labelledby="spectate-code-title" onMouseDown={(event) => event.stopPropagation()}>
+            <h2 id="spectate-code-title" className="text-lg font-black text-on-surface">输入观战码</h2>
+            <p className="mt-1 text-sm text-on-surface-muted">观战码由主视角玩家在主页生成。</p>
             <input
               autoFocus
               inputMode="numeric"
@@ -81,11 +81,11 @@ export default function SpectateJoinButton({
               onKeyDown={(event) => { if (event.key === "Enter" && code.length === 6) enter(code); }}
               aria-label="六位观战码"
               placeholder="000000"
-              className="mt-4 h-12 w-full rounded-xl border border-purple-700 bg-gray-950 px-3 text-center font-mono text-xl font-black tracking-[0.28em] text-white outline-none focus:border-purple-400"
+              className="mt-4 h-12 w-full rounded-xl border border-purple-700 bg-surface-background px-3 text-center font-mono text-xl font-black tracking-[0.28em] text-on-surface outline-none focus:border-purple-400"
             />
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <button type="button" onClick={() => setShowCode(false)} className="min-h-11 rounded-xl bg-gray-800 text-sm font-bold text-gray-300 hover:bg-gray-700">取消</button>
-              <button type="button" onClick={() => enter(code)} disabled={code.length !== 6 || spectateState === "joining"} className="min-h-11 rounded-xl bg-purple-600 text-sm font-bold text-white hover:bg-purple-500 disabled:bg-gray-800 disabled:text-gray-600">进入观战</button>
+              <button type="button" onClick={() => setShowCode(false)} className="min-h-11 rounded-xl bg-surface-subtle text-sm font-bold text-on-surface hover:bg-surface-subtle">取消</button>
+              <button type="button" onClick={() => enter(code)} disabled={code.length !== 6 || spectateState === "joining"} className="min-h-11 rounded-xl bg-purple-600 text-sm font-bold text-on-primary hover:bg-purple-500 disabled:bg-surface-subtle disabled:text-on-surface-muted">进入观战</button>
             </div>
           </div>
         </div>,

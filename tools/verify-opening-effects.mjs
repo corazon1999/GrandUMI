@@ -82,7 +82,7 @@ export async function verifyOpeningEffects(page, baseUrl, viewport) {
         // 页面启动前安装时钟，保证开局组件首次注册的计时器也能被快进。
         await current.clock.install();
         await current.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
-        await current.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+        await current.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
         socket.send(JSON.stringify({ proto: "MsgMatchFound", queueKind: "casual", opponentName: "开局验证对手" }));
         socket.send(JSON.stringify({ proto: "MsgGameStart", MainDeck: "OP13-079" }));
         socket.send(JSON.stringify(state));

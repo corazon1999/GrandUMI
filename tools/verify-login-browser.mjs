@@ -170,6 +170,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       await guest.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor({ state: "visible" });
       assert.equal(await panel.count(), 0, "访客首屏不应打开登录面板。");
       const bottomNav = viewport.width < 768;
+      const authMinimumHeight = bottomNav ? 44 : 36;
       const mobilePortrait = javaScriptEnabled && bottomNav;
       const settingsTrigger = page.locator("[data-layout-settings-trigger]");
       async function assertPortraitFillsViewport() {
@@ -184,7 +185,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       if (mobilePortrait) {
         await settingsTrigger.click();
         const settings = page.getByRole("dialog", { name: "设置", exact: true });
-        await settings.getByRole("button", { name: /^通用设置/ }).click();
+        await settings.getByRole("button", { name: "通用", exact: true }).click();
         const portraitOption = settings.getByRole("button", { name: /手机竖屏/ });
         await portraitOption.click();
         assert.equal(await portraitOption.getAttribute("aria-pressed"), "true");
@@ -212,14 +213,15 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const searchBox = await hero.getByRole("searchbox").boundingBox();
       assert.ok(heroBox && searchBox && searchBox.y < viewport.height / 2 && searchBox.width > 150, "查卡入口应在首屏上半部可用。");
       const homeTab = guest.getByRole("button", { name: "返回首页", exact: true });
+      const returnHome = bottomNav ? guestNav.getByRole("button", { name: "主页", exact: true }) : homeTab;
       const deckLink = guestNav.getByRole("button", { name: "构建卡组" });
       const statsButton = guestNav.getByRole("button", { name: "数据统计" });
-      async function assertVisibleTouchTarget(control) {
+      async function assertVisibleTouchTarget(control, minimumHeight = 44) {
         await control.click({ trial: true });
         const box = await control.boundingBox();
-        assert.ok(box && box.width >= 44 && box.height >= 44 && box.x >= -1 && box.y >= -1
+        assert.ok(box && box.width >= 44 && box.height >= minimumHeight && box.x >= -1 && box.y >= -1
           && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1,
-        `首页或登录控件超出视口或不足 44×44：${JSON.stringify(box)}`);
+        `首页或登录控件超出视口或不足 44×${minimumHeight}：${JSON.stringify(box)}`);
       }
       if (bottomNav) {
         assert.equal(await signUp.isVisible(), false);
@@ -230,9 +232,18 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const bar = await guestNav.boundingBox();
         assert.ok(bar && Math.abs(bar.y + bar.height - viewport.height) < 2, "主导航应固定在底部");
       }
-      for (const control of [...(bottomNav ? [signIn] : [signIn, signUp]),
-        homeTab, guestNav.getByRole("button", { name: "卡牌图鉴" }), deckLink, statsButton, guestNav.getByRole("button", { name: "对战", exact: true })]) {
+      for (const control of [...(bottomNav ? [signIn] : [signIn, signUp]), homeTab]) {
         await assertVisibleTouchTarget(control);
+      }
+      const navMinimumHeight = viewport.width >= 1200 ? 30 : 44;
+      for (const control of [
+        ...(bottomNav ? [returnHome] : []),
+        guestNav.getByRole("button", { name: "卡牌图鉴" }),
+        deckLink,
+        statsButton,
+        guestNav.getByRole("button", { name: "对战", exact: true }),
+      ]) {
+        await assertVisibleTouchTarget(control, navMinimumHeight);
       }
       assert.equal(await homeTab.getAttribute("aria-current"), "page");
       if (viewport.width < 820) {
@@ -244,31 +255,36 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await guest.locator("main").getByText("卡牌图鉴", { exact: true }).waitFor({ state: "visible" });
         assert.equal(await panel.count(), 0);
         await statsButton.click();
-        const stats = guest.getByTestId("leaderboard-page-scroll");
-        await stats.getByRole("heading", { name: "数据统计" }).waitFor();
+        const stats = guest.getByTestId("stats-page-scroll");
+        await stats.getByRole("heading", { name: "数据统计 · 环境概览" }).waitFor();
         await page.evaluate(() => window.releaseGuestHandshake());
-        const leaderRow = stats.getByRole("button").filter({ hasText: "OP01-001" });
+        await stats.locator("summary").getByText(/^完整数据表/).click();
+        const leaderRow = stats.locator("tbody").getByRole("button").filter({ hasText: "OP01-001" });
         await leaderRow.first().waitFor();
-        const period = stats.getByLabel("统计周期");
-        assert.equal(await period.inputValue(), "30d", "数据统计默认展示近 30 天");
-        await stats.getByText("900 场", { exact: true }).waitFor();
+        const period = stats.getByRole("combobox", { name: "统计周期" });
+        assert.equal((await period.innerText()).trim(), "近 30 天", "数据统计默认展示近 30 天");
+        await stats.locator("header").getByText(/900 场有效对局/).waitFor();
         if(process.env.GRANDUMI_TEST_TEMP_ROOT)await page.screenshot({path:path.join(process.env.GRANDUMI_TEST_TEMP_ROOT,"stats-ranking-"+viewport.width+".png")});
         const rankingRows = stats.locator("tbody tr");
         assert.equal(await rankingRows.count(), 30);
-        const minimum = stats.getByLabel("最低出场数");
-        await minimum.selectOption("500");
+        const minimum = stats.getByRole("combobox", { name: "最低出场数" });
+        async function chooseStatsOption(trigger, label) {
+          await trigger.click();
+          await page.getByRole("option", { name: label, exact: true }).click();
+        }
+        await chooseStatsOption(minimum, "≥500 场");
         await stats.getByText("榜单前 30 · 当前 17 位 Leader").waitFor();
-        await minimum.selectOption("all");
+        await chooseStatsOption(minimum, "不限场数");
         await stats.getByText("榜单前 30 · 当前 30 位 Leader").waitFor();
         await leaderRow.first().click();
         const gallery = stats.getByRole("region", { name: "对阵分析" });
         const cards = stats.getByRole("region", { name: "常用单卡" });
         await gallery.getByRole("button", { name: "显示全部 33 位对手" }).click();
-        assert.equal(await gallery.locator("button[data-low]").count(), 33);
+        assert.equal(await gallery.locator("button:has(img)").count(), 33);
         await gallery.getByRole("button", { name: "收起对手" }).click();
-        assert.equal(await gallery.locator("button[data-low]").count(), 21);
+        assert.equal(await gallery.locator("button:has(img)").count(), 21);
         await gallery.getByLabel("搜索对手").fill("OP01-001");
-        assert.equal(await gallery.locator("button[data-low]").count(), 1);
+        assert.equal(await gallery.locator("button:has(img)").count(), 1);
         await gallery.getByLabel("搜索对手").fill("");
         await cards.getByRole("button", { name: "显示全部 23 张单卡" }).click();
         assert.equal(await cards.getByRole("article").count(), 23);
@@ -276,12 +292,13 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await stats.getByRole("button",{name:"对阵",exact:true}).click();
         await stats.getByRole("button").filter({hasText:"OP01-001"}).first().click();
         await stats.getByRole("region",{name:"对阵详情"}).getByText("镜像场数").waitFor();
-        await period.selectOption("7d");
-        await stats.locator("header").getByText("600 场", { exact: true }).waitFor();
+        await chooseStatsOption(period, "近 7 天");
+        await stats.locator("header").getByText(/600 场有效对局/).waitFor();
         assert.equal(new URL(page.url()).searchParams.get("period"), "7d");
         assert.ok(!metaCalls.includes("matrix"),"仅查看榜单和详情时不得请求矩阵");
-        const matrixButton = stats.getByRole("button", { name: "对阵一图流", exact: true });
-        await assertVisibleTouchTarget(matrixButton);
+        const matrixButton = stats.getByRole("navigation", { name: "数据统计子导航" })
+          .getByRole("button", { name: "对阵一图流", exact: true });
+        await assertVisibleTouchTarget(matrixButton, viewport.width < 768 ? 44 : 36);
         await matrixButton.click();
         await stats.getByTestId("leader-matchup-matrix-scroll").getByRole("table").waitFor();
         assert.equal(await stats.getByRole("button", { name: "排行榜", exact: true }).count(), 0);
@@ -299,62 +316,81 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await page.waitForURL(url => url.pathname === "/home" && url.searchParams.get("view") === "builder");
         assert.equal(await header.getAttribute("data-navigation-fixture"), "same-shell", "构筑必须复用站内导航和根会话");
         assert.equal(await page.getByRole("navigation", { name: "构建卡组", exact: true }).count(), 0);
-        const mobileDeckEditor = viewport.width < 768;
-        const editor = page.locator("[data-deck-editor-panel]");
+        const mobileDeckEditor = viewport.width < 1024;
+        const editor = page.locator("[data-deck-workspace]");
         await page.locator("[data-deck-workspace]").waitFor({ state: "visible" });
         assert.equal(await page.locator("[data-deck-mobile-nav]").isVisible(), mobileDeckEditor);
         const pool = page.locator("[data-pool-scroll]");
-        const filters = pool.locator("[data-deck-search-panel]");
+        const filters = page.locator("[data-deck-search-panel]");
         await pool.getByRole("button", { name: /^选择领航/ }).first().waitFor();
         await pool.evaluate(el => { el.scrollTop = el.scrollHeight; });
-        await page.waitForFunction(mobile => {
+        await page.waitForFunction(() => {
           const scroll = document.querySelector("[data-pool-scroll]");
-          const filter = scroll.querySelector("[data-deck-search-panel]").getBoundingClientRect();
+          const filter = document.querySelector("[data-deck-search-panel]").getBoundingClientRect();
           const frame = scroll.getBoundingClientRect();
-          const lastCard = scroll.querySelectorAll('[role="button"][aria-label^="选择领航"]');
-          return scroll.scrollTop > 0 && (mobile ? filter.bottom <= frame.top : filter.top >= frame.top)
-            && lastCard.length && lastCard[lastCard.length - 1].getBoundingClientRect().bottom <= frame.bottom + 1
-            && lastCard[lastCard.length - 1].getBoundingClientRect().bottom >= frame.bottom - 80;
-        }, mobileDeckEditor);
+          const tiles = scroll.firstElementChild;
+          const lastTile = tiles?.lastElementChild;
+          const tileBottom = lastTile?.getBoundingClientRect().bottom;
+          return Math.abs(scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop) <= 1
+            && scroll.scrollTop > 0 && filter.bottom <= frame.top
+            && lastTile?.querySelector('[role="button"][aria-label^="选择领航"]')
+            && tileBottom <= frame.bottom + 1;
+        }).catch(async error => {
+          const layout = await pool.evaluate(el => ({
+            top: el.scrollTop,
+            height: el.scrollHeight,
+            clientHeight: el.clientHeight,
+            filterBottom: document.querySelector("[data-deck-search-panel]").getBoundingClientRect().bottom,
+            frame: el.getBoundingClientRect().toJSON(),
+            last: el.firstElementChild?.lastElementChild?.getBoundingClientRect().toJSON(),
+            card: el.firstElementChild?.lastElementChild?.querySelector('[role="button"]')?.getAttribute("aria-label"),
+          }));
+          throw new Error("牌池未滚动至可操作的最后一行：" + JSON.stringify(layout), { cause: error });
+        });
         await pool.evaluate(el => { el.scrollTop = 0; });
+        const toggleFilters = filters.getByRole("button", { name: "展开或收起筛选" });
+        if (await toggleFilters.getAttribute("aria-expanded") === "false") await toggleFilters.click();
         await filters.getByRole("button", { name: "颜色" }).click();
         await filters.getByRole("group", { name: "颜色筛选" }).waitFor();
         await page.keyboard.press("Escape");
         // 这份旧卡组包含已轮换的 OP01 卡，按超限赛制验证游客导入与保存。
         await page.getByRole("button", { name: "超限", exact: true }).click();
         if (mobileDeckEditor) {
-          const deckTab = page.locator("[data-deck-mobile-nav]").getByRole("button", { name: /^卡组/ });
+          const deckTab = page.locator("[data-deck-mobile-nav]").getByRole("tab", { name: /^卡组/ });
           await assertVisibleTouchTarget(deckTab);
           await deckTab.click();
         }
         await editor.getByRole("button", { name: "导入/导出", exact: true }).click();
-        await editor.getByRole("button", { name: "读取", exact: true }).click();
-        await editor.getByText("暂无保存的卡组").waitFor();
-        const importButton = editor.getByRole("button", { name: "导入", exact: true });
-        await assertVisibleTouchTarget(importButton);
+        const deckIO = page.getByRole("dialog", { name: "导入 / 导出卡组", exact: true });
+        await deckIO.getByRole("button", { name: "读取已保存", exact: true }).click();
+        await deckIO.getByText("暂无保存的卡组").waitFor();
+        const importButton = deckIO.getByRole("button", { name: "导入卡组", exact: true });
+        await assertVisibleTouchTarget(importButton, viewport.width < 768 ? 44 : 36);
         await importButton.click();
         const quantities = [4, 4, 4, 4, 4, 4, 4, 3, 3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1];
         const deckCode = ["领航: OP01-001", ...quantities.map((count, i) => (
           `${count} OP01-${String(i + 4).padStart(3, "0")}`
         ))].join("\n");
-        await editor.getByPlaceholder(/^粘贴卡组码/).fill(deckCode);
-        await editor.getByRole("button", { name: "导入", exact: true }).last().click();
+        const deckImport = page.getByRole("dialog", { name: "导入卡组", exact: true });
+        await deckImport.getByPlaceholder(/^粘贴卡组码/).fill(deckCode);
+        await deckImport.getByRole("button", { name: "导入", exact: true }).click();
+        await deckImport.waitFor({ state: "hidden" });
         const deckName = editor.getByRole("textbox", { name: "卡组名称" });
         await deckName.fill("访客测试卡组");
         if (mobileDeckEditor) {
           const toolbar = editor.locator("[data-deck-toolbar-actions]");
           await editor.locator("[data-deck-card-grid-item]").last().waitFor();
-          await toolbar.evaluate(node => { node.parentElement.scrollTop = node.parentElement.scrollHeight; });
+          await toolbar.evaluate(node => { const scroll = node.closest("[data-deck-editor-page]"); scroll.scrollTop = scroll.scrollHeight; });
           await page.waitForFunction(() => {
             const toolbar = document.querySelector("[data-deck-toolbar-actions]");
-            const scroll = toolbar.parentElement;
+            const scroll = toolbar.closest("[data-deck-editor-page]");
             const frame = scroll.getBoundingClientRect();
             const cards = scroll.querySelectorAll("[data-deck-card-grid-item]");
             const lastCard = cards[cards.length - 1]?.getBoundingClientRect();
             return scroll.scrollTop > 0 && toolbar.getBoundingClientRect().bottom <= frame.top
               && lastCard?.top >= frame.top && lastCard.bottom <= frame.bottom + 1;
           });
-          await toolbar.evaluate(node => { node.parentElement.scrollTop = 0; });
+          await toolbar.evaluate(node => { node.closest("[data-deck-editor-page]").scrollTop = 0; });
         }
         // 固定卡图，在只含 Git 资源的验证副本中检查实际预览和下载。
         const artRoute = "**/cards-webp/**";
@@ -438,19 +474,19 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
           await page.unroute(artRoute);
         }
         const save = editor.getByRole("button", { name: "保存卡组", exact: true });
-        await assertVisibleTouchTarget(save);
+        await assertVisibleTouchTarget(save, viewport.width < 768 ? 44 : 36);
         await save.click();
-        await editor.getByRole("button", { name: "✓ 已保存", exact: true }).waitFor();
+        await editor.getByRole("button", { name: "已保存", exact: true }).waitFor();
         const sent = await page.evaluate(() => window.guestFixtureRequests);
         for (const section of ["board","overview","pairs","pair","matrix"]) assert.ok(metaCalls.includes(section));
         for (const proto of ["MsgLogin", "MsgRankSnapshot", "MsgSaveDeck"]) assert.ok(!sent.includes(proto));
 
         await page.reload();
-        if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("button", { name: /^卡组/ }).click();
+        if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("tab", { name: /^卡组/ }).click();
         await editor.getByText("50/50", { exact: true }).waitFor();
         assert.equal(await deckName.inputValue(), "访客测试卡组");
         assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("grandumi_decks_remembered-guest-fixture"))["账号卡组"]));
-        await homeTab.click();
+        await returnHome.click();
         await guest.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
         const landing = guest.locator("[data-home-landing]");
         const search = landing.getByRole("searchbox", { name: "搜索卡名、卡号或关键词" });
@@ -469,34 +505,34 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const artBox = await catalogLeader.locator("[data-catalog-card-art]").boundingBox();
         const lifeBox = await lifeBadge.boundingBox();
         assert.ok(artBox && lifeBox && lifeBox.y >= artBox.y + artBox.height - 1, "领航生命值应位于卡图下方");
-        await homeTab.click();
+        await returnHome.click();
         const recent = landing.locator('[data-home-section="recent"]');
-        await recent.getByRole("button", { name: "EB06 补充包", exact: true }).click();
+        await recent.getByRole("button", { name: /^EB06 补充包/ }).click();
         const featured = recent.getByRole("button", { name: /EB06-001.*详情/ });
         await featured.evaluate(card => card.scrollIntoView({ block: "center", behavior: "instant" }));
         await assertVisibleTouchTarget(featured);
         await featured.click();
         assert.equal(await catalogSearch.inputValue(), "EB06-001");
-        const cardDetail = guest.getByRole("dialog", { name: "蒙奇·D·路飞", exact: true });
+        const cardDetail = page.getByRole("dialog", { name: "蒙奇·D·路飞", exact: true });
         await cardDetail.waitFor();
         await cardDetail.getByRole("button", { name: "关闭弹窗" }).click();
         await cardDetail.waitFor({ state: "hidden" });
-        await homeTab.click();
+        await returnHome.click();
         const updateButton = landing.getByRole("button", { name: "近 30 天更新日志", exact: true });
         await updateButton.evaluate(button => button.scrollIntoView({ block: "center", behavior: "instant" }));
         await assertVisibleTouchTarget(updateButton);
         await updateButton.click();
-        await page.getByRole("dialog", { name: "更新日志", exact: true }).getByRole("button", { name: "我知道了" }).click();
+        await page.getByRole("dialog", { name: "更新日志", exact: true }).getByRole("button", { name: "知道了", exact: true }).click();
         if (bottomNav) {
           await signIn.click();
-          await assertVisibleTouchTarget(emailSignUp);
+          await assertVisibleTouchTarget(emailSignUp, authMinimumHeight);
           await emailSignUp.click();
         } else {
           await signUp.click();
         }
         const registration = page.getByRole("dialog", { name: "邮箱注册" });
         await registration.getByLabel("邮箱地址").waitFor();
-        await assertVisibleTouchTarget(accountSignIn);
+        await assertVisibleTouchTarget(accountSignIn, authMinimumHeight);
         assert.equal(await emailSignUp.getAttribute("aria-selected"), "true");
         assert.equal(await registration.getByLabel("玩家账号").count(), 0);
         await page.keyboard.press("Escape");
@@ -506,7 +542,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await panel.getByLabel("邮箱", { exact: true }).fill("unbound-fixture");
         await password.fill("safari16-fixture-password");
         await panel.getByRole("button", { name: "登录", exact: true }).click();
-        await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+        await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
         if (mobilePortrait) {
           await assertPortraitFillsViewport();
           await assertVisibleTouchTarget(settingsTrigger);
@@ -517,7 +553,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await dialog.waitFor();
         const signInAccount = panel.getByLabel("邮箱", { exact: true });
         for (const control of [signInAccount, password, panel.getByRole("button", { name: "登录", exact: true })]) {
-          await assertVisibleTouchTarget(control);
+          await assertVisibleTouchTarget(control, authMinimumHeight);
         }
         if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({
           path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `login-${browser.browserType().name()}-${viewport.width}-dialog.png`),
@@ -541,7 +577,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await signInAccount.evaluate(input => { input.value = "safari16-fixture"; });
         await password.evaluate(input => { input.value = "safari16-fixture-password"; });
         await password.press("Enter");
-        await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor({ state: "visible" });
+        await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor({ state: "visible" });
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "safari16-fixture");
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_password:safari16-fixture")), null);
         if (await page.evaluate(() => "PasswordCredential" in window)) {
@@ -555,7 +591,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
           assert.equal(await signIn.count(), 0);
           assert.equal(await panel.count(), 0);
           await page.evaluate(() => window.releaseGuestHandshake());
-          await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+          await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
         }
 
         const playerNav = page.getByRole("navigation", { name: "主要导航", exact: true });
@@ -563,7 +599,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const builderNav = page.getByRole("navigation", { name: "构建卡组", exact: true });
         const mine = builderNav.getByRole("button", { name: "我的卡组", exact: true });
         const editorName = page.getByRole("textbox", { name: "卡组名称" });
-        if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("button", { name: /^卡组/ }).click();
+        if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("tab", { name: /^卡组/ }).click();
         await editorName.fill("未保存的构筑");
         await mine.click();
         const editAccountDeck = page.getByRole("link", { name: "编辑卡组 账号构筑 & 1", exact: true });
@@ -575,20 +611,20 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await editAccountDeck.click();
         await page.waitForURL(url => url.searchParams.get("edit") === "账号构筑 & 1");
         await page.getByRole("button", { name: "超限", exact: true }).click();
-        if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("button", { name: /^卡组/ }).click();
+        if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("tab", { name: /^卡组/ }).click();
         await editor.getByText("50/50", { exact: true }).waitFor();
         assert.equal(await editorName.inputValue(), "账号构筑 & 1");
         await save.click();
-        await editor.getByRole("button", { name: "✓ 已保存", exact: true }).waitFor();
+        await editor.getByRole("button", { name: "已保存", exact: true }).waitFor();
         const deckRequests = await page.evaluate(() => window.guestFixtureRequests);
         assert.ok(deckRequests.includes("MsgSaveDeck") && !deckRequests.includes("MsgSelectDeck"));
 
         await openFreshSignIn();
-        await assertVisibleTouchTarget(emailSignUp);
+        await assertVisibleTouchTarget(emailSignUp, authMinimumHeight);
         await emailSignUp.click();
         const international = page.locator("[data-international-auth]");
         await international.getByLabel("邮箱地址").fill("browser-fixture@example.test");
-        await assertVisibleTouchTarget(international.getByRole("button", { name: "发送验证邮件" }));
+        await assertVisibleTouchTarget(international.getByRole("button", { name: "发送验证邮件" }), authMinimumHeight);
         await international.getByRole("button", { name: "发送验证邮件" }).click();
         await international.getByRole("status").waitFor();
         assert.equal(emailSent, true);
@@ -597,17 +633,17 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await international.getByLabel("玩家账号").fill("email-fixture");
         await international.getByLabel("密码", { exact: true }).fill("fixture-password");
         await international.getByLabel("确认密码").fill("fixture-password");
-        await assertVisibleTouchTarget(international.getByRole("button", { name: "创建账号", exact: true }));
+        await assertVisibleTouchTarget(international.getByRole("button", { name: "创建账号", exact: true }), authMinimumHeight);
         await international.getByRole("button", { name: "创建账号", exact: true }).click();
-        await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+        await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "email-fixture");
         assert.equal(new URL(page.url()).hash, "", "邮箱验证票据应从地址栏清除。");
 
         await openFreshSignIn();
         const googleSignIn = panel.getByRole("link", { name: "使用 Google 账号继续", exact: true });
-        await assertVisibleTouchTarget(googleSignIn);
+        await assertVisibleTouchTarget(googleSignIn, authMinimumHeight);
         await googleSignIn.click();
-        await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+        await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
         assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_account")), "google-fixture");
         assert.equal(googleExchanges, 1, "Google 回跳只能兑换一次登录票据。");
         const grant = page.getByRole("dialog", { name: "获得新称号" });
