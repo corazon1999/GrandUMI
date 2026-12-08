@@ -7,7 +7,7 @@ export async function verifyTournaments(page, baseUrl, viewport) {
   for (const mode of ["checkin", "checkedin"]) {
     await page.goto(`${baseUrl}/layout-verification/tournaments?view=${mode}`, { waitUntil: "domcontentloaded" });
     await page.locator('[data-tournament-layout-ready="true"]').waitFor();
-    await page.getByRole("button", { name: "报名签到", exact: true }).click();
+    await page.getByRole("tab", { name: "报名·签到", exact: true }).click();
     await page.locator('[data-tournament-player-name="赛事选手1"]').waitFor();
     assert.match(await page.locator('[data-tournament-player-name="赛事选手1"]').innerText(), /QQ 1000000000/);
     assert.match(await page.locator('[data-tournament-player-name="赛事选手8"]').innerText(), /未绑定QQ/);
@@ -46,7 +46,7 @@ export async function verifyTournaments(page, baseUrl, viewport) {
   }
   await page.goto(`${baseUrl}/layout-verification/tournaments?view=host`, { waitUntil: "domcontentloaded" });
   await page.locator('[data-tournament-layout-ready="true"]').waitFor();
-  await page.getByRole("button", { name: "赛事管理", exact: true }).click();
+  await page.getByRole("tab", { name: "管理", exact: true }).click();
   await page.getByRole("button", { name: "立即开赛并公布对阵", exact: true }).click();
   const start = page.getByRole("dialog", { name: "确认立即开赛" });
   assert.match(await start.innerText(), /有效签到7\/8人/);
@@ -69,7 +69,7 @@ export async function verifyTournaments(page, baseUrl, viewport) {
   await removeButton.click({ trial: true });
   const removeBox = await removeButton.boundingBox();
   assert.ok(removeBox && removeBox.height >= 44 && removeBox.x >= 0 && removeBox.y >= 0 && removeBox.x + removeBox.width <= viewport.width + 1 && removeBox.y + removeBox.height <= viewport.height + 1, "移出确认按钮应完整可点。");
-  await removal.getByLabel("处理方式").selectOption("withdraw");
+  await selectTournamentOption(page, removal.getByLabel("处理方式"), "选手申请，由工作人员代办退赛");
   assert.match(await removal.innerText(), /已签到者扣15信誉分/);
   if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `tournaments-remove-${viewport.width}.png`) });
   await removal.getByRole("button", { name: "保留参赛资格" }).click();
@@ -77,7 +77,7 @@ export async function verifyTournaments(page, baseUrl, viewport) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, "名单及调期管理导致横向溢出。");
   await page.goto(`${baseUrl}/layout-verification/tournaments?view=bye`, { waitUntil: "domcontentloaded" });
   await page.locator('[data-tournament-layout-ready="true"]').waitFor();
-  await page.getByRole("button", { name: "赛程对阵", exact: true }).click();
+  await page.getByRole("tab", { name: "赛程", exact: true }).click();
   assert.equal(await page.getByText("轮空胜", { exact: true }).count(), 1, "奇数人数应清楚显示唯一轮空结果。");
   if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `tournaments-bye-${viewport.width}.png`) });
   for (const mode of ["live", "manual"]) {
@@ -86,11 +86,11 @@ export async function verifyTournaments(page, baseUrl, viewport) {
     await page.getByRole("heading", { name: "GrandUMI 社区周末挑战赛" }).waitFor();
     assert.match(await page.locator('[data-tournament-player-name="社区举办者"]').first().innerText(), /QQ 2000000000/);
     assert.match(await page.locator('[data-tournament-player-name="赛事裁判"]').innerText(), /QQ 3000000000/);
-    for (const section of ["赛程对阵", "积分排名"]) {
-      await page.getByRole("button", { name: section, exact: true }).click();
+    for (const section of ["赛程", "积分"]) {
+      await page.getByRole("tab", { name: section, exact: true }).click();
       assert.match(await page.locator('[data-tournament-player-name="赛事选手1"]').first().innerText(), /QQ 1000000000/);
     }
-    await page.getByRole("button", { name: "赛事管理", exact: true }).click();
+    await page.getByRole("tab", { name: "管理", exact: true }).click();
     const next = page.getByRole("button", { name: "开启下一轮并公布对阵" });
     assert.equal(await next.isDisabled(), true, "未结算全部比赛桌时不得推进下一轮。");
     if (mode === "live") {
@@ -146,7 +146,7 @@ export async function verifyTournamentSchedule(page, baseUrl, viewport) {
   await page.goto(`${baseUrl}/layout-verification/tournaments?view=custom`, { waitUntil: "domcontentloaded" });
   await page.locator('[data-tournament-layout-ready="true"]').waitFor();
   assert.match(await page.getByRole("region", { name: "赛事系统" }).innerText(), /9轮瑞士轮 · 瑞士轮第1名直接夺冠/);
-  await page.getByRole("button", { name: "赛事管理", exact: true }).click();
+  await page.getByRole("tab", { name: "管理", exact: true }).click();
   await page.getByRole("button", { name: "立即开赛并公布对阵", exact: true }).click();
   const start = page.getByRole("dialog", { name: "确认立即开赛" });
   assert.match(await start.innerText(), /9轮瑞士轮，瑞士轮第1名直接夺冠/);
@@ -154,9 +154,9 @@ export async function verifyTournamentSchedule(page, baseUrl, viewport) {
   await start.getByRole("button", { name: "暂不开赛" }).click();
   await page.getByRole("button", { name: "修改申请并重新审核" }).click();
   const edit = page.getByRole("dialog", { name: "修改赛事并重新提交审核" });
-  assert.equal(await edit.getByLabel("人数规格").inputValue(), "64");
-  assert.equal(await edit.getByLabel("瑞士轮轮次").inputValue(), "9");
-  assert.equal(await edit.getByLabel("出轮人数").inputValue(), "1");
+  assert.match(await edit.getByLabel("人数规格").innerText(), /^64人/);
+  assert.match(await edit.getByLabel("瑞士轮轮次").innerText(), /^9轮/);
+  assert.match(await edit.getByLabel("出轮人数").innerText(), /^1人/);
   await edit.getByRole("button", { name: "关闭弹窗" }).click();
   await edit.waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "返回赛事大厅" }).click();
@@ -165,27 +165,44 @@ export async function verifyTournamentSchedule(page, baseUrl, viewport) {
   const capacity = dialog.getByLabel("人数规格");
   const rounds = dialog.getByLabel("瑞士轮轮次");
   const cut = dialog.getByLabel("出轮人数");
-  assert.deepEqual(await capacity.locator("option").evaluateAll(options => options.map(o => o.value)), ["8", "16", "32", "64", "128", "256"]);
-  assert.deepEqual(await rounds.locator("option").evaluateAll(options => options.map(o => o.value)), ["3", "4", "5", "6", "7", "8", "9"]);
-  assert.deepEqual(await cut.locator("option").evaluateAll(options => options.map(o => o.value)), ["1", "2", "4", "8", "16", "32"]);
-  assert.equal(await rounds.inputValue(), "3"); assert.equal(await cut.inputValue(), "4");
-  for (const [count, recommendedRounds, recommendedCut] of [[16, 4, 4], [32, 5, 8], [64, 6, 8], [128, 7, 8], [256, 8, 16], [8, 3, 4]]) {
-    await rounds.selectOption("9"); await cut.selectOption("1");
-    await capacity.selectOption(String(count));
-    assert.equal(await rounds.inputValue(), String(recommendedRounds));
-    assert.equal(await cut.inputValue(), String(recommendedCut));
-    assert.match(await capacity.locator(`option[value="${count}"]`).innerText(), new RegExp(`推荐${recommendedRounds}轮 / ${recommendedCut}人出轮`));
+  for (const [trigger, expected] of [
+    [capacity, [8, 16, 32, 64, 128, 256]],
+    [rounds, [3, 4, 5, 6, 7, 8, 9]],
+    [cut, [1, 2, 4, 8, 16, 32]],
+  ]) {
+    await trigger.click();
+    const options = page.getByRole("listbox").getByRole("option");
+    assert.deepEqual((await options.allTextContents()).map(text => parseInt(text, 10)), expected);
+    await page.keyboard.press("Escape");
   }
-  assert.equal(await cut.locator('option[value="16"]').evaluate(option => option.disabled), true);
-  await capacity.selectOption("32");
-  await rounds.selectOption("9"); await cut.selectOption("32");
+  assert.match(await rounds.innerText(), /^3轮/);
+  assert.match(await cut.innerText(), /^4人/);
+  for (const [count, recommendedRounds, recommendedCut] of [[16, 4, 4], [32, 5, 8], [64, 6, 8], [128, 7, 8], [256, 8, 16], [8, 3, 4]]) {
+    await selectTournamentOption(page, rounds, /^9轮/);
+    await selectTournamentOption(page, cut, /^1人/);
+    await selectTournamentOption(page, capacity, new RegExp("^" + count + "人"));
+    assert.match(await rounds.innerText(), new RegExp("^" + recommendedRounds + "轮"));
+    assert.match(await cut.innerText(), new RegExp("^" + recommendedCut + "人"));
+    assert.match(await capacity.innerText(), new RegExp("推荐" + recommendedRounds + "轮 / " + recommendedCut + "人出轮"));
+  }
+  await cut.click();
+  assert.ok(await page.getByRole("option", { name: /^16人/ }).isDisabled());
+  await page.keyboard.press("Escape");
+  await selectTournamentOption(page, capacity, /^32人/);
+  await selectTournamentOption(page, rounds, /^9轮/);
+  await selectTournamentOption(page, cut, /^32人/);
   for (const control of [capacity, rounds, cut]) await accessibleControl(page, control);
   assert.equal(await dialog.evaluate(el => el.scrollWidth > el.clientWidth + 1), false, "赛事自定义表单不得横向溢出。");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, "赛事自定义表单不得撑宽手机页面。");
   if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `tournaments-schedule-${viewport.width}.png`) });
-  await accessibleControl(page, dialog.getByRole("button", { name: "提交管理员审核" }));
+  await accessibleControl(page, dialog.getByRole("button", { name: "提交申请", exact: true }));
   await dialog.getByRole("button", { name: "关闭弹窗" }).click();
   await dialog.waitFor({ state: "hidden" });
+}
+
+async function selectTournamentOption(page, trigger, name) {
+  await trigger.click();
+  await page.getByRole("listbox").getByRole("option", { name, exact: true }).click();
 }
 
 async function accessibleControl(page, control) {
@@ -208,27 +225,27 @@ export async function verifyTournamentTimeControls(page, baseUrl, viewport) {
       await page.getByRole("button", { name: "处理超时对局", exact: true }).click();
     } else {
       assert.equal(await page.locator("[data-tournament-overdue-alert]").count(), 0, "不限时决赛不应产生超时提醒。");
-      await page.getByRole("button", { name: "赛事管理", exact: true }).click();
+      await page.getByRole("tab", { name: "管理", exact: true }).click();
       await page.getByText("决赛不限时", { exact: true }).waitFor();
     }
     const controls = page.locator('[data-tournament-table-controls="table-0"]');
     const modeSelect = controls.getByLabel("第1桌计时方式");
-    assert.equal(await modeSelect.inputValue(), mode === "final" ? "unlimited" : "timed");
+    assert.equal((await modeSelect.innerText()).trim(), mode === "final" ? "不限时" : "限时");
     const save = controls.getByRole("button", { name: "保存本桌计时", exact: true });
     assert.equal(await save.isDisabled(), true, "未填写调整时间原因不得提交。");
-    await modeSelect.selectOption("timed");
+    await selectTournamentOption(page, modeSelect, "限时");
     await controls.getByLabel("第1桌剩余分钟").fill("10");
     await controls.getByLabel("第1桌调整计时原因").fill("管理员允许本桌继续十分钟");
     await accessibleControl(page, save);
     await save.click();
     assert.match(await page.getByRole("status").innerText(), /布局预览不执行赛事操作/);
-    await modeSelect.selectOption("unlimited");
+    await selectTournamentOption(page, modeSelect, "不限时");
     assert.equal(await controls.getByLabel("第1桌剩余分钟").count(), 0, "不限时不应保留剩余分钟输入框。");
     await save.click();
     await controls.getByText("人工判定第1桌结果", { exact: true }).click();
     const decision = controls.getByRole("button", { name: "确认本桌判定", exact: true });
     assert.equal(await decision.isDisabled(), true, "缺少明确结果或原因不得人工判定。");
-    await controls.getByLabel("第1桌最终结果").selectOption("doubleLoss");
+    await selectTournamentOption(page, controls.getByLabel("第1桌最终结果"), "双败");
     await controls.getByLabel("第1桌结算原因").fill("现场核实后由管理员人工判定双败");
     await accessibleControl(page, decision);
     assert.equal(await decision.isEnabled(), true);

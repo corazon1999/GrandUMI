@@ -48,7 +48,7 @@ export async function verifyFeedbackPrompts(page, baseUrl, viewport) {
   });
   try {
     await current.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
-    await current.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+    await current.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
     socket.send(JSON.stringify({ proto: "MsgMatchFound", queueKind: "casual", opponentName: "反馈验证对手" }));
     socket.send(JSON.stringify({ proto: "MsgGameStart", MainDeck: "OP15-001" }));
     socket.send(JSON.stringify(state));

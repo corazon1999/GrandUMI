@@ -12,11 +12,12 @@ export interface HomeCardPreview {
   pending: boolean;
 }
 
-export default function HomeCardImage({ card, className, sizes, eager }: {
+export default function HomeCardImage({ card, className, sizes, eager, highRes }: {
   card: HomeCardPreview;
   className?: string;
   sizes?: string;
   eager?: boolean;
+  highRes?: boolean;
 }) {
-  return <CardArtImage art={card.image} fallbackImage={card.fallbackImage} alt="" className={className} sizes={sizes} eager={eager} />;
+  return <CardArtImage art={card.image} fallbackImage={card.fallbackImage} alt="" className={className} sizes={sizes} eager={eager} highRes={highRes} />;
 }

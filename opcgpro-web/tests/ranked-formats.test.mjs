@@ -59,5 +59,7 @@ test("排位模式切换在手机竖屏保持可见且触控区域合格", async
   assert.match(lobby, /aria-label=\{isRanked \? "排位模式" : "休闲模式"\}/);
   assert.match(lobby, /min-h-11 rounded-lg px-3 text-sm font-black/);
   assert.match(leaderboard, /aria-label="排位榜模式"/);
-  assert.match(leaderboard, /min-h-11 rounded-md px-4/);
+  assert.equal([...leaderboard.matchAll(/className=\{TAB_BASE \+ " flex-1 " \+ \(rankedMode ===/g)].length, 2);
+  const siteChrome = await readSource("../src/components/ui/SiteChrome.tsx");
+  assert.match(siteChrome, /export const TAB_BASE\s*=\s*"[^"]*\bmin-h-11\b/);
 });

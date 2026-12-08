@@ -86,10 +86,33 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
     });
     try {
       await current.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
-      await current.getByRole("heading", { name: "开始对战", exact: true }).waitFor({ state: "visible" });
+      await current.getByRole("heading", { name: "对战大厅", exact: true }).waitFor({ state: "visible" });
       matched = true;
       const send = value => sockets.at(-1).send(JSON.stringify(value));
       if (mode === "storage-failure") {
+        const modes = current.getByRole("group", { name: "对战模式", exact: true });
+        const modeIds = await modes.locator("button[data-mode]").evaluateAll(buttons => buttons.map(button => button.dataset.mode));
+        assert.deepEqual(modeIds, ["ranked", "casual", "friend", "expansion", "practice", "hex"]);
+        await modes.getByRole("button", { name: /^海克斯模式/ }).click();
+        await current.getByRole("button", { name: "匹配规则", exact: true }).click();
+        let rules = current.getByRole("dialog", { name: "匹配规则", exact: true });
+        await rules.getByText(/海克斯使用全卡池，关闭禁卡表/).waitFor();
+        await rules.getByRole("button", { name: "关闭", exact: true }).click();
+        await modes.getByRole("button", { name: /^单人练习模式/ }).click();
+        await current.getByRole("button", { name: "单人练习说明", exact: true }).click();
+        rules = current.getByRole("dialog", { name: "单人练习说明", exact: true });
+        await rules.getByText(/由你控制双方/).waitFor();
+        await rules.getByRole("button", { name: "关闭", exact: true }).click();
+        await modes.getByRole("button", { name: /^好友模式/ }).click();
+        await current.getByRole("button", { name: "好友房规则", exact: true }).click();
+        rules = current.getByRole("dialog", { name: "好友房规则", exact: true });
+        const banList = rules.getByRole("checkbox", { name: "创建房间时应用禁卡表" });
+        const applied = await banList.isChecked();
+        await banList.setChecked(!applied);
+        await rules.getByRole("button", { name: "取消", exact: true }).click();
+        assert.equal(await current.getByRole("checkbox", { name: "创建房间时应用禁卡表" }).isChecked(), !applied);
+        await modes.getByRole("button", { name: /^休闲模式/ }).click();
+
         send({ proto: "MsgLeaderIntroQuotes", revision: 2, quotes: { "OP15-001": "新世界，就从这场对局开始！" } });
         send({ proto: "MsgLeaderIntroQuotes", revision: 1, quotes: {} });
         const environment = (name, allowedSets = [], bannedCards = []) => ({ name, allowedSets, bannedCards });

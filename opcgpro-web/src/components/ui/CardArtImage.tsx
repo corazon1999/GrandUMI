@@ -13,13 +13,15 @@ interface Props {
   sizes?: string;
   eager?: boolean;
   draggable?: boolean;
+  /** 跳过 384w AVIF 上限，直接使用 960px /cards-webp/ 高清展示图。 */
+  highRes?: boolean;
 }
 
-export default function CardArtImage({ art, fallbackImage, alt, className, sizes, eager, draggable }: Props) {
+export default function CardArtImage({ art, fallbackImage, alt, className, sizes, eager, draggable, highRes }: Props) {
   useCardArtVersion();
   const [failedAvif, setFailedAvif] = useState<string>();
-  const candidates = sizes && failedAvif !== art ? catalogImageSrcSet(art) : undefined;
-  const webp = sizes ? displaySrc(art) : thumbSrc(art);
+  const candidates = !highRes && sizes && failedAvif !== art ? catalogImageSrcSet(art) : undefined;
+  const webp = highRes || sizes ? displaySrc(art) : thumbSrc(art);
   const imageRef = useRef<HTMLImageElement>(null);
   const handleFailure = useCallback((image: HTMLImageElement) => {
     if (image.currentSrc && image.currentSrc !== image.src && image.parentElement?.querySelector("source")) {

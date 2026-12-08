@@ -5,7 +5,9 @@ import dynamic from "next/dynamic";
 import type { HomeUpdates } from "@/data/changelog";
 
 import PlayerName from "@/components/ui/PlayerName";
+import NicknameModal from "./NicknameModal";
 
+import { MessagesSquare, UserRound } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import NextImage from "next/image";
 import LobbyPanel from "./LobbyPanel";
@@ -20,13 +22,14 @@ import HomeLanding from "./HomeLanding";
 import styles from "./Campaign.module.css";
 import { useHomeLocation, type HomeView } from "./homeLocation";
 import { SiteHeader, type PrimaryActions, type PrimaryPage } from "./SiteNavigation";
-import { CircleUserRound, MessagesSquare } from "lucide-react";
 import { useNetStore } from "@/store/netStore";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { getAllCachedCards, loadCardSet } from "@/data/CardLoader";
 import { DEFAULT_SEARCH_SETS } from "@/data/cardSets";
 import type { CardData } from "@/types/card";
 import Modal from "@/components/ui/Modal";
+import { PillTabList } from "@/components/ui/PillTabList";
+import { BTN_PRIMARY, BTN_SECONDARY, TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 import { advanceImageFallback, thumbSrc } from "@/lib/sprite";
 import { useVirtualList } from "@/hooks/useVirtualList";
 import LayoutPreviewFrame from "./LayoutPreviewFrame";
@@ -60,9 +63,7 @@ function PlayerAvatar({ variant = "sidebar" }: { variant?: AvatarVariant }) {
   const cloudAvatar = useNetStore((s) => s.avatar);
   const canChangeDisplayName = useNetStore((s) => s.canChangeDisplayName);
 
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [nicknameOpen, setNicknameOpen] = useState(false);
 
   const [avatarSrc, setAvatarSrc] = useState("");
   const [showPicker, setShowPicker] = useState(false);
@@ -76,25 +77,16 @@ function PlayerAvatar({ variant = "sidebar" }: { variant?: AvatarVariant }) {
       useNetStore.getState().setError("昵称仅可修改一次，当前账号已使用改名机会");
       return;
     }
-    setDraft(playerName);
-    setEditing(true);
+    setNicknameOpen(true);
   };
 
-  useEffect(() => {
-    if (editing) inputRef.current?.focus();
-  }, [editing]);
-
-  const confirm = () => {
-    const name = draft.trim();
-    if (!name) { setEditing(false); return; }
-    if (name === playerName) { setEditing(false); return; }
+  // 改名的网络调用与连接失败提示保持原样，只是入口从行内输入换成弹窗。
+  const confirmNickname = (name: string) => {
     if (!HomeRequest.updateProfile(name, avatarSrc)) {
       useNetStore.getState().setError("网络未连接，昵称未修改，请连接后重试");
     }
-    setEditing(false);
+    setNicknameOpen(false);
   };
-
-  const cancel = () => setEditing(false);
 
   const handleSelectAvatar = (card: CardData) => {
     const sprite = card.sprites?.length
@@ -112,74 +104,59 @@ function PlayerAvatar({ variant = "sidebar" }: { variant?: AvatarVariant }) {
 
   return (
     <>
-      {editing ? (
-        <div className={variant === "profile" ? "flex w-full items-center gap-2" : variant === "header" ? "flex w-20 flex-col items-center gap-1 px-1" : "flex w-16 flex-col items-center gap-1 px-1"}>
-          <input
-            ref={inputRef}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") confirm();
-              if (e.key === "Escape") cancel();
-            }}
-            onBlur={confirm}
-            maxLength={16}
-            aria-label="玩家昵称"
-            className={`${variant === "profile" ? "h-11 flex-1 px-3 text-base" : "w-full px-1 py-1 text-xs"} rounded-lg border border-orange-500 bg-gray-800 text-center text-white outline-none`}
-          />
-          {variant !== "profile" && <span className="text-[10px] text-gray-600">Enter确认</span>}
-          {variant === "profile" && (
-            <button type="button" onClick={confirm} className="h-11 rounded-lg bg-orange-500 px-4 text-sm font-bold text-white">
-              保存
+      <div className={variant === "profile" ? "flex items-center gap-4" : variant === "header" ? "flex items-center" : "mb-1 flex flex-col items-center gap-1"}>
+        <button
+          type="button"
+          onClick={() => setShowPicker(true)}
+          aria-label="更换头像"
+          className={`relative ${avatarSize} shrink-0 overflow-hidden rounded-full border-2 border-outline bg-surface-subtle transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary`}
+        >
+          {avatarSrc ? (
+            <NextImage
+              src={thumbSrc(avatarSrc)}
+              alt="头像"
+              fill
+              sizes={imageSize}
+              className="object-cover object-top rounded-full"
+              style={{ transform: "scale(1.1)" }}
+              draggable={false}
+              onError={(event) => advanceImageFallback(event.currentTarget, [avatarSrc])}
+            />
+          ) : (
+            <span className="text-label-sm font-bold text-on-surface">
+              {playerName ? playerName[0].toUpperCase() : "?"}
+            </span>
+          )}
+        </button>
+        {variant !== "header" && (
+          <div className={variant === "profile" ? "min-w-0 flex-1" : "w-16"}>
+            {variant === "profile" && <p className="mb-1 text-body-sm text-on-surface-muted">当前玩家</p>}
+            <button
+              type="button"
+              onClick={startEdit}
+              disabled={!canChangeDisplayName}
+              title={canChangeDisplayName ? "更改昵称（仅限一次）" : "昵称已修改，无法再次更改"}
+              className={`${variant === "profile" ? "min-h-11 w-full text-left text-lg font-bold text-on-surface" : "min-h-8 w-full text-center text-[11px] text-on-surface-muted"} truncate rounded-[8px] transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:text-on-surface-muted disabled:hover:text-on-surface-muted`}
+            >
+              <PlayerName name={playerName || "未知"} />
             </button>
-          )}
-        </div>
-      ) : (
-        <div className={variant === "profile" ? "flex items-center gap-4" : variant === "header" ? "flex items-center" : "mb-1 flex flex-col items-center gap-1"}>
-          <button
-            type="button"
-            onClick={() => setShowPicker(true)}
-            aria-label="更换头像"
-            className={`relative ${avatarSize} shrink-0 overflow-hidden rounded-full border-2 border-gray-700 bg-gray-800 transition-colors hover:border-orange-500 focus-visible:outline-2 focus-visible:outline-orange-400`}
-          >
-            {avatarSrc ? (
-              <NextImage
-                src={thumbSrc(avatarSrc)}
-                alt="头像"
-                fill
-                sizes={imageSize}
-                className="object-cover object-top rounded-full"
-                style={{ transform: "scale(1.1)" }}
-                draggable={false}
-                onError={(event) => advanceImageFallback(event.currentTarget, [avatarSrc])}
-              />
-            ) : (
-              <span className="text-white text-xs font-bold">
-                {playerName ? playerName[0].toUpperCase() : "?"}
-              </span>
+            {variant === "profile" && (
+              <p className={`mt-1 text-label-sm ${canChangeDisplayName ? "text-warning" : "text-on-surface-muted"}`}>
+                {canChangeDisplayName ? "昵称可修改 1 次，确认后无法再次修改" : "昵称已修改，无法再次更改"}
+              </p>
             )}
-          </button>
-          {variant !== "header" && (
-            <div className={variant === "profile" ? "min-w-0 flex-1" : "w-16"}>
-              {variant === "profile" && <p className="mb-1 text-sm text-gray-500">当前玩家</p>}
-              <button
-                type="button"
-                onClick={startEdit}
-                disabled={!canChangeDisplayName}
-                title={canChangeDisplayName ? "更改昵称（仅限一次）" : "昵称已修改，无法再次更改"}
-                className={`${variant === "profile" ? "min-h-11 w-full text-left text-lg font-bold text-white" : "min-h-8 w-full text-center text-[11px] text-gray-500"} truncate rounded-lg transition-colors hover:text-orange-300 focus-visible:outline-2 focus-visible:outline-orange-400 disabled:cursor-not-allowed disabled:text-gray-500 disabled:hover:text-gray-500`}
-              >
-                <PlayerName name={playerName || "未知"} />
-              </button>
-              {variant === "profile" && (
-                <p className={`mt-1 text-xs ${canChangeDisplayName ? "text-amber-300" : "text-gray-500"}`}>
-                  {canChangeDisplayName ? "昵称可修改 1 次，确认后无法再次修改" : "昵称已修改，无法再次更改"}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
+
+      {/* 更改昵称弹窗 */}
+      <NicknameModal
+        open={nicknameOpen}
+        onClose={() => setNicknameOpen(false)}
+        currentName={playerName}
+        canChangeDisplayName={canChangeDisplayName}
+        onConfirm={confirmNickname}
+      />
 
       {/* 头像选择弹窗 */}
       <AvatarPicker
@@ -207,9 +184,15 @@ function AvatarPicker({
 }) {
   const [leaders, setLeaders] = useState<CardData[]>([]);
   const [loading, setLoading] = useState(false);
+  // 参考稿 25 的页脚需要"保存头像"才落库，所以网格点击先记为待保存选中，
+  // 真正应用仍由既有的 onSelect 完成，不新增第二条写入路径。
+  const [pending, setPending] = useState<CardData | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setPending(null);
+      return;
+    }
     async function load() {
       setLoading(true);
       const allCached = getAllCachedCards();
@@ -227,12 +210,37 @@ function AvatarPicker({
   }, [open]);
 
   return (
-    <Modal open={open} onClose={onClose} title="选择头像" mobileSheet maxWidthClass="max-w-md">
-      <p className="mb-3 text-sm text-gray-500">从领航卡中选择头像</p>
+    <Modal
+      open={open}
+      onClose={onClose}
+      eyebrow="PROFILE · AVATAR"
+      title="选择头像"
+      size="md"
+      mobileSheet
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={BTN_SECONDARY}>取消</button>
+          <button
+            type="button"
+            onClick={() => {
+              if (pending) onSelect(pending);
+            }}
+            disabled={!pending}
+            title={pending ? "保存并应用所选头像" : "请先在下方选择一张领航卡头像"}
+            className={BTN_PRIMARY}
+          >
+            保存头像
+          </button>
+        </>
+      }
+    >
+      <p aria-live="polite" className="mb-3 text-body-sm text-on-surface-muted">
+        {pending ? `已选择 ${pending.name}，点击“保存头像”应用` : "从领航卡中选择头像"}
+      </p>
       {loading ? (
-        <p className="text-gray-600 text-xs text-center py-8">加载中...</p>
+        <p className="py-8 text-center text-body-sm text-on-surface-muted">加载中...</p>
       ) : (
-        <AvatarGrid leaders={leaders} current={current} onSelect={onSelect} />
+        <AvatarGrid leaders={leaders} current={current} pending={pending} onPick={setPending} />
       )}
     </Modal>
   );
@@ -246,11 +254,14 @@ const AVATAR_GAP = 8;   // gap-2
 function AvatarGrid({
   leaders,
   current,
-  onSelect,
+  pending,
+  onPick,
 }: {
   leaders: CardData[];
   current: string;
-  onSelect: (card: CardData) => void;
+  pending: CardData | null;
+  /** 只记录待保存选中；真正落库由页脚“保存头像”触发。 */
+  onPick: (card: CardData) => void;
 }) {
   useCardArtVersion();
   const { containerRef, totalHeight, visibleItems } = useVirtualList({
@@ -271,10 +282,12 @@ function AvatarGrid({
             ? card.sprites[card.sprites.length - 1]
             : card.sprite ?? "";
           const isCurrent = sprite === current;
+          const isPending = pending?.number === card.number;
           return (
             <button
               key={card.number}
-              onClick={() => onSelect(card)}
+              onClick={() => onPick(card)}
+              aria-pressed={isPending}
               style={{
                 position: "absolute",
                 top: row * (AVATAR_ITEM + AVATAR_GAP),
@@ -282,10 +295,12 @@ function AvatarGrid({
                 width: AVATAR_ITEM,
                 height: AVATAR_ITEM,
               }}
-              className={`overflow-hidden rounded-full border-2 transition-all ${
-                isCurrent
-                  ? "border-orange-500 ring-2 ring-orange-500/40"
-                  : "border-gray-700 hover:border-gray-400"
+              className={`overflow-hidden rounded-full border-2 transition-[color,background-color,border-color,box-shadow,transform] ${
+                isPending
+                  ? "border-primary ring-2 ring-primary/40"
+                  : isCurrent
+                    ? "border-primary"
+                    : "border-outline hover:border-outline-strong"
               }`}
               title={card.name}
             >
@@ -359,7 +374,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
     lobby: () => setView("lobby"),
   };
   const profileActive = view === "profile" || view === "history" || view === "admin";
-  const toolClass = "relative inline-flex min-h-11 items-center gap-1 px-1 text-xs font-bold @[640px]:gap-2 @[640px]:px-3 @[640px]:text-sm " + styles.control;
+  const toolClass = "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded px-2.5 text-label-md text-on-primary/90 transition-colors duration-state-change hover:bg-on-primary/10 hover:text-on-primary @[768px]:gap-2 @[768px]:px-3";
 
   return (
     <LayoutPreviewFrame mode={layoutMode} fillMobileViewport>
@@ -373,24 +388,34 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
         }}
       >
         <SiteHeader active={activePrimaryPage} actions={navigation}>
+          <span aria-hidden="true" className="mx-1 hidden h-6 w-px shrink-0 bg-on-primary/20 @[768px]:block" />
           <button
             type="button"
             aria-label={`查看 ${onlineCount} 名在线玩家`}
             aria-haspopup="dialog"
             title="查看在线玩家"
             onClick={() => setShowPlayerList(true)}
-            className={`${toolClass} ${styles.onlinePlayers} min-w-11 justify-center`}
+            className={`${toolClass} gap-1.5 rounded-full border border-on-primary/20 bg-on-primary/10 px-2.5 text-mono-sm tabular-nums`}
           >
-            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-green-400" />
-            {onlineCount}
+            <span aria-hidden="true" className="online-dot size-2 shrink-0 rounded-full" />
+            {onlineCount}<span className="hidden @[900px]:inline">人在线</span>
           </button>
-          <button type="button" aria-expanded={socialOpen} onClick={() => setSocialOpen(!socialOpen)} className={toolClass}>
-            <MessagesSquare size={18} aria-hidden="true" /><span className="sr-only @[768px]:not-sr-only">好友与聊天</span>
-            {incomingFriendCount + unread > 0 && <span className="rounded-full bg-red-600 px-1 text-xs text-white">{incomingFriendCount + unread}</span>}
+          <button type="button" aria-expanded={socialOpen} onClick={() => setSocialOpen(!socialOpen)} className={`${toolClass}${socialOpen ? " bg-on-primary/20 text-on-primary" : ""}`}>
+            <MessagesSquare aria-hidden="true" className="size-5 shrink-0 @[768px]:hidden" />
+            <span className="sr-only @[768px]:not-sr-only">好友与聊天</span>
+            {incomingFriendCount + unread > 0 && <span className="rounded-full bg-error px-1 text-xs text-on-primary">{incomingFriendCount + unread}</span>}
           </button>
-          <button type="button" onClick={() => setView("profile")} aria-current={profileActive ? "page" : undefined} className={toolClass}>
-            <CircleUserRound size={18} aria-hidden="true" /><span className="sr-only @[768px]:not-sr-only">个人中心</span>
-            {profileActive && <span aria-hidden="true" className={styles.navMark + " " + styles.selectionMark} />}
+          <button
+            type="button"
+            onClick={() => setView("profile")}
+            aria-current={profileActive ? "page" : undefined}
+            className={
+              "inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded px-3.5 py-1.5 text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary " +
+              (profileActive ? "bg-primary-tint text-primary shadow-sm" : "bg-on-primary text-on-surface shadow-sm hover:bg-surface-subtle")
+            }
+          >
+            <UserRound aria-hidden="true" className="size-5 shrink-0 @[768px]:hidden" />
+            <span className="sr-only @[768px]:not-sr-only">个人中心</span>
           </button>
         </SiteHeader>
 
@@ -426,10 +451,26 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
                   onOpenTournaments={() => setView("tournaments")}
                 />
               )}
-              {profileActive && view !== "admin" && <nav aria-label="个人中心" className={collections.subnav}>
-                {([["profile", "个人资料"], ["history", "对局记录"]] as const).map(([page,label]) =>
-                  <button key={page} type="button" aria-current={view === page ? "page" : undefined} onClick={() => setView(page)}>{label}</button>)}
-              </nav>}
+              {profileActive && view !== "admin" && (
+                <div className={collections.subnav}>
+                  <PillTabList as="nav" aria-label="个人中心" className="w-fit max-w-full">
+                    {([["profile", "个人资料"], ["history", "对局记录"]] as const).map(([page, label]) => {
+                      const active = view === page;
+                      return (
+                        <button
+                          key={page}
+                          type="button"
+                          aria-current={active ? "page" : undefined}
+                          onClick={() => setView(page)}
+                          className={TAB_BASE + " " + (active ? TAB_ACTIVE : TAB_IDLE)}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </PillTabList>
+                </div>
+              )}
               {view === "history" && <div className="min-h-0 flex-1"><HistoryPanel /></div>}
               {view === "profile" && (
                 <div className="min-h-0 flex-1"><ProfilePanel
@@ -443,9 +484,16 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
           </main>
 
 
-          {socialOpen && <aside aria-label="好友与聊天" data-paper-ui className={"z-20 flex min-h-0 flex-col border-l bg-[var(--paper)] p-3 text-[var(--ink)] " + (wide ? "w-80 shrink-0" : "absolute inset-y-0 right-0 w-full max-w-sm shadow-xl")}>
-            <FriendsPanel open embedded onClose={() => setSocialOpen(false)} />
-          </aside>}
+          {/* 好友栏整条贴右缘拉满高度，白底覆盖在主区之上，不再占用分栏宽度也不露出后面的灰。 */}
+          {socialOpen && (
+            <aside
+              aria-label="好友与聊天"
+              data-paper-ui
+              className="pointer-events-none absolute inset-y-0 right-0 z-30 flex min-h-0 text-on-surface [padding-right:var(--layout-safe-right,0px)]"
+            >
+              <FriendsPanel open embedded onClose={() => setSocialOpen(false)} />
+            </aside>
+          )}
         </div>
         <PlayerListPanel open={showPlayerList} onClose={() => setShowPlayerList(false)} />
         <InviteNotifyOverlay />

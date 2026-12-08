@@ -3,10 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [panel, layoutPage, layoutFixture] = await Promise.all([
+const [panel, layoutPage, layoutFixture, siteChrome] = await Promise.all([
   read("../src/components/home/AdminPanel.tsx"),
   read("../src/app/layout-verification/admin-panel/page.tsx"),
   read("../src/components/home/AdminPanelLayoutVerification.tsx"),
+  read("../src/components/ui/SiteChrome.tsx"),
 ]);
 
 const panelSlice = (id, nextId) => {
@@ -70,7 +71,8 @@ test("分页具备完整 tab 语义和键盘切换", () => {
 test("窄屏分页可横向滚动且触控、安全区尺寸合规", () => {
   assert.match(panel, /overflow-x-auto overscroll-x-contain/);
   assert.match(panel, /min-w-\[32rem\]/);
-  assert.match(panel, /min-h-11 min-w-28/);
+  assert.match(panel, /className=\{TAB_BASE \+ " min-w-28 "/);
+  assert.match(siteChrome, /export const TAB_BASE\s*=\s*"[^"]*\bmin-h-11\b/);
   assert.match(panel, /top-\[var\(--layout-safe-top,env\(safe-area-inset-top\)\)\]/);
   assert.match(panel, /var\(--layout-safe-bottom,env\(safe-area-inset-bottom\)\)/);
 });

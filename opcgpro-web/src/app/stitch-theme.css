@@ -1,0 +1,494 @@
+/*
+ * Stitch 设计系统（项目 5218067742491369923）落地为 Tailwind v4 主题令牌。
+ * 数值取自参考屏内联 tailwind.config，逐项对齐，勿凭感觉改。
+ *
+ * 命名空间：--color-* 色板 / --font-* 字族 / --text-* 字号阶梯 /
+ * --spacing-* 命名间距 / --duration-* 过渡时长。
+ *
+ * 品牌主色不进本文件的 @theme 硬编码：#563879 只是「默认强调色」，
+ * 实际值由 src/store/appearance.ts 注入的 --day-accent 决定，
+ * 经 Campaign.module.css 的 .theme 派生出 --brand / --brand-fill / --cover / --cover-deep。
+ */
+@theme {
+  /* ── 色板 ─────────────────────────────────────────── */
+  /*
+   * 主色令牌不再写死 #563879，而是绑到 AppearanceSync 注入在 :root 的 --day-accent。
+   * 不能依赖 .theme 类：<body className={styles.theme}> 经 CSS Module 哈希后是
+   * Campaign-module__xxx__theme，任何裸 .theme 选择器都匹配不上，切换主题色时
+   * 顶栏会变而 bg-primary 按钮不变。绑定 var() 后 :root 一处改动全站跟随。
+   */
+  /*
+   * 主色令牌不再写死 #563879，而是绑到 AppearanceSync 注入在 :root 的 --day-accent。
+   * 不能依赖 .theme 类：<body className={styles.theme}> 经 CSS Module 哈希后是
+   * Campaign-module__xxx__theme，任何裸 .theme 选择器都匹配不上，切换主题色时
+   * 顶栏会变而 bg-primary 按钮不变。绑定 var() 后 :root 一处改动全站跟随。
+   */
+  --color-primary: var(--day-accent, #563879);
+  --color-on-primary: #ffffff;
+  --color-primary-dark: color-mix(in srgb, var(--day-accent, #563879) 48%, #100f13);
+  --color-primary-hover: color-mix(in srgb, var(--day-accent, #563879) 75%, #17131b);
+  --color-primary-tint: color-mix(in srgb, var(--day-accent, #563879) 8%, #ffffff);
+  --color-primary-container: color-mix(in srgb, var(--day-accent, #563879) 16%, #ffffff);
+  --color-on-primary-container: color-mix(in srgb, var(--day-accent, #563879) 70%, #100f13);
+  --color-surface: #ffffff;
+  --color-on-surface: #18181b;
+  --color-surface-background: #f5f5f7;
+  --color-surface-subtle: #ececf0;
+  --color-on-surface-muted: #52525b;
+  --color-outline: #d4d4dc;
+  --color-outline-strong: #b4b4c2;
+  --color-tcg-red: #c62828;
+  --color-tcg-green: #1b7a43;
+  --color-tcg-blue: #1565c0;
+  --color-tcg-purple: #563879;
+  --color-tcg-black: #27272a;
+  --color-tcg-yellow: #d97706;
+  --color-success: #1b7a43;
+  --color-warning: #b36205;
+  --color-error: #ba1a1a;
+
+  /* ── 字族（自托管 woff2，见 stitch-fonts.css） ─────── */
+  --font-display: "Mulish", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-headline: "Mulish", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-title: "Mulish", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-body: "Instrument Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-label: "Instrument Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "Source Code Pro", "Noto Sans SC", ui-monospace, SFMono-Regular, monospace;
+
+  /* ── 字号阶梯 ─────────────────────────────────────── */
+  --text-display-lg: 36px;
+  --text-display-lg--line-height: 44px;
+  --text-display-lg--letter-spacing: -0.5px;
+  --text-display-lg--font-weight: 800;
+  --text-display-lg-mobile: 28px;
+  --text-display-lg-mobile--line-height: 34px;
+  --text-display-lg-mobile--letter-spacing: -0.25px;
+  --text-display-lg-mobile--font-weight: 800;
+  --text-headline-lg: 24px;
+  --text-headline-lg--line-height: 32px;
+  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-lg--font-weight: 700;
+  --text-headline-md: 20px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.15px;
+  --text-headline-md--font-weight: 700;
+  --text-title-md: 16px;
+  --text-title-md--line-height: 24px;
+  --text-title-md--font-weight: 700;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 22px;
+  --text-body-md--font-weight: 400;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 20px;
+  --text-body-sm--font-weight: 400;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 600;
+  --text-label-md: 13px;
+  --text-label-md--line-height: 18px;
+  --text-label-md--font-weight: 600;
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--font-weight: 600;
+  --text-mono-md: 13px;
+  --text-mono-md--line-height: 18px;
+  --text-mono-md--font-weight: 600;
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+  --text-mono-sm--font-weight: 500;
+
+  /*
+   * 圆角不覆盖 v4 默认：全局 --radius-* 会改到牌桌等既有界面（627 处 rounded-*）。
+   * 参考屏的 rounded/rounded-sm/xs/md/lg = 8/6/4/12/16px，
+   * 在标记里用显式任意值表达，互不影响。
+   */
+
+  /* ── 命名间距 ─────────────────────────────────────── */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 48px;
+  --spacing-page-margin: 32px;
+
+  /* ── 过渡 ─────────────────────────────────────────── */
+  --duration-state-change: 120ms;
+  --duration-card-lift: 180ms;
+  --ease-state-change: ease-out;
+  --ease-card-lift: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/*
+ * 语义令牌收敛到 :root / html 层级。
+ * 原先这里用 :where(.theme) 覆盖，但 <body className={styles.theme}> 的类名被
+ * CSS Module 哈希成 Campaign-module__xxx__theme，裸 .theme 永不命中，于是
+ * --color-primary 一直停在 @theme 的静态值。改用 :root 后与挂载类名彻底解耦。
+ */
+:root {
+  /*
+   * 纸面分层直接取 Stitch 参考稿内联 tailwind.config 的权威值，
+   * 不再用 color-mix 从 --ink 推算——推算值（#E0DFE1 / #C5C4C7）比参考稿
+   * 的 #D4D4DC / #B4B4C2 更浅更灰，会让所有描边比设计稿淡一档。
+   * 夜间分支由 html[data-appearance="night"] 覆盖。
+   */
+  --paper: #ffffff;
+  --wash: #f5f5f7;
+  --ink: #18181b;
+  --muted-ink: #52525b;
+
+  --color-surface: #ffffff;
+  --color-surface-background: #f5f5f7;
+  --color-surface-subtle: #ececf0;
+  --color-on-surface: #18181b;
+  --color-on-surface-muted: #52525b;
+  --color-outline: #d4d4dc;
+  --color-outline-strong: #b4b4c2;
+  --color-tcg-purple: var(--day-accent, #563879);
+}
+
+/* 限制浅色模式下主题色的最高亮度，确保自定义浅色在纸面与白字上仍可辨认。 */
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --brand-accent: oklch(from var(--day-accent, #563879) min(l, .49) c h);
+  }
+}
+
+/* 夜间外观：站点页面沿用深色纸面，令牌整体切换。 */
+html[data-appearance="night"] {
+  --paper: #24212a;
+  --wash: #19171e;
+  --ink: #f4f0f6;
+  --muted-ink: #c4bdcd;
+  /* 状态色需在深色纸面重新提亮：默认 #1b7a43 在 #24212a 上对比度仅 2.95。 */
+  --color-success: #79ddb1;
+}
+
+/*
+ * 参考屏内联样式里重复出现的构件，抽成全局类以便逐屏复用。
+ * 顶栏渐变对齐 Stitch 参考稿：135° 斜向，#241536 → #563879。
+ * 深端按品牌色压暗到参考稿亮度，玩家改主题色时整条渐变仍跟着变。
+ */
+@layer components {
+  .header-gradient {
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--brand-accent, #563879) 34%, #0a0612) 0%,
+      var(--brand-accent, #563879) 100%
+    );
+  }
+
+  /*
+   * 首页 Hero：插画整幅铺满，左侧压一层 50% 白把文字托住，向右淡出到无。
+   *
+   * 实白段按「文案列宽度」定，不按视口百分比：文案列是 max-w-xl(36rem) + px-page-margin
+   * 的固定宽度，视口一宽同一个百分比就落到屏幕中间，白带会一路拖到屏幕中央。
+   * 36rem + padding 再留 2rem 余量；用 rem 而非 px，是因为 1920/2240/2880 起根字号会放大到
+   * 17.5/20/22px，写死 px 会把 2K、4K 上的文案露在白区外。
+   * 50% 白只做「提亮托字」，不把左半幅变成白纸：插画透出约一半，深色标题仍远高于 AA。
+   *
+   * 止点里的 +2.5% 与文案容器的右移量一致：文案整体右移了 2.5% 视口宽，蒙版实白止点
+   * 必须跟着右移，否则文案右缘会露在白区外。
+   */
+  .hero-scrim {
+    --scrim-edge: min(calc(38rem + var(--spacing-page-margin, 32px) + 2.5%), 95%);
+    --scrim-solid: color-mix(in srgb, var(--color-surface, #ffffff) 50%, transparent);
+    --scrim-fade: var(--color-surface-background, #f5f5f7);
+    background: linear-gradient(
+      90deg,
+      var(--scrim-solid) 0,
+      var(--scrim-solid) var(--scrim-edge),
+      color-mix(in srgb, var(--scrim-fade) 32%, transparent) calc(var(--scrim-edge) + 3.5%),
+      color-mix(in srgb, var(--scrim-fade) 10%, transparent) calc(var(--scrim-edge) + 7%),
+      transparent calc(var(--scrim-edge) + 11%)
+    );
+  }
+
+  /*
+   * 窄屏（≤900px）：文案列几乎顶满视口宽度（390×844 实测内容右缘到 91.8%），
+   * 0.5 白撑不住——标题和卡牌数会直接压在插画细节上读不清。
+   * 这一档把不透明度提到 0.9、止点放到 68%，文字区读得清，右侧仍留约三成插画。
+   */
+  @media (max-width: 900px) {
+    .hero-scrim {
+      --scrim-edge: 68%;
+      --scrim-solid: color-mix(in srgb, var(--color-surface, #ffffff) 90%, transparent);
+      background: linear-gradient(
+        90deg,
+        var(--scrim-solid) 0,
+        var(--scrim-solid) var(--scrim-edge),
+        color-mix(in srgb, var(--scrim-fade) 55%, transparent) calc(var(--scrim-edge) + 9%),
+        color-mix(in srgb, var(--scrim-fade) 15%, transparent) calc(var(--scrim-edge) + 18%),
+        transparent calc(var(--scrim-edge) + 27%)
+      );
+    }
+  }
+
+  /*
+   * 文字压在插画上：日间用极淡白描边托住深色字；夜间字是浅色，描边要反过来用深色，
+   * 否则浅字 + 白描边在亮插画上糊成一片（1440×900 夜间实测）。
+   */
+  .hero-content {
+    text-shadow:
+      0 1px 2px rgb(255 255 255 / 0.7),
+      0 0 10px rgb(255 255 255 / 0.45);
+  }
+
+  html[data-appearance="night"] .hero-content {
+    text-shadow:
+      0 1px 3px rgb(0 0 0 / 0.55),
+      0 0 12px rgb(0 0 0 / 0.4);
+  }
+
+  /* 搜索框自带实色底与描边，再叠描边会发糊。 */
+  .hero-content [role="search"] {
+    text-shadow: none;
+  }
+
+  /*
+   * 夜间插画本身是亮的，0.5 深色蒙版叠上去只会变成一层灰雾，浅色标题反而更糊。
+   * 夜间单独加深到 0.88，让纸面真正压住插画；日间维持 0.5 的轻托。
+   */
+  html[data-appearance="night"] .hero-scrim {
+    --scrim-solid: color-mix(in srgb, var(--color-surface, #24212a) 88%, transparent);
+  }
+
+  .physical-card {
+    box-shadow:
+      0 12px 24px rgb(24 24 27 / 0.22),
+      0 4px 8px rgb(36 21 54 / 0.14),
+      inset 0 0 0 1px rgb(255 255 255 / 0.35);
+    transition:
+      transform 180ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .physical-card:hover {
+    box-shadow:
+      0 18px 32px rgb(36 21 54 / 0.3),
+      0 6px 14px rgb(24 24 27 / 0.18),
+      inset 0 0 0 1px rgb(250 204 21 / 0.7);
+    z-index: 30;
+  }
+
+  .foil-sheen {
+    background: linear-gradient(
+      125deg,
+      rgb(255 255 255 / 0) 28%,
+      rgb(255 255 255 / 0.24) 46%,
+      rgb(250 204 21 / 0.16) 52%,
+      rgb(255 255 255 / 0) 68%
+    );
+  }
+
+  .hero-condensed {
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .online-dot {
+    background-color: #22c55e;
+  }
+
+  .stitch-container {
+    width: 100%;
+    max-width: var(--app-stage-showcase, clamp(1200px, 90vw, 2240px));
+    margin-inline: auto;
+  }
+
+  .stitch-workbench {
+    width: 100%;
+    max-width: var(--app-stage-workspace, clamp(1200px, 92vw, 2320px));
+    margin-inline: auto;
+  }
+}
+
+/*
+ * 全站等比缩放（仅作用于非 /game 牌桌页面）：
+ * 1. /game 页面挂载了 [data-stage="game"]，不匹配 :not(:has([data-stage="game"]))，根字号恒为 16px。
+ * 2. 其余站点页面在 1080P（17.5px ≈ 1.09x）、2K（20px = 1.25x）、4K（22px = 1.375x）按比例放大根字号，
+ *    使 Header、按钮、表单、卡片、间距、图标以及 rem 化的 --text-* 令牌全站同步等比放大。
+ * 3. 舞台容器改用 px/vw 限制，防止 1rem 放大后容器撑破视口。
+ */
+:root {
+  --app-font-scale: 1;
+  --app-gutter: clamp(16px, 2.5vw, 32px);
+  --app-stage-showcase: clamp(1200px, 90vw, 2240px);
+  --app-stage-workspace: clamp(1200px, 96vw, 2460px);
+
+  --text-display-lg: 2.25rem;
+  --text-display-lg--line-height: 2.75rem;
+  --text-headline-lg: 1.5rem;
+  --text-headline-lg--line-height: 2rem;
+  --text-headline-md: 1.25rem;
+  --text-headline-md--line-height: 1.75rem;
+  --text-title-md: 1rem;
+  --text-title-md--line-height: 1.5rem;
+  --text-body-md: 0.875rem;
+  --text-body-md--line-height: 1.375rem;
+  --text-body-sm: 0.8125rem;
+  --text-body-sm--line-height: 1.25rem;
+  --text-label-lg: 0.875rem;
+  --text-label-lg--line-height: 1.25rem;
+  --text-label-md: 0.8125rem;
+  --text-label-md--line-height: 1.125rem;
+  --text-label-sm: 0.75rem;
+  --text-label-sm--line-height: 1rem;
+  --text-mono-md: 0.8125rem;
+  --text-mono-md--line-height: 1.125rem;
+  --text-mono-sm: 0.75rem;
+  --text-mono-sm--line-height: 1rem;
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --app-font-scale: 1.03;
+    --app-gutter: clamp(24px, 2.4vw, 40px);
+  }
+}
+
+@media (min-width: 1920px) {
+  :root {
+    --app-font-scale: 1.09375;
+    --app-gutter: clamp(32px, 2.2vw, 48px);
+    --spacing-page-margin: 40px;
+  }
+
+  html:not(:has([data-stage="game"])) {
+    font-size: 17.5px;
+  }
+}
+
+@media (min-width: 2240px) {
+  :root {
+    --app-font-scale: 1.25;
+    --app-gutter: clamp(40px, 2.4vw, 64px);
+    --spacing-page-margin: 48px;
+  }
+
+  html:not(:has([data-stage="game"])) {
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 2880px) {
+  :root {
+    --app-font-scale: 1.375;
+    --app-gutter: clamp(48px, 2.6vw, 80px);
+  }
+
+  html:not(:has([data-stage="game"])) {
+    font-size: 22px;
+  }
+}
+
+/*
+ * 浅色文档流外观：除 /game 牌桌外的所有页面。
+ * 原先靠 html[data-stitch-ui="site"]，但该属性从未被挂载，规则整段失效，
+ * body 于是停在 Campaign.module.css .theme 的 --night 深色底上。
+ * /game 的 data-stage="game" 挂在 LayoutPreviewRoute 的内层 div（不是 html），
+ * 所以用 :has() 从 html 反向排除，比检查 html 自身属性准确。
+ */
+html:not(:has([data-stage="game"])) {
+  background: #f5f5f7;
+  color-scheme: light;
+}
+
+html:not(:has([data-stage="game"])) body {
+  background: #f5f5f7;
+  color: #18181b;
+  font-family: "Instrument Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 外观切换为夜间时，站点页面沿用夜间纸面，不残留浅色底。 */
+html:not(:has([data-stage="game"]))[data-appearance="night"] {
+  background: #19171e;
+  color-scheme: dark;
+}
+
+html:not(:has([data-stage="game"]))[data-appearance="night"] body {
+  background: #19171e;
+  color: #f4f0f6;
+}
+
+/* 动效总开关沿用 globals.css 的全局拦截；此处只补齐新增构件的降级。 */
+html:not([data-visual-effects="on"]) .physical-card {
+  transition: none;
+}
+
+/*
+ * ── 滚动条 ─────────────────────────────────────────────────────
+ * 站点浅色纸面用 6px 细窄悬浮条：透明轨道 + 半透明圆角滑块，
+ * hover 时加深并微染主题色；/game 深色舞台用亮色半透明滑块。
+ * Firefox 走 scrollbar-width/scrollbar-color，Chromium 走 ::-webkit-scrollbar。
+ */
+:where(html:not(:has([data-stage="game"]))),
+:where(html:not(:has([data-stage="game"]))) * {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(82 82 91 / 0.28) transparent;
+}
+
+:where(html:not(:has([data-stage="game"]))) *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+:where(html:not(:has([data-stage="game"]))) *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:where(html:not(:has([data-stage="game"]))) *::-webkit-scrollbar-thumb {
+  background-color: rgb(82 82 91 / 0.28);
+  border-radius: 9999px;
+}
+
+:where(html:not(:has([data-stage="game"]))) *::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-primary, #563879) 52%, transparent);
+}
+
+:where(html:not(:has([data-stage="game"]))) *::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 内部滚动区（图鉴网格、卡组列表、弹窗抽屉、聊天列表）沿用同一套细条。 */
+[data-paper-ui] {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(82 82 91 / 0.28) transparent;
+}
+
+/* 深色牌桌舞台：滑块改用亮色半透明，避免在深底上看不见。 */
+[data-stage="game"],
+[data-stage="game"] * {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.28) transparent;
+}
+
+[data-stage="game"] *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+[data-stage="game"] *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-stage="game"] *::-webkit-scrollbar-thumb {
+  background-color: rgb(255 255 255 / 0.24);
+  border-radius: 9999px;
+}
+
+[data-stage="game"] *::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(255 255 255 / 0.42);
+}
+
+/* 尊重减少动效偏好：滑块过渡一并关掉。 */
+@media (prefers-reduced-motion: reduce) {
+  *::-webkit-scrollbar-thumb {
+    transition: none;
+  }
+}
