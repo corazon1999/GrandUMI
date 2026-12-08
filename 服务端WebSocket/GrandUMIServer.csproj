@@ -17,6 +17,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="GrandUMIServer.Tests" />
     <InternalsVisibleTo Include="GrandUMI.ProcessWorkerFixture" />
+    <EmbeddedResource Include="..\opcgpro-web\src\data\leaderIntroQuotes.json" LogicalName="GrandUMI.LeaderIntroQuotes.json" />
   </ItemGroup>
 
   <ItemGroup>

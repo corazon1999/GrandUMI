@@ -8,6 +8,7 @@ import { motion } from "framer-motion";
 import { getGameCard } from "@/data/CardLoader";
 import leaderIntroQuotes from "@/data/leaderIntroQuotes.json";
 import { useGameStore } from "@/store/gameStore";
+import { useNetStore } from "@/store/netStore";
 import { advanceImageFallback, CARD_BACK_SRC, displaySrc } from "@/lib/sprite";
 import { LeaderChampionBadge } from "@/components/ui/LeaderChampionBadge";
 import PlayerName from "@/components/ui/PlayerName";
@@ -212,8 +213,9 @@ export default function LeaderClashOverlay({ ready, onComplete }: Props) {
   const opponentSprite = opponentLeader?.sprite || CARD_BACK_SRC;
   const myLeaderName = myLeader?.name || myLeaderNumber;
   const opponentLeaderName = opponentLeader?.name || opponentLeaderNumber;
-  const myQuote = getLeaderIntroQuote(myLeaderNumber, myLeaderName);
-  const opponentQuote = getLeaderIntroQuote(opponentLeaderNumber, opponentLeaderName);
+  const quotes = useNetStore((state) => state.leaderIntroQuotes?.quotes);
+  const myQuote = quotes?.[myLeaderNumber] ?? getLeaderIntroQuote(myLeaderNumber, myLeaderName);
+  const opponentQuote = quotes?.[opponentLeaderNumber] ?? getLeaderIntroQuote(opponentLeaderNumber, opponentLeaderName);
 
   const introKey = useMemo(() => {
     if (!myLeaderId || !opponentLeaderId) return "";

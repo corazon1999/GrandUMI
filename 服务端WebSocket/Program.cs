@@ -252,10 +252,10 @@ var adminOperationsMetricsCache = new AdminOperationsMetricsCache(
 
 var tournamentStore = new TournamentStore(Path.Combine(Path.GetDirectoryName(playerDataStore.DatabasePath)!, "tournaments.db"));
 TournamentRuntime.Initialize(tournamentStore);
-var matchEnvironmentDirectory = Environment.GetEnvironmentVariable("GRANDUMI_DATA_DIR");
-MatchEnvironmentStore.Initialize(Path.Combine(
-    string.IsNullOrWhiteSpace(matchEnvironmentDirectory) ? Path.GetDirectoryName(playerDataStore.DatabasePath)! : matchEnvironmentDirectory,
-    "match-environment.json"));
+var runtimeDataDirectory = Environment.GetEnvironmentVariable("GRANDUMI_DATA_DIR");
+if (string.IsNullOrWhiteSpace(runtimeDataDirectory)) runtimeDataDirectory = Path.GetDirectoryName(playerDataStore.DatabasePath)!;
+MatchEnvironmentStore.Initialize(Path.Combine(runtimeDataDirectory, "match-environment.json"));
+LeaderIntroQuoteStore.Initialize(Path.Combine(runtimeDataDirectory, "leader-intro-quotes.json"));
 GameRoomManager.InitializeMaintenance(Path.Combine(
     Path.GetDirectoryName(playerDataStore.DatabasePath)!,
     "maintenance-state.json"));
@@ -297,6 +297,7 @@ if (!string.IsNullOrEmpty(adminSocket))
     MaintenanceControlEndpoints.Map(app);
     AdminTitleEndpoints.Map(app, sharedAccountDatabase);
     MatchEnvironmentEndpoints.Map(app);
+    LeaderIntroQuoteEndpoints.Map(app);
 }
 InternationalAuthEndpoints.Map(app, internationalAuth, accountAuthenticationStore);
 app.UseWebSockets(new WebSocketOptions

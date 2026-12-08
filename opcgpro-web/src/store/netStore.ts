@@ -35,6 +35,7 @@ import type {
   RankedMode,
   MatchQueueKind,
   MsgMatchEnvironment,
+  MsgLeaderIntroQuotes,
   SpectateMode,
   CardRulesetSummary,
   AdminDeploymentStatus,
@@ -205,6 +206,7 @@ interface NetStore {
   matchState: MatchState;
   matchQueueKind: MatchQueueKind;
   matchEnvironment: MsgMatchEnvironment | null;
+  leaderIntroQuotes: MsgLeaderIntroQuotes | null;
   selectedDeck: SelectedDeck | null;
   opponentName: string;
   rankProfile: RankProfileSnapshot | null;
@@ -283,6 +285,7 @@ interface NetStore {
   setMatchState: (s: MatchState) => void;
   setMatchQueueKind: (kind: MatchQueueKind) => void;
   setMatchEnvironment: (environment: MsgMatchEnvironment) => void;
+  setLeaderIntroQuotes: (quotes: MsgLeaderIntroQuotes) => void;
   setSelectedDeck: (deck: SelectedDeck | null) => void;
   setOpponentName: (name: string) => void;
   beginRankSnapshotRequest: (mode: RankedMode, requestId: string) => void;
@@ -379,6 +382,7 @@ const initialState = {
   matchState: "idle" as MatchState,
   matchQueueKind: "casualStandard" as const,
   matchEnvironment: null,
+  leaderIntroQuotes: null,
   selectedDeck: null as SelectedDeck | null,
   opponentName: "",
   rankProfile: null as RankProfileSnapshot | null,
@@ -515,6 +519,8 @@ export const useNetStore = create<NetStore>((set) => ({
   setMatchQueueKind: (matchQueueKind) => set({ matchQueueKind }),
   setMatchEnvironment: (matchEnvironment) => set((state) =>
     (state.matchEnvironment?.revision ?? -1) >= matchEnvironment.revision ? state : { matchEnvironment }),
+  setLeaderIntroQuotes: (leaderIntroQuotes) => set((state) =>
+    (state.leaderIntroQuotes?.revision ?? -1) >= leaderIntroQuotes.revision ? state : { leaderIntroQuotes }),
 
   setSelectedDeck: (deck) => set({ selectedDeck: deck }),
 

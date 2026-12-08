@@ -17,7 +17,7 @@ const penaltyKinds = {mute:"禁言",match_ban:"禁止匹配",spectate_chat_ban:"
 function environmentName() { return identity.demo ? "本地演练库" : identity.production ? "正式服" : "已配置业务库"; }
 const eventStatuses = {pending:"待审核",approved:"开放报名",swiss:"瑞士轮",cut:"淘汰赛",completed:"已结束",cancelled:"已取消",rejected:"已驳回"};
 const tiers = {Silver:"银色",Gold:"金色",Rainbow:"棱彩"};
-const auditNames = {case_transition:"案件状态变更",admin_player_search:"查询玩家",create_case:"创建案件",maintenance_set_intent:"请求变更维护模式",maintenance_set:"维护模式变更",player_title_grant_intent:"请求变更称号",player_title_grant:"玩家称号变更",match_environment_publish_intent:"请求发布匹配环境",match_environment_publish:"发布匹配环境"};
+const auditNames = {case_transition:"案件状态变更",admin_player_search:"查询玩家",create_case:"创建案件",maintenance_set_intent:"请求变更维护模式",maintenance_set:"维护模式变更",player_title_grant_intent:"请求变更称号",player_title_grant:"玩家称号变更",match_environment_publish_intent:"请求发布匹配环境",match_environment_publish:"发布匹配环境",leader_intro_quote_publish_intent:"请求发布领航台词",leader_intro_quote_publish:"发布领航台词"};
 const matchQueueLabels = {ranked:"标准排位",rankedWild:"超限排位",casualStandard:"标准休闲",casual:"超限休闲"};
 let identity = {account:null, demo:false};
 let generation = 0;
@@ -297,14 +297,69 @@ function bindNotices() {
   f.onsubmit=e=>{e.preventDefault();localStorage.setItem(draftKey(),input.value);message("草稿已保存在本机。");};
 }
 async function rules(q) {
-  const match=q.get("view")==="match";
+  const view=q.get("view") || "hex";
   const tabs='<div class="chips" aria-label="玩法规则分类">'+
-    '<a class="chip" href="#rules" aria-pressed="'+!match+'">海克斯品质</a>'+
-    '<a class="chip" href="#rules?view=match" aria-pressed="'+match+'">匹配环境</a></div>';
-  if (match) return title("玩法规则","配置排位与休闲使用的卡池") + tabs + await matchEnvironment(q);
+    [["hex","海克斯品质"],["match","匹配环境"],["leader-quotes","领航出场台词"]].map(([key,label])=>
+      '<a class="chip" href="'+esc(href("rules",{view:key==="hex"?null:key}))+
+      '" aria-pressed="'+(view===key)+'">'+label+'</a>').join("")+'</div>';
+  if (view==="match") return title("玩法规则","配置排位与休闲使用的卡池") + tabs + await matchEnvironment(q);
+  if (view==="leader-quotes") return title("玩法规则","管理开场动画中显示的领航台词") + tabs + await leaderIntroQuotes(q);
   const items=await api("work/rules"), tier=q.get("tier")||"", filtered=items.filter(h=>!tier||h.tier===tier);
   return title("玩法规则","当前数据环境使用的海克斯品质配置")+tabs+'<div class="chips">'+[["","全部"],...Object.entries(tiers)].map(([key,label])=>'<a class="chip" aria-pressed="'+(tier===key)+'" href="'+esc(href("rules",{tier:key}))+'">'+label+'</a>').join("")+'</div>'+
     panel("海克斯目录",filtered.map(h=>'<div class="row"><div class="row-title"><b>'+esc(h.name)+'</b><small>'+esc(h.description)+'</small></div>'+badge(tiers[h.tier]??h.tier)+'</div>').join("")||blank("没有该品质的条目。"),'<small>'+filtered.length+' 项</small>');
+}
+async function leaderIntroQuotes(q) {
+  try {
+    const {nodeId,revision,maximumLength,leaders}=await api("work/leader-intro-quotes");
+    const query=(q.get("q")||"").trim();
+    const term=query.toLowerCase();
+    const found=leaders.filter(card=>card.number.toLowerCase().includes(term)||card.name.toLowerCase().includes(term));
+    const selected=found.find(card=>card.number===q.get("leader")) || found[0];
+    const search='<form class="toolbar" id="leader-quote-search"><label class="search">'+
+      '<input type="search" name="query" aria-label="领航卡号或名称" placeholder="输入领航卡号或名称" value="'+esc(query)+
+      '"></label><button class="btn primary">查询</button></form>';
+    const list=found.map(card=>'<a class="row" href="'+esc(href("rules",{view:"leader-quotes",q:query,leader:card.number}))+
+      '" aria-current="'+(card===selected)+'"><span class="row-title"><b>'+esc(card.name)+'</b><small>'+
+      esc(card.number)+'</small></span>'+badge(card.quote===null?"默认":"自定义")+'</a>').join("");
+    const editor=selected?'<form class="pane-body stack" id="leader-quote-editor" data-node="'+esc(nodeId)+
+      '" data-revision="'+esc(revision)+'" data-number="'+esc(selected.number)+'" data-name="'+esc(selected.name)+'">'+
+      '<h3>'+esc(selected.name)+' <small>'+esc(selected.number)+'</small></h3>'+
+      '<label class="field">出场台词<textarea name="quote" maxlength="'+esc(maximumLength)+'" rows="3" placeholder="'+
+      esc(selected.defaultQuote)+'">'+esc(selected.quote??"")+'</textarea><small>单行文字，留空发布将恢复默认台词。</small></label>'+
+      details([["默认台词",selected.defaultQuote]])+
+      '<div class="actions"><button class="btn primary">发布台词</button></div></form>':blank("请先选择领航。");
+    return search+'<div class="columns">'+panel("领航列表",'<div class="leader-quote-list">'+
+      (list||blank("没有匹配的领航。"))+'</div>','<small>'+found.length+' 张</small>')+
+      panel("台词编辑",editor,'<small>生效版本 '+esc(revision)+'</small>')+'</div>';
+  } catch(error) {
+    return panel("领航出场台词",blank(error.message));
+  }
+}
+function bindLeaderIntroQuotes() {
+  const search=workspace.querySelector("#leader-quote-search");
+  if (search) search.onsubmit=event=>{
+    event.preventDefault();
+    location.hash=href("rules",{view:"leader-quotes",q:search.elements.query.value.trim()});
+  };
+  const form=workspace.querySelector("#leader-quote-editor");
+  if (!form) return;
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const {node,revision,number,name}=form.dataset;
+    const quote=form.elements.quote.value.trim()||null;
+    const action=quote?"发布出场台词":"恢复默认台词";
+    if (!window.confirm("为「"+name+"」（"+number+"）"+action+"？")) return;
+    const button=form.querySelector("button");
+    button.disabled=true;
+    try {
+      await api("work/leader-intro-quotes",{number,quote,nodeId:node,expectedRevision:Number(revision),requestId:crypto.randomUUID()});
+      message(quote?"台词已发布。":"已恢复默认台词。");
+      if (workspace.contains(form)) await route();
+    } catch(error) {
+      message(error.message);
+      button.disabled=false;
+    }
+  };
 }
 async function matchEnvironment(q) {
   try {
@@ -414,7 +469,7 @@ async function route() {
     if(page==="players")bindPlayers();
     if(page==="cases")bindCases(q);
     if(page==="notices")bindNotices();
-    if(page==="rules")bindMatchEnvironment();
+    if(page==="rules"){bindMatchEnvironment();bindLeaderIntroQuotes();}
     if(page==="operations")bindOperations();
     if(page==="audit")workspace.querySelector("#verify-audit").onclick=async e=>{
       const b=e.currentTarget; b.disabled=true;

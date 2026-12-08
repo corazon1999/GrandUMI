@@ -50,6 +50,7 @@ import type {
   MsgUpdatePs,
   MsgEnterMatch,
   MsgMatchEnvironment,
+  MsgLeaderIntroQuotes,
   MsgEnterBotMatch,
   MsgCancelMatch,
   MsgSelectRankFaction,
@@ -355,6 +356,9 @@ export function registerHomeProtocols() {
         break;
       case "MsgMatchEnvironment":
         useNetStore.getState().setMatchEnvironment(msg as MsgMatchEnvironment);
+        break;
+      case "MsgLeaderIntroQuotes":
+        useNetStore.getState().setLeaderIntroQuotes(msg as MsgLeaderIntroQuotes);
         break;
       case "MsgEnterBotMatch":
         handleEnterBotMatch(msg as MsgEnterBotMatch);

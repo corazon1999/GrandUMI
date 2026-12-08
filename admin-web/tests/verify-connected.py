@@ -235,12 +235,25 @@ with game() as game_port, server("connected", maintenance=True) as admin_port:
               "expectedRevision": 0, "requestId": str(uuid.uuid4()), "allowedSets": [], "bannedCards": []}
     invoke("POST", environment_path, update, code=403, extra={"Origin": "https://grand-umi.com"})
     invoke("POST", environment_path, {**update, "allowedSets": ["UNKNOWN"]}, code=400)
+    quotes_path = "/api/work/leader-intro-quotes"
+    assert request(game_port, "GET", "/internal/admin/leader-intro-quotes")[0] == 404
+    invoke("GET", quotes_path, code=401, extra={"Cookie": ""})
+    quotes, _ = invoke("GET", quotes_path)
+    assert quotes["revision"] == 0
+    assert any(leader["number"] == "OP15-001" and leader["defaultQuote"] and leader["quote"] is None
+               for leader in quotes["leaders"])
+    quote = {"number": "OP15-001", "quote": "隔离验证台词", "nodeId": quotes["nodeId"],
+             "expectedRevision": 0, "requestId": str(uuid.uuid4())}
+    invoke("POST", quotes_path, quote, code=403, extra={"Origin": "https://grand-umi.com"})
+    invoke("POST", quotes_path, {**quote, "number": "OP15-003"}, code=400)
+    invoke("POST", quotes_path, {**quote, "quote": "第一行\n第二行"}, code=400)
     subprocess.run(["node", str(site / "tests" / "verify-match-environment.mjs"), str(game_port), str(admin_port),
                     str(site.parent / "卡牌数据" / "OP15.json")],
                    env={**child_env, "GRANDUMI_FIXTURE_PLAYER_PASSWORD": password,
                         "GRANDUMI_FIXTURE_ADMIN_COOKIE": headers["Cookie"]}, check=True)
     records, _ = invoke("GET", "/api/work/audit")
     assert sum(row["operation"] == "match_environment_publish" and row["result"] == "success" for row in records) == 3
+    assert sum(row["operation"] == "leader_intro_quote_publish" and row["result"] == "success" for row in records) == 2
 
 print("通过：Unix 套接字维护开关、TCP 拒绝、跨站拒绝、状态冲突、运行状态同步及审计。")
 print("通过：目录限制、重复授予、替换及登录提醒确认。")

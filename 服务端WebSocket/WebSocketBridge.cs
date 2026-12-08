@@ -655,6 +655,7 @@ public static partial class WebSocketBridge
             SendRankSnapshot(s);
             SendMaintenanceState(s);
             Send(s.SessionId, MatchEnvironmentMessage(MatchEnvironmentStore.Shared.Current));
+            Send(s.SessionId, LeaderIntroQuoteMessage(LeaderIntroQuoteStore.Shared.Current));
             Log($"登录 ✅ {playerData.Account}");
 
             // 两个登录请求并发时，只有当前账号索引指向的最新连接有权恢复房间。

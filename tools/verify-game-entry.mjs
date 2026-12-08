@@ -90,6 +90,8 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
       matched = true;
       const send = value => sockets.at(-1).send(JSON.stringify(value));
       if (mode === "storage-failure") {
+        send({ proto: "MsgLeaderIntroQuotes", revision: 2, quotes: { "OP15-001": "新世界，就从这场对局开始！" } });
+        send({ proto: "MsgLeaderIntroQuotes", revision: 1, quotes: {} });
         const environment = (name, allowedSets = [], bannedCards = []) => ({ name, allowedSets, bannedCards });
         const queues = { ranked: environment("常规排位"), rankedWild: environment("超限排位"),
           casualStandard: environment("常规休闲"), casual: environment("超限休闲") };
@@ -139,7 +141,8 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
       }
       assert.deepEqual(errors, [], `${mode} 入场出现浏览器异常。`);
       if (mode === "storage-failure") {
-        await current.waitForFunction(() => document.querySelector('[aria-label="开场领航对决动画"]'));
+        const opening = current.getByRole("dialog", { name: "开场领航对决动画" });
+        await opening.locator("blockquote", { hasText: "新世界，就从这场对局开始！" }).first().waitFor();
         const deadline = Date.now() + 4000;
         while (!prepared && Date.now() < deadline) await current.waitForTimeout(20);
         assert.equal(prepared, 1, "演出中资料齐备即应发送一次准备");

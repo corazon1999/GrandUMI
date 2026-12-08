@@ -52,6 +52,7 @@ nav { display: grid; gap: 3px; padding: 24px 12px; overflow-y: auto; }
 .metric b { display: block; font: 750 clamp(30px,3.4vw,50px)/1.15 Georgia,serif; margin: 5px 0; font-variant-numeric: lining-nums tabular-nums; }
 .metric span { display: block; font-size: 14px; font-weight: 650; }
 .columns { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(260px,1fr); gap: 18px; align-items: start; }
+.leader-quote-list { max-height: 29rem; overflow-y: auto; }
 .stack { display: grid; gap: 18px; }
 .panel { min-width: 0; background: var(--paper); border: 1px solid var(--rule); border-top: 3px solid var(--ink); border-radius: 3px; overflow: hidden; }
 .panel-head,.toolbar,.actions,.title-row { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px; }

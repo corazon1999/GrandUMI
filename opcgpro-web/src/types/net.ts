@@ -368,6 +368,12 @@ export interface MsgMatchEnvironment extends MsgBase {
   queues: Record<Exclude<MatchQueueKind, "hex">, MatchEnvironment>;
 }
 
+export interface MsgLeaderIntroQuotes extends MsgBase {
+  proto: "MsgLeaderIntroQuotes";
+  revision: number;
+  quotes: Record<string, string>;
+}
+
 export interface MsgSelectRankFaction extends MsgBase {
   proto: "MsgSelectRankFaction";
   faction: RankFaction;
@@ -2140,6 +2146,7 @@ export type AnyMsg =
   | MsgImportDecks
   | MsgEnterMatch
   | MsgMatchEnvironment
+  | MsgLeaderIntroQuotes
   | MsgCancelMatch
   | MsgSelectRankFaction
   | MsgEquipSeasonTitle

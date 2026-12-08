@@ -155,6 +155,7 @@
     "MsgJoinRoom",
     "MsgKickSpectator",
     "MsgLeaderChampionQuery",
+    "MsgLeaderIntroQuotes",
     "MsgLeaderLeaderboard",
     "MsgLeaderMatchupMatrix",
     "MsgLeaderMatchups",
