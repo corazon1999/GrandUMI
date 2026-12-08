@@ -188,6 +188,21 @@ internal static class InternationalAuthEndpoints
             qqWhitelistRequired = false,
         }));
 
+        routes.MapPost("/logout", (HttpContext context, LogoutInput input) =>
+        {
+            if (options.Origin is not null && !IsSameOrigin(context, options))
+                return Problem(403, "无法验证请求来源。");
+            if (input.Token is not { Length: 43 } token
+                || !token.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_'))
+                return Problem(400, "会话凭据格式无效。");
+            try
+            {
+                accounts.RevokeSession(input.Account ?? "", token);
+                return Results.NoContent();
+            }
+            catch (PlayerDataValidationException error) { return Problem(400, error.Message); }
+        }).RequireRateLimiting("international-auth");
+
         routes.MapPost("/email/start", async (HttpContext context, EmailStart input) =>
         {
             if (options.Smtp is not { } smtp) return Problem(503, "邮箱注册暂未开放。");
@@ -327,6 +342,7 @@ internal static class InternationalAuthEndpoints
     }
 
     internal sealed record RecoveryStart(string? Contact);
+    internal sealed record LogoutInput(string? Account, string? Token);
     internal sealed record RecoveryComplete(string? Token, string? Password);
     internal sealed record EmailStart(string? Email);
     internal sealed record EmailComplete(string? Token, string? Account, string? Password);

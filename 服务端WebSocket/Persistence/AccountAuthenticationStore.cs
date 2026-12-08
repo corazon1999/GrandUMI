@@ -182,6 +182,26 @@ public sealed partial class AccountAuthenticationStore
         }
     }
 
+    public void RevokeSession(string account, string token)
+    {
+        var normalizedAccount = NormalizeAccount(account);
+        if (_fixedTestAccounts?.Contains(normalizedAccount) == true)
+        {
+            _fixedTestAccounts.Authentication.RevokeSession(normalizedAccount, token);
+            return;
+        }
+
+        using var connection = _accounts.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            DELETE FROM shared_player_auth_sessions
+            WHERE account_key=$accountKey AND token_hash=$tokenHash;
+            """;
+        command.Parameters.AddWithValue("$accountKey", normalizedAccount.ToUpperInvariant());
+        command.Parameters.AddWithValue("$tokenHash", HashToken(token));
+        command.ExecuteNonQuery();
+    }
+
     public PasswordChangeResult ChangePassword(string account, string currentPassword, string newPassword)
     {
         var normalizedAccount = NormalizeAccount(account);

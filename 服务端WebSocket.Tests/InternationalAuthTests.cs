@@ -162,6 +162,42 @@ public sealed class InternationalAuthTests : IDisposable
         Assert.Equal(session.Account, _accounts.RedeemGoogleSignInTicket(Scope, next)!.Account);
     }
 
+    [Fact]
+    public async Task 退出登录只撤销当前令牌且可重复提交()
+    {
+        var registration = _accounts.BeginInternationalEmailRegistration(Scope, "logout@example.test")!;
+        var outgoing = _accounts.RegisterInternationalEmail(Scope, registration, "LogoutPlayer", "valid-password");
+        var other = _accounts.Authenticate(outgoing.Account, "valid-password", null);
+        Assert.True(other.Success);
+
+        var options = new InternationalAuthOptions(Scope, new Uri(Origin), null, null);
+        var builder = WebApplication.CreateSlimBuilder([]);
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseKestrel(server => server.Listen(IPAddress.Loopback, 0));
+        InternationalAuthEndpoints.ConfigureServices(builder.Services, options, _accounts);
+        await using var app = builder.Build();
+        app.UseRouting();
+        InternationalAuthEndpoints.Map(app, options, _accounts);
+        await app.StartAsync();
+        using var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(app.Urls.Single()) };
+        var payload = new { outgoing.Account, Token = outgoing.AuthToken };
+
+        client.DefaultRequestHeaders.Add("Origin", "https://other.example.test");
+        using var rejected = await client.PostAsJsonAsync(AuthPath + "/logout", payload);
+        Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
+        Assert.True(_accounts.Authenticate(outgoing.Account, null, outgoing.AuthToken).Success);
+
+        client.DefaultRequestHeaders.Remove("Origin");
+        client.DefaultRequestHeaders.Add("Origin", Origin);
+        using var first = await client.PostAsJsonAsync(AuthPath + "/logout", payload);
+        using var repeated = await client.PostAsJsonAsync(AuthPath + "/logout", payload);
+        Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, repeated.StatusCode);
+        Assert.False(_accounts.Authenticate(outgoing.Account, null, outgoing.AuthToken).Success);
+        Assert.True(_accounts.Authenticate(outgoing.Account, null, other.AuthToken).Success);
+        Assert.True(_accounts.Authenticate(outgoing.Account, "valid-password", null).Success);
+    }
+
     [Theory]
     [InlineData("CN")]
     [InlineData("JP")]

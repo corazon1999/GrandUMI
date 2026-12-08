@@ -1,12 +1,13 @@
 "use client";
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
-import { ArrowUpRight, Flag, MessageSquare, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Flag, LogOut, MessageSquare, ShieldCheck } from "lucide-react";
 import port from "./Campaign.module.css";
 import styles from "./PlayerCollection.module.css";
 import { isHunterAffiliation } from "@/lib/rankAffiliation";
 import HunterDefeatCount from "@/components/ui/HunterDefeatCount";
 import { AffiliationBadge } from "@/components/ui/HunterIdentity";
 import { Field, TextField } from "@/components/ui/FormControls";
+import { BTN_SECONDARY } from "@/components/ui/SiteChrome";
 import SeasonTitleCenter from "./SeasonTitleCenter";
 
 import NextImage from "next/image";
@@ -16,7 +17,7 @@ import { LeaderChampionBadge } from "@/components/ui/LeaderChampionBadge";
 import { getCard, loadCardSet } from "@/data/CardLoader";
 import { advanceImageFallback, thumbSrc } from "@/lib/sprite";
 import { formatRankBounty } from "@/lib/rankBounty";
-import { HomeRequest } from "@/net/HomeProtocol";
+import { HomeRequest, logout } from "@/net/HomeProtocol";
 import { eventBus } from "@/net/eventBus";
 import { useNetStore } from "@/store/netStore";
 import type { LeaderboardPeriod, MsgUpdatePs, PlayerLeaderStatsItem, RankFaction } from "@/types/net";
@@ -251,7 +252,16 @@ export default function ProfilePanel({
           </header>
           <div className={styles.passBody}>
             {profileEditor}
-            <div className={styles.accountLine}><ShieldCheck size={15} aria-hidden="true" />账号 {maskedAccount(account)}</div>
+            <div className={styles.accountLine + " flex-wrap justify-between"}>
+              <span className="flex min-w-0 items-center gap-2">
+                <ShieldCheck size={15} className="shrink-0" aria-hidden="true" />
+                账号 {maskedAccount(account)}
+              </span>
+              <button type="button" onClick={logout} className={BTN_SECONDARY}>
+                <LogOut size={16} aria-hidden="true" />
+                退出登录
+              </button>
+            </div>
             <div className={styles.favorite}>
               {favoriteLeader ? <LeaderPortrait item={favoriteLeader} featured /> : <span className={styles.noLeader}><Flag size={26} aria-hidden="true" /></span>}
               <div>

@@ -162,11 +162,11 @@ test("旧客户端收到异地登录后停止重连并清空登录态", async ()
   assert.match(manager, /event\.code === SESSION_REPLACED_CLOSE_CODE/);
   assert.match(manager, /this\.wasConnectedBefore = false/);
   assert.match(manager, /eventBus\.emit\("sessionReplaced"/);
-  assert.match(protocol, /eventBus\.on\("sessionReplaced"/);
+  assert.match(protocol, /eventBus\.on\("sessionReplaced"[\s\S]*?resetPlayerSession\(\)/);
   assert.match(protocol, /HomeRequest\.login\(account, undefined, true\)/);
   assert.match(protocol, /clientInstanceId: getClientInstanceId\(\)/);
   assert.match(protocol, /resume,/);
-  assert.match(protocol, /store\.reset\(\)/);
+  assert.match(protocol, /function resetPlayerSession\(\) \{[\s\S]*?useNetStore\.getState\(\)\.reset\(\)/);
   assert.match(protocol, /store\.setNavigateTo\("\/home"\)/);
 });
 

@@ -32,6 +32,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const emailToken = "A".repeat(43);
       let emailSent = false;
       let googleExchanges = 0;
+      let revokedSession = null;
       // 登录夹具只依赖站内资源，禁用脚本时也不会等待第三方卡图 CDN。
       const fixtureOrigin = new URL(baseUrl).origin;
       await context.route("**/*", (route) => {
@@ -60,6 +61,9 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         } else if (endpoint.endsWith("/google/complete")) {
           googleExchanges++;
           await route.fulfill({ json: { account: "google-fixture", authToken: "fixture-google-token" } });
+        } else if (endpoint.endsWith("/logout")) {
+          revokedSession = route.request().postDataJSON();
+          await route.fulfill({ status: 204 });
         } else {
           await route.abort();
         }
@@ -713,7 +717,23 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await replacement.locator('[data-season-honor="云赛事冠军 V"]').waitFor();
         await replacement.getByRole("button", { name: "知道了" }).click();
         await replacement.waitFor({ state: "hidden" });
-        assert.deepEqual(errors, [], "登录和进入大厅出现浏览器异常。");
+        await page.getByRole("button", { name: "个人中心", exact: true }).click();
+        const logout = page.getByRole("button", { name: "退出登录", exact: true });
+        await assertVisibleTouchTarget(logout, authMinimumHeight);
+        const revocation = page.waitForResponse(response => new URL(response.url()).pathname === "/backend/auth/logout");
+        await logout.click();
+        assert.equal((await revocation).status(), 204);
+        assert.deepEqual(revokedSession, { account: "google-fixture", token: "fixture-google-token" });
+        await guest.getByRole("heading", { name: "卡查，构筑，对战" }).waitFor();
+        await page.waitForURL(url => url.pathname === "/home" && url.search === "");
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await signIn.waitFor({ state: "visible" });
+        assert.deepEqual(await page.evaluate(() => [
+          sessionStorage.getItem("grandumi_auth_account"),
+          sessionStorage.getItem("grandumi_auth_token"),
+          localStorage.getItem("grandumi_account"),
+        ]), [null, null, "google-fixture"]);
+        assert.deepEqual(errors, [], "登录、进入大厅和退出登录出现浏览器异常。");
       }
       if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({
         path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT,

@@ -1,4 +1,4 @@
-import { browserRoute } from "@/lib/uiRelease";
+import { browserRoute, UI_BASE_PATH } from "@/lib/uiRelease";
 import { authErrorText } from "@/i18n/authMessages";
 import { preloadDeckCards } from "@/data/CardLoader";
 import { registerTournamentProtocols, clearTournamentClock } from "./TournamentClient";
@@ -14,6 +14,7 @@ import { registerTournamentProtocols, clearTournamentClock } from "./TournamentC
  */
 
 import { NetManager } from "./NetManager";
+import { getWebSocketEndpoints } from "./wsEndpoint";
 import { eventBus } from "./eventBus";
 import { normalizeHunterCopy } from "@/lib/rankAffiliation";
 import {
@@ -138,6 +139,7 @@ import {
 } from "@/store/netStore";
 import { usePlayerIdentityStore, type PublicPlayerIdentity } from "@/store/playerIdentityStore";
 import { useGameStore } from "@/store/gameStore";
+import { useDeckStore } from "@/store/deckStore";
 import { showMessage } from "@/components/ui/MessageBox";
 import {
   loadLegacyDecksForMigration,
@@ -255,6 +257,43 @@ function clearAuthToken(account?: string) {
   if (account !== undefined && sessionStorage.getItem(AUTH_ACCOUNT_KEY)?.toLocaleLowerCase("zh-CN") !== account.toLocaleLowerCase("zh-CN")) return;
   sessionStorage.removeItem(AUTH_ACCOUNT_KEY);
   sessionStorage.removeItem(AUTH_TOKEN_KEY);
+}
+
+function resetPlayerSession() {
+  clearAuthToken();
+  clearRoomRequestTimer();
+  clearSpectateRequestTimer();
+  for (const mode of ["standard", "wild"] as const) clearRankSnapshotRequestTimer(mode);
+  clearChatDecorationExchangeRequestTimer();
+  pendingLegacyImport = null;
+  useGameStore.getState().resetGame();
+  setDeckStorageAccount("");
+  useNetStore.getState().reset();
+}
+
+export function logout() {
+  const { account } = useNetStore.getState();
+  const token = readAuthToken(account);
+  NetManager.disconnect();
+  resetPlayerSession();
+  clearSessionReplacedNotice();
+  clearTournamentClock();
+  usePlayerIdentityStore.getState().reset();
+  useDeckStore.getState().clearDeck();
+  eventBus.emit("close");
+  window.history.replaceState(null, "", UI_BASE_PATH + "/home");
+  if (token) {
+    // 退出不等待网络。仅通知服务端撤销本次会话，用户之后的新登录可正常使用。
+    void fetch("/backend/auth/logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ account, token }),
+      credentials: "omit",
+      redirect: "error",
+      keepalive: true,
+    }).catch(() => {});
+  }
+  NetManager.connect(getWebSocketEndpoints());
 }
 
 function clearSpectateRequestTimer() {
@@ -551,16 +590,8 @@ export function registerHomeProtocols() {
 
   eventBus.on("sessionReplaced", ({ reason }) => {
     const notice = rememberSessionReplacedNotice(reason);
-    clearAuthToken();
-    clearRoomRequestTimer();
-    clearSpectateRequestTimer();
-    for (const mode of ["standard", "wild"] as const) clearRankSnapshotRequestTimer(mode);
-    clearChatDecorationExchangeRequestTimer();
-    pendingLegacyImport = null;
-    useGameStore.getState().resetGame();
+    resetPlayerSession();
     const store = useNetStore.getState();
-    setDeckStorageAccount("");
-    store.reset();
     store.setError(notice);
     if (typeof window !== "undefined" && browserRoute() !== "/home") {
       store.setNavigateTo("/home");
