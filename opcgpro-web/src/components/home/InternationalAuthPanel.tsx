@@ -9,15 +9,14 @@ import { NetManager } from "@/net/NetManager";
 import { getWebSocketEndpoints } from "@/net/wsEndpoint";
 import { useNetStore } from "@/store/netStore";
 import type { MsgLogin } from "@/types/net";
+import { TextField } from "@/components/ui/FormControls";
 import styles from "./Campaign.module.css";
 
 export type InternationalAuthView = "email" | "verifyEmail" | "google" | "googleFailed";
 type InternationalSession = { account: string; authToken: string };
 
-const INPUT_CLASS =
-  "h-11 w-full rounded-lg border border-[var(--rule)] bg-[var(--wash)] px-3.5 text-base text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted-ink)] focus:border-[var(--brand)] focus:bg-[var(--paper)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]";
 const SUBMIT_CLASS =
-  "min-h-11 w-full rounded-lg bg-[var(--brand-fill)] px-4 font-bold text-white [--fill-text:#fff] transition-colors hover:bg-[var(--cover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-55";
+  "min-h-11 w-full rounded-[8px] bg-primary px-4 font-label text-label-md text-on-primary shadow-sm transition-colors duration-state-change hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-55";
 
 async function postAuth(path: string, body: Record<string, string>): Promise<InternationalSession | null> {
   const result = await fetch(`/backend/auth/${path}`, {
@@ -133,6 +132,7 @@ export default function InternationalAuthPanel({
 
   return (
     <div data-international-auth className="space-y-4">
+      <p className="font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">ACCOUNT · REGISTER</p>
       {view === "googleFailed" && (
         <p role="alert" className={styles.authAlert + " rounded-lg px-3 py-2 text-sm leading-6"}>
           Google 登录失败。已有 Google 账号可重试，新玩家请使用邮箱注册。
@@ -159,12 +159,12 @@ export default function InternationalAuthPanel({
           {view === "email" ? (
             <div className="space-y-1.5">
               <label htmlFor="international-email" className="block text-sm font-semibold text-[var(--ink)]">邮箱地址</label>
-              <input
+              <TextField
                 id="international-email"
                 name="email"
                 type="email"
                 placeholder="name@example.com"
-                className={INPUT_CLASS}
+                className="min-h-11"
                 required
                 autoComplete="email"
                 maxLength={254}
@@ -175,11 +175,11 @@ export default function InternationalAuthPanel({
             <>
               <div className="space-y-1.5">
                 <label htmlFor="international-account" className="block text-sm font-semibold text-[var(--ink)]" data-no-i18n>{label("account")}</label>
-                <input
+                <TextField
                   id="international-account"
                   name="account"
                   placeholder="设置游戏内玩家账号名"
-                  className={INPUT_CLASS}
+                  className="min-h-11"
                   required
                   autoComplete="username"
                   autoCapitalize="none"
@@ -189,12 +189,12 @@ export default function InternationalAuthPanel({
               <div className="space-y-1.5">
                 <label htmlFor="international-password" className="block text-sm font-semibold text-[var(--ink)]" data-no-i18n>{label("password")}</label>
                 <div className="relative">
-                  <input
+                  <TextField
                     id="international-password"
                     name="password"
                     type={showPassword ? "text" : "password"}
                     placeholder="请设置 8–128 位密码"
-                    className={`${INPUT_CLASS} pr-12`}
+                    className="min-h-11 pr-12"
                     required
                     autoComplete="new-password"
                     minLength={8}
@@ -205,7 +205,7 @@ export default function InternationalAuthPanel({
                     onClick={() => setShowPassword((visible) => !visible)}
                     aria-label={label(showPassword ? "hidePassword" : "showPassword")}
                     aria-pressed={showPassword}
-                    className="absolute right-0.5 top-0.5 grid h-10 w-10 place-items-center rounded-md text-[var(--muted-ink)] transition-colors hover:bg-[var(--rule)]/40 hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+                    className="absolute right-0 top-0 grid h-11 w-11 min-h-11 min-w-11 place-items-center rounded-[8px] text-on-surface-muted transition-colors duration-state-change hover:bg-surface-subtle hover:text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8">
                       <path d="M3 12c2-4.5 5-7 9-7s7 2.5 9 7c-2 4.5-5 7-9 7s-7-2.5-9-7Z" />
@@ -217,12 +217,12 @@ export default function InternationalAuthPanel({
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="international-confirmation" className="block text-sm font-semibold text-[var(--ink)]" data-no-i18n>{label("confirmPassword")}</label>
-                <input
+                <TextField
                   id="international-confirmation"
                   name="confirmation"
                   type={showPassword ? "text" : "password"}
                   placeholder="请再次输入密码"
-                  className={INPUT_CLASS}
+                  className="min-h-11"
                   required
                   autoComplete="new-password"
                   minLength={8}
@@ -238,7 +238,7 @@ export default function InternationalAuthPanel({
         </form>
       )}
       {!session && showBackButton && (
-        <button type="button" disabled={busy} onClick={onBack} className="min-h-10 w-full rounded-lg text-sm font-semibold text-[var(--brand)] hover:bg-[var(--wash)]">
+        <button type="button" disabled={busy} onClick={onBack} className="min-h-11 w-full rounded-lg text-sm font-semibold text-[var(--brand)] hover:bg-[var(--wash)]">
           返回登录
         </button>
       )}

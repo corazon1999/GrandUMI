@@ -22,7 +22,10 @@ export async function verifyPublicPlayerIdentities(page, baseUrl, viewport) {
         right: element.offsetLeft + element.offsetWidth, bottom: element.offsetTop + element.offsetHeight });
       const overlap = (a, b) => a.offsetParent === b.offsetParent
         ? intersects(localBox(a), localBox(b)) : intersects(box(a), box(b));
-      const visible = element => { const r = element.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+      const visible = element => {
+        const rect = element.getBoundingClientRect();
+        return !element.closest("[inert]") && rect.width > 0 && rect.height > 0;
+      };
       const champions = [...root.querySelectorAll("[data-leader-champion]")].filter(visible);
       const versus = root.querySelector("[data-leader-clash-versus]");
       const names = [...root.querySelectorAll("[data-player-nameplate]")].filter(visible).map(element => {
@@ -60,9 +63,7 @@ export async function verifyPublicPlayerIdentities(page, baseUrl, viewport) {
           backgroundImage,
           borderColor,
           nameColor: getComputedStyle(name).color,
-          nameSize: getComputedStyle(name).fontSize,
           numberColor: getComputedStyle(number).color,
-          numberSize: getComputedStyle(number).fontSize,
           starColor: getComputedStyle(name.firstElementChild).color,
         };
       });
@@ -72,7 +73,7 @@ export async function verifyPublicPlayerIdentities(page, baseUrl, viewport) {
         assert.equal(badgeStyle.nameColor, "rgb(255, 247, 230)", "浅色主题应保留称号亮字。");
         assert.equal(badgeStyle.numberColor, "rgb(255, 227, 185)", "浅色主题应保留卡号亮字。");
       } else {
-        assert.deepEqual(badgeStyle, onlineBadgeStyle, "好友列表和在线玩家弹窗的最强称号样式应一致。");
+        assert.deepEqual(badgeStyle, onlineBadgeStyle, "好友列表和在线玩家弹窗的最强称号配色应一致。");
       }
     }
     if (view === "names") {

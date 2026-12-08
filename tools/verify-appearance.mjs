@@ -24,7 +24,7 @@ export async function verifyAppearance(browser, baseUrl) {
     const dialog = page.getByRole("dialog", { name: "设置", exact: true });
     const open = async () => {
       await page.locator("[data-layout-settings-trigger]").click();
-      await dialog.getByRole("button", { name: /^通用设置/, expanded: false }).click();
+      await dialog.getByRole("button", { name: "通用", exact: true }).click();
     };
     const mode = (name) => dialog.getByRole("button", { name, exact: true });
     const background = (el) => getComputedStyle(el).backgroundColor;
@@ -41,7 +41,21 @@ export async function verifyAppearance(browser, baseUrl) {
     const verifyHeader = async (name, expected) => {
       await goTo(name);
       assert.equal(await header.evaluate(gradient), expected, `${name} 顶栏应保留主题色`);
-      assert.equal(await nav.getByRole("button", { name, exact: true }).evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+      const selected = nav.getByRole("button", { name, exact: true });
+    await selected.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(animation => animation.finished.catch(() => undefined)));
+    });
+    const selectedStyle = await selected.evaluate(el => {
+      const css = getComputedStyle(el);
+      const probe = document.createElement("span");
+      probe.style.color = "var(--color-primary)";
+      el.append(probe);
+      const primary = getComputedStyle(probe).color;
+      probe.remove();
+      return { text: css.color, background: css.backgroundColor, primary };
+    });
+    assert.equal(selectedStyle.text, selectedStyle.primary);
+    assert.equal(selectedStyle.background, "rgb(255, 255, 255)");
     };
     await open();
     assert.equal(await mode("日间模式").getAttribute("aria-pressed"), "true");
@@ -104,12 +118,12 @@ export async function verifyAppearance(browser, baseUrl) {
 
     await open();
     await mode("海蓝").click();
-    await dialog.getByRole("button", { name: /^对局设置/ }).click();
+    await dialog.getByRole("button", { name: "对局", exact: true }).click();
     await dialog.getByRole("switch", { name: "动态特效", exact: true }).click();
     await close();
     allowMockLogin = true;
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
     gameSocket.send(JSON.stringify({ proto: "MsgGameStart", MainDeck: "OP15-001" }));
     await page.waitForURL(baseUrl + "/game");
 
@@ -127,7 +141,7 @@ export async function verifyAppearance(browser, baseUrl) {
     await verifyBoard("rgb(36, 93, 154)");
     await page.getByRole("button", { name: "打开更多对局工具" }).click();
     await page.getByRole("dialog", { name: "更多对局工具" }).getByRole("button", { name: "设置", exact: true }).click();
-    await dialog.getByRole("button", { name: /^通用设置/, expanded: false }).click();
+    await dialog.getByRole("button", { name: "通用", exact: true }).click();
     await picker.fill("#fffeeb");
     await verifyBoard("rgb(255, 254, 235)");
     await mode("夜间模式").click();

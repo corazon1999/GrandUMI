@@ -9,6 +9,7 @@ import { NetManager } from "@/net/NetManager";
 import { eventBus } from "@/net/eventBus";
 import { getWebSocketEndpoints } from "@/net/wsEndpoint";
 import type { MsgLogin } from "@/types/net";
+import { TextField } from "@/components/ui/FormControls";
 import styles from "./Campaign.module.css";
 import {
   clearSessionReplacedNotice,
@@ -38,9 +39,6 @@ const STATE_LABEL = {
   recovering: "正在恢复会话…",
   failed: "服务器连接失败",
 };
-
-const INPUT_CLASS =
-  "h-11 w-full rounded-lg border border-[var(--rule)] bg-[var(--wash)] px-3.5 text-base text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted-ink)] focus:border-[var(--brand)] focus:bg-[var(--paper)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]";
 
 export default function LoginPanel({
   onRegister,
@@ -150,15 +148,16 @@ export default function LoginPanel({
 
   return (
     <div ref={panel} data-login-panel className="pb-1">
+      <p className="mb-1 font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">ACCOUNT · SIGN IN</p>
       <form key={authStep} id="grandumi-login" method="post" data-no-i18n onSubmit={handleLogin} className="space-y-4" aria-busy={pending}>
         <div className="space-y-1.5">
           <label htmlFor="login-account" className="block text-sm font-semibold text-[var(--ink)]">
             {label(authStep === "signIn" ? "email" : "account")}
           </label>
-          <input
+          <TextField
             id="login-account"
             name="username"
-            className={INPUT_CLASS}
+            className="min-h-11"
             ref={accountInput}
             defaultValue={account}
             placeholder={authStep === "signIn" ? "请输入玩家账号或绑定邮箱" : undefined}
@@ -180,13 +179,13 @@ export default function LoginPanel({
             )}
           </div>
           <div className="relative">
-            <input
+            <TextField
               ref={passwordInput}
               id="login-password"
               name="password"
               type={showPassword ? "text" : "password"}
               placeholder={confirmNewPassword ? "请设置 8–128 位密码" : "请输入密码"}
-              className={`${INPUT_CLASS} pr-12`}
+              className="min-h-11 pr-12"
               autoComplete={confirmNewPassword ? "new-password" : "current-password"}
               minLength={confirmNewPassword ? 8 : undefined}
               maxLength={128}
@@ -197,7 +196,7 @@ export default function LoginPanel({
               onClick={() => setShowPassword((visible) => !visible)}
               aria-label={label(showPassword ? "hidePassword" : "showPassword")}
               aria-pressed={showPassword}
-              className="absolute right-0.5 top-0.5 grid h-10 w-10 place-items-center rounded-md text-[var(--muted-ink)] transition-colors hover:bg-[var(--rule)]/40 hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+              className="absolute right-0 top-0 grid h-11 w-11 min-h-11 min-w-11 place-items-center rounded-[8px] text-on-surface-muted transition-colors duration-state-change hover:bg-surface-subtle hover:text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8">
                 <path d="M3 12c2-4.5 5-7 9-7s7 2.5 9 7c-2 4.5-5 7-9 7s-7-2.5-9-7Z" />
@@ -210,12 +209,12 @@ export default function LoginPanel({
         {confirmNewPassword && (
           <div className="space-y-1.5">
             <label htmlFor="login-password-confirm" className="block text-sm font-semibold text-[var(--ink)]">{label("confirmPassword")}</label>
-            <input
+            <TextField
               id="login-password-confirm"
               name="password-confirmation"
               type={showPassword ? "text" : "password"}
               placeholder="请再次输入新密码"
-              className={INPUT_CLASS}
+              className="min-h-11"
               autoComplete="new-password"
               minLength={8}
               maxLength={128}
@@ -242,7 +241,7 @@ export default function LoginPanel({
         <button
           type="submit"
           disabled={!canLogin || pending}
-          className="h-11 w-full rounded-lg bg-[var(--brand-fill)] font-bold text-white [--fill-text:#fff] transition-colors hover:bg-[var(--cover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-55"
+          className="min-h-11 w-full rounded-[8px] bg-primary font-label text-label-md text-on-primary shadow-sm transition-colors duration-state-change hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-55"
         >
           {!canLogin ? STATE_LABEL[connState] : label(pending ? "verifying" : authStep)}
         </button>
@@ -257,7 +256,7 @@ export default function LoginPanel({
           </p>
         )
       ) : (
-        <button type="button" disabled={pending} onClick={resetToSignIn} className="mt-3 min-h-10 w-full rounded-lg text-sm font-semibold text-[var(--brand)] hover:bg-[var(--wash)]">
+        <button type="button" disabled={pending} onClick={resetToSignIn} className="mt-3 min-h-11 w-full rounded-lg text-sm font-semibold text-[var(--brand)] hover:bg-[var(--wash)]">
           {label("back")}
         </button>
       )}

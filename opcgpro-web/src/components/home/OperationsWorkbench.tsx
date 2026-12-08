@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { SelectField } from "@/components/ui/FormControls";
+import { PillTabList } from "@/components/ui/PillTabList";
+import { TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 import { showMessage } from "@/components/ui/MessageBox";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { useNetStore, type OperationsWorkbenchState } from "@/store/netStore";
@@ -158,45 +161,46 @@ export default function OperationsWorkbench({ previewState }: { previewState?: O
     <section
       data-operations-workbench
       aria-label="运营处置工作台"
-      className="overflow-x-hidden rounded-2xl border border-indigo-900/70 bg-indigo-950/10 p-4 pb-[max(1rem,var(--layout-safe-bottom,env(safe-area-inset-bottom)))] @[640px]:p-5"
+      className="overflow-x-hidden rounded-md border border-outline bg-surface p-4 pb-[max(1rem,var(--layout-safe-bottom,env(safe-area-inset-bottom)))] @[640px]:p-5"
     >
       <div className="flex flex-col gap-3 @[680px]:flex-row @[680px]:items-end @[680px]:justify-between">
         <div>
-          <p className="text-xs font-bold tracking-[0.16em] text-indigo-400">OPERATIONS &amp; TRUST</p>
-          <h2 className="mt-1 text-lg font-black text-white">运营处置工作台</h2>
-          <p className="mt-1 text-xs leading-5 text-gray-400">统一处理举报与申诉、限时处罚、不可变审计和跨库一致性异常。</p>
+          <p className="text-xs font-bold tracking-[0.16em] text-primary">OPERATIONS &amp; TRUST</p>
+          <h2 className="mt-1 text-lg font-black text-on-surface">运营处置工作台</h2>
+          <p className="mt-1 text-xs leading-5 text-on-surface-muted">统一处理举报与申诉、限时处罚、不可变审计和跨库一致性异常。</p>
         </div>
-        <div data-operations-workbench-tabs className="grid grid-cols-3 rounded-xl border border-gray-800 bg-gray-950 p-1">
+        <PillTabList data-operations-workbench-tabs className="grid grid-cols-3" role="tablist" aria-label="运营处置">
           {(["cases", "audit", "doctor"] as const).map((value) => (
             <button
               key={value}
               type="button"
+              role="tab"
               onClick={() => setTab(value)}
-              aria-pressed={tab === value}
-              className={`min-h-11 rounded-lg px-3 text-sm font-bold ${tab === value ? "bg-indigo-500 text-white" : "text-gray-400 hover:bg-gray-900 hover:text-white"}`}
+              aria-selected={tab === value}
+              className={TAB_BASE + " " + (tab === value ? TAB_ACTIVE : TAB_IDLE)}
             >
               {value === "cases" ? "Case" : value === "audit" ? "审计" : "Doctor"}
             </button>
           ))}
-        </div>
+        </PillTabList>
       </div>
 
       {tab === "cases" && (
         <div className="mt-5">
           <div className="grid grid-cols-2 gap-3 @[720px]:grid-cols-4">
-            <div className="rounded-xl bg-gray-950/70 p-3"><p className="text-xs text-gray-500">Case 总数</p><p className="mt-1 text-xl font-black text-white">{workbench.metrics?.total ?? workbench.total}</p></div>
-            <div className="rounded-xl bg-gray-950/70 p-3"><p className="text-xs text-gray-500">等待首次处置</p><p className="mt-1 text-xl font-black text-amber-300">{workbench.metrics?.awaitingFirstAction ?? "—"}</p></div>
-            <div className="col-span-2 rounded-xl bg-gray-950/70 p-3 @[720px]:col-span-2"><p className="text-xs text-gray-500">首次处置 P90</p><p className="mt-1 text-xl font-black text-cyan-300">{formatDuration(workbench.metrics?.firstActionP90Ms)}</p></div>
+            <div className="rounded-xl bg-surface-subtle p-3"><p className="text-xs text-on-surface-muted">Case 总数</p><p className="mt-1 text-xl font-black text-on-surface">{workbench.metrics?.total ?? workbench.total}</p></div>
+            <div className="rounded-xl bg-surface-subtle p-3"><p className="text-xs text-on-surface-muted">等待首次处置</p><p className="mt-1 text-xl font-black text-warning">{workbench.metrics?.awaitingFirstAction ?? "—"}</p></div>
+            <div className="col-span-2 rounded-xl bg-surface-subtle p-3 @[720px]:col-span-2"><p className="text-xs text-on-surface-muted">首次处置 P90</p><p className="mt-1 text-xl font-black text-primary">{formatDuration(workbench.metrics?.firstActionP90Ms)}</p></div>
           </div>
 
           <div data-operations-workbench-filters className="mt-4 grid gap-2 @[620px]:grid-cols-4">
-            <select aria-label="按 Case 状态筛选" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-950 px-3 text-sm text-white">
+            <SelectField aria-label="按 Case 状态筛选" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-h-11 w-full min-w-0 px-0 text-sm">
               <option value="">全部状态</option>
               {Object.entries(caseStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <input aria-label="按来源筛选" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} placeholder="来源，如 player_report" className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-950 px-3 text-sm text-white outline-none focus:border-indigo-500" />
-            <input aria-label="按账号筛选" value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)} placeholder="相关账号" className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-950 px-3 text-sm text-white outline-none focus:border-indigo-500" />
-            <button type="button" onClick={refreshCases} className="min-h-11 rounded-xl bg-indigo-500 px-4 text-sm font-black text-white hover:bg-indigo-400">查询 Case</button>
+            </SelectField>
+            <input aria-label="按来源筛选" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} placeholder="来源，如 player_report" className="min-h-11 min-w-0 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0" />
+            <input aria-label="按账号筛选" value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)} placeholder="相关账号" className="min-h-11 min-w-0 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0" />
+            <button type="button" onClick={refreshCases} className="min-h-11 rounded-xl bg-primary px-4 text-sm font-black text-on-primary hover:bg-primary-hover">查询 Case</button>
           </div>
 
           <div className="mt-4 grid min-w-0 gap-4 @[820px]:grid-cols-[minmax(16rem,0.75fr)_minmax(0,1.25fr)]">
@@ -207,76 +211,76 @@ export default function OperationsWorkbench({ previewState }: { previewState?: O
                   type="button"
                   onClick={() => !previewState && HomeRequest.requestOperationsCaseDetail(item.caseId)}
                   aria-pressed={selected?.summary.caseId === item.caseId}
-                  className={`min-h-14 w-full min-w-0 rounded-xl border px-3 py-3 text-left ${selected?.summary.caseId === item.caseId ? "border-indigo-400 bg-indigo-950/50" : "border-gray-800 bg-gray-950/70 hover:border-gray-700"}`}
+                  className={`min-h-14 w-full min-w-0 rounded-xl border px-3 py-3 text-left ${selected?.summary.caseId === item.caseId ? "border-primary bg-primary-tint" : "border-outline bg-surface/70 hover:border-primary"}`}
                 >
                   <span className="flex min-w-0 items-start justify-between gap-2">
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-black text-white">{item.title}</span>
-                      <span className="mt-1 block break-all text-[11px] leading-4 text-gray-500">{item.caseId} · {item.source}</span>
+                      <span className="block truncate text-sm font-black text-on-surface">{item.title}</span>
+                      <span className="mt-1 block break-all text-[11px] leading-4 text-on-surface-muted">{item.caseId} · {item.source}</span>
                     </span>
-                    <span className="shrink-0 rounded-full bg-indigo-500/15 px-2 py-1 text-[11px] font-bold text-indigo-200">{caseStatusLabels[item.status]}</span>
+                    <span className="shrink-0 rounded-full bg-primary-tint px-2 py-1 text-[11px] font-bold text-primary">{caseStatusLabels[item.status]}</span>
                   </span>
-                  <span className="mt-2 block text-xs text-gray-400">账号 {item.subjectAccount ?? item.relatedAccount ?? item.reporterAccount ?? "—"} · 证据 {item.evidenceCount} · 生效处罚 {item.activePenaltyCount}</span>
+                  <span className="mt-2 block text-xs text-on-surface-muted">账号 {item.subjectAccount ?? item.relatedAccount ?? item.reporterAccount ?? "—"} · 证据 {item.evidenceCount} · 生效处罚 {item.activePenaltyCount}</span>
                 </button>
-              )) : <div className="rounded-xl border border-dashed border-gray-800 px-4 py-10 text-center text-sm text-gray-600">当前筛选条件下没有 Case</div>}
+              )) : <div className="rounded-xl border border-dashed border-outline px-4 py-10 text-center text-sm text-on-surface-muted">当前筛选条件下没有 Case</div>}
             </div>
 
-            <div data-operations-case-detail className="min-w-0 rounded-xl border border-gray-800 bg-gray-950/70 p-4">
+            <div data-operations-case-detail className="min-w-0 rounded-xl border border-outline bg-surface/70 p-4">
               {selected ? (
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0"><p className="break-words text-base font-black text-white">{selected.summary.title}</p><p className="mt-1 break-all text-xs text-gray-500">{selected.summary.caseId} · 创建于 {formatTimestamp(selected.summary.createdAt)}</p></div>
-                    <span className="rounded-full bg-indigo-500/15 px-2.5 py-1 text-xs font-bold text-indigo-200">{caseStatusLabels[selected.summary.status]}</span>
+                    <div className="min-w-0"><p className="break-words text-base font-black text-on-surface">{selected.summary.title}</p><p className="mt-1 break-all text-xs text-on-surface-muted">{selected.summary.caseId} · 创建于 {formatTimestamp(selected.summary.createdAt)}</p></div>
+                    <span className="rounded-full bg-primary-tint px-2.5 py-1 text-xs font-bold text-primary">{caseStatusLabels[selected.summary.status]}</span>
                   </div>
-                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-gray-300">{selected.description}</p>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-on-surface">{selected.description}</p>
                   <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-lg bg-gray-900 p-2"><dt className="text-gray-600">举报 / 发起</dt><dd className="mt-1 break-all text-gray-300">{selected.summary.reporterAccount ?? "—"}</dd></div>
-                    <div className="rounded-lg bg-gray-900 p-2"><dt className="text-gray-600">被举报 / 对象</dt><dd className="mt-1 break-all text-gray-300">{selected.summary.subjectAccount ?? selected.summary.relatedAccount ?? "—"}</dd></div>
-                    <div className="rounded-lg bg-gray-900 p-2"><dt className="text-gray-600">房间</dt><dd className="mt-1 break-all text-gray-300">{selected.summary.roomId ?? "—"}</dd></div>
-                    <div className="rounded-lg bg-gray-900 p-2"><dt className="text-gray-600">回放</dt><dd className="mt-1 break-all text-gray-300">{selected.summary.replayId ?? "—"}</dd></div>
+                    <div className="rounded-lg bg-surface-subtle p-2"><dt className="text-on-surface-muted">举报 / 发起</dt><dd className="mt-1 break-all text-on-surface">{selected.summary.reporterAccount ?? "—"}</dd></div>
+                    <div className="rounded-lg bg-surface-subtle p-2"><dt className="text-on-surface-muted">被举报 / 对象</dt><dd className="mt-1 break-all text-on-surface">{selected.summary.subjectAccount ?? selected.summary.relatedAccount ?? "—"}</dd></div>
+                    <div className="rounded-lg bg-surface-subtle p-2"><dt className="text-on-surface-muted">房间</dt><dd className="mt-1 break-all text-on-surface">{selected.summary.roomId ?? "—"}</dd></div>
+                    <div className="rounded-lg bg-surface-subtle p-2"><dt className="text-on-surface-muted">回放</dt><dd className="mt-1 break-all text-on-surface">{selected.summary.replayId ?? "—"}</dd></div>
                   </dl>
 
-                  <div className="mt-4 border-t border-gray-800 pt-4">
-                    <p className="text-xs font-black tracking-[0.12em] text-indigo-300">流转与处置</p>
+                  <div className="mt-4 border-t border-outline pt-4">
+                    <p className="text-xs font-black tracking-[0.12em] text-primary">流转与处置</p>
                     <div className="mt-2 grid gap-2 @[620px]:grid-cols-2">
-                      <select aria-label="Case 下一状态" value={nextStatus} onChange={(event) => setNextStatus(event.target.value as OperationsCaseStatus)} disabled={!availableTransitions.length} className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-900 px-3 text-sm text-white disabled:opacity-50">
+                      <SelectField aria-label="Case 下一状态" value={nextStatus} onChange={(event) => setNextStatus(event.target.value as OperationsCaseStatus)} disabled={!availableTransitions.length} className="min-h-11 w-full min-w-0 px-0 text-sm disabled:opacity-50">
                         {availableTransitions.length ? availableTransitions.map((status) => <option key={status} value={status}>{caseStatusLabels[status]}</option>) : <option value={selected.summary.status}>没有后续状态</option>}
-                      </select>
-                      <input aria-label="Case 负责人" value={assignee} onChange={(event) => setAssignee(event.target.value)} placeholder="负责人账号" className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-900 px-3 text-sm text-white" />
-                      <input aria-label="Case 处置结论" value={disposition} onChange={(event) => setDisposition(event.target.value)} placeholder="处置结论" className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-900 px-3 text-sm text-white" />
-                      <input aria-label="Case 操作备注" value={caseNote} onChange={(event) => setCaseNote(event.target.value)} placeholder="本次操作备注" className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-900 px-3 text-sm text-white" />
+                      </SelectField>
+                      <input aria-label="Case 负责人" value={assignee} onChange={(event) => setAssignee(event.target.value)} placeholder="负责人账号" className="min-h-11 min-w-0 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0" />
+                      <input aria-label="Case 处置结论" value={disposition} onChange={(event) => setDisposition(event.target.value)} placeholder="处置结论" className="min-h-11 min-w-0 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0" />
+                      <input aria-label="Case 操作备注" value={caseNote} onChange={(event) => setCaseNote(event.target.value)} placeholder="本次操作备注" className="min-h-11 min-w-0 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0" />
                     </div>
-                    <button type="button" onClick={updateCase} disabled={!availableTransitions.length || Boolean(previewState)} className="mt-2 min-h-11 w-full rounded-xl bg-indigo-500 px-4 text-sm font-black text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-600">提交状态流转</button>
+                    <button type="button" onClick={updateCase} disabled={!availableTransitions.length || Boolean(previewState)} className="mt-2 min-h-11 w-full rounded-xl bg-primary px-4 text-sm font-black text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted">提交状态流转</button>
                   </div>
 
-                  <div className="mt-4 border-t border-gray-800 pt-4">
-                    <p className="text-xs font-black tracking-[0.12em] text-red-300">限时处罚</p>
+                  <div className="mt-4 border-t border-outline pt-4">
+                    <p className="text-xs font-black tracking-[0.12em] text-error">限时处罚</p>
                     <div className="mt-2 grid gap-2 @[620px]:grid-cols-2">
-                      <input aria-label="处罚账号" value={penaltyAccount} onChange={(event) => setPenaltyAccount(event.target.value)} placeholder="处罚账号" className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-900 px-3 text-sm text-white" />
-                      <select aria-label="处罚类型" value={penaltyKind} onChange={(event) => setPenaltyKind(event.target.value as OperationsPenaltyKind)} className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-900 px-3 text-sm text-white">{Object.entries(penaltyLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select>
-                      <input aria-label="处罚时长小时" type="number" min="0.0167" max="8760" step="0.5" value={penaltyHours} onChange={(event) => setPenaltyHours(event.target.value)} className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-900 px-3 text-sm text-white" />
-                      <input aria-label="处罚原因" value={penaltyReason} onChange={(event) => setPenaltyReason(event.target.value)} placeholder="处罚原因（必填）" className="min-h-11 min-w-0 rounded-xl border border-gray-800 bg-gray-900 px-3 text-sm text-white" />
+                      <input aria-label="处罚账号" value={penaltyAccount} onChange={(event) => setPenaltyAccount(event.target.value)} placeholder="处罚账号" className="min-h-11 min-w-0 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0" />
+                      <SelectField aria-label="处罚类型" value={penaltyKind} onChange={(event) => setPenaltyKind(event.target.value as OperationsPenaltyKind)} className="min-h-11 w-full min-w-0 px-0 text-sm">{Object.entries(penaltyLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</SelectField>
+                      <input aria-label="处罚时长小时" type="number" min="0.0167" max="8760" step="0.5" value={penaltyHours} onChange={(event) => setPenaltyHours(event.target.value)} className="min-h-11 min-w-0 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0" />
+                      <input aria-label="处罚原因" value={penaltyReason} onChange={(event) => setPenaltyReason(event.target.value)} placeholder="处罚原因（必填）" className="min-h-11 min-w-0 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0" />
                     </div>
-                    <button type="button" onClick={applyPenalty} disabled={Boolean(previewState)} className="mt-2 min-h-11 w-full rounded-xl border border-red-700 bg-red-950/30 px-4 text-sm font-black text-red-200 hover:bg-red-950/60 disabled:opacity-50">执行限时处罚</button>
+                    <button type="button" onClick={applyPenalty} disabled={Boolean(previewState)} className="mt-2 min-h-11 w-full rounded-xl border border-error bg-error/10 px-4 text-sm font-black text-error hover:bg-error/15 disabled:opacity-50">执行限时处罚</button>
                     <div className="mt-3 space-y-2">
                       {selected.penalties.map((penalty) => (
-                        <div key={penalty.penaltyId} className="flex flex-col gap-2 rounded-lg bg-gray-900 p-3 @[600px]:flex-row @[600px]:items-center @[600px]:justify-between">
-                          <div className="min-w-0 text-xs leading-5"><p className="break-all font-bold text-gray-200">{penaltyLabels[penalty.kind]} · {penalty.account}</p><p className="break-words text-gray-500">至 {formatTimestamp(penalty.expiresAt)} · {penalty.reason}</p></div>
-                          {!penalty.revokedAt && penalty.expiresAt > Date.now() && <button type="button" disabled={Boolean(previewState)} onClick={() => HomeRequest.revokeOperationsPenalty(penalty.penaltyId, "管理员手动撤销")} className="min-h-11 shrink-0 rounded-lg border border-gray-700 px-3 text-xs font-bold text-gray-300 disabled:opacity-50">撤销</button>}
+                        <div key={penalty.penaltyId} className="flex flex-col gap-2 rounded-lg bg-surface-subtle p-3 @[600px]:flex-row @[600px]:items-center @[600px]:justify-between">
+                          <div className="min-w-0 text-xs leading-5"><p className="break-all font-bold text-on-surface">{penaltyLabels[penalty.kind]} · {penalty.account}</p><p className="break-words text-on-surface-muted">至 {formatTimestamp(penalty.expiresAt)} · {penalty.reason}</p></div>
+                          {!penalty.revokedAt && penalty.expiresAt > Date.now() && <button type="button" disabled={Boolean(previewState)} onClick={() => HomeRequest.revokeOperationsPenalty(penalty.penaltyId, "管理员手动撤销")} className="min-h-11 shrink-0 rounded-lg border border-outline px-3 text-xs font-bold text-on-surface disabled:opacity-50">撤销</button>}
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <details className="mt-4 border-t border-gray-800 pt-4">
-                    <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-gray-300">证据与时间线（{selected.evidence.length + selected.events.length}）</summary>
+                  <details className="mt-4 border-t border-outline pt-4">
+                    <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-on-surface">证据与时间线（{selected.evidence.length + selected.events.length}）</summary>
                     <div className="space-y-2">
-                      {selected.evidence.map((evidence) => <pre key={`e-${evidence.id}`} className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/40 p-3 text-[11px] leading-5 text-gray-400">{evidence.type} · {formatTimestamp(evidence.createdAt)}{evidence.expiresAt ? ` · 保留至 ${formatTimestamp(evidence.expiresAt)}` : ""}{"\n"}{compactJson(evidence.payloadJson)}</pre>)}
-                      {selected.events.map((event) => <div key={`v-${event.id}`} className="rounded-lg bg-gray-900 p-3 text-xs leading-5 text-gray-400"><p className="font-bold text-gray-200">{event.eventType} · {event.actorAccount}</p><p>{event.fromStatus ?? "—"} → {event.toStatus ?? "—"} · {formatTimestamp(event.createdAt)}</p>{event.note && <p className="break-words">{event.note}</p>}</div>)}
+                      {selected.evidence.map((evidence) => <pre key={`e-${evidence.id}`} className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-subtle p-3 text-[11px] leading-5 text-on-surface-muted">{evidence.type} · {formatTimestamp(evidence.createdAt)}{evidence.expiresAt ? ` · 保留至 ${formatTimestamp(evidence.expiresAt)}` : ""}{"\n"}{compactJson(evidence.payloadJson)}</pre>)}
+                      {selected.events.map((event) => <div key={`v-${event.id}`} className="rounded-lg bg-surface-subtle p-3 text-xs leading-5 text-on-surface-muted"><p className="font-bold text-on-surface">{event.eventType} · {event.actorAccount}</p><p>{event.fromStatus ?? "—"} → {event.toStatus ?? "—"} · {formatTimestamp(event.createdAt)}</p>{event.note && <p className="break-words">{event.note}</p>}</div>)}
                     </div>
                   </details>
                 </div>
-              ) : <div className="flex min-h-64 items-center justify-center px-4 text-center text-sm leading-6 text-gray-600">从左侧选择 Case 后，可查看证据链、流转状态和限时处罚。</div>}
+              ) : <div className="flex min-h-64 items-center justify-center px-4 text-center text-sm leading-6 text-on-surface-muted">从左侧选择 Case 后，可查看证据链、流转状态和限时处罚。</div>}
             </div>
           </div>
         </div>
@@ -285,15 +289,15 @@ export default function OperationsWorkbench({ previewState }: { previewState?: O
       {tab === "audit" && (
         <div data-operations-audit className="mt-5">
           <div className="flex flex-col gap-3 @[560px]:flex-row @[560px]:items-center @[560px]:justify-between">
-            <div><p className={`text-sm font-black ${workbench.auditChainValid ? "text-emerald-300" : "text-red-300"}`}>{workbench.auditChainValid === null ? "审计链尚未校验" : workbench.auditChainValid ? "审计哈希链完整" : "审计哈希链异常"}</p><p className="mt-1 text-xs text-gray-500">共显示 {workbench.auditEntries.length} 条特权操作；数据库拒绝更新与删除既有条目。</p></div>
-            <button type="button" disabled={Boolean(previewState)} onClick={() => HomeRequest.requestPrivilegedAudit()} className="min-h-11 rounded-xl border border-gray-700 px-4 text-sm font-bold text-gray-200 disabled:opacity-50">重新校验</button>
+            <div><p className={`text-sm font-black ${workbench.auditChainValid ? "text-success" : "text-error"}`}>{workbench.auditChainValid === null ? "审计链尚未校验" : workbench.auditChainValid ? "审计哈希链完整" : "审计哈希链异常"}</p><p className="mt-1 text-xs text-on-surface-muted">共显示 {workbench.auditEntries.length} 条特权操作；数据库拒绝更新与删除既有条目。</p></div>
+            <button type="button" disabled={Boolean(previewState)} onClick={() => HomeRequest.requestPrivilegedAudit()} className="min-h-11 rounded-xl border border-outline px-4 text-sm font-bold text-on-surface disabled:opacity-50">重新校验</button>
           </div>
           <div className="mt-4 space-y-2">
             {workbench.auditEntries.map((entry) => (
-              <article key={entry.id} className="min-w-0 rounded-xl border border-gray-800 bg-gray-950/70 p-3">
-                <div className="flex flex-wrap items-start justify-between gap-2"><p className="break-all text-sm font-black text-white">{entry.operation} · {entry.target ?? "全局"}</p><span className={`rounded-full px-2 py-1 text-[11px] font-bold ${entry.result === "success" ? "bg-emerald-500/15 text-emerald-300" : entry.result === "failed" ? "bg-red-500/15 text-red-300" : "bg-amber-500/15 text-amber-300"}`}>{entry.result}</span></div>
-                <p className="mt-1 break-all text-xs text-gray-500">{entry.actorAccount} · {entry.source} · {formatTimestamp(entry.createdAt)} · 请求 {entry.requestId}</p>
-                <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/40 p-2 text-[11px] leading-5 text-gray-500">{compactJson(entry.detailJson)}</pre>
+              <article key={entry.id} className="min-w-0 rounded-xl border border-outline bg-surface/70 p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2"><p className="min-w-0 break-all text-sm font-black text-on-surface">{entry.operation} · {entry.target ?? "全局"}</p><span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-bold ${entry.result === "success" ? "bg-success/15 text-success" : entry.result === "failed" ? "bg-error/15 text-error" : "bg-warning/15 text-warning"}`}>{entry.result}</span></div>
+                <p className="mt-1 break-all text-xs text-on-surface-muted">{entry.actorAccount} · {entry.source} · {formatTimestamp(entry.createdAt)} · 请求 {entry.requestId}</p>
+                <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-subtle p-2 text-[11px] leading-5 text-on-surface-muted">{compactJson(entry.detailJson)}</pre>
               </article>
             ))}
           </div>
@@ -303,14 +307,14 @@ export default function OperationsWorkbench({ previewState }: { previewState?: O
       {tab === "doctor" && (
         <div data-operations-doctor className="mt-5">
           <div className="flex flex-col gap-3 @[560px]:flex-row @[560px]:items-center @[560px]:justify-between">
-            <div><p className="text-sm font-black text-white">最近巡检：{formatTimestamp(workbench.doctorSnapshot?.checkedAt)}</p><p className="mt-1 text-xs text-gray-500">待处理异常 {workbench.doctorSnapshot?.openFindings ?? workbench.findings.length} · 本轮成功 {workbench.doctorSnapshot?.succeeded ?? 0} · 重试 {workbench.doctorSnapshot?.retried ?? 0}</p></div>
-            <button type="button" disabled={Boolean(previewState)} onClick={() => HomeRequest.requestConsistencyDoctor()} className="min-h-11 rounded-xl bg-cyan-500 px-4 text-sm font-black text-gray-950 disabled:opacity-50">立即巡检</button>
+            <div><p className="text-sm font-black text-on-surface">最近巡检：{formatTimestamp(workbench.doctorSnapshot?.checkedAt)}</p><p className="mt-1 text-xs text-on-surface-muted">待处理异常 {workbench.doctorSnapshot?.openFindings ?? workbench.findings.length} · 本轮成功 {workbench.doctorSnapshot?.succeeded ?? 0} · 重试 {workbench.doctorSnapshot?.retried ?? 0}</p></div>
+            <button type="button" disabled={Boolean(previewState)} onClick={() => HomeRequest.requestConsistencyDoctor()} className="min-h-11 rounded-xl bg-primary px-4 text-sm font-black text-on-primary disabled:opacity-50">立即巡检</button>
           </div>
           <div className="mt-4 grid gap-2 @[700px]:grid-cols-3">
             {workbench.doctorSnapshot?.schemas.map((schema) => (
-              <article key={schema.name} className="min-w-0 rounded-xl border border-gray-800 bg-gray-950/70 p-3">
-                <div className="flex items-center justify-between gap-2"><p className="truncate text-sm font-black text-white">{schema.name}</p><span className={`rounded-full px-2 py-1 text-[11px] font-bold ${schema.healthy ? "bg-emerald-500/15 text-emerald-300" : "bg-red-500/15 text-red-300"}`}>{schema.healthy ? "健康" : "异常"}</span></div>
-                <p className="mt-2 break-all text-[11px] leading-5 text-gray-500">{schema.path}</p><p className="mt-1 text-xs text-gray-400">quick_check: {schema.integrity} · user_version {schema.userVersion}</p>
+              <article key={schema.name} className="min-w-0 rounded-xl border border-outline bg-surface/70 p-3">
+                <div className="flex min-w-0 items-center justify-between gap-2"><p className="min-w-0 truncate text-sm font-black text-on-surface">{schema.name}</p><span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-bold ${schema.healthy ? "bg-success/15 text-success" : "bg-error/15 text-error"}`}>{schema.healthy ? "健康" : "异常"}</span></div>
+                <p className="mt-2 break-all text-[11px] leading-5 text-on-surface-muted">{schema.path}</p><p className="mt-1 text-xs text-on-surface-muted">quick_check: {schema.integrity} · user_version {schema.userVersion}</p>
               </article>
             ))}
           </div>
@@ -320,16 +324,16 @@ export default function OperationsWorkbench({ previewState }: { previewState?: O
                 && workbench.approval.target === String(finding.id)
                 && workbench.approval.expiresAt > Date.now();
               return (
-                <article key={finding.id} className="min-w-0 rounded-xl border border-amber-900/70 bg-amber-950/10 p-3">
+                <article key={finding.id} className="min-w-0 rounded-xl border border-warning/40 bg-warning/10 p-3">
                   <div className="flex flex-col gap-3 @[620px]:flex-row @[620px]:items-start @[620px]:justify-between">
-                    <div className="min-w-0"><p className="break-all text-sm font-black text-amber-200">#{finding.id} · {finding.scope} · {finding.findingKey}</p><p className="mt-1 text-xs text-gray-500">{finding.severity} · {finding.status} · {finding.repairAction}</p>{finding.lastError && <p className="mt-1 break-words text-xs text-red-300">{finding.lastError}</p>}</div>
-                    <button type="button" disabled={Boolean(previewState)} onClick={() => repairFinding(finding.id)} className={`min-h-11 shrink-0 rounded-xl px-4 text-sm font-black disabled:opacity-50 ${approvalReady ? "bg-red-500 text-white" : "border border-amber-700 text-amber-200"}`}>{approvalReady ? "二次确认并修复" : "申请修复凭证"}</button>
+                    <div className="min-w-0"><p className="break-all text-sm font-black text-warning">#{finding.id} · {finding.scope} · {finding.findingKey}</p><p className="mt-1 text-xs text-on-surface-muted">{finding.severity} · {finding.status} · {finding.repairAction}</p>{finding.lastError && <p className="mt-1 break-words text-xs text-error">{finding.lastError}</p>}</div>
+                    <button type="button" disabled={Boolean(previewState)} onClick={() => repairFinding(finding.id)} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl px-4 text-sm font-black disabled:opacity-50 ${approvalReady ? "bg-error text-on-primary" : "border border-warning text-warning"}`}>{approvalReady ? "二次确认并修复" : "申请修复凭证"}</button>
                   </div>
-                  <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3 text-xs font-bold text-gray-400">查看权威值与观测值</summary><div className="grid gap-2 @[620px]:grid-cols-2"><pre className="overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/40 p-2 text-[11px] text-gray-500">权威值{"\n"}{compactJson(finding.authoritativeJson)}</pre><pre className="overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/40 p-2 text-[11px] text-gray-500">观测值{"\n"}{compactJson(finding.observedJson)}</pre></div></details>
+                  <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3 text-xs font-bold text-on-surface-muted">查看权威值与观测值</summary><div className="grid gap-2 @[620px]:grid-cols-2"><pre className="overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-subtle p-2 text-[11px] text-on-surface-muted">权威值{"\n"}{compactJson(finding.authoritativeJson)}</pre><pre className="overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-subtle p-2 text-[11px] text-on-surface-muted">观测值{"\n"}{compactJson(finding.observedJson)}</pre></div></details>
                 </article>
               );
             })}
-            {!workbench.findings.length && <div className="rounded-xl border border-dashed border-gray-800 px-4 py-10 text-center text-sm text-emerald-300">当前没有未解决的一致性异常</div>}
+            {!workbench.findings.length && <div className="rounded-xl border border-dashed border-outline px-4 py-10 text-center text-sm text-success">当前没有未解决的一致性异常</div>}
           </div>
         </div>
       )}

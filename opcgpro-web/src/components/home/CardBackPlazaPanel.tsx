@@ -4,6 +4,8 @@ import PlayerName from "@/components/ui/PlayerName";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import CardBack from "@/components/ui/CardBack";
+import { PillTabList } from "@/components/ui/PillTabList";
+import { BTN_SECONDARY, TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { useNetStore } from "@/store/netStore";
@@ -193,190 +195,192 @@ export default function CardBackPlazaPanel({ onOpenProfile }: { onOpenProfile: (
   const sortDescending = gallerySortOrder === "likesDesc";
 
   return (
-    <section ref={sectionRef} className="h-full overflow-y-auto px-4 py-5 @[720px]:px-6 @[720px]:py-6" data-testid="card-back-plaza">
-      <header className="flex flex-col gap-3 @[640px]:flex-row @[640px]:items-end @[640px]:justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-rose-400">Community Gallery</p>
-          <h1 className="mt-1 text-2xl font-black text-white">卡背广场</h1>
-          <p className="mt-1 text-sm text-gray-500">分享你的卡背设计，审核通过后进入广场，红心越多排名越靠前。</p>
-        </div>
-        <button type="button" onClick={onOpenProfile} className="min-h-11 rounded-xl border border-gray-700 px-4 text-sm font-bold text-gray-300 hover:border-orange-500 hover:text-white">
-          查看我的卡背设置
-        </button>
-      </header>
-
-      <article className="mt-5 grid gap-4 rounded-2xl border border-gray-800 bg-gray-900 p-4 @[720px]:grid-cols-[10rem_minmax(0,1fr)] @[720px]:p-5">
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          className="relative mx-auto aspect-[5/7] w-36 overflow-hidden rounded-xl border-2 border-dashed border-gray-700 bg-gray-950 text-xs text-gray-500 transition-colors hover:border-rose-500 hover:text-rose-300 @[720px]:mx-0 @[720px]:w-full"
-        >
-          {prepared ? <img src={prepared.previewUrl} alt="待上传卡背预览" className="h-full w-full object-cover" /> : <span>{preparing ? "图片处理中…" : "点击选择图片"}</span>}
-        </button>
-        <div className="min-w-0">
-          <h2 className="font-bold text-white">发布新卡背</h2>
-          <p className="mt-1 text-xs leading-5 text-gray-500">上传后将由管理员审核，通过后公开展示。图片会居中裁切为 5:7，并压缩到适合对局加载的大小。</p>
-          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => void chooseFile(event.target.files?.[0])} />
-          <label className="mt-4 block text-xs font-bold text-gray-400" htmlFor="card-back-name">卡背名字</label>
-          <input
-            id="card-back-name"
-            value={name}
-            maxLength={30}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="例如：新世界的黎明"
-            className="mt-2 min-h-11 w-full rounded-xl border border-gray-700 bg-gray-950 px-3 text-sm text-white outline-none focus:border-rose-500"
-          />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className={`text-xs ${error ? "text-red-400" : "text-gray-600"}`}>{error || (prepared ? `已压缩至 ${Math.ceil(prepared.size / 1024)}KB` : "支持 PNG / JPEG / WebP，原图最大 8MB")}</p>
-            <button type="button" onClick={upload} disabled={preparing || submitting || !prepared || !name.trim()} className="min-h-11 rounded-xl bg-rose-500 px-5 text-sm font-bold text-white hover:bg-rose-400 disabled:bg-gray-700 disabled:text-gray-500">
-              {submitting ? "发布中…" : "发布到广场"}
-            </button>
+    <section ref={sectionRef} data-paper-ui className="h-full overflow-y-auto bg-surface-background text-on-surface" data-testid="card-back-plaza">
+      <div className="stitch-workbench px-4 py-5 pb-[max(1.25rem,var(--layout-safe-bottom,env(safe-area-inset-bottom)))] @[720px]:px-6 @[720px]:py-6">
+        <header className="flex flex-col gap-3 @[640px]:flex-row @[640px]:items-end @[640px]:justify-between">
+          <div>
+            <p className="font-mono text-mono-sm uppercase tracking-widest text-primary">Community Gallery</p>
+            <h1 className="mt-1 font-display text-headline-lg text-on-surface">卡背广场</h1>
+            <p className="mt-1 text-body-sm text-on-surface-muted">分享你的卡背设计，审核通过后进入广场，红心越多排名越靠前。</p>
           </div>
-        </div>
-      </article>
+          <button type="button" onClick={onOpenProfile} className={BTN_SECONDARY + " min-h-11"}>
+            查看我的卡背设置
+          </button>
+        </header>
 
-      <div className="mt-6 flex flex-col gap-3 @[560px]:flex-row @[560px]:items-end @[560px]:justify-between">
-        <div>
-          <div role="tablist" aria-label="卡背广场分类" className="inline-flex rounded-xl border border-gray-800 bg-gray-900 p-1">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={galleryView === "popular"}
-              onClick={() => setGalleryView("popular")}
-              className={`min-h-11 rounded-lg px-4 text-sm font-bold transition-colors ${galleryView === "popular" ? "bg-orange-500 text-white" : "text-gray-500 hover:text-white"}`}
-            >
-              热门卡背
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={galleryView === "mine"}
-              onClick={() => setGalleryView("mine")}
-              className={`min-h-11 rounded-lg px-4 text-sm font-bold transition-colors ${galleryView === "mine" ? "bg-rose-500 text-white" : "text-gray-500 hover:text-white"}`}
-            >
-              我发布的卡背
-              {ownedCardBacks.length > 0 && <span className="ml-1.5 text-xs opacity-75">{ownedCardBacks.length}</span>}
-            </button>
-          </div>
-          <p className="mt-2 text-xs text-gray-600">
-            {galleryView === "popular"
-              ? sortDescending
-                ? "全部已通过审核的卡背均可浏览；欢迎度从高到低，同票时新发布的在前，滚动到底会自动继续加载。"
-                : "全部已通过审核的卡背均可浏览；欢迎度从低到高，同票时新发布的在前，滚动到底会自动继续加载。"
-              : "在这里查看审核状态，并管理你提交的卡背。"}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 @[560px]:justify-end">
-          {galleryView === "popular" && (
-            <button
-              type="button"
-              data-testid="card-back-popularity-sort"
-              aria-label={t(sortDescending
-                ? "欢迎度当前从高到低，点击切换为从低到高"
-                : "欢迎度当前从低到高，点击切换为从高到低")}
-              onClick={() => setGallerySortOrder(sortDescending ? "likesAsc" : "likesDesc")}
-              disabled={connState !== "connected"}
-              className="min-h-11 min-w-11 rounded-xl border border-gray-700 bg-gray-900 px-3 text-sm font-bold text-gray-300 transition-colors hover:border-rose-500 hover:text-white disabled:border-gray-800 disabled:text-gray-600"
-            >
-              <span aria-hidden="true" className="mr-1 text-rose-400">♥</span>
-              {sortDescending ? "欢迎度：高 → 低" : "欢迎度：低 → 高"}
-            </button>
-          )}
-          <span className="text-xs text-gray-600">
-            {galleryView === "popular" ? `已显示 ${approvedCardBacks.length} / 共 ${galleryTotal} 款` : `${ownedCardBacks.length} 款`}
-          </span>
-        </div>
-      </div>
-
-      {gallery === null ? galleryTimedOut ? (
-        <div className="mt-4 rounded-2xl border border-amber-500/30 bg-gray-900 px-4 py-12 text-center">
-          <p className="text-sm text-amber-200">卡背广场响应超时，请检查当前线路后重试。</p>
+        <article className="mt-5 grid gap-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[720px]:grid-cols-[10rem_minmax(0,1fr)] @[720px]:p-5">
           <button
             type="button"
-            onClick={requestGallery}
-            disabled={connState !== "connected"}
-            className="mt-4 min-h-11 rounded-xl bg-orange-500 px-5 text-sm font-bold text-white hover:bg-orange-400 disabled:bg-gray-700 disabled:text-gray-500"
+            onClick={() => fileRef.current?.click()}
+            className="relative mx-auto aspect-[5/7] w-36 overflow-hidden rounded-[8px] border-2 border-dashed border-outline-strong bg-surface-background text-body-sm text-on-surface-muted transition-colors hover:border-primary hover:text-primary @[720px]:mx-0 @[720px]:w-full"
           >
-            重试
+            {prepared ? <img src={prepared.previewUrl} alt="待上传卡背预览" className="h-full w-full object-cover" /> : <span>{preparing ? "图片处理中…" : "点击选择图片"}</span>}
           </button>
+          <div className="min-w-0">
+            <h2 className="text-title-md text-on-surface">发布新卡背</h2>
+            <p className="mt-1 text-body-sm text-on-surface-muted">上传后将由管理员审核，通过后公开展示。图片会居中裁切为 5:7，并压缩到适合对局加载的大小。</p>
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => void chooseFile(event.target.files?.[0])} />
+            <label className="mt-4 block text-label-sm text-on-surface-muted" htmlFor="card-back-name">卡背名字</label>
+            <input
+              id="card-back-name"
+              value={name}
+              maxLength={30}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="例如：新世界的黎明"
+              className="mt-2 min-h-11 w-full rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface outline-none placeholder:text-on-surface-muted focus:border-primary focus:ring-0"
+            />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <p className={`text-body-sm ${error ? "text-error" : "text-on-surface-muted"}`}>{error || (prepared ? `已压缩至 ${Math.ceil(prepared.size / 1024)}KB` : "支持 PNG / JPEG / WebP，原图最大 8MB")}</p>
+              <button type="button" onClick={upload} disabled={preparing || submitting || !prepared || !name.trim()} className="min-h-11 rounded-[8px] bg-primary px-5 text-label-md text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted">
+                {submitting ? "发布中…" : "发布到广场"}
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <div className="mt-6 flex flex-col gap-3 @[560px]:flex-row @[560px]:items-end @[560px]:justify-between">
+          <div>
+            <PillTabList role="tablist" aria-label="卡背广场分类">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={galleryView === "popular"}
+                onClick={() => setGalleryView("popular")}
+                className={TAB_BASE + " " + (galleryView === "popular" ? TAB_ACTIVE : TAB_IDLE)}
+              >
+                热门卡背
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={galleryView === "mine"}
+                onClick={() => setGalleryView("mine")}
+                className={TAB_BASE + " " + (galleryView === "mine" ? TAB_ACTIVE : TAB_IDLE)}
+              >
+                我发布的卡背
+                {ownedCardBacks.length > 0 && <span className="ml-1.5 font-mono text-xs tabular-nums opacity-75">{ownedCardBacks.length}</span>}
+              </button>
+            </PillTabList>
+            <p className="mt-2 text-body-sm text-on-surface-muted">
+              {galleryView === "popular"
+                ? sortDescending
+                  ? "全部已通过审核的卡背均可浏览；欢迎度从高到低，同票时新发布的在前，滚动到底会自动继续加载。"
+                  : "全部已通过审核的卡背均可浏览；欢迎度从低到高，同票时新发布的在前，滚动到底会自动继续加载。"
+                : "在这里查看审核状态，并管理你提交的卡背。"}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 @[560px]:justify-end">
+            {galleryView === "popular" && (
+              <button
+                type="button"
+                data-testid="card-back-popularity-sort"
+                aria-label={t(sortDescending
+                  ? "欢迎度当前从高到低，点击切换为从低到高"
+                  : "欢迎度当前从低到高，点击切换为从高到低")}
+                onClick={() => setGallerySortOrder(sortDescending ? "likesAsc" : "likesDesc")}
+                disabled={connState !== "connected"}
+                className="min-h-11 min-w-11 rounded-full border border-outline bg-surface px-3.5 text-label-md text-on-surface shadow-sm transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:border-outline disabled:bg-surface-subtle disabled:text-on-surface-muted"
+              >
+                <span aria-hidden="true" className="mr-1 text-error">♥</span>
+                {sortDescending ? "欢迎度：高 → 低" : "欢迎度：低 → 高"}
+              </button>
+            )}
+            <span className="font-mono text-mono-sm tabular-nums text-on-surface-muted">
+              {galleryView === "popular" ? `已显示 ${approvedCardBacks.length} / 共 ${galleryTotal} 款` : `${ownedCardBacks.length} 款`}
+            </span>
+          </div>
         </div>
-      ) : (
-        <div className="mt-4 rounded-2xl border border-gray-800 bg-gray-900 py-16 text-center text-sm text-gray-500">正在读取卡背广场…</div>
-      ) : displayedCardBacks?.length === 0 ? (
-        <div className="mt-4 rounded-2xl border border-dashed border-gray-700 py-16 text-center text-sm text-gray-500">
-          {galleryView === "mine" ? "你还没有发布卡背，可以在上方发布第一款作品。" : "广场还没有投稿，来发布第一款卡背吧。"}
-        </div>
-      ) : (
-        <div className="mt-4 grid grid-cols-2 gap-3 @[560px]:grid-cols-3 @[820px]:grid-cols-4 @[1120px]:grid-cols-5">
-          {displayedCardBacks?.map((item, index) => {
-            const active = currentCardBackId === item.id;
-            const approved = item.reviewStatus === "approved";
-            const canDeleteOwned = galleryView === "mine" && item.owned;
-            const canAdminDelete = galleryView === "popular" && canManage && approved && item.publiclyListed;
-            return (
-              <article key={item.id} className={`overflow-hidden rounded-2xl border bg-gray-900 p-3 ${active ? "border-orange-500 ring-1 ring-orange-500/30" : "border-gray-800"}`}>
-                <div className="relative mx-auto aspect-[5/7] w-full max-w-40 overflow-hidden rounded-xl bg-gray-950 shadow-xl">
-                  <CardBack cardBackId={item.id} decorative lazy />
-                  {galleryView === "popular" && <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2 py-1 text-[10px] font-black text-white">#{index + 1}</span>}
-                  {active && <span className="absolute bottom-2 left-2 rounded-full bg-orange-500 px-2 py-1 text-[10px] font-bold text-white">使用中</span>}
-                  {galleryView === "mine" && !approved && (
-                    <span className={`absolute bottom-2 left-2 rounded-full px-2 py-1 text-[10px] font-bold text-white ${item.reviewStatus === "pending" ? "bg-amber-500" : "bg-red-600"}`}>
-                      {item.reviewStatus === "pending" ? "待审核" : "未通过"}
-                    </span>
-                  )}
-                </div>
-                <h3 className="mt-3 truncate text-sm font-bold text-white" title={item.name}>{item.name}</h3>
-                <p className="mt-1 truncate text-[11px] text-gray-600">by <PlayerName name={item.authorName} />{item.owned ? " · 我的投稿" : ""}</p>
-                {galleryView === "mine" && item.reviewStatus === "rejected" && item.reviewReason && (
-                  <p className="mt-2 rounded-lg border border-red-900/70 bg-red-950/20 px-2 py-2 text-[11px] leading-5 text-red-300">未通过理由：{item.reviewReason}</p>
-                )}
-                <div className="mt-3 grid grid-cols-[auto_1fr] gap-2">
-                  <button
-                    type="button"
-                    disabled={!approved}
-                    aria-label={`${item.liked ? "取消" : "添加"}红心，当前 ${item.likes} 个`}
-                    aria-pressed={item.liked}
-                    onClick={() => HomeRequest.toggleCardBackLike(item.id)}
-                    className={`min-h-11 rounded-xl border px-3 text-sm font-bold disabled:border-gray-800 disabled:text-gray-600 ${item.liked ? "border-rose-500/60 bg-rose-500/15 text-rose-300" : "border-gray-700 text-gray-400 hover:border-rose-500 hover:text-rose-300"}`}
-                  >
-                    {item.liked ? "♥" : "♡"} {item.likes}
-                  </button>
-                  <button type="button" disabled={active || !approved} onClick={() => HomeRequest.updateCardBack(item.id)} className="min-h-11 rounded-xl bg-orange-500 px-2 text-xs font-bold text-white hover:bg-orange-400 disabled:bg-gray-700 disabled:text-gray-500">
-                    {active ? "已选用" : approved ? "选用并点♥" : "审核后可选"}
-                  </button>
-                  {(canDeleteOwned || canAdminDelete) && (
-                    <button
-                      type="button"
-                      disabled={deletingId === item.id}
-                      onClick={() => deleteCardBack(item.id, item.name, canAdminDelete ? item.authorName : undefined)}
-                      aria-label={canAdminDelete ? `以管理员身份删除卡背 ${item.name}` : `删除卡背投稿 ${item.name}`}
-                      className="col-span-2 min-h-11 rounded-xl border border-red-500/50 px-3 text-xs font-bold text-red-300 hover:border-red-400 hover:bg-red-500/10 disabled:border-gray-700 disabled:text-gray-600"
-                    >
-                      {deletingId === item.id ? "删除中…" : canAdminDelete ? "管理员删除" : "删除投稿"}
-                    </button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-      {gallery !== null && galleryView === "popular" && approvedCardBacks.length > 0 && (
-        <div ref={loadMoreSentinelRef} className="flex min-h-24 items-center justify-center py-5" aria-live="polite">
-          {galleryHasMore ? (
+
+        {gallery === null ? galleryTimedOut ? (
+          <div className="mt-4 rounded-[12px] border border-warning/40 bg-surface px-4 py-12 text-center shadow-sm">
+            <p className="text-body-md text-warning">卡背广场响应超时，请检查当前线路后重试。</p>
             <button
               type="button"
-              onClick={loadMore}
-              disabled={galleryLoadingMore}
-              className="min-h-11 rounded-xl border border-gray-700 px-5 text-sm font-bold text-gray-300 hover:border-orange-500 hover:text-white disabled:text-gray-600"
+              onClick={requestGallery}
+              disabled={connState !== "connected"}
+              className="mt-4 min-h-11 rounded-[8px] bg-primary px-5 text-label-md text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted"
             >
-              {galleryLoadingMore ? "正在加载更多…" : "加载更多卡背"}
+              重试
             </button>
-          ) : (
-            <span className="text-xs text-gray-600">已显示全部 {galleryTotal} 款卡背</span>
-          )}
-        </div>
-      )}
+          </div>
+        ) : (
+          <div className="mt-4 rounded-[12px] border border-outline bg-surface py-16 text-center text-body-md text-on-surface-muted">正在读取卡背广场…</div>
+        ) : displayedCardBacks?.length === 0 ? (
+          <div className="mt-4 rounded-[12px] border border-dashed border-outline-strong bg-surface-background/40 py-16 text-center text-body-md text-on-surface-muted">
+            {galleryView === "mine" ? "你还没有发布卡背，可以在上方发布第一款作品。" : "广场还没有投稿，来发布第一款卡背吧。"}
+          </div>
+        ) : (
+          <div className="mt-4 grid grid-cols-2 gap-3 @[560px]:grid-cols-3 @[820px]:grid-cols-4 @[1120px]:grid-cols-5 min-[1680px]:grid-cols-6 min-[2200px]:grid-cols-7">
+            {displayedCardBacks?.map((item, index) => {
+              const active = currentCardBackId === item.id;
+              const approved = item.reviewStatus === "approved";
+              const canDeleteOwned = galleryView === "mine" && item.owned;
+              const canAdminDelete = galleryView === "popular" && canManage && approved && item.publiclyListed;
+              return (
+                <article key={item.id} className={`overflow-hidden rounded-[12px] border bg-surface p-3 shadow-sm ${active ? "border-primary ring-1 ring-primary/30" : "border-outline"}`}>
+                  <div className="relative mx-auto aspect-[5/7] w-full max-w-40 overflow-hidden rounded-[8px] border border-outline bg-surface-subtle">
+                    <CardBack cardBackId={item.id} decorative lazy />
+                    {galleryView === "popular" && <span className="absolute left-2 top-2 rounded-full bg-primary-dark/85 px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-on-primary">#{index + 1}</span>}
+                    {active && <span className="absolute bottom-2 left-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary">使用中</span>}
+                    {galleryView === "mine" && !approved && (
+                      <span className={`absolute bottom-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-bold text-on-primary ${item.reviewStatus === "pending" ? "bg-warning" : "bg-error"}`}>
+                        {item.reviewStatus === "pending" ? "待审核" : "未通过"}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-3 truncate text-body-md font-bold text-on-surface" title={item.name}>{item.name}</h3>
+                  <p className="mt-1 truncate text-[11px] text-on-surface-muted">by <PlayerName name={item.authorName} />{item.owned ? " · 我的投稿" : ""}</p>
+                  {galleryView === "mine" && item.reviewStatus === "rejected" && item.reviewReason && (
+                    <p className="mt-2 rounded-[8px] border border-error/30 bg-error/5 px-2.5 py-2 text-[11px] leading-5 text-error">未通过理由：{item.reviewReason}</p>
+                  )}
+                  <div className="mt-3 grid grid-cols-[auto_1fr] gap-2">
+                    <button
+                      type="button"
+                      disabled={!approved}
+                      aria-label={`${item.liked ? "取消" : "添加"}红心，当前 ${item.likes} 个`}
+                      aria-pressed={item.liked}
+                      onClick={() => HomeRequest.toggleCardBackLike(item.id)}
+                      className={`min-h-11 rounded-[8px] border px-3 text-label-md tabular-nums transition-colors disabled:cursor-not-allowed disabled:border-outline disabled:bg-surface-subtle disabled:text-on-surface-muted ${item.liked ? "border-error/50 bg-error/10 text-error" : "border-outline bg-surface text-on-surface-muted hover:border-primary hover:text-primary"}`}
+                    >
+                      {item.liked ? "♥" : "♡"} {item.likes}
+                    </button>
+                    <button type="button" disabled={active || !approved} onClick={() => HomeRequest.updateCardBack(item.id)} className="min-h-11 pointer-fine:min-h-9 rounded-[8px] bg-primary px-2 text-label-md text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted">
+                      {active ? "已选用" : approved ? "选用并点♥" : "审核后可选"}
+                    </button>
+                    {(canDeleteOwned || canAdminDelete) && (
+                      <button
+                        type="button"
+                        disabled={deletingId === item.id}
+                        onClick={() => deleteCardBack(item.id, item.name, canAdminDelete ? item.authorName : undefined)}
+                        aria-label={canAdminDelete ? `以管理员身份删除卡背 ${item.name}` : `删除卡背投稿 ${item.name}`}
+                        className="col-span-2 min-h-11 pointer-fine:min-h-9 rounded-[8px] border border-error/40 bg-surface px-3 text-label-md text-error transition-colors hover:border-error hover:bg-error/5 disabled:cursor-not-allowed disabled:border-outline disabled:bg-surface-subtle disabled:text-on-surface-muted"
+                      >
+                        {deletingId === item.id ? "删除中…" : canAdminDelete ? "管理员删除" : "删除投稿"}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+        {gallery !== null && galleryView === "popular" && approvedCardBacks.length > 0 && (
+          <div ref={loadMoreSentinelRef} className="flex min-h-24 items-center justify-center py-5" aria-live="polite">
+            {galleryHasMore ? (
+              <button
+                type="button"
+                onClick={loadMore}
+                disabled={galleryLoadingMore}
+                className={BTN_SECONDARY + " min-h-11"}
+              >
+                {galleryLoadingMore ? "正在加载更多…" : "加载更多卡背"}
+              </button>
+            ) : (
+              <span className="font-mono text-mono-sm tabular-nums text-on-surface-muted">已显示全部 {galleryTotal} 款卡背</span>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./stitch-fonts.css";
+@import "./stitch-theme.css";
 
 @theme {
   /* 卡牌六色 */
@@ -8,11 +10,41 @@
   --color-card-purple: #8b5cf6;
   --color-card-black:  #6b7280;
   --color-card-yellow: #eab308;
+
+  /*
+   * 效果文本专用色阶。浅色纸面站点与深色牌桌各有一套取值，
+   * 由 --stage-fg / --stage-fg-muted / --stage-accent 三个运行时变量切换，
+   * 组件只引用 token，不写死颜色，避免两个舞台互相串色。
+   */
+  --color-effect-fg: var(--stage-fg);
+  --color-effect-muted: var(--stage-fg-muted);
+  --color-effect-accent: var(--stage-accent);
+  --color-effect-rule: var(--stage-rule);
 }
 
+/* 默认舞台：站点浅色纸面（与 Stitch 稿的正文/次级/强调色一致）。 */
 :root {
+  --background: #f5f5f7;
+  --foreground: #18181b;
+  --stage-fg: #18181b;
+  --stage-fg-muted: #52525b;
+  --stage-accent: #563879;
+  --stage-rule: #d4d4dc;
+}
+
+/* 深色舞台：对局牌桌与演出浮层，保持原有夜间深紫观感。 */
+html[data-stage="game"],
+[data-stage="game"] {
   --background: #211a30;
   --foreground: #f9fafb;
+  --stage-fg: #f8fafc;
+  --stage-fg-muted: #a1a1aa;
+  --stage-accent: #c4b5fd;
+  --stage-rule: #3f3a4b;
+}
+
+html {
+  background: var(--background);
 }
 
 html,
@@ -24,7 +56,7 @@ body {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Instrument Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -35,6 +67,27 @@ input,
 select,
 textarea {
   touch-action: manipulation;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  select:disabled,
+  input[type="checkbox"]:disabled,
+  input[type="radio"]:disabled {
+    cursor: not-allowed;
+  }
 }
 
 .friend-chat-wallpaper {
@@ -195,10 +248,11 @@ body[data-modal-open-count] [data-game-fullscreen-trigger] {
   display: flex;
   align-items: center;
   gap: 1rem;
-  border: 1px solid rgb(51 65 85 / 0.9);
-  border-radius: 1rem;
+  border: 1px solid var(--color-outline, #d4d4dc);
+  border-radius: 12px;
   padding: 0.75rem 1rem;
-  background: #f4f1f6;
+  background: var(--color-surface, #fff);
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.04);
 }
 
 .tournament-panel-header {
@@ -210,12 +264,18 @@ body[data-modal-open-count] [data-game-fullscreen-trigger] {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--tournament-status-accent) 48%, rgb(51 65 85));
-  border-radius: 1rem;
+  border: 1px solid color-mix(in srgb, var(--tournament-status-accent) 32%, var(--color-outline, #d4d4dc));
+  border-radius: 12px;
   background:
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--tournament-status-accent) 17%, transparent), transparent 48%),
-    linear-gradient(135deg, color-mix(in srgb, var(--tournament-status-accent) 10%, white), white 64%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 8px 20px rgb(2 6 23 / 0.16);
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--tournament-status-accent) 12%, transparent), transparent 52%),
+    var(--color-surface, #fff);
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.05), 0 6px 16px rgb(24 24 27 / 0.04);
+  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1), box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.tournament-status-card:hover {
+  border-color: color-mix(in srgb, var(--tournament-status-accent) 58%, var(--color-outline, #d4d4dc));
+  box-shadow: 0 2px 4px rgb(24 24 27 / 0.06), 0 12px 24px rgb(24 24 27 / 0.07);
 }
 
 .tournament-status-card::before {
@@ -223,15 +283,14 @@ body[data-modal-open-count] [data-game-fullscreen-trigger] {
   position: absolute;
   z-index: 2;
   inset: 0 auto 0 0;
-  width: 0.38rem;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--tournament-status-accent) 92%, white), var(--tournament-status-accent));
-  box-shadow: 0 0 1rem color-mix(in srgb, var(--tournament-status-accent) 44%, transparent);
+  width: 0.25rem;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--tournament-status-accent) 70%, #ffffff), var(--tournament-status-accent));
 }
 
 .tournament-status-card__content {
   position: relative;
   z-index: 1;
-  padding: 1rem 1rem 1rem 1.25rem;
+  padding: 1rem 1rem 1rem 1.35rem;
 }
 
 .tournament-status-badge {
@@ -239,13 +298,13 @@ body[data-modal-open-count] [data-game-fullscreen-trigger] {
   flex: none;
   align-items: center;
   gap: 0.38rem;
-  min-height: 2rem;
+  min-height: 1.75rem;
   max-width: 100%;
-  border: 1px solid color-mix(in srgb, var(--tournament-status-accent) 74%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tournament-status-accent) 45%, transparent);
   border-radius: 999px;
-  padding: 0.32rem 0.65rem;
-  color: var(--tournament-status-strong);
-  background: color-mix(in srgb, var(--tournament-status-soft) 74%, rgb(15 23 42));
+  padding: 0.25rem 0.6rem;
+  color: color-mix(in srgb, var(--tournament-status-accent) 72%, #18181b);
+  background: color-mix(in srgb, var(--tournament-status-accent) 12%, #ffffff);
   font-size: 0.75rem;
   font-weight: 800;
   line-height: 1.15;
@@ -260,12 +319,25 @@ body[data-modal-open-count] [data-game-fullscreen-trigger] {
 }
 
 .tournament-status-badge__dot {
-  width: 0.48rem;
-  height: 0.48rem;
+  width: 0.45rem;
+  height: 0.45rem;
   flex: none;
   border-radius: 999px;
   background: var(--tournament-status-accent);
-  box-shadow: 0 0 0.45rem color-mix(in srgb, var(--tournament-status-accent) 78%, transparent);
+}
+
+/* 夜间纸面：卡片与徽章改用深底 + 提亮的状态色，避免白底在深色站点里刺眼。 */
+html[data-appearance="night"] .tournament-status-guide,
+html[data-appearance="night"] .tournament-status-card {
+  border-color: color-mix(in srgb, var(--tournament-status-accent) 34%, #3a3444);
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--tournament-status-accent) 16%, transparent), transparent 52%),
+    #24212a;
+}
+
+html[data-appearance="night"] .tournament-status-badge {
+  color: color-mix(in srgb, var(--tournament-status-accent) 62%, #ffffff);
+  background: color-mix(in srgb, var(--tournament-status-accent) 22%, #24212a);
 }
 
 @media (max-width: 639px) {
@@ -283,6 +355,13 @@ body[data-modal-open-count] [data-game-fullscreen-trigger] {
 @media (min-width: 640px) {
   .tournament-panel-header {
     padding-right: var(--layout-safe-right, 0px);
+  }
+}
+
+/* 减少动效偏好下，卡片悬停只换描边，不做位移与过渡。 */
+@media (prefers-reduced-motion: reduce) {
+  .tournament-status-card {
+    transition: none;
   }
 }
 

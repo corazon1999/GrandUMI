@@ -83,8 +83,10 @@ test("筛选控件位于周期左侧并为手机竖屏保留 44px 触控区", as
   assert.doesNotMatch(panel, /100 \/ 300 场|500 \/ 3000 场/);
   assert.match(leaderControls, /flex-col gap-2[^"]* @\[900px\]:w-auto @\[900px\]:flex-row/);
   assert.match(leaderControls, /grid-cols-3[\s\S]*?@\[900px\]:grid-cols-6/);
-  assert.match(leaderControls, /FILTER_TIERS\.map[\s\S]*?className={`min-h-11/);
-  assert.match(leaderControls, /PERIODS\.map[\s\S]*?className={`min-h-11/);
+  assert.match(leaderControls, /FILTER_TIERS\.map[\s\S]*?className=\{TAB_BASE \+ "[^"]*" \+ \(filterTier === option\.value/);
+  assert.match(leaderControls, /PERIODS\.map[\s\S]*?className=\{TAB_BASE \+ "[^"]*" \+ \(period === option\.value/);
+  const siteChrome = await readSource("../src/components/ui/SiteChrome.tsx");
+  assert.match(siteChrome, /export const TAB_BASE\s*=\s*"[^"]*\bmin-h-11\b/);
   assert.match(leaderControls, /刷新[\s\S]*?<\/button>/);
   assert.match(panel, /readLeaderFilterTier\(getLeaderFilterTierStorage\(\)\)/);
   assert.match(panel, /writeLeaderFilterTier\(getLeaderFilterTierStorage\(\), filterTier\)/);

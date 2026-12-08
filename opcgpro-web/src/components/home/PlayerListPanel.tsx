@@ -6,16 +6,18 @@ import { useEffect, useMemo, useState } from "react";
 import { useNetStore } from "@/store/netStore";
 import { HomeRequest } from "@/net/HomeProtocol";
 import Modal from "@/components/ui/Modal";
+import { BTN_PRIMARY } from "@/components/ui/SiteChrome";
+import { TextField } from "@/components/ui/FormControls";
 import { LeaderChampionBadgeList } from "@/components/ui/LeaderChampionBadge";
 import type { PlayerInfo } from "@/types/net";
 import SpectateJoinButton from "./SpectateJoinButton";
 import PlayerSafetyActions from "@/components/ui/PlayerSafetyActions";
 
 const STATUS_LABEL: Record<PlayerInfo["status"], { text: string; cls: string }> = {
-  idle:     { text: "空闲",   cls: "text-green-400" },
-  matching: { text: "匹配中", cls: "text-yellow-400" },
-  playing:  { text: "对战中", cls: "text-red-400" },
-  spectating:{ text: "观战中", cls: "text-purple-400" },
+  idle:     { text: "空闲",   cls: "text-success" },
+  matching: { text: "匹配中", cls: "text-warning" },
+  playing:  { text: "对战中", cls: "text-error" },
+  spectating:{ text: "观战中", cls: "text-tcg-purple" },
 };
 
 function AddFriendIcon({ accepted = false }: { accepted?: boolean }) {
@@ -99,21 +101,33 @@ export default function PlayerListPanel({ open, onClose }: { open: boolean; onCl
   };
 
   return (
-    <Modal open={open} onClose={handleClose} title="在线玩家" mobileSheet maxWidthClass="max-w-md">
+    <Modal
+      open={open}
+      onClose={handleClose}
+      eyebrow="BATTLE LOBBY · ONLINE"
+      title="在线玩家"
+      mobileSheet
+      size="w780"
+      footer={
+        <button type="button" onClick={handleClose} className={BTN_PRIMARY + " px-6"}>
+          关闭
+        </button>
+      }
+    >
       <div className="w-full">
-        <input
+        <TextField
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="搜索玩家名称或账号"
           aria-label="搜索在线玩家"
-          className="h-12 w-full rounded-xl border border-gray-700 bg-gray-950 px-3 text-base text-white outline-none placeholder:text-gray-600 focus:border-orange-500"
+          className="h-12 rounded-xl text-base"
         />
         <div className="mt-2 flex max-h-[55cqh] flex-col gap-1 overflow-y-auto @[1024px]:max-h-96">
           {players.length === 0 ? (
-            <p className="py-8 text-center text-xs text-gray-600">暂无在线玩家</p>
+            <p className="py-8 text-center text-xs text-on-surface-muted">暂无在线玩家</p>
           ) : visiblePlayers.length === 0 ? (
-            <p className="py-8 text-center text-xs text-gray-600">未找到匹配的在线玩家</p>
+            <p className="py-8 text-center text-xs text-on-surface-muted">未找到匹配的在线玩家</p>
           ) : (
             visiblePlayers.map((p) => {
               const isMe = p.account === account;
@@ -122,13 +136,13 @@ export default function PlayerListPanel({ open, onClose }: { open: boolean; onCl
               return (
                 <div
                   key={p.account}
-                  className="flex min-h-16 shrink-0 items-center gap-2 rounded-xl border border-gray-800 bg-gray-800/60 px-3 py-2"
+                  className="flex min-h-16 shrink-0 items-center gap-2 rounded-xl border border-outline bg-surface-background px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-start gap-1">
-                      <p className="w-full min-w-0 text-sm font-medium text-white">
+                      <p className="w-full min-w-0 text-sm font-medium text-on-surface">
                         <PlayerName name={p.name} />
-                        {isMe && <span className="ml-1 text-[10px] text-orange-400">（我）</span>}
+                        {isMe && <span className="ml-1 text-[10px] text-primary">（我）</span>}
                       </p>
                       <LeaderChampionBadgeList
                         leaderNumbers={p.championLeaderNumbers}
@@ -136,7 +150,7 @@ export default function PlayerListPanel({ open, onClose }: { open: boolean; onCl
                         className="max-w-[8.5rem] shrink-0"
                       />
                     </div>
-                    <p className="truncate text-[10px] text-gray-500">@{p.account}</p>
+                    <p className="truncate text-[10px] text-on-surface-muted">@{p.account}</p>
                     <p className={`text-[10px] ${st.cls}`}>{st.text}</p>
                   </div>
                   {!isMe && (
@@ -148,7 +162,7 @@ export default function PlayerListPanel({ open, onClose }: { open: boolean; onCl
                         <button
                           type="button"
                           onClick={() => HomeRequest.sendFriendRequest(p.account)}
-                          className="flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-lg bg-sky-700 p-0 text-white transition-colors hover:bg-sky-600"
+                          className="flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-lg bg-tcg-blue p-0 text-on-primary transition-colors hover:opacity-90"
                           aria-label={`添加好友 ${p.name}`}
                           title="添加好友"
                         >
@@ -157,7 +171,7 @@ export default function PlayerListPanel({ open, onClose }: { open: boolean; onCl
                       )}
                       {relationship?.kind === "friend" && (
                         <span
-                          className="flex h-11 w-11 min-h-11 min-w-11 items-center justify-center text-emerald-400"
+                          className="flex h-11 w-11 min-h-11 min-w-11 items-center justify-center text-success"
                           aria-label="已是好友"
                           title="已是好友"
                         >
@@ -165,7 +179,7 @@ export default function PlayerListPanel({ open, onClose }: { open: boolean; onCl
                         </span>
                       )}
                       {relationship?.kind === "outgoing" && (
-                        <span className="flex h-11 w-11 min-h-11 min-w-11 items-center justify-center text-amber-400" aria-label="好友申请已发送" title="好友申请已发送">
+                        <span className="flex h-11 w-11 min-h-11 min-w-11 items-center justify-center text-warning" aria-label="好友申请已发送" title="好友申请已发送">
                           <PendingFriendIcon />
                         </span>
                       )}
@@ -173,7 +187,7 @@ export default function PlayerListPanel({ open, onClose }: { open: boolean; onCl
                         <button
                           type="button"
                           onClick={() => HomeRequest.respondFriendRequest(relationship.requestId!, true)}
-                          className="flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-lg bg-emerald-700 p-0 text-white transition-colors hover:bg-emerald-600"
+                          className="flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-lg bg-success p-0 text-on-primary transition-colors hover:opacity-90"
                           aria-label={`接受 ${p.name} 的好友申请`}
                           title="接受好友申请"
                         >
@@ -195,8 +209,8 @@ export default function PlayerListPanel({ open, onClose }: { open: boolean; onCl
                           disabled={p.status !== "idle"}
                           className={`flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-lg p-0 transition-colors ${
                             p.status === "idle"
-                              ? "bg-orange-500 hover:bg-orange-400 text-white"
-                              : "bg-gray-700 text-gray-500 cursor-not-allowed"
+                              ? "bg-primary hover:bg-primary-hover text-on-primary"
+                              : "bg-surface-subtle text-on-surface-muted cursor-not-allowed"
                           }`}
                           aria-label={`邀请 ${p.name} 对战`}
                           title={p.status === "idle" ? "邀请对战" : "玩家当前不可邀请"}
@@ -219,7 +233,7 @@ export default function PlayerListPanel({ open, onClose }: { open: boolean; onCl
           )}
         </div>
       </div>
-      <p className="mt-3 text-center text-sm leading-5 text-gray-500">
+      <p className="mt-3 text-center text-sm leading-5 text-on-surface-muted">
         可以直接添加好友；邀请对方接受后，双方进入友谊战房间再选卡组
       </p>
     </Modal>
