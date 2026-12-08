@@ -135,8 +135,16 @@ async function verifyDesktopHandCosts(page, baseUrl, viewport) {
     const matBounds = mat.getBoundingClientRect();
     const leader = mat.querySelector("[data-desktop-resource-row] [data-battle-card-id]").getBoundingClientRect();
     const handGap = cards[0]?.getBoundingClientRect().top - leader.bottom;
+    const myField = mat.querySelector("[data-desktop-field-row] > div > [data-zone='field']").getBoundingClientRect();
+    const opponentField = document.querySelector("[data-desktop-player-mat][data-side='opponent'] [data-desktop-field-row] > div > [data-zone='field']").getBoundingClientRect();
+    const scale = matBounds.width / mat.offsetWidth;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const bottomGap = (matBounds.bottom - bounds.bottom) / scale;
     return cards.length === 17
       && handGap >= 6 && handGap <= 34
+      && Math.abs(myField.height - opponentField.height) < 1
+      && myField.height >= leader.height - 1
+      && Math.abs(bottomGap - rem) < 2
       && bounds.bottom <= Math.min(matBounds.bottom, window.innerHeight) && bounds.right <= matBounds.right
       && cards[0].getBoundingClientRect().left - bounds.left < 16
       && bounds.right - cards[16].getBoundingClientRect().right < 16

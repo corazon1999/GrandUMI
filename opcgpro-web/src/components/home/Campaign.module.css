@@ -437,11 +437,14 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
 }
 .fieldSide[data-side="opponent"] { --side-mark: #f7a3af; }
 .fieldSide[data-side="my"] { --side-mark: #8bcde6; }
-/* 收紧桌面牌桌的纵向留白，双方铺满场面时也给己方手牌留足整张卡的高度。 */
+/* 双方按各自内容占据基础高度，再平分剩余空间给角色区。 */
 .fieldSide[data-desktop-player-mat] {
+  flex: 1 0 auto;
   gap: .5rem;
   padding-block: .5rem;
 }
+.fieldSide[data-desktop-player-mat][data-side="my"] { padding-bottom: 1rem; }
+.fieldSide [data-desktop-field-row] { flex: 1 0 auto; }
 .fieldSide [data-desktop-field-row] > div > [data-zone="field"] { padding-block: .25rem; }
 .battlePanel {
   color: #f7f4fc;

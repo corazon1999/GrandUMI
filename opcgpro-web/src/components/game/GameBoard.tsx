@@ -146,7 +146,7 @@ function PlayerMat({
       <section
         data-side={side}
         data-desktop-player-mat
-        className={styles.fieldSide + " relative flex min-w-0 flex-col gap-3 p-3 " + (isOpponent ? "shrink-0" : "min-h-0 flex-1")}
+        className={styles.fieldSide + " relative flex min-w-0 flex-col p-3"}
       >
         {isOpponent ? <>{resourceRow}{fieldRow}</> : (
           <>
