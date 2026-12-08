@@ -11,6 +11,7 @@ public static class ReplayCoverageStatus
     public const string MissingCheckpoint = "missing_checkpoint";
     public const string IdentityMismatch = "identity_mismatch";
     public const string ArtifactNotArchived = "artifact_not_archived";
+    public const string LegacyOpeningUnsupported = "legacy_opening_unsupported";
     public const string PreparationReady = "preparation_ready";
     public const string ReplayVerified = "replay_verified";
     public const string ReplayDiverged = "replay_diverged";
@@ -25,6 +26,7 @@ public static class ReplayCoverageStatus
         MissingCheckpoint,
         IdentityMismatch,
         ArtifactNotArchived,
+        LegacyOpeningUnsupported,
         PreparationReady,
         ReplayVerified,
         ReplayDiverged,
@@ -578,6 +580,7 @@ public static class ReplayCoverageAudit
             [ReplayCoverageStatus.MissingCheckpoint] = "缺 checkpoint 契约",
             [ReplayCoverageStatus.IdentityMismatch] = "身份与归档不匹配",
             [ReplayCoverageStatus.ArtifactNotArchived] = "artifact 未归档",
+            [ReplayCoverageStatus.LegacyOpeningUnsupported] = "旧版 worker 无法处理先手待定",
             [ReplayCoverageStatus.PreparationReady] = "仅准备层就绪",
             [ReplayCoverageStatus.ReplayVerified] = "真实重放验证通过",
             [ReplayCoverageStatus.ReplayDiverged] = "重放 checkpoint/终局分歧",
@@ -784,13 +787,34 @@ public static class ReplayCoverageAudit
                 ReplayQuarantineCodes.MissingCheckpointContract,
                 "checkpoint_contract");
 
+        var entrypoint = archive.Manifest.ReplayWorkerEntrypoint;
+        // 归档中的旧版 DLL 会拒绝先手待定。依据归档记录识别这个已知限制，仍校验完整请求。
+        if (prepared.Header.FirstPlayer == -1
+            && entrypoint.Available
+            && string.Equals(entrypoint.Reason, ReplayArtifactArchive.LegacyReplayWorkerEntrypointReason, StringComparison.Ordinal))
+        {
+            var fingerprint = ReplayArtifactIdentity.Fingerprint(prepared.Artifact);
+            var request = ArtifactReplayWorkerDispatcher.BuildRequest(
+                prepared, fingerprint, ReplayCoverageExecutionOptions.Default.StableTimeoutMilliseconds);
+            if (!ArtifactReplayMessageValidator.IsValidRequest(request, prepared.Artifact, fingerprint, out var message))
+                throw new ReplayArtifactArchiveException($"先手待定日志的重放请求无效：{sourceId}，{message}");
+            return Entry(
+                sourceId,
+                sourceHash,
+                log.Header.MatchId,
+                identity.EngineArtifactId,
+                ReplayCoverageStatus.LegacyOpeningUnsupported,
+                "legacy_worker_pending_first_player",
+                "artifact_replay_compatibility");
+        }
+
         return Entry(
             sourceId,
             sourceHash,
             log.Header.MatchId,
             identity.EngineArtifactId,
             ReplayCoverageStatus.PreparationReady,
-            archive.Manifest.ReplayWorkerEntrypoint.Available
+            entrypoint.Available
                 ? "batch_replay_not_executed"
                 : ReplayQuarantineCodes.WorkerNotRegistered,
             "artifact_archive");

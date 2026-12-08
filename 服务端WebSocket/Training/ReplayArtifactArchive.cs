@@ -102,6 +102,8 @@ public static class ReplayArtifactArchive
     public const string ManifestFileName = "replay-artifact-manifest.v1.json";
     public const string ReplayWorkerProtocol = "grandumi.artifact-replay-worker.v1";
     public const string ReplayWorkerExecutable = "/opt/dotnet/dotnet";
+    internal const string LegacyReplayWorkerEntrypointReason =
+        "历史 DLL 提供有界独立进程重放协议；当前仅有应用层进程隔离、环境清理、超时与输入输出上限，尚未提供 OS 级网络/文件系统沙箱。";
 
     private static readonly string[] ReplayWorkerArguments =
     [
@@ -400,7 +402,7 @@ public static class ReplayArtifactArchive
                 ReplayWorkerExecutable,
                 Arguments: Array.AsReadOnly(ReplayWorkerArguments),
                 WorkingDirectory: publishRoot,
-                Reason: "历史 DLL 提供有界独立进程重放协议；当前仅有应用层进程隔离、环境清理、超时与输入输出上限，尚未提供 OS 级网络/文件系统沙箱。"),
+                Reason: "历史 DLL 支持先手待定并提供有界独立进程重放协议；当前仅有应用层进程隔离、环境清理、超时与输入输出上限，尚未提供 OS 级网络/文件系统沙箱。"),
             new ReplayArtifactCandidateStatus(
                 "test",
                 ProductionRegistryEligible: false,

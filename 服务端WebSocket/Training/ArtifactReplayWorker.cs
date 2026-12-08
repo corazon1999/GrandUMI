@@ -539,7 +539,7 @@ internal static class ArtifactReplayMessageValidator
                 || request.SourceId is not { Length: > 0 and <= 1024 }
                 || request.RegistryVersion is not { Length: > 0 and <= 512 }
                 || request.Header.MatchId is not { Length: > 0 and <= 512 }
-                || request.Header.FirstPlayer is not 0 and not 1
+                || request.Header.FirstPlayer is < -1 or > 1
                 || request.Header.Player0.Seat != 0
                 || request.Header.Player1.Seat != 1
                 || request.StableTimeoutMilliseconds is <= 0 or > 120_000

@@ -48,6 +48,34 @@ public sealed class ReplayCoverageAuditTests
     }
 
     [Fact]
+    public void 先手待定_只对已知旧版入口记录兼容状态()
+    {
+        using var fixture = new ReplayArtifactTestWorkspace();
+        fixture.Capture();
+        var logs = Path.Combine(fixture.Root, "logs");
+        Directory.CreateDirectory(logs);
+        WriteLog(Path.Combine(logs, "pending.jsonl"), fixture.Identity, LogVariant.PreparationReady, firstPlayer: -1);
+        WriteLog(Path.Combine(logs, "fixed.jsonl"), fixture.Identity, LogVariant.PreparationReady);
+        WriteLog(Path.Combine(logs, "missing.jsonl"), fixture.Identity, LogVariant.MissingCheckpoint, firstPlayer: -1);
+
+        var current = ReplayCoverageAudit.Generate(logs, ReplayArtifactArchiveCatalog.Load(fixture.ArchiveRoot));
+        Assert.Equal(2, current.Count(ReplayCoverageStatus.PreparationReady));
+        Assert.Equal(0, current.Count(ReplayCoverageStatus.LegacyOpeningUnsupported));
+
+        fixture.RewriteManifest(manifest =>
+            manifest["replayWorkerEntrypoint"]!["reason"] = ReplayArtifactArchive.LegacyReplayWorkerEntrypointReason);
+        var legacy = ReplayCoverageAudit.Generate(logs, ReplayArtifactArchiveCatalog.Load(fixture.ArchiveRoot));
+        var unsupported = Assert.Single(legacy.Entries, entry =>
+            entry.Status == ReplayCoverageStatus.LegacyOpeningUnsupported);
+        Assert.Equal("pending", unsupported.MatchId);
+        Assert.Equal("legacy_worker_pending_first_player", unsupported.ReasonCode);
+        Assert.Null(unsupported.ReplayDigest);
+        Assert.Equal(1, legacy.Count(ReplayCoverageStatus.PreparationReady));
+        Assert.Equal(1, legacy.Count(ReplayCoverageStatus.MissingCheckpoint));
+        Assert.Equal(0, legacy.Count(ReplayCoverageStatus.ReplayVerified));
+    }
+
+    [Fact]
     public void 覆盖报告与测试候选Catalog_原子输出且不修改生产Registry()
     {
         using var fixture = new ReplayArtifactTestWorkspace();
@@ -125,7 +153,8 @@ public sealed class ReplayCoverageAuditTests
     private static void WriteLog(
         string path,
         ReplayRuntimeIdentity identity,
-        LogVariant variant)
+        LogVariant variant,
+        int firstPlayer = 0)
     {
         var matchId = Path.GetFileNameWithoutExtension(path);
         var effectiveIdentity = variant == LogVariant.ArtifactNotArchived
@@ -144,11 +173,11 @@ public sealed class ReplayCoverageAuditTests
                 new { index = 0, accountName = "fixture-a", deckRaw = "L0\nC0", alwaysPromptOnLifeReveal = false },
                 new { index = 1, accountName = "fixture-b", deckRaw = "L1\nC1", alwaysPromptOnLifeReveal = true },
             },
-            firstPlayer = 0,
+            firstPlayer,
             startingPlayerChooser = 0,
             startingDiceRolls = Array.Empty<object>(),
             rngSeed = 12345,
-            openingSetupAfterFirstPlayerChoice = false,
+            openingSetupAfterFirstPlayerChoice = firstPlayer == -1,
             matchKind = "Friendly",
             matchLogSchema = effectiveIdentity.MatchLogSchema,
             eventAdapterVersion = variant == LogVariant.Legacy

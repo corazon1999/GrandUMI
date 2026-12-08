@@ -282,6 +282,7 @@ public static class ReplayArtifactCommand
         ReplayCoverageAudit.WriteOutputs(report, archives, json, markdown, candidateCatalog);
         Console.WriteLine(
             $"重放覆盖审计完成：日志 {report.TotalFiles}，准备层 {report.Count(ReplayCoverageStatus.PreparationReady)}，" +
+            $"旧版先手待定不支持 {report.Count(ReplayCoverageStatus.LegacyOpeningUnsupported)}，" +
             $"真实重放 {report.Count(ReplayCoverageStatus.ReplayVerified)}，分歧 {report.Count(ReplayCoverageStatus.ReplayDiverged)}，" +
             $"超时 {report.Count(ReplayCoverageStatus.ReplayTimeout)}，worker 失败 {report.Count(ReplayCoverageStatus.ReplayWorkerFailed)}");
         return 0;

@@ -114,6 +114,8 @@ public sealed class ArtifactReplayProcessWorkerTests
             await WriteVerifiedLogAsync(goodLog, archive.Manifest.RuntimeIdentity);
             var badLog = Path.Combine(logs, "02-diverged.jsonl");
             TamperOpeningCheckpoint(goodLog, badLog);
+            var pendingLog = Path.Combine(logs, "03-pending.jsonl");
+            await WriteVerifiedLogAsync(pendingLog, archive.Manifest.RuntimeIdentity, firstPlayer: -1);
 
             var executionOptions = ReplayCoverageExecutionOptions.Default with
             {
@@ -130,16 +132,17 @@ public sealed class ArtifactReplayProcessWorkerTests
                 "dotnet",
                 executionOptions);
 
-            Assert.Equal(1, first.Count(ReplayCoverageStatus.ReplayVerified));
+            Assert.Equal(2, first.Count(ReplayCoverageStatus.ReplayVerified));
             Assert.Equal(1, first.Count(ReplayCoverageStatus.ReplayDiverged));
+            Assert.Equal(0, first.Count(ReplayCoverageStatus.LegacyOpeningUnsupported));
             Assert.Equal(0, first.Count(ReplayCoverageStatus.ReplayWorkerFailed));
             Assert.All(first.WorkerArtifacts, worker =>
             {
                 Assert.True(worker.EntrypointAvailable);
                 Assert.True(worker.HandshakeVerified);
             });
-            Assert.NotNull(first.Entries.Single(entry =>
-                entry.Status == ReplayCoverageStatus.ReplayVerified).ReplayDigest);
+            Assert.All(first.Entries.Where(entry =>
+                entry.Status == ReplayCoverageStatus.ReplayVerified), entry => Assert.NotNull(entry.ReplayDigest));
             Assert.Null(first.Entries.Single(entry =>
                 entry.Status == ReplayCoverageStatus.ReplayDiverged).ReplayDigest);
             Assert.Equal(first.ReportHash, second.ReportHash);
@@ -334,7 +337,8 @@ public sealed class ArtifactReplayProcessWorkerTests
 
     private static async Task WriteVerifiedLogAsync(
         string path,
-        ReplayRuntimeIdentity identity)
+        ReplayRuntimeIdentity identity,
+        int firstPlayer = 0)
     {
         var current = CardRulesetManager.Current;
         var ruleset = new CardRuleset(
@@ -345,12 +349,15 @@ public sealed class ArtifactReplayProcessWorkerTests
             current.CloneDslDefinitions(),
             []);
         var matchId = $"process-e2e-{Guid.NewGuid():N}";
+        var deferredOpening = firstPlayer == -1;
         var engine = new GameEngine(
             matchId,
             ("e2e-s0", "e2e-p0", Deck),
             ("e2e-s1", "e2e-p1", Deck),
-            firstPlayer: 0,
+            firstPlayer: firstPlayer,
             rngSeed: 24681357,
+            deferOpeningSetupUntilFirstPlayerChosen: deferredOpening,
+            deferInitialSetupUntilStart: deferredOpening,
             ruleset: ruleset);
         var coordinator = new ReplayCheckpointLogCoordinator(matchId);
         var opened = false;
@@ -373,16 +380,24 @@ public sealed class ArtifactReplayProcessWorkerTests
                         new ReplayMatchStartPlayer(0, "e2e-p0", Deck, false),
                         new ReplayMatchStartPlayer(1, "e2e-p1", Deck, false),
                     ],
-                    firstPlayer: 0,
-                    startingPlayerChooser: 0,
+                    firstPlayer,
+                    startingPlayerChooser: engine.State.StartingPlayerChooser,
                     startingDiceRolls: [],
                     engine.State.RngSeed,
-                    openingSetupAfterFirstPlayerChoice: false,
+                    openingSetupAfterFirstPlayerChoice: deferredOpening,
                     matchKind: "Friendly",
                     leaderKeywordWildcard: false));
             engine.FlushPendingMatchLogs();
+            if (deferredOpening)
+            {
+                engine.BeginOpeningSequence();
+                await engine.WaitSettledAsync();
+            }
             Assert.True(coordinator.WriteOpening(engine));
 
+            if (deferredOpening)
+                await ApplyPlayer(engine, coordinator, engine.State.StartingPlayerChooser, "ChooseFirstPlayer",
+                    new { goFirst = true }, "e2e-choose-first");
             await ApplySystemMulligan(engine, coordinator);
             await ApplyPlayer(engine, coordinator, 1, "Mulligan", new { redraw = false }, "e2e-mulligan-1");
             await ApplyPlayer(engine, coordinator, 0, "Surrender", new { }, "e2e-surrender-1");
