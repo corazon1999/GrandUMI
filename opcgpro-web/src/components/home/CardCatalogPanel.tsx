@@ -96,6 +96,22 @@ function getSortComparator(sortMode: SortMode): (a: CardData, b: CardData) => nu
   }
 }
 
+interface PersistedCatalogFilters {
+  query: string;
+  manualColumns: number | null;
+  sortMode: SortMode;
+  filterSets: string[];
+  filterColors: string[];
+  filterType: string;
+  filterProperty: string;
+  filterRarity: string;
+  filterCost: number | null;
+  filterShowSub1: boolean;
+}
+
+// 同一会话内切出图鉴（例如去构筑页）再切回时保留上次筛选与列数，避免重复勾选条件。
+let persistedCatalogFilters: PersistedCatalogFilters | null = null;
+
 export default function CardCatalogPanel({ initialQuery = "", initialFilters }: { initialQuery?: string; initialFilters?: HomeCatalogFilters }) {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [cards, setCards] = useState<CardData[]>([]);
@@ -103,20 +119,45 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   const [preview, setPreview] = useState<CardCatalogPreview>();
   const [selectedCard, setSelectedCard] = useState<CardData | null>(null);
 
-  const [query, setQuery] = useState(initialFilters?.query ?? initialQuery);
+  const hasExplicitInitial = Boolean(
+    initialQuery ||
+      initialFilters?.query ||
+      initialFilters?.sets?.length ||
+      initialFilters?.color ||
+      initialFilters?.leaders ||
+      initialFilters?.card,
+  );
+  const restored = hasExplicitInitial ? null : persistedCatalogFilters;
+
+  const [query, setQuery] = useState(initialFilters?.query ?? (initialQuery || restored?.query || ""));
   // 输入框保持即时反馈，全量筛选排序走低优先级渲染，避免连打时主线程被 3000+ 张卡的过滤排序打断。
   const deferredQuery = useDeferredValue(query);
   // null 表示跟随容器宽度自适应；默认钉在 8 列。
-  const [manualColumns, setManualColumns] = useState<number | null>(8);
-  const [sortMode, setSortMode] = useState<SortMode>("catalogDesc");
-  const [filterSets, setFilterSets] = useState<string[]>(initialFilters?.sets ?? []);
-  const [filterColors, setFilterColors] = useState<string[]>(initialFilters?.color ? [initialFilters.color] : []);
-  const [filterType, setFilterType] = useState(initialFilters?.leaders ? "Leader" : "");
-  const [filterProperty, setFilterProperty] = useState("");
-  const [filterRarity, setFilterRarity] = useState("");
-  const [filterCost, setFilterCost] = useState<number | null>(null);
-  const [filterShowSub1, setFilterShowSub1] = useState(false);
+  const [manualColumns, setManualColumns] = useState<number | null>(restored ? restored.manualColumns : 8);
+  const [sortMode, setSortMode] = useState<SortMode>(restored?.sortMode ?? "catalogDesc");
+  const [filterSets, setFilterSets] = useState<string[]>(initialFilters?.sets ?? restored?.filterSets ?? []);
+  const [filterColors, setFilterColors] = useState<string[]>(initialFilters?.color ? [initialFilters.color] : (restored?.filterColors ?? []));
+  const [filterType, setFilterType] = useState(initialFilters?.leaders ? "Leader" : (restored?.filterType ?? ""));
+  const [filterProperty, setFilterProperty] = useState(restored?.filterProperty ?? "");
+  const [filterRarity, setFilterRarity] = useState(restored?.filterRarity ?? "");
+  const [filterCost, setFilterCost] = useState<number | null>(restored?.filterCost ?? null);
+  const [filterShowSub1, setFilterShowSub1] = useState(restored?.filterShowSub1 ?? false);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+
+  useEffect(() => {
+    persistedCatalogFilters = {
+      query,
+      manualColumns,
+      sortMode,
+      filterSets,
+      filterColors,
+      filterType,
+      filterProperty,
+      filterRarity,
+      filterCost,
+      filterShowSub1,
+    };
+  }, [query, manualColumns, sortMode, filterSets, filterColors, filterType, filterProperty, filterRarity, filterCost, filterShowSub1]);
 
   const loadCards = useCallback(async () => {
     setLoadState("loading");
@@ -238,37 +279,44 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
     Number(filterCost !== null) +
     Number(filterShowSub1);
 
+  /*
+   * 移动端抽屉的角标只数「在 390 宽下看不见的已选条件」：颜色有常驻 chip，
+   * 弹数/排序/次级条件都收进了抽屉，所以要一起计入，否则开了筛选却显示 0 项。
+   */
+  const drawerFilterCount =
+    filterSets.length + secondaryFilterCount + Number(sortMode !== "catalogDesc");
+
   // 弹窗头部与 footer 用同一份统计：总数取预览包或已加载卡表，结果数取当前列表。
   const catalogTotalCount = showPreview ? showPreview.totalCount : cards.length;
   const catalogResultCount = showPreview ? showPreview.visibleCount : filteredCards.length;
   const catalogSetCount = CARD_SET_GROUPS.reduce((count, group) => count + group.sets.length, 0);
 
   const filters = (
-    <header className={port.catalogHeader + " relative z-20 mb-3 shrink-0 shadow-xs"}>
+    <header className={port.catalogHeader + " relative z-20 mb-2 shrink-0 shadow-xs"}>
       <div className={port.catalogTitle + " flex flex-wrap items-center justify-between gap-2"}>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <h1 className="text-xl font-black tracking-tight text-white @[1024px]:text-2xl">卡牌图鉴</h1>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <h1 className="text-base font-bold tracking-tight text-white @[1024px]:text-lg">卡牌图鉴</h1>
           {(loadState === "done" || showPreview) && (
-            <p className="text-xs font-medium text-[#e9dff5]">
+            <p className="line-clamp-1 text-label-sm font-medium text-[#e9dff5] @[1024px]:text-xs">
               共 {showPreview ? showPreview.totalCount : cards.length} 张 · 当前显示 {showPreview ? showPreview.visibleCount : filteredCards.length} 张
             </p>
           )}
         </div>
 
-        <div className="hidden items-center gap-2 @[1024px]:flex">
+        <div className="flex items-center gap-2 @[1024px]:gap-2">
           <button
             type="button"
             onClick={() => setFilterModalOpen(true)}
             aria-haspopup="dialog"
-            className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/25 bg-black/35 px-3 py-2 text-label-md text-white [--fill-text:#fff] backdrop-blur-[2px] transition-colors hover:bg-black/50"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-[8px] border border-white/25 bg-black/35 px-3 text-label-md text-white [--fill-text:#fff] backdrop-blur-[2px] transition-colors hover:bg-black/50 @[1024px]:min-h-9 @[1024px]:py-2"
           >
             <SlidersHorizontal size={15} aria-hidden="true" />
             <span>筛选</span>
-            {secondaryFilterCount > 0 && (
-              <span className="rounded-full bg-white px-1.5 text-[11px] leading-4 text-[#241b32]">{secondaryFilterCount}</span>
+            {drawerFilterCount > 0 && (
+              <span className="rounded-full bg-white px-1.5 text-[11px] leading-4 text-[#241b32]">{drawerFilterCount}</span>
             )}
           </button>
-          <div role="group" aria-label="每行卡牌数量" className="inline-flex items-center gap-0.5 rounded-[8px] bg-black/25 p-0.5">
+          <div role="group" aria-label="每行卡牌数量" className="hidden items-center gap-0.5 rounded-[8px] bg-black/25 p-0.5 @[1024px]:inline-flex">
             {DENSITY_OPTIONS.map((columns) => (
               <button
                 key={columns}
@@ -286,7 +334,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
         </div>
       </div>
 
-      <div className={port.catalogFields + " space-y-2"}>
+      <div className={port.catalogFields + " space-y-1.5"}>
         {/* 搜索 + 颜色快捷筛 + 弹数 + 排序（全端复用同一套主控件） */}
         <div className="flex flex-col gap-2 @[1024px]:flex-row @[1024px]:items-center">
           <div className="relative min-w-0 flex-1">
@@ -309,7 +357,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
             )}
           </div>
 
-          <div role="group" aria-label="按颜色筛选" className="flex flex-wrap items-center gap-1">
+          <div role="group" aria-label="按颜色筛选" className="-mx-1 flex items-center gap-1 overflow-x-auto overscroll-x-contain px-1 pb-1 [scrollbar-width:none] @[768px]:mx-0 @[768px]:flex-wrap @[768px]:overflow-visible @[768px]:px-0 @[768px]:pb-0">
             {COLOR_OPTIONS.map((color) => {
               const selected = filterColors.includes(color.name);
               return (
@@ -319,8 +367,8 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
                   aria-pressed={selected}
                   onClick={() => toggleFilterColor(color.name)}
                   className={
-                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-2.5 py-1 font-mono text-mono-sm " +
-                    "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
+                    "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-2.5 py-1 font-mono text-mono-sm " +
+                    "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @[768px]:min-h-0 " +
                     (selected ? "border-primary bg-primary text-on-primary" : CHIP_IDLE)
                   }
                 >
@@ -335,7 +383,8 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
             })}
           </div>
 
-          <div className="relative grid grid-cols-2 gap-2 @[1024px]:flex @[1024px]:items-center">
+          {/* 弹数与排序在移动端收进「筛选」抽屉（同一份状态），桌面缺位时抽屉里也能改。 */}
+          <div className="relative hidden grid-cols-2 gap-2 @[1024px]:flex @[1024px]:items-center">
             <div className="@[1024px]:w-36">
               <CardSetFilter
                 selectedSets={filterSets}
@@ -361,38 +410,8 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
           </div>
         </div>
 
-        {/* 次级条件：桌面端平铺一行；移动端折叠 */}
-        <details className="group border-b border-[var(--rule)] pb-2 @[1024px]:hidden">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-1 text-label-md text-[var(--ink)] [&::-webkit-details-marker]:hidden">
-            <span>更多筛选{secondaryFilterCount > 0 ? `（已选 ${secondaryFilterCount} 项）` : ""}</span>
-            <span className="text-[var(--muted-ink)] transition-transform group-open:rotate-180">▾</span>
-          </summary>
-          <div className="grid grid-cols-2 gap-2 pt-2">
-            <FilterSelect label="类型" value={filterType} onChange={setFilterType}>
-              {TYPE_OPTIONS.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-            </FilterSelect>
-            <FilterSelect label="属性" value={filterProperty} onChange={setFilterProperty}>
-              {CARD_PROPERTIES.filter(Boolean).map((property) => <option key={property} value={property}>{property}</option>)}
-            </FilterSelect>
-            <FilterSelect label="稀有度" value={filterRarity} onChange={handleRarityChange}>
-              {CARD_RARITIES.filter(Boolean).map((rarity) => <option key={rarity} value={rarity}>{rarity}</option>)}
-            </FilterSelect>
-            <FilterSelect label="费用" value={filterCost ?? ""} onChange={(value) => setFilterCost(value === "" ? null : Number(value))}>
-              {CARD_COSTS.map((cost) => <option key={cost} value={cost}>{cost}</option>)}
-            </FilterSelect>
-            <button
-              type="button"
-              aria-pressed={filterShowSub1}
-              onClick={() => setFilterShowSub1((current) => !current)}
-              className={BTN_INLINE + " col-span-2 border " + (filterShowSub1
-                ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
-                : "border-[var(--rule)] bg-[var(--paper)] text-[var(--muted-ink)]")}
-            >
-              {filterShowSub1 ? "✓ 已显示角标 1 卡" : "已隐藏角标 1 卡（点击显示）"}
-            </button>
-          </div>
-        </details>
-
+        {/* 次级条件：桌面端平铺一行。移动端由标题栏的「筛选」抽屉统一承载，
+            这里不再另放一份可折叠副本，避免同一份状态出现两个入口。 */}
         <div className="hidden flex-wrap items-center gap-2 @[1024px]:flex">
           <div className="w-44">
             <FilterSelect label="类型" value={filterType} onChange={setFilterType}>
@@ -462,7 +481,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   );
 
   return (
-    <section data-paper-ui data-card-catalog className={port.sitePanel + " mx-auto flex h-full w-full max-w-[2240px] min-w-0 flex-col px-3 pt-4 @[640px]:px-6 @[1024px]:px-8 @[1024px]:pt-5"}>
+    <section data-paper-ui data-card-catalog className={port.sitePanel + " stitch-workbench flex h-full w-full min-w-0 flex-col px-3 pt-2.5 @[640px]:px-5 @[1024px]:px-6 @[1024px]:pt-3"}>
       {filters}
       <CatalogGrid
         cards={visibleCards}
@@ -560,7 +579,7 @@ function CatalogGrid({
     const itemWidth = Math.max(1, (width - (columns - 1) * CARD_GAP) / columns);
     return { columns, itemWidth, itemHeight: Math.ceil(itemWidth * 179 / 128) + Math.ceil(CARD_METADATA_HEIGHT * fontScale) };
   }, [desktopColumns, fontScale]);
-  const { containerRef, totalHeight, visibleItems, columns, itemWidth, itemHeight, measured } = useVirtualList({
+  const { containerRef, totalHeight, visibleItems, columns, itemWidth, itemHeight, measured, isFastScrolling } = useVirtualList({
     itemCount: cards.length,
     itemHeight: CARD_HEIGHT,
     rowWidth: CARD_WIDTH,
@@ -597,26 +616,27 @@ function CatalogGrid({
       )}
       {cards.length > 0 && (
         <div className="relative" style={{ height: totalHeight }}>
-          {visibleItems.map(({ index, row, col }) => {
+          {visibleItems.map(({ index, row, col, isOverscan }) => {
             const card = cards[index];
             if (!card) return null;
 
             return (
               <div
                 key={card.number}
-                className="absolute"
+                className="absolute left-0 top-0"
                 style={{
-                  left: col * (itemWidth + CARD_GAP),
-                  top: row * (itemHeight + CARD_GAP),
+                  transform: `translate3d(${col * (itemWidth + CARD_GAP)}px, ${row * (itemHeight + CARD_GAP)}px, 0)`,
                   width: itemWidth,
                   height: itemHeight,
+                  contain: "layout style paint",
                 }}
               >
                 <CatalogCard
                   card={card}
                   imageWidth={Math.max(1, Math.round(itemWidth - 2))}
-                  loadImage={measured}
-                  prioritize={row === 0 && col < 3}
+                  loadImage={measured && !isFastScrolling}
+                  prioritize={row === 0 && col < 4}
+                  lowPriority={isOverscan}
                   onSelect={onSelect}
                 />
               </div>
@@ -745,27 +765,33 @@ function colorBarStyle(colorValue: string): string {
 }
 
 /** 卡片按 card 引用与网格尺寸记忆：滚动只改位置时跳过整批卡片的 render。 */
-const CatalogCard = memo(function CatalogCard({ card: baseCard, imageWidth, loadImage, prioritize, onSelect }: {
+const CatalogCard = memo(function CatalogCard({ card: baseCard, imageWidth, loadImage, prioritize, lowPriority, onSelect }: {
   card: CardData;
   imageWidth: number;
   loadImage: boolean;
   prioritize: boolean;
+  lowPriority?: boolean;
   onSelect: (card: CardData) => void;
 }) {
   const artVersion = useCardArtVersion();
   const card = withContentArtwork(baseCard);
   const life = card.type === "Leader" ? (card.cost > 0 ? card.cost : 5) : null;
   const rawSprite = card.sprites[card.sprites.length - 1] ?? card.sprite ?? card.image ?? CARD_BACK_SRC;
+  // 一旦挂载过图片就不因再次高速滚动而卸载，防止已显示的卡片闪烁。
+  const [imageActivated, setImageActivated] = useState(loadImage);
+  if (!imageActivated && loadImage) setImageActivated(true);
   const [imageSrc, setImageSrc] = useState(displaySrc(rawSprite));
   const [imageUnavailable, setImageUnavailable] = useState(false);
   const [catalogSourceFailed, setCatalogSourceFailed] = useState(false);
-  const catalogSources = catalogSourceFailed ? undefined : catalogImageSrcSet(rawSprite);
+  const [useDirect, setUseDirect] = useState(false);
+  const catalogSources = catalogSourceFailed ? undefined : catalogImageSrcSet(rawSprite, { direct: useDirect });
   const imageRef = useRef<HTMLImageElement>(null);
   const loadTimeoutRef = useRef<number | null>(null);
   useSlowImageFallback(imageRef, imageSrc, (directSource) => {
-    setCatalogSourceFailed(true);
+    // 慢图切直连域时保留 AVIF 分档，避免把 15KB AVIF 退化成 960px WebP 大图。
+    setUseDirect(true);
     setImageSrc(directSource);
-  }, loadImage && !imageUnavailable);
+  }, imageActivated && !imageUnavailable);
 
   const clearLoadTimeout = useCallback(() => {
     if (loadTimeoutRef.current !== null) window.clearTimeout(loadTimeoutRef.current);
@@ -776,6 +802,7 @@ const CatalogCard = memo(function CatalogCard({ card: baseCard, imageWidth, load
     setImageSrc(displaySrc(rawSprite));
     setImageUnavailable(false);
     setCatalogSourceFailed(false);
+    setUseDirect(false);
   }, [rawSprite, artVersion]);
 
   const handleImageFailure = useCallback(() => {
@@ -795,10 +822,10 @@ const CatalogCard = memo(function CatalogCard({ card: baseCard, imageWidth, load
 
   useEffect(() => {
     clearLoadTimeout();
-    if (!loadImage || imageUnavailable || (imageRef.current?.complete && imageRef.current.naturalWidth > 0)) return;
+    if (!imageActivated || imageUnavailable || (imageRef.current?.complete && imageRef.current.naturalWidth > 0)) return;
     loadTimeoutRef.current = window.setTimeout(handleImageFailure, CARD_IMAGE_TIMEOUT_MS);
     return clearLoadTimeout;
-  }, [clearLoadTimeout, handleImageFailure, imageSrc, imageUnavailable, loadImage]);
+  }, [clearLoadTimeout, handleImageFailure, imageActivated, imageSrc, imageUnavailable]);
 
   const handleClick = useCallback(() => onSelect(card), [onSelect, card]);
 
@@ -806,12 +833,12 @@ const CatalogCard = memo(function CatalogCard({ card: baseCard, imageWidth, load
     <button
       type="button"
       onClick={handleClick}
-      className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-[var(--rule)] bg-[var(--paper)] text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-md focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+      className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-[var(--rule)] bg-[var(--paper)] text-left shadow-xs transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-md focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
       aria-label={`查看 ${card.name}（${card.number}）详情`}
     >
       <span aria-hidden="true" className="block h-[3px] w-full shrink-0" style={{ background: colorBarStyle(card.color) }} />
       <span data-catalog-card-art className="relative block aspect-[128/179] w-full shrink-0 overflow-hidden bg-[var(--wash)]">
-        {loadImage && (imageUnavailable ? (
+        {imageActivated && (imageUnavailable ? (
           <span className="grid h-full place-items-center px-2 text-center text-xs text-[var(--muted-ink)]">图片暂不可用</span>
         ) : (
           <picture className="block h-full w-full">
@@ -821,7 +848,7 @@ const CatalogCard = memo(function CatalogCard({ card: baseCard, imageWidth, load
               ref={imageRef}
               src={imageSrc}
               alt={card.name}
-              fetchPriority={prioritize ? "high" : undefined}
+              fetchPriority={prioritize ? "high" : lowPriority ? "low" : undefined}
               decoding="async"
               draggable={false}
               onLoad={clearLoadTimeout}
@@ -839,7 +866,7 @@ const CatalogCard = memo(function CatalogCard({ card: baseCard, imageWidth, load
           </span>
         )}
         {card.sprites.length > 1 && (
-          <span className={`absolute right-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[0.6875rem] font-bold text-white backdrop-blur-[2px] ${card.playability === "pending" ? "bottom-7" : "bottom-1"}`}>
+          <span className={`absolute right-1 rounded-md bg-black/85 px-1.5 py-0.5 text-[0.6875rem] font-bold text-white ${card.playability === "pending" ? "bottom-7" : "bottom-1"}`}>
             {card.sprites.length} 画
           </span>
         )}

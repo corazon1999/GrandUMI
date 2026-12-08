@@ -173,7 +173,7 @@ export default function LoginPanel({
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="login-password" className="block text-sm font-semibold text-[var(--ink)]">{label("password")}</label>
             {authStep === "signIn" && (
-              <a href="/recover" className="text-xs font-semibold text-[var(--brand)] hover:underline">
+              <a href="/recover" className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-[var(--brand)] hover:underline pointer-fine:min-h-0 pointer-fine:px-0">
                 {label("forgot")}
               </a>
             )}

@@ -164,17 +164,17 @@ export default function HistoryPanel() {
   return (
     <section data-paper-ui className={styles.scroller} aria-label="对局记录">
       <div className={styles.page + " flex min-h-full flex-col"}>
-      <div className="mb-3 flex flex-wrap items-start gap-3 @[640px]:mb-4">
+      <div className="mb-3 flex flex-col items-stretch gap-3 @[640px]:mb-4 @[640px]:flex-row @[640px]:flex-wrap @[640px]:items-start">
         <div className="min-w-0 flex-1">
           <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">Records · Match History</p>
-          <h1 className={port.heading + " text-headline-lg"}>对局记录</h1>
+          <h1 className={port.heading + " text-headline-md @[640px]:text-headline-lg"}>对局记录</h1>
           <PillTabList className="mt-2" role="tablist" aria-label="记录来源">
             <button type="button" role="tab" aria-selected="true" className={TAB_BASE + " " + TAB_ACTIVE}>本机</button>
             <button type="button" role="tab" aria-selected="false" onClick={() => setSource("cloud")} className={TAB_BASE + " " + TAB_IDLE}>云端</button>
           </PillTabList>
           <p className="mt-1 text-xs text-on-surface-muted">仅保存在本设备浏览器，最多保留最近 30 局</p>
         </div>
-        <div className="ml-auto flex shrink-0 flex-wrap justify-end gap-2">
+        <div className="flex w-full flex-wrap gap-2 @[640px]:ml-auto @[640px]:w-auto @[640px]:shrink-0 @[640px]:justify-end">
           <input
             ref={fileInputRef}
             type="file"
@@ -188,7 +188,7 @@ export default function HistoryPanel() {
             onClick={handleChooseImport}
             disabled={importing}
             aria-busy={importing}
-            className={BTN_SECONDARY}
+            className={BTN_SECONDARY + " flex-1 @[640px]:flex-none"}
           >
             <Upload aria-hidden="true" className="size-4 shrink-0" />
             {importing ? "导入中…" : t("导入")}
@@ -197,7 +197,7 @@ export default function HistoryPanel() {
             <button
               type="button"
               onClick={handleClear}
-              className={BTN_SECONDARY + " hover:border-error hover:text-error"}
+              className={BTN_SECONDARY + " flex-1 hover:border-error hover:text-error @[640px]:flex-none"}
             >
               <Trash2 aria-hidden="true" className="size-4 shrink-0" />
               清空
@@ -231,12 +231,12 @@ export default function HistoryPanel() {
               return (
                 <li
                   key={m.id}
-                  className="group flex items-center gap-2 rounded-xl border border-outline bg-surface px-2 py-2 transition-colors hover:border-primary/60 @[640px]:gap-3 @[640px]:px-4 @[640px]:py-3"
+                  className="group flex flex-col gap-2 rounded-xl border border-outline bg-surface px-2 py-2 transition-colors hover:border-primary/60 @[640px]:flex-row @[640px]:items-center @[640px]:gap-3 @[640px]:px-4 @[640px]:py-3"
                 >
                   <button
                     type="button"
                     onClick={() => router.push(`/replay/${encodeURIComponent(m.id)}`)}
-                    className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+                    className="flex min-h-11 w-full min-w-0 items-center gap-3 text-left @[640px]:flex-1"
                     title="点击观看回放"
                   >
                     <span
@@ -276,29 +276,32 @@ export default function HistoryPanel() {
                       ▶ <span className="hidden @[640px]:inline">回放</span>
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExport(m)}
-                    disabled={exportingId !== null}
-                    className="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-2 text-sm text-on-surface-muted transition-colors hover:bg-surface-subtle hover:text-primary disabled:cursor-wait disabled:opacity-50 @[640px]:gap-1.5 @[640px]:px-3"
-                    title="导出此回放"
-                    aria-label={`导出与 ${m.opponentName || "对手"} 的回放`}
-                    aria-busy={exportingId === m.id}
-                  >
-                    <span aria-hidden="true">⇩</span>
-                    <span className="hidden @[640px]:inline">
-                      {exportingId === m.id ? "导出中…" : t("导出")}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(m.id)}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sm text-on-surface-muted transition-colors hover:bg-surface-subtle hover:text-error"
-                    title="删除此记录"
-                    aria-label={`删除与 ${m.opponentName || "对手"} 的记录`}
-                  >
-                    ✕
-                  </button>
+                  {/* 窄屏把两个行内操作收到主行下方，避免和标题抢宽度。 */}
+                  <div className="flex shrink-0 items-center justify-end gap-1 border-t border-outline/60 pt-1 @[640px]:border-0 @[640px]:pt-0">
+                    <button
+                      type="button"
+                      onClick={() => handleExport(m)}
+                      disabled={exportingId !== null}
+                      className="flex h-11 min-w-11 flex-1 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-sm text-on-surface-muted transition-colors hover:bg-surface-subtle hover:text-primary disabled:cursor-wait disabled:opacity-50 @[640px]:flex-none @[640px]:gap-1.5 @[640px]:px-3"
+                      title="导出此回放"
+                      aria-label={`导出与 ${m.opponentName || "对手"} 的回放`}
+                      aria-busy={exportingId === m.id}
+                    >
+                      <span aria-hidden="true">⇩</span>
+                      <span>
+                        {exportingId === m.id ? "导出中…" : t("导出")}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(m.id)}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sm text-on-surface-muted transition-colors hover:bg-surface-subtle hover:text-error"
+                      title="删除此记录"
+                      aria-label={`删除与 ${m.opponentName || "对手"} 的记录`}
+                    >
+                      ✕
+                    </button>
+                  </div>
                 </li>
               );
             })}

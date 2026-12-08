@@ -1,7 +1,7 @@
 "use client";
 
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { SelectField } from "@/components/ui/FormControls";
 import { getCard } from "@/data/CardLoader";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
@@ -78,53 +78,185 @@ export function Trend({
   metric?: "games" | "rate" | "usage";
   title: string;
 }) {
-  const id = useId();
+  const id = useId().replace(/:/g, "");
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const points = rows.filter((r) => r[metric] != null);
   if (!points.length) return <p className="text-body-sm text-on-surface-muted">暂无趋势样本 {EMPTY}</p>;
-  const max = metric === "rate" ? 1 : Math.max(...points.map((r) => r[metric]!), 0.001);
-  const start = Date.parse(points[0].date),
-    end = Date.parse(points.at(-1)!.date);
-  const path = points
-    .map((r) =>
-      [((Date.parse(r.date) - start) / Math.max(1, end - start)) * 600, 58 - (54 * r[metric]!) / max].join(
-        ",",
-      ),
-    )
-    .join(" ");
-  const format = (n: number) => (metric === "games" ? n.toLocaleString() : pct(n));
+
+  const values = points.map((r) => r[metric]!);
+  const rawMax = Math.max(...values);
+  const max = metric === "rate" ? 1 : Math.max(rawMax * 1.12, 1);
+  const avg = values.reduce((s, v) => s + v, 0) / values.length;
+  const peak = rawMax;
+  const latest = values.at(-1)!;
+  const format = (n: number) => (metric === "games" ? Math.round(n).toLocaleString("zh-CN") : pct(n));
+
+  const W = 960;
+  const H = 180;
+  const PAD_L = 48;
+  const PAD_R = 16;
+  const PAD_T = 16;
+  const PAD_B = 26;
+  const plotW = W - PAD_L - PAD_R;
+  const plotH = H - PAD_T - PAD_B;
+  const baseY = PAD_T + plotH;
+
+  const coords = points.map((r, i) => {
+    const t = points.length === 1 ? 0.5 : i / (points.length - 1);
+    const x = PAD_L + t * plotW;
+    const y = baseY - (r[metric]! / max) * plotH;
+    return { x, y, date: r.date, value: r[metric]! };
+  });
+
+  const linePoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+  const areaPath =
+    coords.length > 1
+      ? `M ${coords[0].x.toFixed(1)} ${baseY} L ${coords.map((c) => `${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(" L ")} L ${coords.at(-1)!.x.toFixed(1)} ${baseY} Z`
+      : "";
+  const activePoint = hoverIdx != null ? coords[hoverIdx] : null;
+  const midIdx = Math.floor((coords.length - 1) / 2);
+
   return (
-    <figure className="m-0">
-      <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-display text-title-md text-on-surface">{title}</span>
-        <small className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-          {points[0].date} — {points.at(-1)!.date}
-        </small>
+    <figure className="m-0 flex flex-col gap-3">
+      <figcaption className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <span className="font-display text-headline-md text-on-surface">{title}</span>
+          <small className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
+            {points[0].date} — {points.at(-1)!.date}
+          </small>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 font-mono text-mono-sm tabular-nums">
+          {activePoint ? (
+            <span className="rounded-[6px] border border-primary/40 bg-primary/10 px-2.5 py-0.5 font-semibold text-primary">
+              {activePoint.date} · {format(activePoint.value)}
+            </span>
+          ) : (
+            <>
+              <span className="text-on-surface-muted">
+                最近一天 <strong className="font-semibold text-on-surface">{format(latest)}</strong>
+              </span>
+              <span className="text-on-surface-muted">
+                日均 <strong className="font-semibold text-on-surface">{format(avg)}</strong>
+              </span>
+              <span className="text-on-surface-muted">
+                峰值 <strong className="font-semibold text-primary">{format(peak)}</strong>
+              </span>
+            </>
+          )}
+        </div>
       </figcaption>
       <svg
-        viewBox="0 0 600 62"
-        preserveAspectRatio="none"
+        viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-labelledby={id}
-        className="my-1 block h-12 w-full"
+        className="block h-44 w-full select-none"
+        onPointerLeave={() => setHoverIdx(null)}
       >
+        <defs>
+          <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
         <title id={id}>
-          {title}，最近一天 {format(points.at(-1)![metric]!)}
+          {title}，最近一天 {format(latest)}
         </title>
-        <path d="M0 58H600 M0 31H600 M0 4H600" fill="none" stroke="var(--color-outline)" strokeWidth=".7" />
-        {points.length === 1 && (
-          <circle cx="300" cy={58 - (54 * points[0][metric]!) / max} r="3" fill="var(--color-primary)" />
+
+        {[0, 0.5, 1].map((tick) => {
+          const y = baseY - tick * plotH;
+          const label = format(max * tick);
+          return (
+            <g key={tick}>
+              <line
+                x1={PAD_L}
+                y1={y}
+                x2={W - PAD_R}
+                y2={y}
+                stroke="var(--color-outline)"
+                strokeWidth="1"
+                strokeDasharray={tick === 0 ? undefined : "4 4"}
+              />
+              <text
+                x={PAD_L - 8}
+                y={y}
+                textAnchor="end"
+                dominantBaseline="central"
+                fontSize="11"
+                fill="var(--color-on-surface-muted)"
+              >
+                {label}
+              </text>
+            </g>
+          );
+        })}
+
+        {areaPath && <path d={areaPath} fill={`url(#${id}-fill)`} />}
+        {coords.length > 1 && (
+          <polyline
+            points={linePoints}
+            stroke="var(--color-primary)"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            fill="none"
+          />
         )}
-        <polyline
-          points={path}
-          stroke="var(--color-primary)"
-          strokeWidth="2"
-          vectorEffect="non-scaling-stroke"
-          fill="none"
-        />
+
+        {activePoint && (
+          <line
+            x1={activePoint.x}
+            y1={PAD_T}
+            x2={activePoint.x}
+            y2={baseY}
+            stroke="var(--color-primary)"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+          />
+        )}
+
+        {coords.map((c, idx) => {
+          const isHot = hoverIdx === idx || (hoverIdx == null && idx === coords.length - 1);
+          const colW = coords.length > 1 ? plotW / (coords.length - 1) : plotW;
+          return (
+            <g key={c.date}>
+              <circle
+                cx={c.x}
+                cy={c.y}
+                r={isHot ? 4.5 : 2.5}
+                fill={isHot ? "var(--color-primary)" : "var(--color-surface)"}
+                stroke="var(--color-primary)"
+                strokeWidth="2"
+              />
+              <rect
+                x={c.x - colW / 2}
+                y={PAD_T}
+                width={colW}
+                height={plotH}
+                fill="transparent"
+                style={{ cursor: "crosshair" }}
+                onPointerEnter={() => setHoverIdx(idx)}
+              />
+            </g>
+          );
+        })}
+
+        {[0, ...(coords.length > 2 ? [midIdx] : []), ...(coords.length > 1 ? [coords.length - 1] : [])].map((idx) => {
+          const c = coords[idx];
+          const anchor = idx === 0 ? "start" : idx === coords.length - 1 ? "end" : "middle";
+          return (
+            <text
+              key={idx}
+              x={c.x}
+              y={H - 6}
+              textAnchor={anchor}
+              fontSize="11"
+              fill="var(--color-on-surface-muted)"
+            >
+              {c.date.slice(5)}
+            </text>
+          );
+        })}
       </svg>
-      <small className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-        最近一天 {format(points.at(-1)![metric]!)}
-      </small>
     </figure>
   );
 }

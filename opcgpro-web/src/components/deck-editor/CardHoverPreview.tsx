@@ -22,6 +22,8 @@ export interface HoverInfo {
   card: CardData;
   rect: DOMRect;
   currentSprite: string;
+  /** 网格中已解码的当前卡图 URL（如 AVIF），作为悬停底图复用，避免重复请求 thumbSrc。 */
+  placeholderSrc?: string;
 }
 
 export const RARITY_STYLES: Record<string, string> = {
@@ -47,7 +49,7 @@ export default function CardHoverPreview({
   counterValue?: number;
 }) {
   const artVersion = useCardArtVersion();
-  const { card, rect, currentSprite } = info;
+  const { card, rect, currentSprite, placeholderSrc } = info;
   const rotateQuarterTurn = useLayoutQuarterTurn();
   const displayCounter = counterValue ?? card.counter;
   const rawSprite = currentSprite ?? card.sprite ?? CARD_BACK_SRC;
@@ -106,9 +108,9 @@ export default function CardHoverPreview({
         transition={{ duration: 0.15, ease: "easeOut" }}
       >
         <div className="relative bg-surface-subtle" style={{ height: PREVIEW_W * 1.4 }}>
-        {/* 网格缩略图仅约 6KB，先即时显示；原图就绪后再平滑覆盖。 */}
+        {/* 优先复用网格已解码的 AVIF 卡图作为即时占位，未提供时再回退 128px 缩略图。 */}
         <NextImage
-          src={thumbSrc(rawSprite)}
+          src={placeholderSrc || thumbSrc(rawSprite)}
           alt=""
           fill
           sizes="480px"

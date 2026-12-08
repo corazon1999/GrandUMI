@@ -63,7 +63,7 @@ const FILTER_TIERS: Array<{ value: LeaderFilterTier; label: string; title: strin
 function RankedMobileRow({ item, pinned = false }: { item: RankLeaderboardItem; pinned?: boolean }) {
   return (
     <li className={`p-3 ${pinned ? "bg-primary-tint ring-1 ring-inset ring-primary/40" : ""}`}>
-      {pinned && <p className="mb-2 text-[11px] font-black tracking-[0.18em] text-primary">我的排名</p>}
+      {pinned && <p className="mb-2 text-xs font-black tracking-[0.18em] text-primary">我的排名</p>}
       <div className="flex items-center gap-3">
         <span className={`w-9 shrink-0 text-center text-lg font-black ${item.rank <= 3 ? "text-primary" : "text-on-surface"}`}>#{item.rank}</span>
         <div className="min-w-0 flex-1">
@@ -76,11 +76,11 @@ function RankedMobileRow({ item, pinned = false }: { item: RankLeaderboardItem; 
             <span aria-hidden="true">·</span>
             <RankTierBadge faction={item.faction} tier={item.tier} division={item.division} />
           </div>
-          <p className="mt-1 truncate text-xs text-on-surface/80">擅长 {item.favoriteLeader ? getCard(item.favoriteLeader)?.name ?? item.favoriteLeader : "暂无统计"}</p>
+          <p className="mt-1 break-words text-label-sm leading-4 text-on-surface/80">擅长 {item.favoriteLeader ? getCard(item.favoriteLeader)?.name ?? item.favoriteLeader : "暂无统计"}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="max-w-28 text-sm font-black leading-5 text-primary">{isHunterAffiliation(item.faction) ? <HunterDefeatCount value={item.rankPoints}/> : formatRankBounty(item.rankPoints)}</p>
-          <p className="text-[11px] text-on-surface-muted">{isHunterAffiliation(item.faction) ? "累计击败数量" : "悬赏金"}</p>
+          <p className="max-w-28 break-words text-label-md font-black leading-5 text-primary @[480px]:text-sm">{isHunterAffiliation(item.faction) ? <HunterDefeatCount value={item.rankPoints}/> : formatRankBounty(item.rankPoints)}</p>
+          <p className="text-xs text-on-surface-muted">{isHunterAffiliation(item.faction) ? "累计击败数量" : "悬赏金"}</p>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-surface/90 px-3 py-2.5 text-center text-xs">
@@ -99,7 +99,7 @@ function RankedDesktopRow({ item, pinned = false }: { item: RankLeaderboardItem;
       <td className="px-3 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="min-w-0 text-sm font-bold text-on-surface"><PlayerName name={item.displayName} fallbackSeasonTitle={displayedSeasonTitle(item)} /></span>
-          {pinned && <span className="shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-black text-primary">我</span>}
+          {pinned && <span className="shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-xs font-black text-primary">我</span>}
           <LeaderChampionBadgeList leaderNumbers={item.championLeaderNumbers} />
         </div>
       </td>
@@ -117,17 +117,17 @@ function RankedDesktopRow({ item, pinned = false }: { item: RankLeaderboardItem;
 function RankedTable({ items, isHunterSeason, pinned = false }: { items: RankLeaderboardItem[]; isHunterSeason: boolean; pinned?: boolean }) {
   return (
     <table className="hidden w-full min-w-[720px] table-fixed border-collapse text-left @[1024px]:table">
-      {!pinned && <thead className="sticky top-0 z-10 bg-surface text-[11px] uppercase tracking-wide text-on-surface-muted">
+      {!pinned && <thead className="sticky top-0 z-10 bg-surface text-[13px] font-semibold uppercase tracking-wide text-on-surface-muted">
         <tr>
-          <th className="w-20 px-4 py-3 text-center">排名</th>
-          <th className="w-[22%] px-3 py-3">昵称</th>
-          <th className="w-[10%] px-3 py-3">{isHunterSeason ? "海域" : "阵营"}</th>
-          <th className="w-[13%] px-3 py-3">段位</th>
-          <th className="w-[18%] px-3 py-3">最擅长 Leader</th>
-          <th className="w-[14%] px-3 py-3 text-right">{isHunterSeason ? <span className="inline-flex items-center gap-1">累计 <HunterSkullIcon/><span className="sr-only">击败数量</span></span> : "悬赏金"}</th>
-          <th className="w-[7%] px-3 py-3 text-right">场次</th>
-          <th className="w-[9%] px-3 py-3 text-right">战绩</th>
-          <th className="w-[8%] px-4 py-3 text-right">胜率</th>
+          <th className="w-20 whitespace-nowrap px-4 py-3 text-center">排名</th>
+          <th className="w-[22%] whitespace-nowrap px-3 py-3">昵称</th>
+          <th className="w-[10%] whitespace-nowrap px-3 py-3">{isHunterSeason ? "海域" : "阵营"}</th>
+          <th className="w-[13%] whitespace-nowrap px-3 py-3">段位</th>
+          <th className="w-[17%] whitespace-nowrap px-3 py-3">最擅长 Leader</th>
+          <th className="w-[14%] whitespace-nowrap px-3 py-3 text-right">{isHunterSeason ? <span className="inline-flex items-center gap-1">累计 <HunterSkullIcon/><span className="sr-only">击败数量</span></span> : "悬赏金"}</th>
+          <th className="w-[8%] whitespace-nowrap px-3 py-3 text-right">场次</th>
+          <th className="w-[8%] whitespace-nowrap px-3 py-3 text-right">战绩</th>
+          <th className="w-[8%] whitespace-nowrap px-4 py-3 text-right">胜率</th>
         </tr>
       </thead>}
       <tbody className="divide-y divide-outline/80">
@@ -166,24 +166,24 @@ function RankedLeaderboard({ items, standings, isHunterSeason }: { items: RankLe
             <button
               type="button"
               onClick={() => setSelectedFaction(null)}
-              className={`min-h-11 rounded-lg border px-3 py-2 text-left text-xs ${selectedFaction === null ? "border-primary bg-primary-tint text-on-surface" : "border-outline bg-surface text-on-surface-muted"}`}
+              className={`min-h-11 rounded-lg border px-3 py-2 text-left text-sm ${selectedFaction === null ? "border-primary bg-primary-tint text-on-surface" : "border-outline bg-surface text-on-surface-muted"}`}
             >
               <strong className="block">全服个人榜</strong>
-              <span className="mt-1 block text-[10px] text-on-surface-muted">按全服排名查看</span>
+              <span className="mt-1 block text-xs text-on-surface-muted">按全服排名查看</span>
             </button>
             {standings.map((standing) => (
               <button
                 key={standing.faction}
                 type="button"
                 onClick={() => setSelectedFaction(standing.faction)}
-                className={`min-h-11 rounded-lg border px-3 py-2 text-left text-xs ${selectedFaction === standing.faction ? "border-primary bg-primary-tint text-on-surface" : "border-outline bg-surface text-on-surface-muted"}`}
+                className={`min-h-11 rounded-lg border px-3 py-2 text-left text-sm ${selectedFaction === standing.faction ? "border-primary bg-primary-tint text-on-surface" : "border-outline bg-surface text-on-surface-muted"}`}
               >
                 <span className="flex items-center justify-between gap-2"><strong><AffiliationBadge faction={standing.faction} /></strong><b className="text-warning">#{standing.rank}</b></span>
-                <span className="mt-1 block text-[10px]">{isHunterSeason ? <HunterDefeatCount value={standing.totalRankPoints}/> : formatRankBounty(standing.totalRankPoints)} · {standing.playerCount} 人</span>
+                <span className="mt-1 block text-xs text-on-surface-muted">{isHunterSeason ? <HunterDefeatCount value={standing.totalRankPoints}/> : formatRankBounty(standing.totalRankPoints)} · {standing.playerCount} 人</span>
               </button>
             ))}
           </div>
-          <p className="mt-2 text-[10px] text-on-surface-muted">{isHunterSeason ? "海域总分为成员累计击败数量之和；击败结算前非零领先海域玩家，击败数量额外 +1。公共榜单每 10 分钟更新，奖励以实时总分为准。" : "阵营总赏金为已定级成员的悬赏金之和。公共榜单每 10 分钟更新。"}</p>
+          <p className="mt-2 text-xs leading-5 text-on-surface-muted">{isHunterSeason ? "海域总分为成员累计击败数量之和；击败结算前非零领先海域玩家，击败数量额外 +1。公共榜单每 10 分钟更新，奖励以实时总分为准。" : "阵营总赏金为已定级成员的悬赏金之和。公共榜单每 10 分钟更新。"}</p>
         </div>
         <div>
           <ul className="divide-y divide-outline/80 @[1024px]:hidden">
@@ -353,7 +353,7 @@ function SortableHeader({
         }`}
       >
         <span>{label}</span>
-        <span className={`w-3 text-center text-[10px] ${activeDirection ? "text-primary" : "text-outline-strong"}`} aria-hidden="true">
+        <span className={`w-3 text-center text-xs ${activeDirection ? "text-primary" : "text-outline-strong"}`} aria-hidden="true">
           {activeDirection === "desc" ? "▼" : activeDirection === "asc" ? "▲" : "↕"}
         </span>
         <span className="sr-only">
@@ -597,8 +597,8 @@ export function PlayerLeaderboardPanel({
     >
       <header className={port.paper + " mb-3 grid shrink-0 gap-3 p-3"}>
         <div>
-          <h2 className={port.heading + " text-2xl tracking-tight @[1024px]:text-4xl"}>{publicStats || initialTab === "leader" ? "数据统计" : "排行榜"}</h2>
-          <p className="mt-1 text-sm leading-5 text-on-surface-muted @[640px]:text-xs">
+          <h2 className={port.heading + " text-2xl tracking-tight @[1024px]:text-3xl"}>{publicStats || initialTab === "leader" ? "数据统计" : "排行榜"}</h2>
+          <p className="mt-1 text-sm leading-5 text-on-surface-muted">
             {rankingTab === "leader"
               ? "统计全部真人对局；第 7 回合及以前或因掉线结束的对局不计入数据 · 支持排行榜与对阵一图流"
               : rankProfile?.seasonId === "S2" ? "四海猎人按累计击败数量排名。" : "本赛季排位按悬赏金排名。"}
@@ -668,7 +668,7 @@ export function PlayerLeaderboardPanel({
                           : "导出一图流"}
                 </button>
                 {(matrixExportError || matrixExportRequestFailed) && (
-                  <p role="alert" className="mt-1 max-w-56 text-[10px] leading-4 text-error @[900px]:text-right">
+                  <p role="alert" className="mt-1 max-w-56 text-xs leading-4 text-error @[900px]:text-right">
                     {matrixExportError ?? (failed ? leaderboard?.error : currentMatrix?.error) ?? "对阵矩阵暂时不可用，请重试"}
                   </p>
                 )}
@@ -702,7 +702,7 @@ export function PlayerLeaderboardPanel({
       </header>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline bg-surface/70 px-3 py-3 @[640px]:px-4">
-        {rankingTab === "leader" ? <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-on-surface-muted @[640px]:text-xs">
+        {rankingTab === "leader" ? <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-on-surface-muted">
           <span>
             有效对局 <strong className="ml-1 text-on-surface">{loading || failed ? "—" : leaderboard.totalMatches ?? 0}</strong>
           </span>
@@ -727,7 +727,7 @@ export function PlayerLeaderboardPanel({
               更新于 {formatGeneratedAt(leaderboard.generatedAtUtc, locale)}
             </span>
           )}
-        </div> : <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-on-surface-muted @[640px]:text-xs">
+        </div> : <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-on-surface-muted">
           <span>赛季 <strong className="ml-1 text-on-surface">{rankProfile?.seasonId ?? "加载中"}</strong></span>
           <span>已上榜 <strong className="ml-1 text-on-surface">{rankLeaderboard.length}</strong> 名玩家</span>
           <span className="text-success/80">个人积分实时</span>
@@ -898,7 +898,7 @@ export function PlayerLeaderboardPanel({
                     <div><p className="text-sm"><span className="text-success">{item.wins}</span><span className="mx-1 text-outline-strong">-</span><span className="text-error">{item.losses}</span></p><p className="text-xs text-on-surface-muted">战绩</p></div>
                     <div><p className="text-sm font-bold text-on-surface">{percent(item.usageRate)}</p><p className="text-xs text-on-surface-muted">使用率</p></div>
                   </div>
-                  <div className="mt-2 flex justify-between px-1 text-xs text-on-surface-muted">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-xs text-on-surface-muted">
                     <span>先攻 {percent(item.firstWinRate)} · {item.firstGames} 场</span>
                     <span>后攻 {percent(item.secondWinRate)} · {item.secondGames} 场</span>
                   </div>
@@ -915,11 +915,11 @@ export function PlayerLeaderboardPanel({
             })}
           </ul>
           <table className={`hidden w-full border-collapse text-left @[1024px]:table ${publicStats ? "min-w-[960px]" : "min-w-[1120px]"}`}>
-            <thead className="sticky top-0 z-10 bg-surface text-[11px] uppercase tracking-wide text-on-surface-muted">
+            <thead className="sticky top-0 z-10 bg-surface text-[13px] font-semibold uppercase tracking-wide text-on-surface-muted">
               <tr>
-                <th className="w-16 px-4 py-3 text-center">排名</th>
-                <th className="px-3 py-3">Leader</th>
-                {!publicStats && <th className="w-56 px-3 py-3">最强使用者</th>}
+                <th className="w-16 whitespace-nowrap px-4 py-3 text-center">排名</th>
+                <th className="whitespace-nowrap px-3 py-3">Leader</th>
+                {!publicStats && <th className="w-56 whitespace-nowrap px-3 py-3">最强使用者</th>}
                 {(["games", "record", "winRate", "usageRate", "firstWinRate", "secondWinRate"] as const).map((column) => (
                   <SortableHeader
                     key={column}
@@ -976,14 +976,14 @@ export function PlayerLeaderboardPanel({
                             {card?.name ?? item.leaderNumber}
                           </p>
                           <div className="mt-1 flex items-center gap-1.5">
-                            <span className="text-[11px] text-on-surface-muted">{item.leaderNumber}</span>
+                            <span className="text-xs text-on-surface-muted">{item.leaderNumber}</span>
                             {card?.color && (
-                              <span className={`rounded border px-1.5 py-0.5 text-[10px] ${colorClasses(card.color)}`}>
+                              <span className={`rounded border px-1.5 py-0.5 text-xs ${colorClasses(card.color)}`}>
                                 {card.color}
                               </span>
                             )}
                             {item.insufficientSample && (
-                              <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-[10px] text-on-surface-muted">
+                              <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-xs text-on-surface-muted">
                                 样本不足
                               </span>
                             )}
@@ -1007,11 +1007,11 @@ export function PlayerLeaderboardPanel({
                     <td className="px-3 py-2.5 text-right text-sm text-on-surface">{percent(item.usageRate)}</td>
                     <td className="px-3 py-2.5 text-right">
                       <p className="text-sm text-on-surface">{percent(item.firstWinRate)}</p>
-                      <p className="text-[10px] text-on-surface-muted">{item.firstGames} 场</p>
+                      <p className="text-xs text-on-surface-muted">{item.firstGames} 场</p>
                     </td>
                     <td className="px-4 py-2.5 text-right">
                       <p className="text-sm text-on-surface">{percent(item.secondWinRate)}</p>
-                      <p className="text-[10px] text-on-surface-muted">{item.secondGames} 场</p>
+                      <p className="text-xs text-on-surface-muted">{item.secondGames} 场</p>
                     </td>
                   </tr>
                   {expanded && (

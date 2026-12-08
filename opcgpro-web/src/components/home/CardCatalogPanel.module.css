@@ -1,0 +1,1140 @@
+/* 卡牌图鉴页：几何、间距、字号对齐 Stitch 原型 02-卡牌图鉴；
+   深紫一律取主题变量 --cover / --cover-deep / --brand，浅紫由 --brand 混色生成。
+
+   字号与控件尺寸全部写成 calc(基准 * var(--catalog-scale))，
+   --catalog-scale 直接取基础层的 --app-font-scale（16px 根字号不变，只放大组件内尺寸）。
+   卡牌元数据区的行高（卡名 1.375rem + 卡号 0.875rem + 上间距 0.5rem = 2.75rem/44px）与
+   CardCatalogPanel.tsx 的 CARD_METADATA_BASE_HEIGHT 一一对应，改动必须同步，否则虚拟列表会重叠。 */
+
+.root {
+  /* 舞台宽度取基础层的 workspace 档，居中后两侧留白随视口收起。
+     < 1680px 的窄屏容器本来就贴着视口，套 clamp 反而会收窄卡牌区（1280 下会掉一列），
+     所以舞台只在 ≥1680px 生效，窄屏保持满宽。 */
+  --catalog-scale: var(--app-font-scale, 1);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: calc(28px * var(--catalog-scale)) clamp(1rem, 2.2vw, 2.5rem) calc(24px * var(--catalog-scale));
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  background: var(--wash);
+}
+
+.root[data-paper-ui] {
+  background-color: var(--wash);
+}
+
+/* ── 页头：标题 + 计数徽章 + 副行 + 语言分段 / 列数分段 ── */
+.head {
+  flex: 0 0 auto;
+  display: grid;
+  gap: calc(1rem * var(--catalog-scale));
+  padding-top: 0;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(1rem * var(--catalog-scale));
+}
+
+.titleLine {
+  display: flex;
+  align-items: center;
+  gap: calc(0.75rem * var(--catalog-scale));
+}
+
+.title {
+  margin: 0;
+  font-size: calc(1.375rem * var(--catalog-scale));
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.countBadge {
+  padding: calc(0.125rem * var(--catalog-scale)) calc(0.5rem * var(--catalog-scale));
+  border-radius: calc(0.25rem * var(--catalog-scale));
+  background: var(--cover);
+  color: #fff;
+  font-size: calc(0.6875rem * var(--catalog-scale));
+  line-height: calc(0.875rem * var(--catalog-scale));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.subtitle {
+  margin: calc(0.25rem * var(--catalog-scale)) 0 0;
+  font-size: calc(0.8125rem * var(--catalog-scale));
+  line-height: calc(1.25rem * var(--catalog-scale));
+  color: var(--muted-ink);
+}
+
+.headActions {
+  display: none;
+  align-items: center;
+  gap: calc(0.5rem * var(--catalog-scale));
+}
+
+/* 分段控件：白底 + 墨线描边，选中项用主题深紫 */
+.segment {
+  display: inline-flex;
+  align-items: center;
+  padding: calc(0.25rem * var(--catalog-scale));
+  border: 1px solid var(--ink);
+  border-radius: calc(0.5rem * var(--catalog-scale));
+  background: var(--paper);
+}
+
+.segmentItem {
+  min-height: calc(1.75rem * var(--catalog-scale));
+  padding: calc(0.25rem * var(--catalog-scale)) calc(0.75rem * var(--catalog-scale));
+  border: 0;
+  border-radius: calc(0.375rem * var(--catalog-scale));
+  background: transparent;
+  color: var(--muted-ink);
+  font-size: calc(0.75rem * var(--catalog-scale));
+  line-height: calc(1rem * var(--catalog-scale));
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 140ms, background-color 140ms;
+}
+
+.segmentItem:hover {
+  color: var(--ink);
+}
+
+.segmentItem[aria-pressed="true"] {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+
+.segmentItem:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ── 筛选卡 ── */
+.filterCard {
+  padding: calc(1rem * var(--catalog-scale));
+  border: 1px solid var(--rule);
+  border-radius: calc(0.75rem * var(--catalog-scale));
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(25 19 33 / 0.05);
+  display: grid;
+  gap: calc(0.75rem * var(--catalog-scale));
+}
+
+.filterRow {
+  display: grid;
+  gap: calc(0.75rem * var(--catalog-scale));
+}
+
+.searchBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(0.5rem * var(--catalog-scale));
+  min-height: calc(2.625rem * var(--catalog-scale));
+  padding: calc(0.375rem * var(--catalog-scale)) calc(0.75rem * var(--catalog-scale));
+  border: 1px solid var(--rule);
+  border-radius: calc(0.5rem * var(--catalog-scale));
+  background: color-mix(in srgb, var(--brand) 3%, var(--paper));
+}
+
+.searchBox:focus-within {
+  border-color: var(--brand);
+}
+
+.searchIcon {
+  flex: 0 0 auto;
+  color: var(--muted-ink);
+}
+
+.searchLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.searchInput {
+  width: 100%;
+  padding: calc(0.25rem * var(--catalog-scale));
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: calc(0.875rem * var(--catalog-scale));
+  line-height: calc(1.375rem * var(--catalog-scale));
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--muted-ink);
+}
+
+.searchClear {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: calc(1.5rem * var(--catalog-scale));
+  height: calc(1.5rem * var(--catalog-scale));
+  border: 0;
+  border-radius: calc(0.25rem * var(--catalog-scale));
+  background: transparent;
+  color: var(--muted-ink);
+  cursor: pointer;
+}
+
+.searchClear:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
+
+.filterActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(0.5rem * var(--catalog-scale));
+  min-width: 0;
+}
+
+/* 下拉（select / details 共用外观）：白底、墨线、6px 圆角 */
+.control {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.375rem * var(--catalog-scale));
+  width: 100%;
+  min-height: calc(2.5rem * var(--catalog-scale));
+  padding: calc(0.375rem * var(--catalog-scale)) calc(0.75rem * var(--catalog-scale));
+  border: 1px solid var(--ink);
+  border-radius: calc(0.375rem * var(--catalog-scale));
+  background: var(--paper);
+  color: var(--ink);
+  font-size: calc(0.8125rem * var(--catalog-scale));
+  line-height: calc(1.125rem * var(--catalog-scale));
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms, border-color 140ms;
+}
+
+.control:hover {
+  background: var(--wash);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.control[data-active="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.control[data-active="true"]:hover {
+  background: var(--cover);
+}
+
+.controlWrap {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.controlWrap > summary {
+  list-style: none;
+}
+
+.controlWrap > summary::-webkit-details-marker {
+  display: none;
+}
+
+.select {
+  padding-right: calc(1.5rem * var(--catalog-scale));
+}
+
+.chevron {
+  position: absolute;
+  right: calc(0.6rem * var(--catalog-scale));
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: calc(0.625rem * var(--catalog-scale));
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.clearButton {
+  min-height: calc(2.5rem * var(--catalog-scale));
+  padding: calc(0.375rem * var(--catalog-scale)) calc(0.75rem * var(--catalog-scale));
+  border: 0;
+  border-radius: calc(0.375rem * var(--catalog-scale));
+  background: transparent;
+  color: var(--muted-ink);
+  font-size: calc(0.8125rem * var(--catalog-scale));
+  line-height: calc(1.125rem * var(--catalog-scale));
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 140ms;
+}
+
+.clearButton:hover {
+  color: var(--ink);
+}
+
+.clearButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* 多选面板 */
+.menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 40;
+  width: calc(18rem * var(--catalog-scale));
+  padding: calc(0.75rem * var(--catalog-scale));
+  border: 1px solid var(--rule);
+  border-radius: calc(0.75rem * var(--catalog-scale));
+  background: var(--paper);
+  box-shadow: 0 18px 40px rgb(25 19 33 / 0.18);
+}
+
+.menuHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: calc(0.5rem * var(--catalog-scale));
+  font-size: calc(0.75rem * var(--catalog-scale));
+  font-weight: 700;
+  color: var(--muted-ink);
+}
+
+.menuList {
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.625rem * var(--catalog-scale));
+  max-height: calc(16rem * var(--catalog-scale));
+  overflow-y: auto;
+  padding-right: calc(0.25rem * var(--catalog-scale));
+}
+
+.menuGroupLabel {
+  margin: 0 0 calc(0.25rem * var(--catalog-scale));
+  font-size: calc(0.6875rem * var(--catalog-scale));
+  font-weight: 700;
+  color: var(--muted-ink);
+}
+
+.menuChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.25rem * var(--catalog-scale));
+}
+
+.menuChip {
+  min-height: calc(2rem * var(--catalog-scale));
+  padding: calc(0.25rem * var(--catalog-scale)) calc(0.5rem * var(--catalog-scale));
+  border: 1px solid var(--rule);
+  border-radius: calc(0.375rem * var(--catalog-scale));
+  background: var(--wash);
+  color: var(--ink);
+  font-size: calc(0.75rem * var(--catalog-scale));
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.menuChip[aria-pressed="true"] {
+  border-color: var(--cover);
+  background: var(--cover);
+  color: #fff;
+}
+
+.menuChip:hover {
+  border-color: var(--brand);
+}
+
+.menuClear {
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: calc(0.75rem * var(--catalog-scale));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── 色系快捷行 ── */
+.quickRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.75rem * var(--catalog-scale));
+  padding-top: calc(0.625rem * var(--catalog-scale));
+  border-top: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+}
+
+.quickColors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(0.5rem * var(--catalog-scale));
+}
+
+.quickLabel {
+  font-size: calc(0.6875rem * var(--catalog-scale));
+  line-height: calc(0.875rem * var(--catalog-scale));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted-ink);
+}
+
+/* 色系快捷：不再用 1px 黑框矩形。柔和冷灰描边 + 带微光晕的彩色圆点，
+   悬停微抬；选中态按该色自身做高光描边与微 Tint，而不是统一套紫底。
+   --swatch 由行内 style 注入（COLOR_OPTIONS 的色值）。 */
+.quickChip {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.4375rem * var(--catalog-scale));
+  min-height: calc(1.75rem * var(--catalog-scale));
+  padding: calc(0.1875rem * var(--catalog-scale)) calc(0.6875rem * var(--catalog-scale));
+  border: 1px solid color-mix(in srgb, var(--rule) 78%, #8f9bb0);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 94%, var(--wash));
+  color: var(--ink);
+  font-size: calc(0.75rem * var(--catalog-scale));
+  line-height: calc(0.9375rem * var(--catalog-scale));
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 1px 1px rgb(25 19 33 / 0.04);
+  cursor: pointer;
+  transition: border-color 140ms, background-color 140ms, box-shadow 140ms, transform 140ms;
+}
+
+.quickChip:hover {
+  border-color: color-mix(in srgb, var(--swatch, var(--muted-ink)) 45%, var(--rule));
+  background: color-mix(in srgb, var(--swatch, var(--brand)) 6%, var(--paper));
+  box-shadow: 0 4px 10px rgb(25 19 33 / 0.1);
+  transform: translateY(-1px);
+}
+
+.quickChip[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--swatch, var(--brand)) 62%, transparent);
+  background: color-mix(in srgb, var(--swatch, var(--brand)) 11%, var(--paper));
+  color: color-mix(in srgb, var(--swatch, var(--brand)) 78%, var(--ink));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--swatch, var(--brand)) 14%, transparent);
+}
+
+.quickChip[aria-pressed="true"]:hover {
+  transform: none;
+}
+
+.quickChip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* 圆点带同色微光晕；选中时实心 + 外环，状态不靠文字颜色单独表达。 */
+.quickChip .swatch {
+  width: calc(0.5rem * var(--catalog-scale));
+  height: calc(0.5rem * var(--catalog-scale));
+  box-shadow: 0 0 0 calc(3px * var(--catalog-scale)) color-mix(in srgb, var(--swatch, transparent) 22%, transparent);
+  transition: box-shadow 140ms;
+}
+
+.quickChip[aria-pressed="true"] .swatch {
+  box-shadow: 0 0 0 calc(2px * var(--catalog-scale)) var(--paper),
+    0 0 0 calc(4px * var(--catalog-scale)) color-mix(in srgb, var(--swatch, transparent) 62%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quickChip,
+  .quickChip .swatch {
+    transition: none;
+  }
+
+  .quickChip:hover {
+    transform: none;
+  }
+}
+
+.swatch {
+  width: calc(0.5rem * var(--catalog-scale));
+  height: calc(0.5rem * var(--catalog-scale));
+  flex: 0 0 auto;
+  border-radius: 999px;
+}
+
+.resultMeta {
+  display: flex;
+  align-items: center;
+  gap: calc(0.75rem * var(--catalog-scale));
+  margin-left: auto;
+  font-size: calc(0.6875rem * var(--catalog-scale));
+  line-height: calc(0.875rem * var(--catalog-scale));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted-ink);
+}
+
+.sortLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.25rem * var(--catalog-scale));
+}
+
+.sortSelect {
+  appearance: none;
+  field-sizing: content;
+  border: 0;
+  background: transparent;
+  color: var(--cover-deep);
+  font-size: calc(0.6875rem * var(--catalog-scale));
+  line-height: calc(0.875rem * var(--catalog-scale));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  padding: 0;
+}
+
+.sortSelect:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: calc(0.25rem * var(--catalog-scale));
+}
+
+.sortMark {
+  color: var(--cover-deep);
+  font-size: calc(0.625rem * var(--catalog-scale));
+}
+
+.activeFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(0.375rem * var(--catalog-scale));
+}
+
+.activeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.25rem * var(--catalog-scale));
+  padding: calc(0.25rem * var(--catalog-scale)) calc(0.5rem * var(--catalog-scale));
+  border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
+  border-radius: calc(0.375rem * var(--catalog-scale));
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: calc(0.75rem * var(--catalog-scale));
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.activeReset {
+  padding: calc(0.25rem * var(--catalog-scale)) calc(0.5rem * var(--catalog-scale));
+  border: 0;
+  background: transparent;
+  color: var(--muted-ink);
+  font-size: calc(0.75rem * var(--catalog-scale));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.activeReset:hover {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── 主体：卡牌网格 + 领袖详情 ── */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: calc(1.5rem * var(--catalog-scale));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(1.5rem * var(--catalog-scale));
+  padding-bottom: calc(1rem * var(--catalog-scale));
+}
+
+.gridCard {
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  padding: calc(1.375rem * var(--catalog-scale));
+  border: 1px solid var(--rule);
+  border-radius: calc(0.75rem * var(--catalog-scale));
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(25 19 33 / 0.05);
+}
+
+/* 滚动条槽位常驻，卡面不会因为行数变化左右跳动；
+   右侧内边距是卡面与滚动条之间的呼吸距离。 */
+.gridScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: calc(0.75rem * var(--catalog-scale));
+}
+
+/* 单张卡 */
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.art {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 128 / 179;
+  overflow: hidden;
+  border-radius: calc(0.5rem * var(--catalog-scale));
+  background: var(--wash);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent), 0 1px 2px rgb(25 19 33 / 0.06);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.card:hover .art {
+  transform: translateY(calc(-0.25rem * var(--catalog-scale)));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent), 0 10px 20px rgb(25 19 33 / 0.16);
+}
+
+.card[data-selected="true"] .art {
+  box-shadow: 0 0 0 2px var(--cover), 0 8px 18px rgb(25 19 33 / 0.18);
+}
+
+.artImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 200ms ease;
+}
+
+.card:hover .artImage {
+  transform: scale(1.02);
+}
+
+.rarityBadge {
+  position: absolute;
+  top: calc(0.4375rem * var(--catalog-scale));
+  left: calc(0.4375rem * var(--catalog-scale));
+  min-width: calc(1.5rem * var(--catalog-scale));
+  padding: calc(0.25rem * var(--catalog-scale)) calc(0.375rem * var(--catalog-scale));
+  border-radius: calc(0.375rem * var(--catalog-scale));
+  text-align: center;
+  font-size: calc(0.6875rem * var(--catalog-scale));
+  line-height: calc(0.9375rem * var(--catalog-scale));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.rarityBadge[data-rarity="L"] {
+  background: color-mix(in srgb, var(--ink) 85%, transparent);
+  color: #fff;
+}
+
+.rarityBadge[data-rarity="SR"],
+.rarityBadge[data-rarity="SEC"] {
+  background: var(--cover);
+  color: #fff;
+  font-weight: 700;
+}
+
+.rarityBadge[data-rarity="R"] {
+  background: color-mix(in srgb, var(--brand) 18%, var(--paper));
+  color: var(--cover-deep);
+  font-weight: 700;
+}
+
+.rarityBadge[data-rarity="C"],
+.rarityBadge[data-rarity="UC"],
+.rarityBadge[data-rarity="P"] {
+  background: color-mix(in srgb, var(--paper) 96%, transparent);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(25 19 33 / 0.14);
+}
+
+.pendingBadge {
+  position: absolute;
+  left: calc(0.25rem * var(--catalog-scale));
+  right: calc(0.25rem * var(--catalog-scale));
+  bottom: calc(0.25rem * var(--catalog-scale));
+  padding: calc(0.125rem * var(--catalog-scale)) calc(0.375rem * var(--catalog-scale));
+  border-radius: calc(0.25rem * var(--catalog-scale));
+  background: color-mix(in srgb, #d97706 95%, transparent);
+  color: #1c1623;
+  text-align: center;
+  font-size: calc(0.625rem * var(--catalog-scale));
+  line-height: 1.1;
+  font-weight: 900;
+}
+
+.spriteCount {
+  position: absolute;
+  right: calc(0.25rem * var(--catalog-scale));
+  bottom: calc(0.25rem * var(--catalog-scale));
+  padding: calc(0.125rem * var(--catalog-scale)) calc(0.375rem * var(--catalog-scale));
+  border-radius: calc(0.25rem * var(--catalog-scale));
+  background: color-mix(in srgb, var(--ink) 78%, transparent);
+  color: #fff;
+  font-size: calc(0.625rem * var(--catalog-scale));
+  line-height: calc(0.875rem * var(--catalog-scale));
+  font-weight: 700;
+}
+
+.spriteCount[data-raised="true"] {
+  bottom: calc(1.75rem * var(--catalog-scale));
+}
+
+/* 卡名 + 卡号占位高度必须与 .tsx 的 CARD_METADATA_BASE_HEIGHT（2.75rem = 44px）一致：
+   1.375rem 行高 + 0.875rem 行高 + 0.5rem 上间距。 */
+.cardMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.5rem * var(--catalog-scale));
+  margin-top: calc(0.5rem * var(--catalog-scale));
+  padding-inline: calc(0.125rem * var(--catalog-scale));
+}
+
+.cardMetaText {
+  min-width: 0;
+}
+
+.cardName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(0.9375rem * var(--catalog-scale));
+  line-height: calc(1.375rem * var(--catalog-scale));
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.card:hover .cardName {
+  color: var(--brand);
+}
+
+.cardNumber {
+  display: block;
+  font-size: calc(0.6875rem * var(--catalog-scale));
+  line-height: calc(0.875rem * var(--catalog-scale));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted-ink);
+}
+
+.cardMetaMark {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.375rem * var(--catalog-scale));
+  flex: 0 0 auto;
+}
+
+.leaderLife {
+  font-size: calc(0.625rem * var(--catalog-scale));
+  line-height: calc(0.875rem * var(--catalog-scale));
+  font-weight: 600;
+  color: var(--muted-ink);
+  white-space: nowrap;
+}
+
+.colorDot {
+  width: calc(0.5rem * var(--catalog-scale));
+  height: calc(0.5rem * var(--catalog-scale));
+  flex: 0 0 auto;
+  border-radius: 999px;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(0.5rem * var(--catalog-scale));
+  height: calc(13rem * var(--catalog-scale));
+  border: 1px dashed var(--rule);
+  border-radius: calc(0.75rem * var(--catalog-scale));
+  background: var(--paper);
+}
+
+.emptyText {
+  margin: 0;
+  font-size: calc(0.875rem * var(--catalog-scale));
+  color: var(--muted-ink);
+}
+
+.emptyAction {
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: calc(0.75rem * var(--catalog-scale));
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.emptyAction:hover {
+  text-decoration: underline;
+}
+
+.loadingText {
+  padding: calc(1rem * var(--catalog-scale));
+  margin: 0;
+  font-size: calc(0.875rem * var(--catalog-scale));
+  color: var(--muted-ink);
+}
+
+.retryBar {
+  display: flex;
+  align-items: center;
+  gap: calc(0.75rem * var(--catalog-scale));
+  margin-bottom: calc(0.75rem * var(--catalog-scale));
+  padding: calc(0.5rem * var(--catalog-scale)) calc(0.75rem * var(--catalog-scale));
+  border: 1px solid #f0b8c2;
+  border-radius: calc(0.5rem * var(--catalog-scale));
+  background: #fef2f4;
+  color: #a0283d;
+  font-size: calc(0.875rem * var(--catalog-scale));
+}
+
+.retryButton {
+  padding: calc(0.375rem * var(--catalog-scale)) calc(0.75rem * var(--catalog-scale));
+  border: 0;
+  border-radius: calc(0.375rem * var(--catalog-scale));
+  background: var(--brand-fill);
+  color: #fff;
+  font-size: calc(0.75rem * var(--catalog-scale));
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ── 右侧领袖详情 ── */
+.detailCard {
+  display: none;
+  align-self: start;
+  max-height: 100%;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: calc(0.75rem * var(--catalog-scale));
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(25 19 33 / 0.05);
+}
+
+.detailHead {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(1.0625rem * var(--catalog-scale));
+  padding: calc(1.5rem * var(--catalog-scale));
+  color: #fff;
+  background: linear-gradient(135deg, var(--cover-deep), var(--cover));
+}
+
+.detailThumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: calc(6rem * var(--catalog-scale));
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  border-radius: calc(0.5rem * var(--catalog-scale));
+  background: var(--wash);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.25), 0 10px 20px rgb(16 15 19 / 0.35);
+}
+
+.detailThumbImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detailInfo {
+  min-width: 0;
+  padding-top: calc(0.4375rem * var(--catalog-scale));
+  display: grid;
+  gap: calc(0.5625rem * var(--catalog-scale));
+  align-content: start;
+}
+
+.detailTag {
+  display: inline-block;
+  width: fit-content;
+  padding: calc(0.125rem * var(--catalog-scale)) calc(0.5rem * var(--catalog-scale));
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: calc(0.25rem * var(--catalog-scale));
+  background: rgb(255 255 255 / 0.15);
+  color: #fff;
+  font-size: calc(0.75rem * var(--catalog-scale));
+  line-height: calc(1rem * var(--catalog-scale));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.detailName {
+  margin: 0;
+  font-size: calc(1.5rem * var(--catalog-scale));
+  line-height: calc(2rem * var(--catalog-scale));
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.detailStatLine {
+  margin: 0;
+  font-size: calc(0.75rem * var(--catalog-scale));
+  line-height: calc(1rem * var(--catalog-scale));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, #fff 82%, var(--brand));
+}
+
+.detailTraitLine {
+  margin: 0;
+  font-size: calc(0.75rem * var(--catalog-scale));
+  line-height: calc(1rem * var(--catalog-scale));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, #fff 86%, var(--brand));
+}
+
+.detailBody {
+  display: grid;
+  gap: calc(1.4375rem * var(--catalog-scale));
+  padding: calc(1.5rem * var(--catalog-scale));
+}
+
+.effectBox {
+  display: grid;
+  align-content: start;
+  gap: calc(0.5rem * var(--catalog-scale));
+  min-height: calc(8.75rem * var(--catalog-scale));
+  padding: calc(1rem * var(--catalog-scale));
+  border: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+  border-radius: calc(0.5rem * var(--catalog-scale));
+  background: color-mix(in srgb, var(--brand) 6.5%, var(--paper));
+}
+
+.effectTitle {
+  margin: 0;
+  font-size: calc(0.8125rem * var(--catalog-scale));
+  line-height: calc(1.125rem * var(--catalog-scale));
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.effectText {
+  margin: 0;
+  font-size: calc(0.875rem * var(--catalog-scale));
+  line-height: 1.625;
+  color: var(--muted-ink);
+  white-space: pre-wrap;
+}
+
+.detailActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(1rem * var(--catalog-scale));
+}
+
+.actionGhost,
+.actionPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(0.375rem * var(--catalog-scale));
+  min-height: calc(2.25rem * var(--catalog-scale));
+  padding: calc(0.5rem * var(--catalog-scale)) calc(0.75rem * var(--catalog-scale));
+  border-radius: calc(0.375rem * var(--catalog-scale));
+  font-size: calc(0.8125rem * var(--catalog-scale));
+  line-height: calc(1.125rem * var(--catalog-scale));
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms, color 140ms, border-color 140ms;
+}
+
+.actionGhost {
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.actionGhost:hover {
+  background: var(--wash);
+}
+
+.actionPrimary {
+  border: 1px solid var(--brand);
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+
+.actionPrimary:hover {
+  background: var(--cover);
+}
+
+.detailEmpty {
+  margin: 0;
+  padding: calc(1.5rem * var(--catalog-scale));
+  font-size: calc(0.875rem * var(--catalog-scale));
+  color: var(--muted-ink);
+}
+
+/* ── 响应式 ── */
+@media (min-width: 640px) {
+  .filterRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .root {
+    padding: 2rem 2rem 0;
+  }
+
+  .head {
+    padding-top: 0;
+  }
+
+  .title {
+    font-size: calc(2rem * var(--catalog-scale));
+    line-height: calc(2.625rem * var(--catalog-scale));
+  }
+
+  .headActions {
+    display: flex;
+  }
+
+  .filterRow {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+  }
+
+  .filterActions .controlWrap {
+    width: auto;
+  }
+
+  .control {
+    width: auto;
+    min-height: calc(2.125rem * var(--catalog-scale));
+  }
+
+  .clearButton {
+    min-height: calc(2.125rem * var(--catalog-scale));
+  }
+
+  .gridCard {
+    padding: calc(1.5rem * var(--catalog-scale));
+  }
+
+  .body {
+    /* 1024–1679px 保持改造前的 800:390 比例（该区间字号档仅 1.0–1.02，无需缩放）。 */
+    grid-template-columns: minmax(0, 800fr) minmax(0, 390fr);
+    align-items: stretch;
+  }
+
+  .detailCard {
+    display: block;
+  }
+}
+
+/* ── 大屏（1080P / 2K / 4K）：舞台居中后按比例放大两栏与留白 ── */
+@media (min-width: 1680px) {
+  .root {
+    /* 与构建卡组工作台完全对齐的舞台宽与留白，消除页面切换跳动。 */
+    max-width: var(--app-stage-workspace, 138rem);
+    padding: calc(28px * var(--catalog-scale)) clamp(1rem, 2.2vw, 2.5rem) calc(24px * var(--catalog-scale));
+  }
+
+  .body {
+    gap: calc(1.75rem * var(--catalog-scale));
+    /* 右栏宽度随字号档一起放大（2K 约 528px），剩余宽度全给卡牌区。 */
+    grid-template-columns: minmax(0, 1fr)
+      clamp(calc(23rem * var(--catalog-scale)), calc(22vw * var(--catalog-scale)), calc(28rem * var(--catalog-scale)));
+  }
+
+  /* 卡牌栏在 .gridScroll 内独立滚动，右栏内容通常短于卡牌栏。
+     贴顶跟随可让详情卡始终停在可视区顶部，避免下方拖出大片空白。 */
+  .detailCard {
+    align-self: start;
+    position: sticky;
+    top: calc(1.25rem * var(--catalog-scale));
+  }
+
+  .gridCard {
+    padding: calc(1.75rem * var(--catalog-scale));
+  }
+
+  .detailHead {
+    gap: calc(1.25rem * var(--catalog-scale));
+    padding: calc(1.75rem * var(--catalog-scale));
+  }
+
+  .detailThumb {
+    width: calc(7rem * var(--catalog-scale));
+  }
+
+  .detailBody {
+    gap: calc(1.625rem * var(--catalog-scale));
+    padding: calc(1.75rem * var(--catalog-scale));
+  }
+}
+
+@media (min-width: 2240px) {
+  .body {
+    gap: calc(2rem * var(--catalog-scale));
+  }
+
+  .gridCard {
+    padding: calc(2rem * var(--catalog-scale));
+  }
+
+  .detailThumb {
+    width: calc(7.5rem * var(--catalog-scale));
+  }
+
+  .detailBody {
+    gap: calc(1.75rem * var(--catalog-scale));
+    padding: calc(2rem * var(--catalog-scale));
+  }
+}
+
+@media (min-width: 2880px) {
+  .root {
+    padding: calc(2.75rem * var(--catalog-scale)) clamp(calc(3rem * var(--catalog-scale)), 2.6vw, calc(5rem * var(--catalog-scale))) 0;
+  }
+
+  .body {
+    gap: calc(2.25rem * var(--catalog-scale));
+  }
+
+  .gridCard {
+    padding: calc(2.25rem * var(--catalog-scale));
+  }
+}

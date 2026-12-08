@@ -1,0 +1,146 @@
+/* 顶部导航像素还原：几何/字号/圆角照 Stitch 原型，紫色一律沿用 --cover/--cover-deep 主题变量。
+   布局断点沿用项目既有约定：≥1200px 单行文字导航，<1200px 图标+文字堆叠，<768px 底部 Tab。 */
+
+/* 顶栏：还原原官网垂直渐变（--cover-deep 到 --cover），无底边线。 */
+.header[data-site-header][data-cover] {
+  border-bottom: 0;
+  background: linear-gradient(var(--cover-deep), var(--cover));
+  color: #fff;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1);
+}
+
+/* 品牌：图标 24px，文字 24/32 700，字距 -0.025em（原型 headline-md + tracking-tight）。 */
+.header[data-site-header] .brand {
+  gap: calc(10px * var(--app-font-scale, 1));
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  font-family: Georgia, serif;
+  font-size: calc(22px * var(--app-font-scale, 1));
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -.05em;
+}
+.header[data-site-header] .brand > svg {
+  width: calc(24px * var(--app-font-scale, 1));
+  height: calc(24px * var(--app-font-scale, 1));
+  stroke-width: 1.8;
+}
+
+/* 工具区分隔线：原型在按钮与齿轮之间放一根 1px 白色细线。
+   若前面没有任何按钮（例如观战页只渲染 SiteHeader），就整根不显示，避免孤线。 */
+.header[data-site-header] .divider {
+  flex: none;
+  width: 1px;
+  height: calc(16px * var(--app-font-scale, 1));
+  margin-inline: 2px;
+  background: rgb(255 255 255 / .2);
+}
+.header[data-site-header] .tools > .divider:first-child { display: none; }
+@container (max-width: 767px) {
+  .header[data-site-header] .divider { display: none; }
+}
+
+@container (min-width: 768px) {
+  /* 行内容器：流式两端对齐——品牌贴左、工具贴右，宽度随视口铺满。
+     左右留白与页面容器保持一致，用 clamp 跟随视口增长；右侧再留出齿轮位（36px + 10px）。 */
+  .header[data-site-header] .inner {
+    max-width: 100%;
+    min-height: calc(64px * var(--app-font-scale, 1));
+    gap: calc(8px * var(--app-font-scale, 1)) clamp(1.5rem, 2.4vw, 3rem);
+    /* 右侧预留齿轮位（36px 容器 + 10px 间距）随字号缩放；左右留白仍是 clamp。 */
+    padding: calc(12px * var(--app-font-scale, 1)) calc(clamp(1.5rem, 2.4vw, 3rem) + calc(46px * var(--app-font-scale, 1)) + var(--layout-safe-right, 0px)) calc(12px * var(--app-font-scale, 1)) clamp(1.5rem, 2.4vw, 3rem);
+  }
+  .header[data-site-header] .brand {
+    font-size: calc(28px * var(--app-font-scale, 1));
+    line-height: 1;
+  }
+  /* 品牌文字行高对齐原型 32px（TSX 上的 leading-tight 会把它压到 30px）。 */
+  .header[data-site-header] .brand > span > span:first-child {
+    line-height: calc(32px * var(--app-font-scale, 1));
+  }
+
+  /* 工具区：12/16 文字按钮 + 白色主按钮，行高 36px 与原型齿轮同高。 */
+  .header[data-site-header] .tools {
+    gap: calc(10px * var(--app-font-scale, 1));
+    min-height: calc(36px * var(--app-font-scale, 1));
+    padding-right: 0;
+  }
+  .header[data-site-header] .tools > :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(8px * var(--app-font-scale, 1));
+    min-width: 0;
+    min-height: 0;
+    padding: calc(6px * var(--app-font-scale, 1)) calc(14px * var(--app-font-scale, 1));
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: rgb(255 255 255 / .9);
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: calc(16px * var(--app-font-scale, 1));
+    font-weight: 500;
+  }
+  .header[data-site-header] .tools > :is(button, a):hover {
+    background: rgb(255 255 255 / .1);
+    color: #fff;
+  }
+  /* 原型工具区是纯文字：图标只在窄屏图标按钮里出现，赛事入口同理只在窄屏显示。 */
+  .header[data-site-header] .tools > :is(button, a) > svg { display: none; }
+  .header[data-site-header] .tools > button[aria-label="赛事"] { display: none; }
+  /* 末位实色按钮：原型是白底深紫字的主操作（注册 / 个人中心）。 */
+  .header[data-site-header] .tools > :is(button, a):last-of-type {
+    padding: calc(6px * var(--app-font-scale, 1)) calc(16px * var(--app-font-scale, 1));
+    background: #fff;
+    color: var(--cover-deep);
+    font-weight: 600;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / .05);
+  }
+  .header[data-site-header] .tools > :is(button, a):last-of-type:hover {
+    background: var(--brand-tint);
+    color: var(--cover-deep);
+  }
+}
+
+@container (min-width: 1200px) {
+  /* 导航：所有项统一固定 padding / border / font-weight，选中态只切换背景与字色，
+     确保切换模块时 Header 高度与各按钮位置 0px 抖动。 */
+  .header[data-site-header] nav[data-site-navigation] { gap: calc(12px * var(--app-font-scale, 1)); }
+  .header[data-site-header] nav[data-site-navigation] > .item {
+    min-height: 0;
+    padding: calc(6px * var(--app-font-scale, 1)) calc(14px * var(--app-font-scale, 1));
+    gap: calc(6px * var(--app-font-scale, 1));
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: rgb(255 255 255 / .84);
+    font-size: calc(14px * var(--app-font-scale, 1));
+    line-height: calc(20px * var(--app-font-scale, 1));
+    font-weight: 600;
+    transition: background-color 140ms, color 140ms, border-color 140ms;
+  }
+  .header[data-site-header] nav[data-site-navigation] > .item > svg {
+    width: calc(16px * var(--app-font-scale, 1));
+    height: calc(16px * var(--app-font-scale, 1));
+    stroke-width: 2;
+  }
+  .header[data-site-header] nav[data-site-navigation] > .item:hover {
+    background: rgb(255 255 255 / .12);
+    color: #fff;
+  }
+  .header[data-site-header] nav[data-site-navigation] > .item[aria-current="page"],
+  .header[data-site-header] nav[data-site-navigation] > .item[aria-current="page"]:hover {
+    border-color: #fff;
+    background: #fff;
+    color: var(--cover-deep);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgb(0 0 0 / .08);
+  }
+  /* 选中态由胶囊承担，原型没有下划线。 */
+  .header[data-site-header] nav[data-site-navigation] > .item > span[aria-hidden="true"] {
+    display: none;
+  }
+}

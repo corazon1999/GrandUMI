@@ -2,34 +2,34 @@
 
 import { useCardArtVersion, useContentVersion } from "@/hooks/useCardArtVersion";
 import { withContentArtwork } from "@/lib/sprite";
-import { useMemo, useState, useRef, useCallback, useEffect } from "react";
+import { memo, useDeferredValue, useMemo, useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import NextImage from "next/image";
 import { getAllCachedCards } from "@/data/CardLoader";
 import { useDeckStore, FORMAT_RULES, UNLIMITED_COPY_CARDS, isCardAllowedByLeaderRule } from "@/store/deckStore";
 import type { CardData } from "@/types/card";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
 import CardHoverPreview, { type HoverInfo } from "./CardHoverPreview";
-import { CARD_BACK_SRC, displaySrc, nextCardImageSrc, thumbSrc } from "@/lib/sprite";
+import { CARD_BACK_SRC, displaySrc } from "@/lib/sprite";
 import { useVirtualList } from "@/hooks/useVirtualList";
 import { compareCatalogCards, filterAndSortCards } from "@/lib/cardSearch";
 import SearchPanel, { facetOptions, matchesFacets, type Filters } from "./SearchPanel";
 import { localizedArt, type CardLanguage } from "./builderRules";
-import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
 import { primaryDisplayColor, COLOR_STYLES } from "@/lib/colorMap";
-import styles from "./Builder.module.css";
+import CardArtImage from "./CardArtImage";
+import { launchDeckFlight } from "./deckFlight";
 
 const HOVER_DELAY  = 180;   // 悬停多少毫秒后显示（避免划过时闪烁）
 const TOUCH_LONG_PRESS_DELAY = 500;
 const TOUCH_MOVE_TOLERANCE = 10;
 const TOUCH_CLICK_SUPPRESS_DURATION = 1000;
-const GAP = 12;
+const GAP = 8;
+/** 卡图下方单行卡名的高度。 */
+const TILE_CAPTION_HEIGHT = 24;
 function gridMetrics(width: number) {
-  const columns = width >= 720 ? 4 : width >= 460 ? 3 : 2;
+  const columns = width >= 480 ? 6 : width >= 380 ? 4 : 3;
   const itemWidth = Math.max(1, (width - GAP * (columns - 1)) / columns);
-  return { columns, itemWidth, itemHeight: Math.ceil(itemWidth * 1.4) + 104 };
+  return { columns, itemWidth, itemHeight: Math.ceil(itemWidth * 1.4) + TILE_CAPTION_HEIGHT };
 }
-const TYPE_ZH: Record<string, string> = { Leader: "领袖", Character: "角色", Event: "事件", Stage: "舞台" };
 
 // 悬停确认后再预加载高清图，快速划过卡牌不会争抢下载带宽。
 // 加载失败时移出缓存集合，后续悬停仍可重试。
@@ -47,7 +47,19 @@ function preloadSprite(src: string) {
 
 // ── 主组件 ────────────────────────────────────────────────────────────────
 export default function SearchResultPanel({ language }: { language: CardLanguage }) {
-  const { format, leader, searchQuery, setSearchQuery, filterType, filterShowSub1, filterHasTrigger, setFilterHasTrigger, addCard, setLeader, setFilterType, getCount, notice, clearNotice } = useDeckStore();
+  const format = useDeckStore((s) => s.format);
+  const leader = useDeckStore((s) => s.leader);
+  const searchQuery = useDeckStore((s) => s.searchQuery);
+  const setSearchQuery = useDeckStore((s) => s.setSearchQuery);
+  const filterType = useDeckStore((s) => s.filterType);
+  const filterShowSub1 = useDeckStore((s) => s.filterShowSub1);
+  const filterHasTrigger = useDeckStore((s) => s.filterHasTrigger);
+  const setFilterHasTrigger = useDeckStore((s) => s.setFilterHasTrigger);
+  const addCard = useDeckStore((s) => s.addCard);
+  const setLeader = useDeckStore((s) => s.setLeader);
+  const setFilterType = useDeckStore((s) => s.setFilterType);
+  const notice = useDeckStore((s) => s.notice);
+  const clearNotice = useDeckStore((s) => s.clearNotice);
   const [filters, setFilters] = useState<Filters>({});
   const contentVersion = useContentVersion();
   const cards = useMemo(getAllCachedCards, [contentVersion]);
@@ -66,23 +78,25 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
   }, [notice, clearNotice]);
 
   const isLeaderMode = filterType === "Leader";
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const deferredFilters = useDeferredValue(filters);
 
   const results = useMemo(() => {
     const rule = FORMAT_RULES[format];
     const whitelist = isLeaderMode ? rule.leaderSetWhitelist : rule.mainSetWhitelist;
-    const eligible = cards.filter(card => matchesFacets(card, filters) &&
+    const eligible = cards.filter(card => matchesFacets(card, deferredFilters) &&
       (!leader || isLeaderMode || isCardAllowedByLeaderRule(leader, card).ok));
     return filterAndSortCards(eligible, {
-      searchQuery, filterColors: [], filterType: isLeaderMode ? "Leader" : "", filterProperty: "",
+      searchQuery: deferredSearchQuery, filterColors: [], filterType: isLeaderMode ? "Leader" : "", filterProperty: "",
       filterRarity: "", filterCost: null, filterSets: [], filterShowSub1, filterHasTrigger,
     }, {
       includeLeadersWhenAllTypes: !leader, allowedSets: whitelist, leaderColor: isLeaderMode ? undefined : leader?.color,
-      sortComparator: filters.卡集?.length === 1 ? compareCatalogCards : undefined,
+      sortComparator: deferredFilters.卡集?.length === 1 ? compareCatalogCards : undefined,
     });
-  }, [cards, filters, format, leader, searchQuery, filterShowSub1, filterHasTrigger, isLeaderMode]);
+  }, [cards, deferredFilters, format, leader, deferredSearchQuery, filterShowSub1, filterHasTrigger, isLeaderMode]);
 
   const filtersRef = useRef<HTMLDivElement>(null);
-  const { containerRef: scrollRef, totalHeight, visibleItems, itemWidth, itemHeight, measured } = useVirtualList({
+  const { containerRef: scrollRef, totalHeight, visibleItems, itemWidth, itemHeight, measured, isFastScrolling } = useVirtualList({
     itemCount: results.length, itemHeight: 140, rowWidth: 100, columns: 4, gap: GAP, getGridMetrics: gridMetrics,
     leadingContentRef: filtersRef,
   });
@@ -94,19 +108,32 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
     setFilterType(pick ? "Leader" : "");
   }
 
-  const handleCardClick = (card: CardData, sourceEl?: HTMLElement | null) => {
-    if (sourceEl && typeof window !== "undefined") {
-      const fromRect = sourceEl.getBoundingClientRect();
-      const img = sourceEl.querySelector("img");
-      const src = img?.currentSrc || img?.src || displaySrc(card.sprite ?? card.image ?? CARD_BACK_SRC);
-      window.dispatchEvent(new CustomEvent("grandumi:deck-fly", {
-        detail: { number: card.number, src, fromRect, isLeader: card.type === "Leader" },
-      }));
-    }
+  const handleMouseLeave = useCallback(() => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    setHover(null);
+  }, []);
+
+  const flyFrom = useCallback((card: CardData, sourceEl: HTMLElement) => {
+    const img = sourceEl.querySelector("img");
+    launchDeckFlight({
+      number: card.number,
+      src: img?.currentSrc || img?.src || displaySrc(card.sprite ?? card.image ?? CARD_BACK_SRC),
+      source: sourceEl,
+      isLeader: card.type === "Leader",
+    });
+  }, []);
+
+  const handleCardClick = useCallback((baseCard: CardData, sprite: string, sourceEl?: HTMLElement | null) => {
+    const card = { ...baseCard, sprite };
+    const store = useDeckStore.getState();
+    const before = card.type === "Leader" ? undefined : store.getCount(card.number);
     if (card.type !== "Leader") {
       addCard(card);
+      // 只有真正加入成功才起飞，满编或不合规时由提示条说明原因。
+      if (sourceEl && useDeckStore.getState().getCount(card.number) > (before ?? 0)) flyFrom(card, sourceEl);
       return;
     }
+    if (sourceEl) flyFrom(card, sourceEl);
 
     setLeader(card);
     if (useDeckStore.getState().leader?.number === card.number) {
@@ -116,26 +143,26 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
       setFilterHasTrigger(false);
       handleMouseLeave();
     }
-  };
+  }, [addCard, flyFrom, handleMouseLeave, setFilterHasTrigger, setFilterType, setLeader, setSearchQuery]);
+
+  const handleOpenModal = useCallback((card: CardData) => {
+    handleMouseLeave();
+    setModal(card);
+  }, [handleMouseLeave]);
 
   useEffect(() => () => { if (hoverTimer.current) clearTimeout(hoverTimer.current); }, []);
 
   // 延迟显示预览，鼠标快速划过时不触发
-  const handleMouseEnter = useCallback((card: CardData, rect: DOMRect, currentSprite: string) => {
+  const handleMouseEnter = useCallback((card: CardData, rect: DOMRect, currentSprite: string, placeholderSrc?: string) => {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => {
       preloadSprite(currentSprite);
-      setHover({ card, rect, currentSprite });
+      setHover({ card, rect, currentSprite, placeholderSrc });
     }, HOVER_DELAY);
   }, []);
 
-  const handleMouseLeave = useCallback(() => {
-    if (hoverTimer.current) clearTimeout(hoverTimer.current);
-    setHover(null);
-  }, []);
-
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline pb-3">
         <div className="flex items-center gap-2">
           <h2 className="font-headline text-headline-md text-on-surface">卡牌池</h2>
@@ -144,7 +171,7 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
           </span>
         </div>
         <span className="font-label text-label-sm text-on-surface-muted">
-          {isLeaderMode ? "点击「设为领袖」开始构筑" : "点击「加入」添加至卡组"}
+          {isLeaderMode ? "点击卡牌设为领袖" : "点击卡牌加入卡组"}
         </span>
       </div>
 
@@ -165,38 +192,36 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
         </AnimatePresence>
       </div>
 
-      <div ref={scrollRef} className="max-h-[75rem] min-h-[28rem] overflow-y-auto pr-1" data-pool-scroll onScroll={handleMouseLeave}>
+      <div ref={scrollRef} className="max-h-[75rem] min-h-[28rem] overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:min-h-0 lg:flex-1" data-pool-scroll onScroll={handleMouseLeave}>
         {results.length === 0 ? (
           <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-[8px] border border-dashed border-outline bg-surface-background/50">
             <p className="text-body-sm text-on-surface-muted">没有找到匹配的卡牌</p>
           </div>
         ) : (
           <div className="relative" style={{ height: totalHeight }}>
-            {measured && visibleItems.map(({ index, row, col }) => {
+            {measured && visibleItems.map(({ index, row, col, isOverscan }) => {
               const card = results[index];
               if (!card) return null;
               return (
                 <div
                   key={card.number}
-                  className="absolute"
+                  className="absolute left-0 top-0"
                   style={{
-                    top: row * (itemHeight + GAP),
-                    left: col * (itemWidth + GAP),
+                    transform: `translate3d(${col * (itemWidth + GAP)}px, ${row * (itemHeight + GAP)}px, 0)`,
                     width: itemWidth,
                     height: itemHeight,
+                    contain: "layout style paint",
                   }}
                 >
                   <CardGridItem
                     card={card}
                     language={language}
-                    deckCount={isLeaderMode ? 0 : getCount(card.number)}
+                    width={itemWidth}
                     isLeaderMode={card.type === "Leader"}
-                    onClick={(sprite, el) => handleCardClick({ ...card, sprite }, el)}
-                    onRightClick={(e) => { e.preventDefault(); setModal(card); }}
-                    onLongPress={() => {
-                      handleMouseLeave();
-                      setModal(card);
-                    }}
+                    deferImage={isFastScrolling}
+                    lowPriority={isOverscan}
+                    onClick={handleCardClick}
+                    onOpenDetail={handleOpenModal}
                     onMouseEnter={handleMouseEnter}
                     onMouseLeave={handleMouseLeave}
                   />
@@ -222,20 +247,22 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
 
 interface CardGridItemProps {
   card: CardData;
-  deckCount: number;
   isLeaderMode: boolean;
   language: CardLanguage;
-  onClick: (sprite: string, sourceEl?: HTMLElement) => void;
-  onRightClick: (e: React.MouseEvent) => void;
-  onLongPress: () => void;
-  onMouseEnter: (card: CardData, rect: DOMRect, currentSprite: string) => void;
+  width: number;
+  deferImage?: boolean;
+  lowPriority?: boolean;
+  onClick: (card: CardData, sprite: string, sourceEl?: HTMLElement) => void;
+  onOpenDetail: (card: CardData) => void;
+  onMouseEnter: (card: CardData, rect: DOMRect, currentSprite: string, placeholderSrc?: string) => void;
   onMouseLeave: () => void;
 }
 
-function CardGridItem({
-  card, deckCount, isLeaderMode, onClick, onRightClick, onLongPress, onMouseEnter, onMouseLeave, language,
+const CardGridItem = memo(function CardGridItem({
+  card, isLeaderMode, onClick, onOpenDetail, onMouseEnter, onMouseLeave, language, width, deferImage, lowPriority,
 }: CardGridItemProps) {
-  const artVersion = useCardArtVersion();
+  // 细粒度订阅当前卡在卡组中的张数：增减任意卡时只重渲染受影响的 1 张卡。
+  const deckCount = useDeckStore((s) => (isLeaderMode ? 0 : s.getCount(card.number)));
   const isFull    = !isLeaderMode && deckCount >= 4 && !UNLIMITED_COPY_CARDS.has(card.number);
   const hasInDeck = deckCount > 0;
   const isPending = card.playability === "pending";
@@ -245,9 +272,6 @@ function CardGridItem({
   const [spriteIdx, setSpriteIdx] = useState(Math.max(0, sprites.indexOf(card.sprite ?? "")));
   const localArt = sprites[spriteIdx] ?? CARD_BACK_SRC;
   const rawSrc = localizedArt(card, language, localArt);
-  const [currentSrc, setCurrentSrc] = useState(displaySrc(rawSrc));
-  const imageRef = useRef<HTMLImageElement>(null);
-  useSlowImageFallback(imageRef, currentSrc, setCurrentSrc);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressStart = useRef<{ x: number; y: number } | null>(null);
   const suppressClickUntil = useRef(0);
@@ -257,10 +281,6 @@ function CardGridItem({
     longPressTimer.current = null;
     pressStart.current = null;
   }, []);
-
-  useEffect(() => {
-    setCurrentSrc(displaySrc(rawSrc));
-  }, [rawSrc, artVersion]);
 
   useEffect(() => () => {
     if (longPressTimer.current) clearTimeout(longPressTimer.current);
@@ -278,6 +298,8 @@ function CardGridItem({
     setSpriteIdx(next);
     onMouseLeave();
   };
+
+  const onLongPress = () => onOpenDetail(card);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse" || !e.isPrimary) return;
@@ -317,29 +339,25 @@ function CardGridItem({
       e.stopPropagation();
       return;
     }
-    onClick(localArt, e.currentTarget);
+    onClick(card, localArt, e.currentTarget);
   };
 
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     const pointerType = (e.nativeEvent as PointerEvent).pointerType;
-    if (!pointerType || pointerType === "mouse") onRightClick(e);
+    if (!pointerType || pointerType === "mouse") onOpenDetail(card);
   };
 
   const primaryColor = primaryDisplayColor(card.color);
   const badgeBg = (COLOR_STYLES[primaryColor] ?? COLOR_STYLES["紫"]).bg;
 
   return (
-    <motion.article
-      layout
-      initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ duration: 0.14 }}
-      className="physical-card group flex h-full w-full flex-col gap-2 rounded-[12px] border border-outline bg-surface p-2.5"
+    <article
+      className="group relative flex h-full w-full flex-col gap-1"
       onPointerEnter={(e) => {
         if (e.pointerType === "mouse") {
-          onMouseEnter(card, e.currentTarget.getBoundingClientRect(), rawSrc);
+          const placeholderSrc = e.currentTarget.querySelector("img")?.currentSrc || undefined;
+          onMouseEnter(card, e.currentTarget.getBoundingClientRect(), rawSrc, placeholderSrc);
         }
       }}
       onPointerLeave={(e) => {
@@ -348,16 +366,18 @@ function CardGridItem({
       }}
     >
       <div
-        className={`relative aspect-[5/7] w-full overflow-hidden rounded-[6px] bg-surface-subtle ${isFull ? "opacity-55 cursor-not-allowed" : "cursor-pointer"}`}
+        data-pool-card-art
+        className={`relative aspect-[5/7] w-full overflow-hidden rounded-[6px] bg-surface-subtle shadow-sm outline-none ring-offset-2 ring-offset-surface transition-[transform,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-primary ${isFull ? "cursor-not-allowed" : "cursor-pointer hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:scale-[0.97]"}`}
         style={{ WebkitTouchCallout: "none" }}
         role="button"
         tabIndex={isFull ? -1 : 0}
-        aria-label={(isLeaderMode ? "选择领航 " : "加入卡组 ") + card.name + " " + card.number}
+        aria-label={(isLeaderMode ? "选择领航 " : "加入卡组 ") + card.name + " " + card.number + (hasInDeck ? `，卡组中已有 ${deckCount} 张` : "")}
         aria-disabled={isFull || undefined}
+        title={isFull ? "已满 4 张" : undefined}
         onKeyDown={(event) => {
           if (isFull || event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
           event.preventDefault();
-          onClick(localArt, event.currentTarget);
+          onClick(card, localArt, event.currentTarget);
         }}
         onClick={isFull ? undefined : handleClick}
         onContextMenu={handleContextMenu}
@@ -366,34 +386,33 @@ function CardGridItem({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
       >
-        <NextImage
-          ref={imageRef}
-          src={currentSrc}
-          alt={card.name}
-          fill
-          sizes="300px"
-          className="object-cover"
-          draggable={false}
-          onError={() =>
-            setCurrentSrc((current) => current === rawSrc && rawSrc !== localArt ? displaySrc(localArt) : nextCardImageSrc(current, localArt, card.image, "display"))
-          }
+        <CardArtImage
+          card={card}
+          art={localArt}
+          language={language}
+          width={width}
+          defer={deferImage}
+          fetchPriority={lowPriority ? "low" : undefined}
+          className={`absolute inset-0 h-full w-full object-cover ${isFull ? "opacity-45 grayscale-[0.4]" : ""}`}
         />
-        <div className="foil-sheen pointer-events-none absolute inset-0" />
 
-        <span className={`absolute left-1.5 top-1.5 rounded-[4px] px-1.5 py-0.5 font-mono text-mono-sm font-bold text-on-primary shadow-sm ${badgeBg}`}>
-          {isLeaderMode ? `生命 ${card.cost || 5}` : `${card.cost}费`}
+        <span className={`absolute left-1 top-1 min-w-5 rounded-[4px] px-1 py-px text-center font-mono text-[11px] font-bold leading-4 text-on-primary shadow-sm ${badgeBg}`}>
+          {isLeaderMode ? `♥${card.cost || 5}` : card.cost}
         </span>
 
         {hasInDeck && !isLeaderMode && (
-          <span className="absolute right-1.5 top-1.5 rounded-[4px] bg-primary px-1.5 py-0.5 font-mono text-mono-sm font-bold text-on-primary shadow-sm tabular-nums">
-            卡组中 ×{deckCount}
+          <span
+            data-pool-deck-count
+            className={`absolute bottom-1 right-1 rounded-full px-1.5 py-px font-mono text-[11px] font-bold leading-4 tabular-nums shadow ${isFull ? "bg-on-surface text-surface" : "bg-primary text-on-primary"}`}
+          >
+            ×{deckCount}
           </span>
         )}
 
         {isPending && (
           <span
             data-card-playability="pending"
-            className="absolute inset-x-1 bottom-1 z-20 rounded-[4px] bg-warning/95 px-1.5 py-0.5 text-center text-label-sm font-bold leading-tight text-on-primary"
+            className="absolute inset-x-0.5 bottom-0.5 z-20 rounded-[4px] bg-warning/95 px-1 py-px text-center text-[10px] font-bold leading-tight text-on-primary"
           >
             暂不可对战
           </span>
@@ -403,35 +422,23 @@ function CardGridItem({
           <>
             <button
               type="button"
-              className="absolute bottom-0 left-0 top-0 z-10 flex w-6 items-center justify-center bg-primary-dark/65 text-base text-on-primary opacity-0 transition-opacity hover:bg-primary-dark/85 group-hover:opacity-100"
+              className="absolute bottom-0 left-0 top-0 z-10 flex w-5 items-center justify-center bg-primary-dark/65 text-sm text-on-primary opacity-0 transition-opacity hover:bg-primary-dark/85 group-hover:opacity-100"
               onClick={goPrev}
               title="上一版本"
+              aria-label={`${card.name} 上一版本卡面`}
             >‹</button>
             <button
               type="button"
-              className="absolute bottom-0 right-0 top-0 z-10 flex w-6 items-center justify-center bg-primary-dark/65 text-base text-on-primary opacity-0 transition-opacity hover:bg-primary-dark/85 group-hover:opacity-100"
+              className="absolute bottom-0 right-0 top-0 z-10 flex w-5 items-center justify-center bg-primary-dark/65 text-sm text-on-primary opacity-0 transition-opacity hover:bg-primary-dark/85 group-hover:opacity-100"
               onClick={goNext}
               title="下一版本"
+              aria-label={`${card.name} 下一版本卡面`}
             >›</button>
           </>
         )}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <h3 className="truncate font-title text-label-md text-on-surface" title={card.name}>{card.name}</h3>
-        <p className="truncate font-mono text-mono-sm text-on-surface-muted">
-          {TYPE_ZH[card.type] ?? card.type} · {card.color} · {card.number}
-        </p>
-      </div>
-
-      <button
-        type="button"
-        disabled={isFull}
-        onClick={(event) => onClick(localArt, event.currentTarget.closest("article")?.querySelector("[role='button']") as HTMLElement ?? event.currentTarget)}
-        className="mt-auto inline-flex min-h-9 w-full items-center justify-center rounded-[8px] bg-primary text-label-sm text-on-primary transition-colors duration-state-change hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-on-surface-muted"
-      >
-        {isFull ? "已满编" : isLeaderMode ? "设为领袖" : "加入"}
-      </button>
-    </motion.article>
+      <h3 className="truncate px-0.5 text-[12px] leading-5 text-on-surface" title={`${card.name} ${card.number}`}>{card.name}</h3>
+    </article>
   );
-}
+});

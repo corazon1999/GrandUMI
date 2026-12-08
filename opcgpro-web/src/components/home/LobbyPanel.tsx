@@ -30,6 +30,22 @@ const RANK_FACTIONS: ReadonlyArray<{ id: RankFaction; name: string; titles: read
 
 const RANK_FACTION_NAMES = RANK_AFFILIATION_NAMES;
 
+/**
+ * 三种对战模式的单一事实源：桌面渲染成横排 Tab（标签沿用旧文案「AI」），
+ * 手机渲染成纵向列表行，同一份 id/图标不会再各自漂移。
+ */
+const BATTLE_MODES: ReadonlyArray<{
+  id: "match" | "friend" | "bot";
+  label: string;
+  tabLabel: string;
+  hint: string;
+  Icon: typeof Swords;
+}> = [
+  { id: "match", label: "匹配", tabLabel: "匹配", hint: "公开匹配：排位、休闲或海克斯", Icon: Swords },
+  { id: "friend", label: "好友房", tabLabel: "好友房", hint: "创建房间或用 6 位房间码加入", Icon: Users },
+  { id: "bot", label: "AI 对战", tabLabel: "AI", hint: "与实验模型对局，不计排位", Icon: Bot },
+];
+
 function ModeHeading({ title, helpLabel, badge, onClick }: {
   title: string;
   helpLabel: string;
@@ -241,29 +257,67 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
     <div data-paper-ui data-lobby-workspace className="h-full">
       <div className="h-full min-w-0 overflow-y-auto px-4 py-3 [scrollbar-gutter:stable_both-edges] @[640px]:p-6">
         <div className={styles.content}>
-          <header className={styles.hero}>
-            <VolumeCoverCarousel placement="lobby" paused={modeLocked} />
-            <div className={styles.heroIntro}>
-              <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">Battle · Lobby</p>
-              <h1>对战大厅</h1>
+          {/* 手机：大横幅占掉近四分之一首屏，改成把上阵卡组钉在顶部，先确认卡组再选玩法。
+              sticky 必须挂在 styles.content 的直接子元素上，套一层包装会失去粘性。 */}
+          <div className="sticky top-0 z-10 -mx-4 -mt-3 border-b border-outline bg-surface/95 px-4 pb-2 backdrop-blur @[768px]:hidden">
+            <div className="flex items-baseline gap-2 pt-2">
+              <p className="font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">Battle · Lobby</p>
+              <h1 className="ml-auto font-display text-headline-md text-on-surface">对战大厅</h1>
             </div>
-            <button type="button" onClick={onGoToDeck} className={styles.deck}>
+            <button
+              type="button"
+              onClick={onGoToDeck}
+              className="mt-2 flex min-h-11 w-full items-center gap-2.5 rounded-[8px] border border-outline bg-surface-background p-1.5 text-left"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={thumbSrc(selectedDeck?.leaderSprite || CARD_BACK_SRC)}
                 alt=""
-                width={42}
-                height={59}
+                width={34}
+                height={47}
+                className="h-12 w-[34px] shrink-0 rounded-[4px] object-cover"
                 onError={(event) => advanceImageFallback(event.currentTarget, [selectedDeck?.leaderSprite])}
               />
-              <span className={styles.deckInfo}>
-                <small>当前卡组</small>
-                <strong>{selectedDeck ? selectedDeck.name : "还没有选择卡组"}</strong>
-                {selectedDeck ? <span>领航：{selectedDeck.leaderName}</span> : <span>先准备一副完整的 50 张卡组</span>}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-label-sm text-on-surface-muted">当前卡组</span>
+                <strong className="truncate text-label-md text-on-surface">
+                  {selectedDeck ? selectedDeck.name : "还没有选择卡组"}
+                </strong>
+                <span className="truncate text-label-sm text-on-surface-muted">
+                  {selectedDeck ? `领航：${selectedDeck.leaderName}` : "先准备一副完整的 50 张卡组"}
+                </span>
               </span>
-              <span className={styles.deckAction}>{selectedDeck ? "更换 ›" : "去选择"}</span>
+              <span className="shrink-0 text-label-md font-bold text-primary">
+                {selectedDeck ? "更换 ›" : "去选择"}
+              </span>
             </button>
-          </header>
+          </div>
+
+          <div className="hidden @[768px]:block">
+            <header className={styles.hero}>
+              <VolumeCoverCarousel placement="lobby" paused={modeLocked} />
+              <div className={styles.heroIntro}>
+                <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">Battle · Lobby</p>
+                <h1>对战大厅</h1>
+              </div>
+              <button type="button" onClick={onGoToDeck} className={styles.deck}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={thumbSrc(selectedDeck?.leaderSprite || CARD_BACK_SRC)}
+                  alt=""
+                  width={42}
+                  height={59}
+                  onError={(event) => advanceImageFallback(event.currentTarget, [selectedDeck?.leaderSprite])}
+                />
+                <span className={styles.deckInfo}>
+                  <small>当前卡组</small>
+                  <strong>{selectedDeck ? selectedDeck.name : "还没有选择卡组"}</strong>
+                  {selectedDeck ? <span>领航：{selectedDeck.leaderName}</span> : <span>先准备一副完整的 50 张卡组</span>}
+                </span>
+                <span className={styles.deckAction}>{selectedDeck ? "更换 ›" : "去选择"}</span>
+              </button>
+            </header>
+          </div>
 
           {deckIncomplete && (
             <p role="alert" className="rounded-xl border border-error/40 bg-error/5 px-3 py-2.5 text-body-sm text-error">
@@ -272,22 +326,58 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
           )}
 
           <div className={styles.playPanel}>
-            <div className={styles.modeBar} role="group" aria-label="对战模式">
-              {([
-                ["match", "匹配", Swords],
-                ["friend", "好友房", Users],
-                ["bot", "AI", Bot],
-              ] as const).map(([mode, label, Icon]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setPlayMode(mode)}
-                  disabled={modeLocked && playMode !== mode}
-                  aria-pressed={playMode === mode}
-                >
-                  <Icon size={19} aria-hidden="true" />{label}
-                </button>
-              ))}
+            {/* 桌面保留横排 Tab；手机改成图标+标题+一行说明的列表行，右侧显示当前选中。 */}
+            <div className="hidden @[768px]:block">
+              <div className={styles.modeBar} role="group" aria-label="对战模式">
+                {BATTLE_MODES.map(({ id, tabLabel, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setPlayMode(id)}
+                    disabled={modeLocked && playMode !== id}
+                    aria-pressed={playMode === id}
+                  >
+                    <Icon size={19} aria-hidden="true" />{tabLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col gap-2 p-3 @[768px]:hidden" role="group" aria-label="对战模式">
+              {BATTLE_MODES.map(({ id, label, hint, Icon }) => {
+                const active = playMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setPlayMode(id)}
+                    disabled={modeLocked && playMode !== id}
+                    aria-pressed={active}
+                    className={
+                      "flex min-h-11 w-full items-center gap-3 rounded-[10px] border px-3 py-2 text-left transition-colors " +
+                      (active
+                        ? "border-primary bg-primary-tint"
+                        : "border-outline bg-surface hover:bg-surface-subtle")
+                    }
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={
+                        "grid size-9 shrink-0 place-items-center rounded-[8px] " +
+                        (active ? "bg-primary text-on-primary" : "bg-surface-background text-on-surface-muted")
+                      }
+                    >
+                      <Icon size={19} aria-hidden="true" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <strong className="text-label-md text-on-surface">{label}</strong>
+                      <span className="truncate text-label-sm text-on-surface-muted">{hint}</span>
+                    </span>
+                    <span className={"shrink-0 text-label-sm " + (active ? "font-bold text-primary" : "text-on-surface-muted")}>
+                      {active ? "已选" : "切换 ›"}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <section className={styles.playBody}>
               {playMode === "match" && (

@@ -22,8 +22,15 @@ interface VirtualListResult {
   itemWidth: number;
   itemHeight: number;
   measured: boolean;
-  visibleItems: { index: number; row: number; col: number }[];
+  /** 高速滚动时为 true，调用方可暂缓挂载新卡片图片，停稳后自动恢复。 */
+  isFastScrolling: boolean;
+  visibleItems: { index: number; row: number; col: number; isOverscan: boolean }[];
 }
+
+/** 超过该速度（px/ms，即 3200px/s）视为高速拖滚，暂缓新卡片拉图避免阻塞解码与带宽。 */
+const FAST_SCROLL_VELOCITY_PX_PER_MS = 3.2;
+/** 滚动停止后恢复加载图片的延迟（ms）。 */
+const FAST_SCROLL_SETTLE_MS = 110;
 
 /**
  * useVirtualList — 虚拟网格列表
@@ -40,7 +47,10 @@ export function useVirtualList({
 }: VirtualListOptions): VirtualListResult {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollFrameRef = useRef(0);
+  const lastScrollRef = useRef<{ top: number; time: number }>({ top: 0, time: 0 });
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
+  const [isFastScrolling, setIsFastScrolling] = useState(false);
   const [leadingHeight, setLeadingHeight] = useState(0);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number } | null>(null);
 
@@ -65,11 +75,12 @@ export function useVirtualList({
   const endIndex = Math.min(itemCount, endRow * effectiveColumns);
 
   // 生成可见项列表
-  const visibleItems: { index: number; row: number; col: number }[] = [];
+  const visibleItems: { index: number; row: number; col: number; isOverscan: boolean }[] = [];
   for (let i = startIndex; i < endIndex; i++) {
     const row = Math.floor(i / effectiveColumns);
     const col = i % effectiveColumns;
-    visibleItems.push({ index: i, row, col });
+    const isOverscan = row < firstVisibleRow || row >= endVisibleRow;
+    visibleItems.push({ index: i, row, col, isOverscan });
   }
 
   // 滚动事件按帧合并：一帧内只提交一次 scrollTop，避免高刷屏上每个 scroll 事件都触发整棵可见卡片重渲染。
@@ -77,7 +88,25 @@ export function useVirtualList({
     if (scrollFrameRef.current) return;
     scrollFrameRef.current = requestAnimationFrame(() => {
       scrollFrameRef.current = 0;
-      if (containerRef.current) setScrollTop(containerRef.current.scrollTop);
+      const el = containerRef.current;
+      if (!el) return;
+      const nextTop = el.scrollTop;
+      const now = performance.now();
+      const prev = lastScrollRef.current;
+      if (prev.time > 0) {
+        const dt = Math.max(1, now - prev.time);
+        const velocity = Math.abs(nextTop - prev.top) / dt;
+        if (velocity >= FAST_SCROLL_VELOCITY_PX_PER_MS) {
+          setIsFastScrolling(true);
+        }
+      }
+      lastScrollRef.current = { top: nextTop, time: now };
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = setTimeout(() => {
+        settleTimerRef.current = null;
+        setIsFastScrolling(false);
+      }, FAST_SCROLL_SETTLE_MS);
+      setScrollTop(nextTop);
     });
   }, []);
 
@@ -101,6 +130,8 @@ export function useVirtualList({
       el.removeEventListener("scroll", handleScroll);
       if (scrollFrameRef.current) cancelAnimationFrame(scrollFrameRef.current);
       scrollFrameRef.current = 0;
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
     };
   }, [handleScroll, leadingContentRef]);
 
@@ -113,6 +144,7 @@ export function useVirtualList({
     startIndex,
     endIndex,
     measured: Boolean(containerSize && containerSize.width > 0 && containerSize.height > 0),
+    isFastScrolling,
     visibleItems,
   };
 }

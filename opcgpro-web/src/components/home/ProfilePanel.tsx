@@ -266,7 +266,7 @@ export default function ProfilePanel({
                   仅统计正常决出胜负且达到第 5 回合的真人公开匹配，无回合上限。合并休闲/排位与标准/超限，好友房、房间码、人机及断线结束不计入。
                 </p>
               </div>
-              <div className="flex shrink-0 flex-wrap gap-1">
+              <div className="grid grid-cols-3 gap-1 @[640px]:flex @[640px]:shrink-0 @[640px]:flex-wrap">
                 {PERIODS.map((item) => (
                   <button
                     key={item.value}
@@ -350,11 +350,11 @@ export default function ProfilePanel({
           </article>
 
           <article className={styles.panel + " p-4 @[720px]:p-5"}>
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-2 @[480px]:flex-row @[480px]:items-start @[480px]:justify-between @[480px]:gap-4">
               <div><h3 className="font-bold text-white">近期胜率趋势</h3><p className="mt-1 text-xs text-gray-500">空白日期表示没有符合条件的对局</p></div>
-              <div className="text-right text-xs text-gray-500">
+              <div className="flex gap-3 text-xs text-gray-500 @[480px]:shrink-0 @[480px]:flex-col @[480px]:gap-0 @[480px]:text-right">
                 <p className="text-sm font-bold text-orange-300">先攻 {dataReady ? percent(stats.firstWinRate) : "—"}</p>
-                <p className="mt-1">后攻 {dataReady ? percent(stats.secondWinRate) : "—"}</p>
+                <p className="@[480px]:mt-1">后攻 {dataReady ? percent(stats.secondWinRate) : "—"}</p>
               </div>
             </div>
             <div className="mt-5 flex h-40 items-end gap-1.5 border-b border-gray-700 px-1" role="img" aria-label="个人胜率趋势图">
@@ -385,17 +385,17 @@ export default function ProfilePanel({
             <div><h3 className="font-bold text-white">按领袖个人胜率</h3><p className="mt-1 text-xs text-gray-500">按所选周期内使用场次排序；点击领袖查看详细战绩</p></div>
             {selectedLeader ? (
               <>
-                <div className="mt-4 flex items-center gap-4 border-b border-gray-800 pb-4">
+                <div className="mt-4 flex flex-col gap-4 border-b border-gray-800 pb-4 @[480px]:flex-row @[480px]:items-center">
                   <LeaderPortrait item={selectedLeader} featured />
                   <div className="min-w-0 flex-1">
-                    <h4 className="truncate font-bold text-white">{selectedLeaderName}</h4>
+                    <h4 className="break-words font-bold text-white">{selectedLeaderName}</h4>
                     <p className="mt-1 text-xs text-gray-500">{selectedLeader.leaderNumber}</p>
                     <div className="mt-3 grid grid-cols-2 gap-2 text-center @[560px]:grid-cols-5">
                       <div><p className="font-bold text-white">{selectedLeader.games}</p><p className="text-[10px] text-gray-600">场次</p></div>
                       <div><p className="font-bold text-white">{selectedLeader.wins}胜/{selectedLeader.losses}负</p><p className="text-[10px] text-gray-600">战绩</p></div>
                       <div><p className="font-bold text-white">{percent(selectedLeader.usageRate)}</p><p className="text-[10px] text-gray-600">使用占比</p></div>
                       <div><p className="font-bold text-orange-300">{percent(selectedLeader.winRate)}</p><p className="text-[10px] text-gray-600">胜率</p></div>
-                      <div><p className="font-bold text-white">{percent(selectedLeader.firstWinRate)} / {percent(selectedLeader.secondWinRate)}</p><p className="text-[10px] text-gray-600">先攻 / 后攻</p></div>
+                      <div className="col-span-2 @[560px]:col-span-1"><p className="font-bold text-white">{percent(selectedLeader.firstWinRate)} / {percent(selectedLeader.secondWinRate)}</p><p className="text-[10px] text-gray-600">先攻 / 后攻</p></div>
                     </div>
                   </div>
                 </div>
@@ -412,7 +412,7 @@ export default function ProfilePanel({
                         className={`flex min-w-0 items-center gap-2 rounded-xl border p-2 text-left transition-colors ${active ? "border-violet-700 bg-violet-500/10" : "border-gray-800 bg-gray-950/50 hover:border-gray-600"}`}
                       >
                         <LeaderPortrait item={item} />
-                        <span className="min-w-0"><span className="block truncate text-xs font-bold text-gray-200">{index + 1}. {card?.name ?? item.leaderNumber}</span><span className="mt-1 block text-[10px] text-gray-600">{item.games} 场 · {percent(item.winRate)}</span></span>
+                        <span className="min-w-0"><span className="block break-words text-xs font-bold text-gray-200">{index + 1}. {card?.name ?? item.leaderNumber}</span><span className="mt-1 block text-[10px] text-gray-600">{item.games} 场 · {percent(item.winRate)}</span></span>
                       </button>
                     );
                   })}
@@ -572,7 +572,7 @@ export default function ProfilePanel({
                 type="button"
                 onClick={changePassword}
                 disabled={savingPassword}
-                className={port.control + " " + port.primary + " min-h-11 px-4 text-sm font-bold"}
+                className={port.control + " " + port.primary + " min-h-11 w-full px-4 text-sm font-bold @[480px]:w-auto"}
               >
                 {savingPassword ? "修改中…" : "修改密码"}
               </button>
@@ -581,7 +581,7 @@ export default function ProfilePanel({
 
           <article className={styles.panel + " p-4"}>
             <h3 className="font-bold text-white">更多</h3>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 @[420px]:grid-cols-2">
               <button type="button" onClick={onOpenSettings} className={shortcutClass}><span><strong className="block text-gray-200">设置</strong><span className="mt-1 block text-xs text-gray-500">界面布局</span></span><span className="text-gray-600">›</span></button>
               {onOpenAdmin && <button type="button" onClick={onOpenAdmin} className={shortcutClass}>管理中心<span aria-hidden="true">›</span></button>}
             </div>

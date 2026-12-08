@@ -354,10 +354,11 @@ export default function FriendsPanel({ open, onClose, embedded = false }: { open
     const activeTab = RAIL_TABS.find(entry => entry.tab === tab) ?? RAIL_TABS[0];
     const badgeFor = (railTab: Tab) => railTab === "chat" ? totalFriendUnread : railTab === "requests" ? incoming.length : 0;
     return (
-      <div data-testid="friends-panel" className="pointer-events-auto flex h-full min-h-0">
+      // 窄屏铺满整条右缘：面板竖排（内容在上、图标轨道在下），避免 390 下会话区被侧轨再吃掉 56px。
+      <div data-testid="friends-panel" className="pointer-events-auto flex h-full min-h-0 w-[100cqw] flex-col @[768px]:w-auto @[768px]:flex-row">
         <section
           aria-label="好友与聊天"
-          className="flex h-full min-h-0 w-[min(20rem,calc(100cqw-5.5rem))] min-w-0 shrink-0 flex-col overflow-hidden border-l border-outline bg-surface text-on-surface shadow-[-18px_0_36px_-24px_rgba(24,24,27,0.4)] @[1600px]:w-[21rem] @[1900px]:w-[23rem] @[2300px]:w-[26rem]"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-outline bg-surface text-on-surface @[768px]:h-full @[768px]:w-[min(20rem,calc(100cqw-5.5rem))] @[768px]:flex-none @[768px]:border-l @[768px]:shadow-[-18px_0_36px_-24px_rgba(24,24,27,0.4)] @[1600px]:w-[21rem] @[1900px]:w-[23rem] @[2300px]:w-[26rem]"
         >
           <header className="flex shrink-0 items-baseline gap-2 border-b border-outline px-3 py-2 @[1600px]:px-4 @[1600px]:py-2.5 @[1900px]:px-5 @[1900px]:py-3">
             <h2 className="truncate font-display text-headline-md text-on-surface @[1600px]:text-headline-lg @[1900px]:text-[1.75rem] @[1900px]:leading-9">{activeTab.label}</h2>
@@ -368,7 +369,7 @@ export default function FriendsPanel({ open, onClose, embedded = false }: { open
 
         <nav
           aria-label="社交功能"
-          className="flex w-14 shrink-0 flex-col items-center gap-1 self-stretch overflow-y-auto overscroll-contain border-l border-outline bg-surface p-1.5 @[1600px]:w-16 @[1600px]:gap-1.5 @[1600px]:p-2 @[1900px]:w-[4.5rem] @[2300px]:w-[5rem]"
+          className="flex w-full shrink-0 flex-row items-center gap-1 self-auto overflow-x-auto overscroll-x-contain border-t border-outline bg-surface p-1.5 [scrollbar-width:none] @[768px]:w-14 @[768px]:flex-col @[768px]:self-stretch @[768px]:overflow-y-auto @[768px]:overflow-x-visible @[768px]:border-l @[768px]:border-t-0 @[1600px]:w-16 @[1600px]:gap-1.5 @[1600px]:p-2 @[1900px]:w-[4.5rem] @[2300px]:w-[5rem]"
         >
           {RAIL_TABS.map(({ tab: railTab, label, Icon }) => (
             <button
@@ -396,9 +397,9 @@ export default function FriendsPanel({ open, onClose, embedded = false }: { open
             onClick={onClose}
             aria-label="收起好友与聊天"
             title="收起"
-            className="mt-1 flex size-11 shrink-0 items-center justify-center rounded-[10px] text-on-surface-muted transition-colors duration-state-change hover:bg-surface-subtle hover:text-on-surface @[1600px]:size-12 @[1900px]:size-[3.25rem] @[2300px]:size-14"
+            className="flex size-11 shrink-0 items-center justify-center rounded-[10px] text-on-surface-muted transition-colors duration-state-change hover:bg-surface-subtle hover:text-on-surface @[768px]:mt-1 @[1600px]:size-12 @[1900px]:size-[3.25rem] @[2300px]:size-14"
           >
-            <svg viewBox="0 0 24 24" className="size-5 @[1600px]:size-[1.375rem] @[1900px]:size-6 @[2300px]:size-7" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <svg viewBox="0 0 24 24" className="size-5 rotate-90 @[1600px]:size-[1.375rem] @[1900px]:size-6 @[2300px]:size-7 @[768px]:rotate-0" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         </nav>
       </div>

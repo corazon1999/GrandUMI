@@ -2,9 +2,9 @@
 
 import { UI_BASE_PATH, browserRoute } from "@/lib/uiRelease";
 
-import { useEffect, useLayoutEffect, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useNet } from "@/hooks/useNet";
+import { useNetBootstrap } from "@/hooks/useNet";
 import { useNetStore } from "@/store/netStore";
 import GlobalAnnouncementBanner from "@/components/ui/GlobalAnnouncementBanner";
 import MessageBox from "@/components/ui/MessageBox";
@@ -16,17 +16,21 @@ import { currentContentVersion, selectCardContent } from "@/lib/sprite";
 import { prepareCardCatalog } from "@/data/CardLoader";
 import { useGameStore } from "@/store/gameStore";
 
+const LOBBY_CONTENT_POLL_MS = 60_000;
+const ROOM_CONTENT_POLL_MS = 15_000;
+
 function CardContentSubscription({ pathname }: { pathname: string | null }) {
   const roomRelease = useGameStore(s => s.contentRelease);
   const roomArt = useGameStore(s => s.artManifest);
-  useLayoutEffect(() => {
+  useEffect(() => {
     let cancelled = false;
     let loading = false;
+    const isRoomRoute = /^\/(game|spectate|replay)(\/|$)/.test(pathname ?? "");
     async function refresh() {
       if (loading || document.hidden) return;
       loading = true;
       try {
-        if (/^\/(game|spectate|replay)(\/|$)/.test(pathname ?? "")) {
+        if (isRoomRoute) {
           await prepareCardCatalog(roomRelease, currentContentVersion);
           if (!cancelled) await selectCardContent("room", roomRelease, roomArt);
         } else {
@@ -42,7 +46,7 @@ function CardContentSubscription({ pathname }: { pathname: string | null }) {
       finally { loading = false; }
     }
     void refresh();
-    const timer = window.setInterval(refresh, 5000);
+    const timer = window.setInterval(refresh, isRoomRoute ? ROOM_CONTENT_POLL_MS : LOBBY_CONTENT_POLL_MS);
     document.addEventListener("visibilitychange", refresh);
     return () => { cancelled = true; window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [pathname, roomRelease, roomArt]);
@@ -50,7 +54,7 @@ function CardContentSubscription({ pathname }: { pathname: string | null }) {
 }
 
 export default function NetProvider({ children }: { children: ReactNode }) {
-  useNet();
+  useNetBootstrap();
   const router = useRouter();
   const pathname = usePathname();
   const navigateTo = useNetStore((s) => s.navigateTo);

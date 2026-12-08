@@ -11,9 +11,8 @@ import { getWebSocketEndpoints, refreshWebSocketEndpoints } from "@/net/wsEndpoi
 
 let protocolsRegistered = false;
 
-export function useNet() {
-  const { connState, loggedIn, error } = useNetStore();
-
+/** 仅初始化协议、网络事件监听与首次连接，不订阅 netStore 状态，避免根组件频繁重渲染。 */
+export function useNetBootstrap() {
   useEffect(() => {
     let disposed = false;
     if (!protocolsRegistered) {
@@ -59,8 +58,14 @@ export function useNet() {
       window.removeEventListener("pageshow", onPageShow);
       document.removeEventListener("visibilitychange", onForegroundResume);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+}
+
+export function useNet() {
+  useNetBootstrap();
+  const connState = useNetStore((s) => s.connState);
+  const loggedIn = useNetStore((s) => s.loggedIn);
+  const error = useNetStore((s) => s.error);
 
   return {
     connState,

@@ -141,7 +141,8 @@ function providerFixture(pathname) {
     "next/navigation": { usePathname: () => pathname, useRouter: () => ({
       prefetch() {}, push: path => navigation.push(path), replace() {},
     }) },
-    "@/hooks/useNet": { useNet() {} },
+    // NetProvider 已改用 useNetBootstrap 启动连接；两者都只需可调用即可。
+    "@/hooks/useNet": { useNet() {}, useNetBootstrap() {} },
     "@/store/netStore": { useNetStore },
     "@/net/gameEntryRecovery": { startGameEntryRecovery() { recoveries++; return () => {}; } },
   };

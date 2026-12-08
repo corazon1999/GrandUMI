@@ -1,0 +1,272 @@
+/* 登录 / 注册弹窗的像素还原样式，只服务 GuestHome 的认证弹窗。
+   紫色一律由主题变量派生：深紫取 --cover-deep / --cover，浅紫按 --brand 混出，
+   不写死原型色值，夜间外观随项目主题同步。
+   字号与控件几何统一乘 --app-font-scale（1080P 1.08 / 2K 1.18），不改根字号：
+   牌桌 1280×720 固定画布依赖 html 恒 16px。 */
+.sheet {
+  --fs: var(--app-font-scale, 1);
+  --auth-edge: var(--ink);
+  --auth-strong: var(--brand);
+  --auth-line: color-mix(in srgb, var(--rule) 82%, var(--paper));
+  --auth-tint: color-mix(in srgb, var(--brand) 2%, var(--paper));
+  --auth-block: color-mix(in oklch, var(--brand) 6%, var(--paper));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
+/* 压过 Campaign.module.css 对 [data-modal-dialog] 的深色 1px + 4px 顶边描边；只保留统一的柔和四周描边。 */
+.sheet:global([data-modal-dialog][data-paper-ui]) {
+  border: 1px solid var(--auth-edge);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / .25);
+}
+/* 弹窗宽度随字号一起放大：基准 28rem（448px，即 Modal 的 max-w-md），
+   2K 1.18 → 528px、1080P 1.08 → 484px，窄视口仍被 100vw - 2rem 夹住。
+   选择器带 [data-modal-dialog] 属性，特异性高于 Modal 的 w-[...] / max-w-md 工具类。 */
+.sheet:global([data-modal-dialog]) {
+  width: min(calc(28rem * var(--fs)), calc(100vw - 2rem));
+  max-width: min(calc(28rem * var(--fs)), calc(100vw - 2rem));
+}
+:global(html[data-appearance="night"]) .sheet {
+  --auth-edge: color-mix(in srgb, var(--ink) 26%, var(--paper));
+  --auth-strong: var(--brand);
+  --auth-line: color-mix(in srgb, var(--ink) 22%, var(--paper));
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(20px * var(--fs)) calc(24px * var(--fs)) calc(16px * var(--fs));
+  border-bottom: 1px solid var(--auth-line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--fs));
+  color: var(--auth-strong);
+}
+.brandName {
+  font-size: calc(18px * var(--fs));
+  line-height: calc(26px * var(--fs));
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+/* 32px 可见方框 + 44px 触控区，负外边距把多出的高度抵回去。 */
+.close {
+  display: grid;
+  place-items: center;
+  width: calc(44px * var(--fs));
+  height: calc(44px * var(--fs));
+  margin: calc(-6px * var(--fs)) calc(-6px * var(--fs)) calc(-6px * var(--fs)) 0;
+  border-radius: 8px;
+}
+.closeBox {
+  display: grid;
+  place-items: center;
+  width: calc(32px * var(--fs));
+  height: calc(32px * var(--fs));
+  border: 1px solid var(--auth-edge);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: calc(11px * var(--fs));
+  font-weight: 400;
+  line-height: 1;
+}
+.close:hover .closeBox {
+  background: var(--auth-tint);
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--auth-line);
+}
+.tab {
+  padding: calc(12px * var(--fs)) 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-ink);
+  font-size: calc(15px * var(--fs));
+  line-height: calc(22px * var(--fs));
+  font-weight: 600;
+  transition: color 140ms, background-color 140ms, border-color 140ms;
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tabActive {
+  border-bottom-color: var(--auth-strong);
+  background: var(--auth-tint);
+  color: var(--auth-strong);
+  font-weight: 700;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(16px * var(--fs));
+  padding: calc(24px * var(--fs));
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6px * var(--fs));
+}
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8px * var(--fs));
+}
+.label {
+  color: var(--ink);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(16px * var(--fs));
+  font-weight: 600;
+}
+.forgot {
+  color: var(--auth-strong);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(16px * var(--fs));
+  font-weight: 500;
+}
+.forgot:hover {
+  text-decoration: underline;
+}
+
+.input {
+  width: 100%;
+  height: calc(44px * var(--fs));
+  padding: 0 calc(14px * var(--fs));
+  border: 1px solid var(--auth-edge);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(22px * var(--fs));
+}
+.input::placeholder {
+  color: var(--muted-ink);
+}
+.input:focus {
+  border-color: var(--auth-strong);
+}
+
+.eyeWrap {
+  position: relative;
+}
+.eyeBtn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: calc(44px * var(--fs));
+  height: calc(44px * var(--fs));
+  border-radius: 8px;
+  color: var(--muted-ink);
+  transition: color 140ms, background-color 140ms;
+}
+.eyeBtn:hover {
+  background: var(--auth-tint);
+  color: var(--ink);
+}
+
+/* 字段下方的提示行，保持原项目的纯文本样式，不加底色与描边。 */
+.note {
+  color: var(--muted-ink);
+  font-size: calc(11px * var(--fs));
+  line-height: calc(18px * var(--fs));
+}
+
+.info {
+  padding: calc(12px * var(--fs));
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--auth-block);
+  color: color-mix(in srgb, var(--muted-ink) 78%, var(--ink));
+  font-size: calc(11px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  font-weight: 500;
+}
+
+.submit {
+  width: 100%;
+  height: calc(42px * var(--fs));
+  border-radius: 8px;
+  /* 原型按钮是 #160039 → #2d1654 的深紫渐变，这里用相对颜色语法从主题深紫
+     压低亮度、抬升彩度得到，色相跟随 --brand，不写死原型色值。 */
+  background: var(--brand);
+  color: #fff;
+  font-size: calc(15px * var(--fs));
+  line-height: calc(22px * var(--fs));
+  font-weight: 700;
+  transition: filter 140ms;
+}
+.submit:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.submit:disabled {
+  cursor: not-allowed;
+}
+
+.foot {
+  padding: 0 calc(24px * var(--fs));
+}
+.hint {
+  margin-top: calc(12px * var(--fs));
+  text-align: center;
+  color: var(--muted-ink);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(16px * var(--fs));
+}
+.hintAction {
+  margin-left: calc(4px * var(--fs));
+  color: var(--auth-strong);
+  font-weight: 600;
+}
+.hintAction:hover {
+  text-decoration: underline;
+}
+.back {
+  width: 100%;
+  min-height: calc(44px * var(--fs));
+  margin-top: calc(12px * var(--fs));
+  border-radius: 8px;
+  color: var(--auth-strong);
+  font-size: calc(14px * var(--fs));
+  font-weight: 600;
+}
+.back:hover:not(:disabled) {
+  background: var(--auth-tint);
+}
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8px * var(--fs));
+  padding: calc(8px * var(--fs)) calc(12px * var(--fs));
+  border: 1px solid var(--auth-line);
+  border-radius: 8px;
+  background: var(--auth-tint);
+  color: var(--muted-ink);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(16px * var(--fs));
+}
+.statusAction {
+  color: var(--auth-strong);
+  font-weight: 600;
+}
+.statusAction:hover {
+  text-decoration: underline;
+}
+.google {
+  padding: calc(16px * var(--fs)) calc(24px * var(--fs)) 0;
+}
+/* 手机上把主按钮抬到 44px 触控高度，桌面仍按原型 42px（同样随系数放大）。 */
+@media (max-width: 640px) {
+  .submit {
+    height: calc(44px * var(--fs));
+  }
+}

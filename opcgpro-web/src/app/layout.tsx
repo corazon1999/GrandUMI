@@ -6,6 +6,7 @@ import AppearanceSync from "@/components/AppearanceSync";
 import { appearanceBootstrap } from "@/store/appearance";
 import LanguageProvider from "@/i18n/LanguageProvider";
 import VisualEffectsProvider from "@/components/VisualEffectsProvider";
+import CardArtCacheProvider from "@/components/CardArtCacheProvider";
 import "./globals.css";
 import "./campaign-paper.css";
 import styles from "@/components/home/Campaign.module.css";
@@ -28,6 +29,8 @@ export const viewport: Viewport = {
   themeColor: "#211a30",
 };
 
+const ASSET_ORIGIN = (process.env.NEXT_PUBLIC_ASSET_ORIGIN ?? "").replace(/\/+$/, "");
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -35,9 +38,18 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN" className="h-full" data-visual-effects="off" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} /></head>
+      <head>
+        {ASSET_ORIGIN && (
+          <>
+            <link rel="preconnect" href={ASSET_ORIGIN} crossOrigin="anonymous" />
+            <link rel="dns-prefetch" href={ASSET_ORIGIN} />
+          </>
+        )}
+        <script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} />
+      </head>
       <body className={styles.theme + " min-h-full antialiased"}>
         <AppearanceSync />
+        <CardArtCacheProvider />
         <LanguageProvider>
           <VisualEffectsProvider>
             <AudioProvider>
