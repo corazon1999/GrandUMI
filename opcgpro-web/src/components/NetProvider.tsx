@@ -81,8 +81,13 @@ export default function NetProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (navigateTo) {
       // push 只发起异步导航；到达目标页面前保留请求，避免加载停滞后失去恢复依据。
-      if (pathname === navigateTo) useNetStore.getState().setNavigateTo(null);
-      else router.push(navigateTo);
+      const [targetPath, query] = navigateTo.split("?", 2);
+      if (pathname === targetPath) {
+        if (query && window.location.search !== "?" + query) {
+          window.history.replaceState(null, "", UI_BASE_PATH + navigateTo);
+        }
+        useNetStore.getState().setNavigateTo(null);
+      } else router.push(navigateTo);
     }
   }, [navigateTo, pathname, router]);
 

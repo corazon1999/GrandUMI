@@ -52,15 +52,16 @@ interface Props {
   preview?: TournamentDetail;
   previewItems?: TournamentSummary[];
   initialTab?: string;
+  initialTournamentId?: string;
 }
 
-export default function TournamentPanel({ preview, previewItems, initialTab = "all" }: Props) {
+export default function TournamentPanel({ preview, previewItems, initialTab = "all", initialTournamentId }: Props) {
   const previewMode = Boolean(preview || previewItems);
   const account = useNetStore(s => s.account);
   const connected = useNetStore(s => s.connState === "connected");
   const [items, setItems] = useState<TournamentSummary[]>(previewItems ?? []);
   const [detail, setDetail] = useState<TournamentDetail | null>(preview ?? null);
-  const [selected, setSelected] = useState<string | null>(preview?.id ?? null);
+  const [selected, setSelected] = useState<string | null>(preview?.id ?? initialTournamentId ?? null);
   const [filter, setFilter] = useState(initialTab);
   const [search, setSearch] = useState("");
   const [canReview, setCanReview] = useState(preview?.canReview ?? false);
@@ -85,7 +86,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
   const [offset, setOffset] = useState(0);
   const [deckNames, setDeckNames] = useState<string[]>([]);
   const [deckName, setDeckName] = useState("");
-  const [section, setSection] = useState("overview");
+  const [section, setSection] = useState(initialTournamentId ? "rounds" : "overview");
   // 提交按钮移到 Modal footer 后靠 form 属性关联表单，故表单 id 在持有 footer 的父组件生成。
   const applicationFormId = useId();
 
@@ -162,7 +163,23 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
     finally { writing.current = false; setBusy(false); if (failed) void refresh(true); }
   };
 
-  const choose = (id: string | null) => { cancelRead(); fullView.current = null; selectedRef.current = id; setSelected(id); setDetail(null); setLoading(true); setSection("overview"); setFeedback(null); setCheckinOpen(false); setWithdrawOpen(false); };
+  const choose = (id: string | null) => {
+    if (id === null && initialTournamentId) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("tournament");
+      window.history.replaceState(null, "", url);
+    }
+    cancelRead();
+    fullView.current = null;
+    selectedRef.current = id;
+    setSelected(id);
+    setDetail(null);
+    setLoading(true);
+    setSection("overview");
+    setFeedback(null);
+    setCheckinOpen(false);
+    setWithdrawOpen(false);
+  };
   const prepareEnd = async () => {
     if (!detail) return;
     if (previewMode) { setEndReason(""); setEndConfirmation({ token: "layout-preview", tournament: detail }); return; }
@@ -524,7 +541,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
                 </div>
                 <p className="mt-2 border-t border-outline pt-2 font-mono text-mono-sm tabular-nums text-on-surface-muted">{table.confirmed ? OUTCOME[table.outcome || ""] : tableClockLabel(round, table, time)}</p>
                 {table.reason && <p className="mt-1 text-label-sm leading-5 text-on-surface-muted">{table.reason}</p>}
-                {table.status === "playing" && table.roomId && table.player0 !== account && table.player1 !== account && <button className={`${BUTTON} mt-3 w-full`} onClick={() => HomeRequest.spectateRoom(table.roomId!)}>观战本桌（隐藏手牌）</button>}
+                {table.status === "playing" && table.roomId && table.player0 !== account && table.player1 !== account && <button className={`${BUTTON} mt-3 w-full`} onClick={() => HomeRequest.spectateRoom(table.roomId!, 0, undefined, detail.id)}>观战本桌（隐藏手牌）</button>}
                 {(detail.canHost || detail.canManage) && table.roomId && table.player0 && table.player1 && ["finished", "manual"].includes(table.status) &&
                   <TournamentReplayActions key={account} tournamentId={detail.id} tableId={table.id} />}
                 {round.number === current?.number && (table.player0 === account || table.player1 === account) && ["swiss", "cut"].includes(detail.status) && <AppealForm busy={busy} onSubmit={reason => mutate("appeal", { tableId: table.id, reason })} />}

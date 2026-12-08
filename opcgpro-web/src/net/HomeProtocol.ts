@@ -1,4 +1,5 @@
 import { browserRoute, UI_BASE_PATH } from "@/lib/uiRelease";
+import { tournamentHref } from "@/lib/tournamentHref";
 import { authErrorText } from "@/i18n/authMessages";
 import { preloadDeckCards } from "@/data/CardLoader";
 import { registerTournamentProtocols, clearTournamentClock } from "./TournamentClient";
@@ -603,7 +604,7 @@ export function registerHomeProtocols() {
     const store = useNetStore.getState();
     failPendingRankSnapshotRequests("网络已断开，当前显示的榜单可能已过期，请重连后重试");
     failPendingChatDecorationExchangeRequest("网络已断开，未确认的交易不会在客户端显示为成功，请重连后刷新交易所");
-    const { spectateState, roomOperation } = store;
+    const { spectateState, spectateReturnTo, roomOperation } = store;
     if (roomOperation !== "idle") {
       clearRoomRequestTimer();
       store.setRoomOperation("idle");
@@ -618,8 +619,8 @@ export function registerHomeProtocols() {
     if (spectateState === "joining") {
       showMessage("网络已断开，无法进入观战", "error");
     } else {
-      showMessage("观战连接已断开，已返回大厅", "error");
-      useNetStore.getState().setNavigateTo("/home");
+      showMessage("观战连接已断开", "error");
+      useNetStore.getState().setNavigateTo(spectateReturnTo);
     }
   });
 }
@@ -1533,14 +1534,14 @@ function handleSpectateRoom(msg: MsgSpectateRoom) {
   }
 
   const roomId = msg.roomId || netStore.spectateRoomId;
-  netStore.setSpectate("watching", roomId);
+  netStore.setSpectate("watching", roomId, netStore.spectateReturnTo);
   useGameStore.getState().setMode("Observer");
   netStore.setNavigateTo("/game");
 }
 
 /** MsgLeaveSpectate — 主动退出观战回执（服务端按幂等方式处理） */
 function handleLeaveSpectate(msg: MsgLeaveSpectate) {
-  useNetStore.getState().setSpectate("idle");
+  // 主动退出时已清理状态，迟到的回执可能属于上一场观战。
   if (msg.result === false && msg.logStr) showMessage(msg.logStr, "error");
 }
 
@@ -2399,7 +2400,7 @@ export const HomeRequest = {
   },
 
   /** 申请观战指定房间（观战者由后端注册，随后每帧收到脱敏快照） */
-  spectateRoom(roomId: string, viewPlayerIndex: 0 | 1 = 0, spectateCode?: string) {
+  spectateRoom(roomId: string, viewPlayerIndex: 0 | 1 = 0, spectateCode?: string, tournamentId?: string) {
     const normalizedRoomId = roomId.trim();
     if (!normalizedRoomId) {
       showMessage("请输入有效的房间 ID", "error");
@@ -2409,7 +2410,7 @@ export const HomeRequest = {
     const netStore = useNetStore.getState();
     if (netStore.spectateState === "joining") return false;
 
-    netStore.setSpectate("joining", normalizedRoomId);
+    netStore.setSpectate("joining", normalizedRoomId, tournamentId ? tournamentHref(tournamentId) : "/home");
     const sent = NetManager.send({
       proto: "MsgSpectateRoom",
       roomId: normalizedRoomId,
@@ -2444,7 +2445,7 @@ export const HomeRequest = {
     } as MsgUpdateSpectateSettings);
   },
 
-  /** 主动退出观战；本地立即恢复大厅状态，服务端回执用于最终确认 */
+  /** 主动退出观战并立即清理客户端状态。 */
   leaveSpectate() {
     clearSpectateRequestTimer();
     const sent = NetManager.send({ proto: "MsgLeaveSpectate" } as MsgLeaveSpectate);

@@ -32,8 +32,7 @@ test("手牌申请、审批、冷却与踢出都有局内交互", async () => {
     assert.match(panel, new RegExp(text));
   }
   assert.match(panel, /observerHandRequestStatus !== "idle"/);
-  assert.match(protocol, /case "MsgSpectatorKicked"/);
-  assert.match(protocol, /setNavigateTo\("\/home"\)/);
+  assert.match(protocol, /case "MsgSpectatorKicked"[\s\S]*?const returnTo = store\.spectateReturnTo;[\s\S]*?setNavigateTo\(returnTo\)/);
 });
 
 test("观战授权后仅公开主视角手牌", async () => {

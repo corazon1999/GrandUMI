@@ -57,6 +57,99 @@ export async function verifyTournamentEntry(page, baseUrl) {
   }
 }
 
+export async function verifyTournamentSpectateReturn(page, baseUrl) {
+  const now = Date.now();
+  const summary = {
+    id: "tournament-spectate-return", name: "观战返回验证赛", revision: 1,
+    owner: "host", ownerName: "主办方", status: "swiss", capacity: 8, format: "standard",
+    startsAt: now - 600_000, registrationOpensAt: now - 7_200_000, registrationClosesAt: now - 900_000,
+    registered: 2, mine: false, canManage: false,
+  };
+  const table = {
+    id: "return-table", number: 1, player0: "player-a", player1: "player-b",
+    seated0: true, seated1: true, status: "playing", roomId: "return-room", startedAt: now - 300_000,
+    extraTurnLimit: null, outcome: null, originalOutcome: null, reason: "", confirmed: false,
+    confirmedBy: null, confirmedAt: null,
+  };
+  const detail = {
+    ...summary, description: "", rewards: "", announcement: "", reviewReason: "", swissRounds: 3, cutSize: 4,
+    managers: [], judges: [], rulesetId: "builtin", champion: null, canJudge: false, canReview: false, canEdit: false,
+    mine: null, entrants: [], standings: [], appeals: [], audit: [],
+    rounds: [{ number: 1, stage: "swiss", status: "live", publishedAt: now - 600_000, endReason: "", tables: [table] }],
+  };
+  let send;
+  let leaves = 0;
+  await page.routeWebSocket("**", socket => {
+    send = value => socket.send(JSON.stringify(value));
+    socket.onMessage(data => {
+      const message = JSON.parse(String(data));
+      if (message.proto === "MsgSecret") {
+        send({ proto: "MsgSecret", result: true });
+        send({ proto: "MsgLogin", result: true, account: "spectator", name: "观战验证玩家", decks: [] });
+      } else if (message.proto === "MsgPing") {
+        send(message);
+      } else if (message.proto === "MsgTournament") {
+        const response = { proto: "MsgTournament", result: true, requestId: message.requestId };
+        if (message.action === "list") send({ ...response, items: [summary] });
+        if (message.action === "detail" && message.id === summary.id) send({ ...response, tournament: detail });
+      } else if (message.proto === "MsgPlayerList") {
+        send({ proto: "MsgPlayerList", players: [
+          { account: "ordinary-player", name: "普通对战选手", status: "playing", roomId: "ordinary-room", seatIndex: 0 },
+        ] });
+      } else if (message.proto === "MsgSpectateRoom") {
+        send({ proto: "MsgSpectateRoom", result: true, roomId: message.roomId });
+      } else if (message.proto === "MsgLeaveSpectate") {
+        leaves++;
+        send({ proto: "MsgLeaveSpectate", result: true });
+      }
+    });
+  });
+  try {
+    await page.goto(baseUrl + "/home?view=tournaments", { waitUntil: "domcontentloaded" });
+    await page.getByRole("article").filter({ hasText: summary.name }).getByRole("button", { name: "查看详情" }).click();
+    const rounds = page.getByRole("tab", { name: "赛程", exact: true });
+    await rounds.click();
+    const watch = page.getByRole("button", { name: "观战本桌（隐藏手牌）" });
+    const exit = page.getByRole("button", { name: "退出观战", exact: true });
+    for (const bySettlement of [true, false]) {
+      await watch.click();
+      await exit.waitFor();
+      if (bySettlement) {
+        send({ proto: "MsgDuelOver", IsWin: false, Description: "观战验证对局结束" });
+        await page.getByRole("button", { name: "返回大厅", exact: true }).click();
+      } else {
+        await exit.click();
+      }
+      await page.waitForURL(url => url.pathname.endsWith("/home"));
+      const target = new URL(page.url());
+      assert.equal(target.searchParams.get("view"), "tournaments", "赛事观战返回误入了对战大厅");
+      assert.equal(target.searchParams.get("tournament"), summary.id, "应返回刚才观战的赛事");
+      await page.getByRole("heading", { name: summary.name, exact: true }).waitFor();
+      assert.equal(await rounds.getAttribute("aria-selected"), "true", "返回后应打开赛程");
+      await watch.waitFor();
+    }
+    assert.equal(leaves, 2, "主动结束两次观战均应通知服务端");
+
+    await watch.click();
+    await exit.waitFor();
+    send({ proto: "MsgSpectatorKicked", logStr: "观战验证结束" });
+    await watch.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("tournament"), summary.id);
+    await page.getByRole("button", { name: "返回赛事大厅", exact: true }).click();
+    await page.getByRole("heading", { name: "赛事大厅", exact: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.has("tournament"), false);
+
+    await page.getByRole("button", { name: /查看 \d+ 名在线玩家/ }).click();
+    await page.getByRole("dialog", { name: "在线玩家" }).getByRole("button", { name: "观战", exact: true }).click();
+    await exit.click();
+    await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.has("tournament"), false, "普通观战不得沿用上次赛事");
+    console.log("观战返回通过：赛事结算、提前退出和服务端结束均回到原赛程，普通观战回到对战大厅。");
+  } finally {
+    await page.close();
+  }
+}
+
 export async function verifyTournaments(page, baseUrl, viewport) {
   await verifyTournamentSchedule(page, baseUrl, viewport);
   for (const mode of ["checkin", "checkedin"]) {
