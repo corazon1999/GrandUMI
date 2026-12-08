@@ -30,7 +30,7 @@ public static partial class WebSocketBridge
             var actor = session.Account!; var admin = AdministratorPolicy.IsAuthorized(actor);
             if (request.Action == "list")
             {
-                var visible = store.ReadAll(request.IncludeArchived).Where(t => TournamentStore.CanView(t, actor, admin)).ToArray();
+                var visible = store.ReadAll(admin && request.IncludeArchived).Where(t => TournamentStore.CanView(t, actor, admin)).ToArray();
                 var owners = _qqAccessStore.ReadTournamentContacts(visible.Select(t => t.Owner));
                 var list = visible.Select(t => new
                 {
@@ -54,7 +54,12 @@ public static partial class WebSocketBridge
             if (request.Action is "detail" or "previewEnd")
             {
                 var current = store.Read(request.Id);
-                if (!TournamentStore.CanView(current, actor, admin)) throw new InvalidOperationException("没有查看本场赛事的权限。");
+                if (!TournamentStore.CanView(current, actor, admin))
+                {
+                    SendTournamentWire(session.SessionId, new { proto = "MsgTournament", request.RequestId, result = false,
+                        accessDenied = true, logStr = "没有查看本场赛事的权限。" });
+                    return;
+                }
                 if (request.Action == "detail" && request.Revision == current.Revision)
                 {
                     SendTournamentWire(session.SessionId, new { proto = "MsgTournament", request.RequestId, result = true,
@@ -74,8 +79,9 @@ public static partial class WebSocketBridge
             string? validatedRegistrationFormat = null;
             if (request.Action == "register")
             {
-                deck = _playerDataStore.FindSavedDeck(actor, request.DeckName) ?? throw new InvalidOperationException("云端卡组不存在，请先保存卡组。");
                 var current = store.Read(request.Id);
+                if (!TournamentStore.CanView(current, actor, admin)) throw new InvalidOperationException("没有查看本场赛事的权限。");
+                deck = _playerDataStore.FindSavedDeck(actor, request.DeckName) ?? throw new InvalidOperationException("云端卡组不存在，请先保存卡组。");
                 validatedRegistrationFormat = current.Format;
                 var raw = string.Join('\n', new[] { deck.Leader }.Concat(deck.Cards));
                 var validation = DeckValidator.Validate(raw, current.Format == "standard" ? DeckValidator.FormatStandard : DeckValidator.FormatPublicUnrestricted,
@@ -92,6 +98,7 @@ public static partial class WebSocketBridge
             if (request.Action == "openRound")
             {
                 var current = store.Read(request.Id);
+                if (!TournamentStore.CanView(current, actor, admin)) throw new InvalidOperationException("没有查看本场赛事的权限。");
                 CardContentRelease? content = null;
                 foreach (var member in current.Entrants.Where(e => e.CheckedIn && e.Status is "registered" or "waitlist").OrderBy(e => e.Order).Take(current.Capacity))
                 {
@@ -138,6 +145,8 @@ public static partial class WebSocketBridge
     {
         if (!TournamentStore.CanHost(tournament, actor, admin))
             throw new InvalidOperationException("仅本场赛事的举办者、赛事管理员或平台管理员可以获取录像。");
+        if (!TournamentStore.CanView(tournament, actor, admin))
+            throw new InvalidOperationException("没有查看本场赛事的权限。");
         var table = tournament.Rounds.SelectMany(round => round.Tables).FirstOrDefault(entry => entry.Id == tableId)
             ?? throw new InvalidOperationException("未找到本场赛事的比赛桌。");
         if (table.Status is not ("finished" or "manual"))

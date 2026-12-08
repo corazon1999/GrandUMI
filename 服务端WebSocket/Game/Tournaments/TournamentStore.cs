@@ -115,6 +115,7 @@ public sealed class TournamentStore
     public static bool CanJudge(Tournament t, string actor, bool admin) => CanManage(t, actor, admin) || t.Judges.Contains(actor, StringComparer.OrdinalIgnoreCase);
     public static bool CanView(Tournament t, string actor, bool admin)
     {
+        if (t.ArchivedAt.HasValue) return admin;
         if (t.Status == "cancelled") return Same(t.Owner, actor) || CanJudge(t, actor, admin);
         return t.Status is not ("pending" or "rejected") || admin || Same(t.Owner, actor) || t.Entrants.Any(e => Same(e.Account, actor));
     }

@@ -12,7 +12,7 @@ import { downloadReplayFile, ReplayFileError, serializeReplayDocument, validateR
 import { loadAllDecks, subscribeDecksUpdated } from "@/data/DeckMapper";
 import { NetManager } from "@/net/NetManager";
 import { HomeRequest } from "@/net/HomeProtocol";
-import { applyTournamentParticipant, mergeTournamentRounds, requestTournament } from "@/net/TournamentClient";
+import { applyTournamentParticipant, mergeTournamentRounds, requestTournament, TournamentAccessDeniedError } from "@/net/TournamentClient";
 import Modal from "@/components/ui/Modal";
 import TournamentPlayerName from "@/components/ui/TournamentPlayerName";
 import { isTournamentFinal, tableClockLabel, tableDeadline, tableOverdue, tableTimeLimit } from "@/lib/tournamentClock";
@@ -97,7 +97,12 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
   }, [account]);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const accept = useCallback((response: TournamentResponse) => {
-    if (response.items) { setItems(response.items); setCanReview(response.canReview === true); }
+    if (response.items) {
+      const isAdmin = response.canReview === true;
+      setItems(response.items);
+      setCanReview(isAdmin);
+      if (!isAdmin) setFilter(current => current === "archived" ? "all" : current);
+    }
     if (response.tournament) {
       const tournament = response.tournament;
       const previous = fullView.current;
@@ -128,7 +133,15 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
       const response = await requestTournament(id ? "detail" : "list", id ? { id, revision, knownRoundCount: known?.roundCount } : { includeArchived: true }, controller.signal);
       if (reading.current === controller && id === selectedRef.current) accept(response);
     } catch (error) {
-      if (!quiet && reading.current === controller) setFeedback({ text: (error as Error).message, error: true });
+      if (reading.current === controller) {
+        if (error instanceof TournamentAccessDeniedError) {
+          fullView.current = null;
+          setDetail(null);
+          setFeedback({ text: error.message, error: true });
+        } else if (!quiet) {
+          setFeedback({ text: (error as Error).message, error: true });
+        }
+      }
     } finally {
       if (reading.current === controller) { reading.current = null; setLoading(false); }
     }
@@ -214,7 +227,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
     .map((line): [string, string] => { const at = line.search(/[:：]/); return at > 0 && at <= 10 ? [line.slice(0, at), line.slice(at + 1).trim()] : ["奖励", line]; });
   const filtered = items.filter(item => {
     if (search && !`${item.name} ${item.ownerName}`.toLowerCase().includes(search.toLowerCase())) return false;
-    if (filter === "archived") return item.archivedAt != null;
+    if (filter === "archived") return canReview && item.archivedAt != null;
     if (item.archivedAt != null) return false;
     if (filter === "mine") return item.mine || item.canManage;
     if (filter === "review") return item.status === "pending";
@@ -268,7 +281,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
       <section aria-label="赛事筛选与搜索" className="flex flex-col gap-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-col gap-3">
           <PillTabList role="tablist" aria-label="赛事分类" className="w-fit max-w-full">
-            {[["all", "全部赛事"], ["open", "报名与签到"], ["active", "进行中"], ["mine", "我的赛事"], ["finished", "已结束"], ["archived", "已归档"], ...(canReview ? [["review", "待审核"]] : [])].map(([key, label]) => (
+            {[["all", "全部赛事"], ["open", "报名与签到"], ["active", "进行中"], ["mine", "我的赛事"], ["finished", "已结束"], ...(canReview ? [["archived", "已归档"], ["review", "待审核"]] : [])].map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}
                 className={TAB_BASE + " " + (filter === key ? TAB_ACTIVE : TAB_IDLE)}>{label}</button>
             ))}
@@ -303,13 +316,13 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
     {selected && !detail && <PageShell className="flex flex-col gap-4 py-6">
       <PageHeader eyebrow="TOURNAMENTS · DETAIL" title="赛事详情" actions={<button className={BUTTON} onClick={() => choose(null)}>返回赛事大厅</button>} />
       {notices}
-      <div aria-label="正在读取赛事" className="flex flex-col gap-4 rounded-[12px] border border-outline bg-surface p-5 shadow-sm">
+      {loading && <div aria-label="正在读取赛事" className="flex flex-col gap-4 rounded-[12px] border border-outline bg-surface p-5 shadow-sm">
         <div className="h-7 w-1/2 animate-pulse rounded-[6px] bg-surface-subtle" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[0, 1, 2, 3].map(i => <div key={i} className="h-11 animate-pulse rounded-[8px] bg-surface-subtle" />)}
         </div>
         <div className="h-40 animate-pulse rounded-[8px] bg-surface-subtle" />
-      </div>
+      </div>}
     </PageShell>}
 
     {detail && <>
@@ -927,7 +940,7 @@ function ArchiveForm({ archived, busy, onSubmit }: { archived: boolean; busy: bo
   return <details className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
     <summary className="min-h-11 cursor-pointer py-2 text-label-md text-on-surface">{action}</summary>
     <form className="mt-2 flex flex-col gap-3" onSubmit={event => { event.preventDefault(); void onSubmit(reason.trim()); }}>
-      <p className="text-label-sm leading-5 text-on-surface-muted">{archived ? "恢复后，卡片将重新显示在常用赛事列表。" : "归档后，卡片可在「已归档」中查看。"}</p>
+      <p className="text-label-sm leading-5 text-on-surface-muted">{archived ? "恢复后，卡片将重新显示在常用赛事列表。" : "归档后，仅平台管理员可在「已归档」中查看。"}</p>
       <label className="block text-label-sm text-on-surface-muted">操作原因
         <input className={INPUT} required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} />
       </label>

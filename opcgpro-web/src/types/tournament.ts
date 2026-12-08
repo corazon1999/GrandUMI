@@ -43,7 +43,7 @@ export interface TournamentDetail {
   audit: { at: number; actor: string; action: string; detail: string }[];
 }
 export interface TournamentResponse {
-  proto: "MsgTournament"; requestId: string; result: boolean; logStr?: string;
+  proto: "MsgTournament"; requestId: string; result: boolean; logStr?: string; accessDenied?: boolean;
   items?: TournamentSummary[]; canReview?: boolean; tournament?: TournamentDetail;
   confirmationToken?: string | null; serverNow?: number;
   replay?: unknown;

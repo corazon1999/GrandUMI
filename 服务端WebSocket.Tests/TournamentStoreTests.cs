@@ -56,6 +56,11 @@ public sealed partial class TournamentStoreTests : IDisposable
     public void 平台管理员可归档和恢复终态赛事并保留记录(string status)
     {
         var t = Ready();
+        _store.SystemUpdate(t.Id, current =>
+        {
+            current.CurrentRound!.Tables[0].RoomId = "archived-tournament-table";
+            return true;
+        });
         NaturalFinish(t.Id);
         if (status == "cancelled")
             Command(t.Id, "cancel", configure: request => request.Reason = "赛事取消");
@@ -77,8 +82,14 @@ public sealed partial class TournamentStoreTests : IDisposable
         Assert.Equal(table.Outcome, archived.CurrentRound!.Tables[0].Outcome);
         Assert.Equal(before.Entrants.Count, archived.Entrants.Count);
         Assert.Equal(new TournamentAudit(Start, "admin", "archive", "整理列表"), archived.Audit[^1]);
-        Assert.Equal(status == "completed", TournamentStore.CanView(archived, "ordinary", false));
-        Assert.True(TournamentStore.CanView(archived, "host", false));
+        foreach (var actor in new[] { "ordinary", "host", "manager", "judge", "p0" })
+            Assert.False(TournamentStore.CanView(reloaded.Read(t.Id), actor, false));
+        Assert.True(TournamentStore.CanView(archived, "admin", true));
+        foreach (var actor in new[] { "host", "manager" })
+            Assert.Equal("没有查看本场赛事的权限。", Assert.Throws<InvalidOperationException>(() =>
+                WebSocketBridge.LoadTournamentTableReplay(archived, actor, false, table.Id, replayStore: null)).Message);
+        Assert.Equal("云回放服务暂不可用。", Assert.Throws<InvalidOperationException>(() =>
+            WebSocketBridge.LoadTournamentTableReplay(archived, "admin", true, table.Id, replayStore: null)).Message);
         Assert.Equal(Start, WebSocketBridge.BuildTournamentResponse(archived, "admin", true, "archive-result")
             .GetProperty("tournament").GetProperty("archivedAt").GetInt64());
         Assert.Equal(archived.Revision, Command(t.Id, "archive", "admin", admin: true).Revision);
@@ -88,6 +99,8 @@ public sealed partial class TournamentStoreTests : IDisposable
         Assert.Null(restored.ArchivedAt);
         Assert.Contains(reloaded.ReadAll(), item => item.Id == t.Id);
         Assert.Equal(status, restored.Status);
+        Assert.Equal(status == "completed", TournamentStore.CanView(restored, "ordinary", false));
+        Assert.True(TournamentStore.CanView(restored, "host", false));
         Assert.Equal("restoreArchive", restored.Audit[^1].Action);
     }
 

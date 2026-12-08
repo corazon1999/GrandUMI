@@ -6,6 +6,7 @@ import type { MsgBase } from "@/types/net";
 import type { TournamentClock, TournamentDetail, TournamentParticipantUpdate, TournamentResponse } from "@/types/tournament";
 
 export const useTournamentClock = create<{ clock: TournamentClock | null; offset: number }>(() => ({ clock: null, offset: 0 }));
+export class TournamentAccessDeniedError extends Error {}
 type PendingRequest = {
   resolve: (response: TournamentResponse) => void;
   reject: (error: Error) => void;
@@ -43,7 +44,10 @@ export function registerTournamentProtocols() {
         const request = takeRequest(response.requestId);
         if (!request) return;
         if (response.result) request.resolve(response);
-        else request.reject(new Error(response.logStr || "赛事操作失败，请刷新重试。"));
+        else {
+          const reason = response.logStr || "赛事操作失败，请刷新重试。";
+          request.reject(response.accessDenied ? new TournamentAccessDeniedError(reason) : new Error(reason));
+        }
         break;
       }
       case "MsgTournamentClock": {
