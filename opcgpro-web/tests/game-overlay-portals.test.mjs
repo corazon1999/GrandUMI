@@ -40,16 +40,14 @@ test("共享弹窗在旋转对局画布中使用容器尺寸并保留可滚动�
 
   assert.match(modal, /const useMobileSheet = mobileSheet && !rotateQuarterTurn/);
   assert.match(modal, /w-\[calc\(100cqw-2rem\)\]/);
-  assert.match(modal, /min-h-0 max-h-full/);
-  assert.match(modal, /style=\{\{ width:.*containerResponsive \? "calc\(100cqw - 2rem\)" : "calc\(100vw - 2rem\)"/);
+  assert.match(modal, /calc\(100cqh - 2rem - var\(--layout-safe-top/);
+  assert.match(modal, /style=\{\{ maxHeight: dialogMaxHeight, width:.*containerResponsive \? "calc\(100cqw - 2rem\)" : "calc\(100vw - 2rem\)"/);
   assert.match(modal, /data-modal-scroll-region/);
   assert.match(modal, /touch-pan-y overflow-y-auto overscroll-contain/);
   assert.match(modal, /tabIndex=\{0\}/);
   assert.match(modal, /aria-label="关闭弹窗"[\s\S]*?className="[^"]*\bsize-12\b/);
   assert.match(modal, /var\(--layout-safe-left/);
   assert.match(modal, /var\(--layout-safe-right/);
-  assert.match(modal, /var\(--layout-safe-top/);
-  assert.match(modal, /var\(--layout-safe-bottom/);
 });
 
 test("旋转对局中的设置弹窗使用横屏紧凑双栏布局", async () => {

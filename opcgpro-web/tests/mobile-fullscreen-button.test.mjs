@@ -42,8 +42,7 @@ test("iPhone 降级提示在旋转画布门户中仍可强制关闭", async () =
   ]);
 
   assert.match(modal, /layerClassName = "z-50"/);
-  assert.match(modal, /pointer-events-none fixed inset-0 h-dvh \$\{layerClassName\}/);
-  assert.match(modal, /pointer-events-auto absolute inset-0/);
+  assert.match(modal, /pointer-events-auto fixed inset-0 \$\{layerClassName\}/);
   assert.match(button, /layerClassName="z-\[11000\]"/);
   assert.match(button, /!helpOpen &&/);
   assert.match(button, /onClose=\{closeHelp\}/);

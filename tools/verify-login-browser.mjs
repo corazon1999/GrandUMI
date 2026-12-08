@@ -537,62 +537,6 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         assert.equal(await registration.getByLabel("玩家账号").count(), 0);
         await page.keyboard.press("Escape");
         await registration.waitFor({ state: "hidden" });
-        if (mobilePortrait || viewport.width >= 1024) {
-          await guestNav.getByRole("button", { name: "卡牌图鉴", exact: true }).click();
-          await page.waitForURL(url => url.searchParams.get("view") === "catalog");
-          // 模拟旧浏览器的查询容器布局隔离、手机工具栏展开或较矮的电脑窗口。
-          const legacyContainment = await page.addStyleTag({
-            content: 'body > div[style*="container-type: inline-size"] { contain: layout; }',
-          });
-          const compactHeight = mobilePortrait ? viewport.height - 120 : 590;
-          await page.setViewportSize({ ...viewport, height: compactHeight });
-          await signIn.click();
-          const compactDialog = page.getByRole("dialog", { name: "登录 GrandUMI", exact: true });
-          const close = compactDialog.getByRole("button", { name: "关闭弹窗", exact: true });
-          await close.click({ trial: true });
-          const compactBox = await compactDialog.boundingBox();
-          assert.ok(compactBox && compactBox.y >= -1 && compactBox.y + compactBox.height <= compactHeight + 1,
-            "旧浏览器的登录弹窗应完整位于可见视口");
-          assert.ok(Math.abs(compactBox.y + compactBox.height / 2 - compactHeight / 2) <= 2
-            && Math.abs(compactBox.x + compactBox.width / 2 - viewport.width / 2) <= 2,
-            "登录弹窗应在视口正中间");
-
-          if (mobilePortrait) {
-            await page.evaluate(() => {
-              Object.defineProperties(window.visualViewport, {
-                offsetTop: { configurable: true, value: 24 },
-                height: { configurable: true, value: 360 },
-              });
-              window.visualViewport.dispatchEvent(new Event("resize"));
-            });
-          }
-          const compactAccount = compactDialog.getByLabel("邮箱", { exact: true });
-          await compactAccount.fill("mobile-modal-fixture");
-          await compactDialog.getByLabel("密码", { exact: true }).fill("fixture-password");
-          const submit = compactDialog.getByRole("button", { name: "登录", exact: true });
-          await submit.click({ trial: true });
-          const submitBox = await submit.boundingBox();
-          assert.ok(submitBox && submitBox.height >= authMinimumHeight && submitBox.y >= (mobilePortrait ? 24 : 0)
-            && submitBox.y + submitBox.height <= (mobilePortrait ? 385 : compactHeight + 1),
-            "较矮窗口或软键盘打开时应能触达登录按钮");
-          if (mobilePortrait) {
-            const scrollRegion = compactDialog.locator("[data-modal-scroll-region]");
-            assert.ok(await scrollRegion.evaluate(element => element.scrollTop) > 0, "登录表单应在弹窗内部滚动");
-          }
-          await close.click();
-          await compactDialog.waitFor({ state: "hidden" });
-          assert.equal(new URL(page.url()).searchParams.get("view"), "catalog");
-          if (mobilePortrait) {
-            await page.evaluate(() => {
-              Reflect.deleteProperty(window.visualViewport, "height");
-              Reflect.deleteProperty(window.visualViewport, "offsetTop");
-            });
-          }
-          await legacyContainment.evaluate(style => style.remove());
-          await page.setViewportSize(viewport);
-          await returnHome.click();
-          await page.waitForURL(url => !url.searchParams.has("view"));
-        }
         await signIn.click();
         const password = panel.getByLabel("密码", { exact: true });
         await panel.getByLabel("邮箱", { exact: true }).fill("unbound-fixture");

@@ -105,7 +105,6 @@ export default function Modal({
   const resolvedSize = resolveModalSize(size, maxWidthClass);
   const dialogWidth = MODAL_SIZE_WIDTH[resolvedSize];
   const titleId = useId();
-  const viewportRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const containerResponsive = useContainerResponsive();
@@ -125,6 +124,11 @@ export default function Modal({
   const closedDialog = { scale: 0.9, y: 20, ...(useDesktopDrawer && { "--drawer-offset": 1 }) };
   const openDialog = { scale: 1, y: 0, ...(useDesktopDrawer && { "--drawer-offset": 0 }) };
   const mediumDialogPadding = containerResponsive ? "@[640px]:p-6" : "sm:p-6";
+  // calc() 的加减号两侧必须保留空格。把高度写入 style，避免 Tailwind 任意值
+  // 在压缩下丢失空格后整条 max-height 被浏览器判为无效，导致长设置弹窗无法滚动。
+  const dialogMaxHeight = containerResponsive
+    ? "calc(100cqh - 2rem - var(--layout-safe-top, 0px) - var(--layout-safe-bottom, 0px))"
+    : "calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))";
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -140,7 +144,7 @@ export default function Modal({
     document.body.style.overflow = "hidden";
 
     const dialog = dialogRef.current;
-    const focusFrame = requestAnimationFrame(() => dialog?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => dialog?.focus());
 
     const handleKeyDown = (event: KeyboardEvent) => {
       // 下拉选单等子控件可先处理按键，避免关闭整个弹窗。
@@ -176,7 +180,6 @@ export default function Modal({
 
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
       const nextModalCount = Math.max(0, Number(document.body.dataset.modalOpenCount ?? "1") - 1);
@@ -186,33 +189,16 @@ export default function Modal({
     };
   }, [open]);
 
+  // 弹窗一律挂到 body：调用点可能位于 display:none 的侧栏/抽屉内（窄屏下侧栏收起），
+  // 那样 position:fixed 的遮罩也会跟着塌陷成 0×0。挂到 body 后不受宿主布局影响。
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-
-  useEffect(() => {
-    const root = viewportRef.current;
-    const viewport = window.visualViewport;
-    if (!mounted || !open || !root || !viewport) return;
-
-    // 软键盘和浏览器工具栏可能只改变可见视口，布局视口仍保持原高度。
-    const syncViewport = () => {
-      root.style.top = `${viewport.offsetTop}px`;
-      root.style.height = `${viewport.height}px`;
-    };
-    syncViewport();
-    viewport.addEventListener("resize", syncViewport);
-    viewport.addEventListener("scroll", syncViewport);
-    return () => {
-      viewport.removeEventListener("resize", syncViewport);
-      viewport.removeEventListener("scroll", syncViewport);
-    };
-  }, [mounted, open]);
 
   const dialog = (
     <AnimatePresence>
       {open && (
         <motion.div
-          className={`pointer-events-auto absolute inset-0 flex ${
+          className={`pointer-events-auto fixed inset-0 ${layerClassName} flex ${
             useMobileSheet
               ? `items-end justify-center px-0 pb-0 pt-[calc(1rem+var(--layout-safe-top,env(safe-area-inset-top)))] ${largeSheetClasses}`
               : "items-center justify-center px-[calc(1rem+var(--layout-safe-left,env(safe-area-inset-left)))] py-[calc(1rem+var(--layout-safe-top,env(safe-area-inset-top)))] [padding-bottom:calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] [padding-right:calc(1rem+var(--layout-safe-right,env(safe-area-inset-right)))]"
@@ -234,8 +220,8 @@ export default function Modal({
             data-modal-dialog
             data-modal-size={resolvedSize}
             tabIndex={-1}
-            style={{ width: `min(${dialogWidth}, ${containerResponsive ? "calc(100cqw - 2rem)" : "calc(100vw - 2rem)"})` }}
-            className={`relative z-10 flex min-h-0 max-h-full flex-col overflow-hidden border border-outline bg-surface text-on-surface shadow-xl outline-none ${
+            style={{ maxHeight: dialogMaxHeight, width: `min(${dialogWidth}, ${containerResponsive ? "calc(100cqw - 2rem)" : "calc(100vw - 2rem)"})` }}
+            className={`relative z-10 flex flex-col overflow-hidden border border-outline bg-surface text-on-surface shadow-xl outline-none ${
               useMobileSheet
                 ? `w-full rounded-t-[16px] border-b-0 p-4 pb-[calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] ${largeDialogClasses}`
                 : `rounded-[12px] p-4 ${mediumDialogPadding}`
@@ -288,12 +274,11 @@ export default function Modal({
   );
 
   if (!mounted) return null;
-  // 门户根本身固定到视口并提供宽度查询。旧浏览器会让查询容器捕获固定定位的子元素，
-  // 因此遮罩使用绝对定位填满这个根，避免落入页面末尾的零高容器。
+  // 弹窗内的响应式断点用容器查询（@[1024px] 等），必须有 container-type 的祖先才生效。
+  // 挂到 body 后祖先链上没有容器上下文，断点会整体失效（桌面端误用移动端 sheet 布局），
+  // 所以这里用一层 inline-size 容器把参照系补回来，尺寸与视口一致。
   return createPortal(
-    <div ref={viewportRef} className={`pointer-events-none fixed inset-0 h-dvh ${layerClassName}`} style={{ containerType: "inline-size" }}>
-      {dialog}
-    </div>,
+    <div style={{ containerType: "inline-size" }}>{dialog}</div>,
     document.body,
   );
 }

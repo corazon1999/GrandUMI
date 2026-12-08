@@ -104,6 +104,28 @@ body[data-modal-open-count] [data-game-fullscreen-trigger] {
   display: none;
 }
 
+/* 旧浏览器会把查询容器当成固定定位基准，门户根必须先覆盖整个视口。 */
+body > div:has(> div > [data-modal-dialog]) {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  z-index: 50;
+  pointer-events: none;
+}
+
+body > div:has(> .z-\[60\] > [data-modal-dialog]) { z-index: 60; }
+body > div:has(> .z-\[95\] > [data-modal-dialog]) { z-index: 95; }
+body > div:has(> .z-\[11000\] > [data-modal-dialog]) { z-index: 11000; }
+
+body > div > div:has(> [data-modal-dialog]) {
+  position: absolute;
+}
+
+body > div > div > [data-modal-dialog] {
+  min-height: 0;
+  max-height: 100% !important;
+}
+
 @keyframes global-announcement-scroll {
   from { transform: translateX(100vw); }
   to { transform: translateX(-100%); }

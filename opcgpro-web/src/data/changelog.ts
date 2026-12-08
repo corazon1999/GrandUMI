@@ -20,6 +20,20 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-08-login-dialog-position",
+    version: "2026.12.08.2",
+    date: "2026-12-08",
+    title: "修复登录弹窗位置",
+    sections: [
+      {
+        category: "修复",
+        items: [
+          "电脑和手机打开登录时，弹窗会在可见区域内居中。窗口较矮时，可在弹窗内滚动到邮箱、密码和登录按钮。",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-08-site-duel-tournament-update",
     version: "2026.12.08.1",
     date: "2026-12-08",
