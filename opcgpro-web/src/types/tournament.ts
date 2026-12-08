@@ -44,6 +44,7 @@ export interface TournamentResponse {
   proto: "MsgTournament"; requestId: string; result: boolean; logStr?: string;
   items?: TournamentSummary[]; canReview?: boolean; tournament?: TournamentDetail;
   confirmationToken?: string | null; serverNow?: number;
+  replay?: unknown;
   unchanged?: boolean;
   roundsFrom?: number;
   participant?: TournamentParticipantUpdate;

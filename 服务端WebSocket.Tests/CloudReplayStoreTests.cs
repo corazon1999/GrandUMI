@@ -1,4 +1,5 @@
 using System.Text.Json;
+using GrandUMI.Game.Tournaments;
 using GrandUMI.Persistence;
 using GrandUMI.Training;
 using Xunit;
@@ -68,6 +69,87 @@ public sealed class CloudReplayStoreTests
             fullDocument.GetProperty("snapshots")[1].GetProperty("replayHands").ValueKind);
         Assert.Equal(JsonValueKind.Null,
             FirstSnapshot(fullDocument).GetProperty("pendingPrompt").ValueKind);
+    }
+
+    [Fact]
+    public async Task 已结束赛事桌允许举办者和管理员读取脱敏录像_甲方录像删除后可读取乙方()
+    {
+        const string roomId = "tournament-replay-0001";
+        using var workspace = new Workspace();
+        using var store = workspace.CreateStore(_ => true);
+        var table = new TournamentTable { RoomId = roomId, Player0 = "ALICE", Player1 = "bob", Status = "finished" };
+        var tournament = new Tournament
+        {
+            Owner = "host",
+            Managers = ["manager"],
+            Status = "swiss",
+            Rounds = [new() { Number = 1, Tables = [table] }, new() { Number = 2 }],
+        };
+        JsonElement Read(string actor, bool admin = false) =>
+            WebSocketBridge.LoadTournamentTableReplay(tournament, actor, admin, table.Id, store);
+
+        var capture = store.BeginMatch(Start(roomId) with { MatchKind = "Tournament" })!;
+        AppendCompleteTape(capture);
+        Assert.Equal("not_found", Assert.Throws<CloudReplayException>(() => Read("host")).Code);
+        await capture.CompleteAsync(Completion());
+
+        foreach (var (actor, admin) in new[] { ("host", false), ("MANAGER", false), ("platform", true) })
+        {
+            var document = Read(actor, admin);
+            Assert.Equal(roomId, document.GetProperty("meta").GetProperty("id").GetString());
+            Assert.True(document.GetProperty("meta").GetProperty("winnerIsMe").GetBoolean());
+            Assert.DoesNotContain("SECRET", document.GetRawText(), StringComparison.Ordinal);
+            Assert.DoesNotContain("FINAL", document.GetRawText(), StringComparison.Ordinal);
+            foreach (var snapshot in document.GetProperty("snapshots").EnumerateArray())
+            {
+                Assert.Empty(snapshot.GetProperty("my").GetProperty("handCardNumbers").EnumerateArray());
+                Assert.Empty(snapshot.GetProperty("opponent").GetProperty("handCardNumbers").EnumerateArray());
+                Assert.Empty(snapshot.GetProperty("logLines").EnumerateArray());
+                Assert.Equal(JsonValueKind.Null, snapshot.GetProperty("replayHands").ValueKind);
+                Assert.Equal(JsonValueKind.Null, snapshot.GetProperty("pendingPrompt").ValueKind);
+            }
+        }
+
+        Assert.True(store.Delete("alice", roomId, "delete-first-tournament-copy"));
+        table.Status = "manual";
+        Assert.False(Read("host").GetProperty("meta").GetProperty("winnerIsMe").GetBoolean());
+        Assert.True(store.Delete("bob", roomId, "delete-second-tournament-copy"));
+        Assert.Equal("not_found", Assert.Throws<CloudReplayException>(() => Read("host")).Code);
+    }
+
+    [Fact]
+    public async Task 赛事录像拒绝非工作人员_跨赛事桌号_未结束桌及不匹配的对局()
+    {
+        const string roomId = "tournament-replay-0002";
+        using var workspace = new Workspace();
+        using var store = workspace.CreateStore(_ => true);
+        var table = new TournamentTable { RoomId = roomId, Player0 = "alice", Player1 = "bob", Status = "finished" };
+        var tournament = new Tournament { Owner = "host", Judges = ["judge"], Rounds = [new() { Tables = [table] }] };
+        JsonElement Read(string actor, string tableId) =>
+            WebSocketBridge.LoadTournamentTableReplay(tournament, actor, false, tableId, store);
+
+        foreach (var actor in new[] { "alice", "judge", "other-host" })
+            Assert.Contains("仅本场赛事", Assert.Throws<InvalidOperationException>(() => Read(actor, table.Id)).Message);
+        Assert.Contains("未找到", Assert.Throws<InvalidOperationException>(() => Read("host", "another-tournament-table")).Message);
+
+        table.Status = "playing";
+        Assert.Contains("对局结束", Assert.Throws<InvalidOperationException>(() => Read("host", table.Id)).Message);
+        table.Status = "finished";
+        table.Player1 = null;
+        Assert.Contains("没有可回放", Assert.Throws<InvalidOperationException>(() => Read("host", table.Id)).Message);
+        table.Player1 = "bob";
+
+        var capture = store.BeginMatch(Start(roomId))!;
+        AppendCompleteTape(capture);
+        await capture.CompleteAsync(Completion());
+        Assert.Equal("not_found", Assert.Throws<CloudReplayException>(() => Read("host", table.Id)).Code);
+
+        table.RoomId = "tournament-replay-0003";
+        capture = store.BeginMatch(Start(table.RoomId) with { MatchKind = "Tournament" })!;
+        AppendCompleteTape(capture);
+        await capture.CompleteAsync(Completion());
+        table.Player1 = "other-player";
+        Assert.Equal("not_found", Assert.Throws<CloudReplayException>(() => Read("host", table.Id)).Code);
     }
 
     [Fact]
@@ -482,6 +564,10 @@ public sealed class CloudReplayStoreTests
             requestId,
             lastAction,
             actionPayload,
+            logLine = "SECRET 选择",
+            logLines = new[] { "SECRET 选择" },
+            drawRequestDescription = "SECRET 和局说明",
+            effectActivations = new[] { new { cardNumber = "SECRET 效果" } },
             pendingPrompt = new { promptId = "private-prompt", validChoices = new[] { "secret-choice" } },
             replayHands = isGameOver
                 ? new[] { new { tick = 1, myCardNumbers = new[] { myHand }, opponentCardNumbers = new[] { opponentHand } } }
@@ -499,6 +585,8 @@ public sealed class CloudReplayStoreTests
             handCardNumbers = string.IsNullOrEmpty(hand) ? Array.Empty<string>() : new[] { hand },
             handCardCosts = string.IsNullOrEmpty(hand) ? Array.Empty<int>() : new[] { 1 },
             handCardCounters = string.IsNullOrEmpty(hand) ? Array.Empty<int>() : new[] { 1000 },
+            spriteMap = new Dictionary<string, string> { ["SECRET-CARD"] = "SECRET-ART" },
+            lifeNumbers = new[] { "SECRET-LIFE" },
             trashNumbers = Array.Empty<string>(),
             fieldCards = Array.Empty<object>(),
         };

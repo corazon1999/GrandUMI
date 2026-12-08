@@ -2,7 +2,10 @@
 
 import port from "./Campaign.module.css";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useNetStore } from "@/store/netStore";
+import { importReplayDocument } from "@/data/matchHistoryDB";
+import { downloadReplayFile, ReplayFileError, serializeReplayDocument, validateReplayDocument } from "@/data/matchReplayFile";
 import { loadAllDecks, subscribeDecksUpdated } from "@/data/DeckMapper";
 import { NetManager } from "@/net/NetManager";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -238,7 +241,10 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
           <div className="grid gap-2 sm:grid-cols-2">{detail.entrants.map(entrant => <div key={entrant.account} className="min-w-0 rounded-xl border border-slate-800 p-3 text-sm"><p className="break-words font-bold">{person(entrant.account)} <span className="font-normal text-slate-400">· {STATUS[entrant.status]}</span></p><p className="mt-1 text-xs text-slate-400">{entrant.checkedIn ? "已签到" : "未签到"} · 领航 {entrant.leader}</p>{entrant.leaveReason && <p className="mt-2 break-words text-xs text-amber-200">退出或移出原因：{entrant.leaveReason}</p>}{entrant.deckRaw && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3 text-amber-300">裁判查看锁定卡组</summary><pre className="max-h-48 overflow-auto whitespace-pre-wrap text-xs">{entrant.deckRaw}</pre></details>}</div>)}</div>
         </div>}
 
-        {section === "rounds" && <div className="space-y-4">{detail.rounds.length === 0 && <p className="py-8 text-slate-400">等待赛事管理员开启首轮。</p>}{detail.rounds.map(round => <details key={round.number} open={round.number === current?.number} className="rounded-2xl border border-slate-800 p-4"><summary className="min-h-11 cursor-pointer py-2 font-bold">{isTournamentFinal(round) ? "决赛" : `${round.stage === "swiss" ? "瑞士轮" : "淘汰赛"}第${round.number}轮`} · {STATUS[round.status]} · {round.tables.filter(m => m.confirmed).length}/{round.tables.length}桌已确认</summary><div className="mt-3 grid gap-3 lg:grid-cols-2">{round.tables.map(table => <div key={table.id} className="rounded-xl bg-slate-900 p-4"><p className="text-xs text-amber-300">第{table.number}桌 · {STATUS[table.status]}</p><p className="mt-2 break-words text-sm"><strong>甲方</strong> {person(table.player0)} {table.seated0 ? "✓" : ""}</p><p className="mt-2 break-words text-sm"><strong>乙方</strong> {person(table.player1)} {table.seated1 ? "✓" : ""}</p><p className="mt-2 text-sm text-slate-400">{table.confirmed ? OUTCOME[table.outcome || ""] : tableClockLabel(round, table, time)}</p>{table.reason && <p className="mt-1 text-xs leading-5 text-slate-400">{table.reason}</p>}{table.status === "playing" && table.roomId && table.player0 !== account && table.player1 !== account && <button className={`${BUTTON} mt-3`} onClick={() => HomeRequest.spectateRoom(table.roomId!)}>观战本桌（隐藏手牌）</button>}{round.number === current?.number && (table.player0 === account || table.player1 === account) && ["swiss", "cut"].includes(detail.status) && <AppealForm busy={busy} onSubmit={reason => mutate("appeal", { tableId: table.id, reason })} />}</div>)}</div></details>)}</div>}
+        {section === "rounds" && <div className="space-y-4">{detail.rounds.length === 0 && <p className="py-8 text-slate-400">等待赛事管理员开启首轮。</p>}{detail.rounds.map(round => <details key={round.number} open={round.number === current?.number} className="rounded-2xl border border-slate-800 p-4"><summary className="min-h-11 cursor-pointer py-2 font-bold">{isTournamentFinal(round) ? "决赛" : `${round.stage === "swiss" ? "瑞士轮" : "淘汰赛"}第${round.number}轮`} · {STATUS[round.status]} · {round.tables.filter(m => m.confirmed).length}/{round.tables.length}桌已确认</summary><div className="mt-3 grid gap-3 lg:grid-cols-2">{round.tables.map(table => <div key={table.id} className="rounded-xl bg-slate-900 p-4"><p className="text-xs text-amber-300">第{table.number}桌 · {STATUS[table.status]}</p><p className="mt-2 break-words text-sm"><strong>甲方</strong> {person(table.player0)} {table.seated0 ? "✓" : ""}</p><p className="mt-2 break-words text-sm"><strong>乙方</strong> {person(table.player1)} {table.seated1 ? "✓" : ""}</p><p className="mt-2 text-sm text-slate-400">{table.confirmed ? OUTCOME[table.outcome || ""] : tableClockLabel(round, table, time)}</p>{table.reason && <p className="mt-1 text-xs leading-5 text-slate-400">{table.reason}</p>}{table.status === "playing" && table.roomId && table.player0 !== account && table.player1 !== account && <button className={`${BUTTON} mt-3`} onClick={() => HomeRequest.spectateRoom(table.roomId!)}>观战本桌（隐藏手牌）</button>}
+          {(detail.canHost || detail.canManage) && table.roomId && table.player0 && table.player1 && ["finished", "manual"].includes(table.status) &&
+            <TournamentReplayActions key={account} tournamentId={detail.id} tableId={table.id} />}
+          {round.number === current?.number && (table.player0 === account || table.player1 === account) && ["swiss", "cut"].includes(detail.status) && <AppealForm busy={busy} onSubmit={reason => mutate("appeal", { tableId: table.id, reason })} />}</div>)}</div></details>)}</div>}
 
         {section === "standings" && <div className="overflow-x-auto rounded-2xl border border-slate-800"><table className="w-full min-w-[540px] text-left text-sm"><thead className="bg-slate-900 text-slate-400"><tr>{["排名", "玩家", "积分", "胜/负", "轮空", "对手胜率", "对手的对手"].map(label => <th key={label} className="p-3 font-normal">{label}</th>)}</tr></thead><tbody>{detail.standings.map(player => <tr key={player.account} className="border-t border-slate-800"><td className="p-3">{player.placement || player.rank}</td><td className="max-w-44 break-words p-3 font-semibold">{person(player.account)}{["withdrawn", "disqualified", "eliminated"].includes(player.status) && <span className="ml-1 text-xs text-slate-500">{STATUS[player.status]}</span>}</td><td className="p-3 font-bold text-amber-300">{player.points}</td><td className="p-3">{player.wins}/{player.losses}</td><td className="p-3">{player.byes}</td><td className="p-3 tabular-nums">{(player.omw * 100).toFixed(2)}%</td><td className="p-3 tabular-nums">{(player.oomw * 100).toFixed(2)}%</td></tr>)}</tbody></table></div>}
 
@@ -331,6 +337,56 @@ function ApplicationForm({ initial, account, busy, onSubmit }: { initial: Tourna
     {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
     <button type="submit" className={`${PRIMARY} w-full`} disabled={busy}>{busy ? "正在提交…" : "提交管理员审核"}</button>
   </form>;
+}
+
+function TournamentReplayActions({ tournamentId, tableId }: { tournamentId: string; tableId: string }) {
+  const router = useRouter();
+  const [pending, setPending] = useState<"watch" | "download" | null>(null);
+  const [message, setMessage] = useState("");
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+
+  const open = async (action: "watch" | "download") => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setPending(action);
+    setMessage("");
+    try {
+      const { replay } = await requestTournament("replay", { id: tournamentId, tableId }, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!replay) throw new Error("未收到本桌录像，请稍后重试。");
+      if (action === "download") {
+        const document = validateReplayDocument(replay);
+        downloadReplayFile(serializeReplayDocument(document), document.meta);
+        setMessage("已发起录像下载。");
+      } else {
+        const imported = await importReplayDocument(replay);
+        if (!controller.signal.aborted) router.push(`/replay/${encodeURIComponent(imported.id)}`);
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setMessage(error instanceof ReplayFileError || (error instanceof Error && !(error instanceof DOMException))
+          ? error.message
+          : "无法读取录像，请确认浏览器允许本地存储后重试。");
+      }
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setPending(null);
+    }
+  };
+
+  return <div className="mt-3 space-y-2">
+    <div className="flex flex-wrap gap-2" aria-busy={pending !== null}>
+      <button type="button" className={BUTTON} disabled={pending !== null} onClick={() => void open("watch")}>
+        {pending === "watch" ? "读取中…" : "观看回放"}
+      </button>
+      <button type="button" className={BUTTON} disabled={pending !== null} onClick={() => void open("download")}>
+        {pending === "download" ? "读取中…" : "下载录像"}
+      </button>
+    </div>
+    {message && <p role="status" className="break-words text-sm text-amber-200">{message}</p>}
+  </div>;
 }
 
 function RoundControls({ tournament: t, busy, onOpen, onEnd }: { tournament: TournamentDetail; busy: boolean; onOpen: (values: Record<string, unknown>) => Promise<unknown>; onEnd: () => void }) {

@@ -241,6 +241,17 @@ export function serializeReplayDocument(document: ReplayFileV1): string {
   return text;
 }
 
+export function downloadReplayFile(text: string, meta: MatchMeta): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = createReplayFilename(meta);
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 export function parseReplayText(text: string): ReplayFileV1 {
   validateReplayFileSize(new TextEncoder().encode(text).byteLength);
   let value: unknown;

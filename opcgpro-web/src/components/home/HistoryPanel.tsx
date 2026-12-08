@@ -16,7 +16,7 @@ import {
 import {
   ReplayFileError,
   createReplayDocument,
-  createReplayFilename,
+  downloadReplayFile,
   parseReplayText,
   serializeReplayDocument,
   validateReplayFileSize,
@@ -132,14 +132,7 @@ export default function HistoryPanel() {
       }
       const replay = createReplayDocument(meta, snapshots);
       const text = serializeReplayDocument(replay);
-      const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = createReplayFilename(meta);
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      downloadReplayFile(text, meta);
       setFeedback({ type: "success", text: "回放文件已导出。" });
     } catch (error) {
       setFeedback({

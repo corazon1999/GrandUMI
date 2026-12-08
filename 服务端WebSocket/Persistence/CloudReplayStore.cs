@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using GrandUMI.Game;
 using GrandUMI.Game.Logging;
 using GrandUMI.Training;
 using Microsoft.Data.Sqlite;
@@ -728,18 +729,51 @@ public sealed class CloudReplayStore : IDisposable
             using var reader = command.ExecuteReader();
             if (!reader.Read())
                 throw new CloudReplayException("not_found", "未找到回放，或当前账号没有访问权限。");
-            var payloadPath = ResolveInside(_root, reader.GetString(0));
-            var runtimeArtifactId = reader.GetString(1);
             var sharePolicy = CloudReplaySharePolicies.Normalize(reader.GetString(2));
-            if (!_runtimeAvailable(runtimeArtifactId))
-                throw new CloudReplayException(
-                    "runtime_missing",
-                    $"该历史回放所需运行时 {runtimeArtifactId} 尚未归档，暂时无法打开。");
-            var document = ReadDocument(payloadPath);
+            var document = ReadReplayDocument(reader.GetString(0), reader.GetString(1));
             if (sharedAccess)
                 document = ApplySharePolicy(document, sharePolicy);
             return new CloudReplayLoadResult(replayId, sharedAccess, sharePolicy, document);
         }
+    }
+
+    // 调用方先从赛事和桌号验证管理权限与参赛者，读取固定脱敏的牌桌视角。
+    internal JsonElement LoadTournamentReplay(string replayId, string player0, string player1)
+    {
+        replayId = RequireReplayId(replayId);
+        EnsureInitialized();
+        lock (_gate)
+        {
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT payload_path, runtime_artifact_id
+                FROM cloud_replays
+                WHERE replay_id = $replayId AND match_kind = $matchKind
+                    AND ((owner_account = $player0 AND opponent_account = $player1)
+                      OR (owner_account = $player1 AND opponent_account = $player0))
+                ORDER BY participant_index
+                LIMIT 1;
+                """;
+            command.Parameters.AddWithValue("$replayId", replayId);
+            command.Parameters.AddWithValue("$matchKind", nameof(MatchKind.Tournament));
+            command.Parameters.AddWithValue("$player0", player0);
+            command.Parameters.AddWithValue("$player1", player1);
+            using var reader = command.ExecuteReader();
+            if (!reader.Read())
+                throw new CloudReplayException("not_found", "本桌暂无可用录像，可能仍在保存或已超出云回放保留期限。");
+            var document = ReadReplayDocument(reader.GetString(0), reader.GetString(1));
+            return ApplySharePolicy(document, CloudReplaySharePolicies.Masked, hideParticipantDetails: true);
+        }
+    }
+
+    private JsonElement ReadReplayDocument(string relativePath, string runtimeArtifactId)
+    {
+        if (!_runtimeAvailable(runtimeArtifactId))
+            throw new CloudReplayException(
+                "runtime_missing",
+                $"该历史回放所需运行时 {runtimeArtifactId} 尚未归档，暂时无法打开。");
+        return ReadDocument(ResolveInside(_root, relativePath));
     }
 
     public bool SetBookmark(string account, string replayId, bool bookmarked, string requestId)
@@ -1276,7 +1310,7 @@ public sealed class CloudReplayStore : IDisposable
             reason.ValueKind == JsonValueKind.String ? reason.GetString() ?? "" : "");
     }
 
-    private static JsonElement ApplySharePolicy(JsonElement document, string policy)
+    private static JsonElement ApplySharePolicy(JsonElement document, string policy, bool hideParticipantDetails = false)
     {
         var root = JsonNode.Parse(document.GetRawText())?.AsObject()
             ?? throw new InvalidDataException("云回放文档损坏。");
@@ -1297,8 +1331,27 @@ public sealed class CloudReplayStore : IDisposable
             snapshot["pendingPrompt"] = null;
             snapshot["requestId"] = null;
             snapshot["actionPayload"] = "";
+            if (hideParticipantDetails)
+            {
+                // 玩家快照里的日志和效果来源可能包含仅对该选手可见的选择信息。
+                snapshot["logLine"] = "";
+                snapshot["logLines"] = new JsonArray();
+                snapshot["effectActivations"] = new JsonArray();
+                snapshot["drawRequestDescription"] = null;
+                ScrubParticipantDetails(snapshot["my"]?.AsObject());
+                ScrubParticipantDetails(snapshot["opponent"]?.AsObject());
+            }
         }
         return JsonSerializer.SerializeToElement(root, JsonOptions);
+    }
+
+    private static void ScrubParticipantDetails(JsonObject? player)
+    {
+        if (player is null) return;
+        player["handCardCanPlay"] = new JsonArray();
+        player["handCardCanCounter"] = new JsonArray();
+        player["lifeNumbers"] = new JsonArray();
+        player["spriteMap"] = new JsonObject();
     }
 
     private static void ScrubPlayerHand(JsonObject? player)

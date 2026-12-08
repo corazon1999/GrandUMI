@@ -42,6 +42,15 @@ public static partial class WebSocketBridge
                 }).ToArray();
                 SendTournamentWire(session.SessionId, new { proto = "MsgTournament", request.RequestId, result = true, items = list, canReview = admin }); return;
             }
+            if (request.Action == "replay")
+            {
+                if (!IsCurrentAccountSession(session)) throw new InvalidOperationException("登录状态已变化，请重新登录。");
+                if (!session.TryConsumeRateLimit("tournament-replay-load", capacity: 5, refillPerSecond: 0.5))
+                    throw new InvalidOperationException("读取录像过于频繁，请稍后重试。");
+                var replay = LoadTournamentTableReplay(store.Read(request.Id), actor, admin, request.TableId, _cloudReplayStore);
+                Send(session.SessionId, new { proto = "MsgTournament", request.RequestId, result = true, replay });
+                return;
+            }
             if (request.Action is "detail" or "previewEnd")
             {
                 var current = store.Read(request.Id);
@@ -110,8 +119,8 @@ public static partial class WebSocketBridge
         catch (Exception ex)
         {
             SendTournamentWire(session.SessionId, new { proto = "MsgTournament", request.RequestId, result = false,
-                logStr = ex is InvalidOperationException or ArgumentException ? ex.Message : "赛事操作暂未完成，请刷新后重试。" });
-            if (ex is not (InvalidOperationException or ArgumentException)) LogErr($"赛事操作失败：{ex}");
+                logStr = ex is InvalidOperationException or ArgumentException or CloudReplayException ? ex.Message : "赛事操作暂未完成，请刷新后重试。" });
+            if (ex is not (InvalidOperationException or ArgumentException or CloudReplayException)) LogErr($"赛事操作失败：{ex}");
         }
         finally
         {
@@ -122,6 +131,23 @@ public static partial class WebSocketBridge
             };
             LatencyDiagnostics.Observe(stage, started);
         }
+    }
+
+    internal static JsonElement LoadTournamentTableReplay(
+        Tournament tournament, string actor, bool admin, string tableId, CloudReplayStore? replayStore)
+    {
+        if (!TournamentStore.CanHost(tournament, actor, admin))
+            throw new InvalidOperationException("仅本场赛事的举办者、赛事管理员或平台管理员可以获取录像。");
+        var table = tournament.Rounds.SelectMany(round => round.Tables).FirstOrDefault(entry => entry.Id == tableId)
+            ?? throw new InvalidOperationException("未找到本场赛事的比赛桌。");
+        if (table.Status is not ("finished" or "manual"))
+            throw new InvalidOperationException("请在本桌对局结束后获取录像。");
+        if (table.RoomId is not { Length: > 0 } roomId || table.Player0 is not { Length: > 0 } player0
+            || table.Player1 is not { Length: > 0 } player1)
+            throw new InvalidOperationException("本桌没有可回放的对局。");
+        if (replayStore is null)
+            throw new InvalidOperationException("云回放服务暂不可用。");
+        return replayStore.LoadTournamentReplay(roomId, player0, player1);
     }
 
     internal static object BuildTournamentParticipantResponse(Tournament t, string actor, TournamentCommand request)
