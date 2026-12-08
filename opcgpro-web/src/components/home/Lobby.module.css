@@ -63,7 +63,6 @@
   display: grid;
   gap: .55rem;
   padding: .85rem;
-  border-bottom: 1px solid var(--rule);
 }
 .modeOption {
   --slant: clamp(1.4rem, 4cqi, 2.75rem);
@@ -90,8 +89,8 @@
     radial-gradient(circle, #fff2 .65px, transparent .95px) right center / 6px 6px,
     linear-gradient(104deg, color-mix(in srgb, var(--mode-ink), white 11%), var(--mode-ink));
 }
-.modeOption[aria-pressed="true"] { background: #ece6ed; }
-.modeOption[aria-pressed="true"]::before {
+.modeOption[aria-expanded="true"] { background: #ece6ed; }
+.modeOption[aria-expanded="true"]::before {
   inset: 2px 4px 2px 2px;
   clip-path: var(--shape);
 }
@@ -128,7 +127,12 @@
 .activity strong { font-variant-numeric: tabular-nums; }
 .roomRules { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; font-size: .9rem; }
 .choices button[aria-pressed="true"]:not(:focus-visible), .permission[aria-pressed="true"]:not(:focus-visible) { outline: none; }
-.playBody { padding: clamp(1rem, 2.1cqi, 1.65rem); }
+.playBody {
+  padding: clamp(1rem, 2.1cqi, 1.65rem);
+  border: 1px solid var(--rule);
+  border-top: 0;
+  border-radius: 0 0 .5rem .5rem;
+}
 .playBody h2 { color: var(--ink); font-weight: 850; letter-spacing: -.035em; }
 .playBody h2 { font-size: 1.5rem; }
 .choices {

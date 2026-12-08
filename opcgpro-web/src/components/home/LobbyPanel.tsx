@@ -319,6 +319,267 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
         ? "服务器连接恢复后即可开始"
         : "";
 
+  const modeContent = (
+    <>
+      {playMode === "match" && (
+        <div className="flex flex-col gap-3">
+          {matchState === "idle" && (
+            <>
+              <ModeHeading title="公开匹配" helpLabel="匹配规则" onClick={() => setMatchRuleOpen(true)} />
+              {!isHex && !isExpansion && <div className={styles.choices + " grid grid-cols-2"} aria-label={isRanked ? "排位模式" : "休闲模式"}>
+                  <button
+                    type="button"
+                    onClick={() => useNetStore.getState().setMatchQueueKind(isRanked ? "ranked" : "casualStandard")}
+                    aria-pressed={rankedMode === "standard"}
+                    className="min-h-11 rounded-lg px-3 text-sm font-black"
+                  >
+                    标准
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => useNetStore.getState().setMatchQueueKind(isRanked ? "rankedWild" : "casual")}
+                    aria-pressed={rankedMode === "wild"}
+                    className="min-h-11 rounded-lg px-3 text-sm font-black"
+                  >
+                    超限
+                  </button>
+                </div>}
+
+              {environment && <details className="rounded-lg border border-outline/40 px-3 text-sm">
+                <summary className="py-2 font-bold text-primary" data-match-environment aria-live="polite">
+                  当前环境 {environment.name}
+                </summary>
+                <dl className="grid gap-2 pb-3 text-xs leading-5 text-on-surface-muted">
+                  <div>
+                    <dt className="font-bold">可用卡集</dt>
+                    <dd>{environment.allowedSets.join("、") || "按当前模式规则开放"}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold">额外禁卡</dt>
+                    <dd>{environment.bannedCards.join("、") || "无"}</dd>
+                  </div>
+                </dl>
+              </details>}
+
+              {isRanked && rankProfile && (isHunterSeason ? <HunterSeasonPanel profile={rankProfile} mode={rankedMode} /> : (
+                <div className="rounded-xl border border-primary/30 bg-primary-tint/40 p-3">
+                  {!rankProfile.faction ? (
+                    <div>
+                      <p className="text-sm font-black text-primary">{rankProfile.seasonId} · 选择你的排位阵营</p>
+                      <p className="mt-1 text-xs leading-5 text-on-surface-muted">阵营只影响称号和阵营榜名次，不影响悬赏金结算或匹配；之后可更换，但会清空本赛季排位进度。</p>
+                      <div className="mt-3 grid gap-2 @[640px]:grid-cols-3">
+                        {RANK_FACTIONS.map((faction) => (
+                          <button
+                            key={faction.id}
+                            type="button"
+                            onClick={() => requestFactionChange(faction.id)}
+                            className={`min-h-16 rounded-lg border px-3 py-2 text-left transition-colors ${faction.className}`}
+                          >
+                            <span className="block text-sm font-black text-on-surface">{faction.name}</span>
+                            <span className="mt-1 block text-[11px] text-on-surface">完成定级后获得对应阵营称号</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <p className="text-xs font-bold text-primary">{RANK_FACTION_NAMES[rankProfile.faction]} · {rankProfile.seasonId}</p>
+                        <p className="mt-1 text-[11px] font-bold text-on-surface-muted">当前段位</p>
+                        <div className="mt-0.5 flex min-h-7 min-w-0 flex-wrap items-center gap-2">
+                          {rankProfile.placementGames < rankProfile.placementRequired
+                            ? <span className="text-lg font-black text-on-surface">定级中 {rankProfile.placementGames}/{rankProfile.placementRequired}</span>
+                            : <RankTierBadge faction={rankProfile.faction} tier={rankProfile.tier} division={rankProfile.division} className="text-sm" />}
+                          <LeaderChampionBadgeList leaderNumbers={rankProfile.championLeaderNumbers} maxVisible={2} />
+                        </div>
+                        <p className="mt-1 text-xs font-bold text-primary">悬赏金 {formatRankBounty(rankProfile.rankPoints)}</p>
+                      </div>
+                      <p className="mt-2 text-xs text-on-surface-muted">战绩 {rankProfile.wins} 胜 / {rankProfile.losses} 负 · 北京时间 {new Date(rankProfile.seasonEndsAtUtc).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "medium", timeStyle: "short" })} 截止</p>
+                      <div className="mt-2 grid grid-cols-2 border-y border-outline" aria-label="排位阵营操作">
+                        <button
+                          type="button"
+                          aria-expanded={factionEditorOpen}
+                          aria-controls="rank-faction-editor"
+                          onClick={() => {
+                            setFactionEditorOpen((open) => !open);
+                            setRankRulesOpen(false);
+                          }}
+                          className="min-h-11 px-2 text-left text-sm font-bold text-primary transition-colors hover:bg-primary/10/30"
+                        >
+                          更换阵营
+                        </button>
+                        <button
+                          type="button"
+                          aria-expanded={rankRulesOpen}
+                          aria-controls="rank-faction-rules"
+                          onClick={() => {
+                            setRankRulesOpen((open) => !open);
+                            setFactionEditorOpen(false);
+                          }}
+                          title="阵营规则" className={styles.iconButton + " justify-self-end"}
+                        >
+                          <CircleHelp size={18} aria-hidden="true" /><span className="sr-only">阵营规则</span>
+                        </button>
+                      </div>
+                      {factionEditorOpen && (
+                        <div id="rank-faction-editor" className="mt-2">
+                          <p className="mb-2 text-xs leading-5 text-on-surface-muted">更换后将清空本赛季悬赏金、定级进度和战绩，并从头定级。</p>
+                          <div className="grid gap-2 @[640px]:grid-cols-3">
+                            {RANK_FACTIONS.map((faction) => (
+                              <button
+                                key={faction.id}
+                                type="button"
+                                disabled={faction.id === rankProfile.faction}
+                                onClick={() => requestFactionChange(faction.id)}
+                                className={`min-h-16 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${faction.className}`}
+                              >
+                                <span className="block text-sm font-black text-on-surface">{faction.id === rankProfile.faction ? `${faction.name}（当前）` : faction.name}</span>
+                                <span className="mt-1 block text-[11px] text-on-surface">{faction.id === rankProfile.faction ? `当前段位：${rankProfile.tier}${rankProfile.division ? ` ${["", "I", "II", "III"][rankProfile.division]}` : ""}` : "更换后重新参加定级赛"}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {rankRulesOpen && <RankFactionRules currentFaction={rankProfile.faction} />}
+                    </>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={handleMatch}
+                disabled={!canQueue}
+                className={styles.primary + " h-12 w-full"}
+              >
+                开始{matchQueueLabel}匹配
+              </button>
+            </>
+          )}
+          {matchState === "submitting" && (
+            <p role="status" className="py-2 text-center font-bold text-primary">正在提交匹配…</p>
+          )}
+          {matchState === "matching" && (
+            <div className="flex flex-col items-center gap-3 py-2" role="status">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              <p className="font-bold text-primary">正在寻找{matchQueueLabel}对手…</p>
+              {environment && <p className="text-sm text-on-surface-muted">当前环境 {environment.name}</p>}
+              <button type="button" onClick={handleCancelMatch} className="min-h-11 rounded-lg px-4 text-sm text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface">
+                取消匹配
+              </button>
+            </div>
+          )}
+          {matchState === "matched" && (
+            <div className="py-2 text-center" role="status">
+              <p className="font-bold text-success">匹配成功</p>
+              <p className="mt-2 text-sm text-on-surface">对手：<strong className="text-on-surface"><PlayerName name={opponentName} /></strong></p>
+              <p className="mt-1 text-sm text-on-surface-muted">正在进入牌桌…</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {playMode === "practice" && (
+        <div className="flex flex-col gap-4">
+          <ModeHeading title="单人练习" helpLabel="单人练习说明" onClick={() => setPracticeRuleOpen(true)} />
+          <div>
+            <p className="mb-2 text-sm text-on-surface-muted">先手方</p>
+            <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="练习先手方">
+              <button type="button" onClick={() => setPracticeGoFirst(true)} aria-pressed={practiceGoFirst} className="min-h-11 rounded-lg text-sm font-bold">一号位</button>
+              <button type="button" onClick={() => setPracticeGoFirst(false)} aria-pressed={!practiceGoFirst} className="min-h-11 rounded-lg text-sm font-bold">二号位</button>
+            </div>
+          </div>
+          <label className="grid gap-2 text-sm text-on-surface-muted">
+            二号位卡组
+            <select
+              className="min-h-11 rounded-lg border border-outline bg-surface px-3 text-on-surface"
+              value={opponentDeckName}
+              onChange={(event) => setOpponentDeckName(event.target.value)}
+            >
+              <option value="">使用当前卡组</option>
+              {Object.entries(savedDecks).filter(([, deck]) => deck.cards.length === 50).map(([name]) =>
+                <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={handlePractice} disabled={!canEnter || matchState !== "idle"} className={styles.primary + " h-12 w-full"}>
+            开始练习
+          </button>
+        </div>
+      )}
+
+      {playMode === "friend" && (
+        <div className="flex flex-col gap-4">
+          {roomMode === "none" && !roomCode && (
+            <>
+              <ModeHeading title="好友房" helpLabel="好友房规则" onClick={() => setFriendRuleOpen(true)} />
+              <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="好友房玩法">
+                <button type="button" onClick={() => setFriendHexMode(false)} aria-pressed={!friendHexMode} className="min-h-11 px-3 text-sm font-bold">普通模式</button>
+                <button type="button" onClick={() => setFriendHexMode(true)} aria-pressed={friendHexMode} className="min-h-11 px-3 text-sm font-bold">海克斯模式</button>
+              </div>
+              <label className={styles.roomRules}>
+                <input type="checkbox" checked={applyBanList} onChange={(event) => setApplyBanList(event.target.checked)} />
+                创建房间时应用禁卡表
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" onClick={handleCreateRoom} disabled={!canEnter} className={styles.primary}><Plus size={17} aria-hidden="true" />创建房间</button>
+                <button type="button" onClick={handleJoinRoom} disabled={!canEnter} className={styles.secondary}><ArrowRight size={17} aria-hidden="true" />加入房间</button>
+              </div>
+            </>
+          )}
+
+          {!roomCode && roomMode === "create" && roomOperation === "creating" && (
+            <div className="flex flex-col items-center gap-3 py-2" role="status">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              <p className="font-bold text-primary">正在创建房间…</p>
+              <button type="button" onClick={handleCancelRoom} className={styles.secondary}>取消</button>
+            </div>
+          )}
+
+          {roomCode && roomMode === "create" && (
+            <div className="flex flex-col items-center gap-3 py-1" role="status">
+              <div className={styles.codeRow}>
+                <span>房间码</span>
+                <strong className="select-all font-mono text-2xl tracking-widest">{roomCode}</strong>
+                <CopyCodeButton code={roomCode} label="复制房间码" />
+              </div>
+              <button type="button" onClick={handleCancelRoom} className={styles.secondary}>取消房间</button>
+              <p className="text-sm text-on-surface-muted">等待对手加入…</p>
+            </div>
+          )}
+
+          {roomMode === "join" && !roomCode && (
+            <div className="flex flex-col gap-3">
+              <label htmlFor="join-room-code" className="text-sm font-medium text-on-surface">房间码</label>
+              <input
+                id="join-room-code"
+                value={joinInput}
+                onChange={(e) => setJoinInput(e.target.value.toUpperCase())}
+                placeholder="输入 6 位房间码"
+                maxLength={6}
+                autoCapitalize="characters"
+                className="h-12 w-full rounded-none border-0 border-b border-outline bg-transparent px-0 text-center font-mono text-lg tracking-[0.2em] text-on-surface outline-none transition-[border-color] focus:border-primary focus:ring-0"
+                onKeyDown={(e) => e.key === "Enter" && confirmJoinRoom()}
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" onClick={handleCancelRoom} className={styles.secondary}>取消</button>
+                <button
+                  type="button"
+                  onClick={confirmJoinRoom}
+                  disabled={joinInput.trim().length < 6 || roomOperation === "joining" || connState !== "connected"}
+                  className={styles.primary}
+                >
+                  {roomOperation === "joining" ? "正在加入…" : "加入房间"}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {entryHint && matchState === "idle" && roomOperation === "idle" && (
+        <p className={styles.hint}>{entryHint}</p>
+      )}
+    </>
+  );
+
   return (
     <div data-paper-ui data-lobby-workspace className="h-full">
       <div className="h-full min-w-0 overflow-y-auto px-4 py-3 [scrollbar-gutter:stable_both-edges] @[640px]:p-6">
@@ -357,288 +618,35 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
             <div className={styles.modeBar} role="group" aria-label="对战模式">
               {LOBBY_MODES.map(({ id, label, Icon }) => {
                 const selected = activeMode === id;
+                const panelId = `lobby-mode-${id}-content`;
                 const StatusIcon = selected ? Check : ChevronRight;
                 return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={styles.modeOption}
-                    data-mode={id}
-                    onClick={() => selectMode(id)}
-                    disabled={modeLocked && !selected}
-                    aria-pressed={selected}
-                    aria-controls={selected ? "lobby-mode-content" : undefined}
-                  >
-                    <span className={styles.modeIcon}><Icon size={25} aria-hidden="true" /></span>
-                    <span className={styles.modeContent}>
-                      <span className={styles.modeName}>{label}</span>
-                      {selected && id === "practice" && <span className={styles.activity}>一人控制双方 · 可回溯到任意一步</span>}
-                      {selected && id !== "friend" && id !== "practice" &&
-                        <ActivityLine mode={id} activity={connState === "connected" ? activity?.[id] : undefined} />}
-                    </span>
-                    <StatusIcon className={styles.modeStatus} size={21} aria-hidden="true" />
-                  </button>
+                  <div key={id}>
+                    <button
+                      type="button"
+                      className={styles.modeOption}
+                      data-mode={id}
+                      onClick={() => selectMode(id)}
+                      disabled={modeLocked && !selected}
+                      aria-expanded={selected}
+                      aria-controls={panelId}
+                    >
+                      <span className={styles.modeIcon}><Icon size={25} aria-hidden="true" /></span>
+                      <span className={styles.modeContent}>
+                        <span className={styles.modeName}>{label}</span>
+                        {selected && id === "practice" && <span className={styles.activity}>一人控制双方 · 可回溯到任意一步</span>}
+                        {selected && id !== "friend" && id !== "practice" &&
+                          <ActivityLine mode={id} activity={connState === "connected" ? activity?.[id] : undefined} />}
+                      </span>
+                      <StatusIcon className={styles.modeStatus} size={21} aria-hidden="true" />
+                    </button>
+                    <section id={panelId} className={styles.playBody} aria-label="对战设置" hidden={!selected}>
+                      {selected && modeContent}
+                    </section>
+                  </div>
                 );
               })}
             </div>
-            <section id="lobby-mode-content" className={styles.playBody} aria-label="对战设置">
-              {playMode === "match" && (
-                <div className="flex flex-col gap-3">
-                  {matchState === "idle" && (
-                    <>
-                      <ModeHeading title="公开匹配" helpLabel="匹配规则" onClick={() => setMatchRuleOpen(true)} />
-                      {!isHex && !isExpansion && <div className={styles.choices + " grid grid-cols-2"} aria-label={isRanked ? "排位模式" : "休闲模式"}>
-                          <button
-                            type="button"
-                            onClick={() => useNetStore.getState().setMatchQueueKind(isRanked ? "ranked" : "casualStandard")}
-                            aria-pressed={rankedMode === "standard"}
-                            className="min-h-11 rounded-lg px-3 text-sm font-black"
-                          >
-                            标准
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => useNetStore.getState().setMatchQueueKind(isRanked ? "rankedWild" : "casual")}
-                            aria-pressed={rankedMode === "wild"}
-                            className="min-h-11 rounded-lg px-3 text-sm font-black"
-                          >
-                            超限
-                          </button>
-                        </div>}
-
-                      {environment && <details className="rounded-lg border border-outline/40 px-3 text-sm">
-                        <summary className="py-2 font-bold text-primary" data-match-environment aria-live="polite">
-                          当前环境 {environment.name}
-                        </summary>
-                        <dl className="grid gap-2 pb-3 text-xs leading-5 text-on-surface-muted">
-                          <div>
-                            <dt className="font-bold">可用卡集</dt>
-                            <dd>{environment.allowedSets.join("、") || "按当前模式规则开放"}</dd>
-                          </div>
-                          <div>
-                            <dt className="font-bold">额外禁卡</dt>
-                            <dd>{environment.bannedCards.join("、") || "无"}</dd>
-                          </div>
-                        </dl>
-                      </details>}
-
-                      {isRanked && rankProfile && (isHunterSeason ? <HunterSeasonPanel profile={rankProfile} mode={rankedMode} /> : (
-                        <div className="rounded-xl border border-primary/30 bg-primary-tint/40 p-3">
-                          {!rankProfile.faction ? (
-                            <div>
-                              <p className="text-sm font-black text-primary">{rankProfile.seasonId} · 选择你的排位阵营</p>
-                              <p className="mt-1 text-xs leading-5 text-on-surface-muted">阵营只影响称号和阵营榜名次，不影响悬赏金结算或匹配；之后可更换，但会清空本赛季排位进度。</p>
-                              <div className="mt-3 grid gap-2 @[640px]:grid-cols-3">
-                                {RANK_FACTIONS.map((faction) => (
-                                  <button
-                                    key={faction.id}
-                                    type="button"
-                                    onClick={() => requestFactionChange(faction.id)}
-                                    className={`min-h-16 rounded-lg border px-3 py-2 text-left transition-colors ${faction.className}`}
-                                  >
-                                    <span className="block text-sm font-black text-on-surface">{faction.name}</span>
-                                    <span className="mt-1 block text-[11px] text-on-surface">完成定级后获得对应阵营称号</span>
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          ) : (
-                            <>
-                              <div>
-                                <p className="text-xs font-bold text-primary">{RANK_FACTION_NAMES[rankProfile.faction]} · {rankProfile.seasonId}</p>
-                                <p className="mt-1 text-[11px] font-bold text-on-surface-muted">当前段位</p>
-                                <div className="mt-0.5 flex min-h-7 min-w-0 flex-wrap items-center gap-2">
-                                  {rankProfile.placementGames < rankProfile.placementRequired
-                                    ? <span className="text-lg font-black text-on-surface">定级中 {rankProfile.placementGames}/{rankProfile.placementRequired}</span>
-                                    : <RankTierBadge faction={rankProfile.faction} tier={rankProfile.tier} division={rankProfile.division} className="text-sm" />}
-                                  <LeaderChampionBadgeList leaderNumbers={rankProfile.championLeaderNumbers} maxVisible={2} />
-                                </div>
-                                <p className="mt-1 text-xs font-bold text-primary">悬赏金 {formatRankBounty(rankProfile.rankPoints)}</p>
-                              </div>
-                              <p className="mt-2 text-xs text-on-surface-muted">战绩 {rankProfile.wins} 胜 / {rankProfile.losses} 负 · 北京时间 {new Date(rankProfile.seasonEndsAtUtc).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "medium", timeStyle: "short" })} 截止</p>
-                              <div className="mt-2 grid grid-cols-2 border-y border-outline" aria-label="排位阵营操作">
-                                <button
-                                  type="button"
-                                  aria-expanded={factionEditorOpen}
-                                  aria-controls="rank-faction-editor"
-                                  onClick={() => {
-                                    setFactionEditorOpen((open) => !open);
-                                    setRankRulesOpen(false);
-                                  }}
-                                  className="min-h-11 px-2 text-left text-sm font-bold text-primary transition-colors hover:bg-primary/10/30"
-                                >
-                                  更换阵营
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-expanded={rankRulesOpen}
-                                  aria-controls="rank-faction-rules"
-                                  onClick={() => {
-                                    setRankRulesOpen((open) => !open);
-                                    setFactionEditorOpen(false);
-                                  }}
-                                  title="阵营规则" className={styles.iconButton + " justify-self-end"}
-                                >
-                                  <CircleHelp size={18} aria-hidden="true" /><span className="sr-only">阵营规则</span>
-                                </button>
-                              </div>
-                              {factionEditorOpen && (
-                                <div id="rank-faction-editor" className="mt-2">
-                                  <p className="mb-2 text-xs leading-5 text-on-surface-muted">更换后将清空本赛季悬赏金、定级进度和战绩，并从头定级。</p>
-                                  <div className="grid gap-2 @[640px]:grid-cols-3">
-                                    {RANK_FACTIONS.map((faction) => (
-                                      <button
-                                        key={faction.id}
-                                        type="button"
-                                        disabled={faction.id === rankProfile.faction}
-                                        onClick={() => requestFactionChange(faction.id)}
-                                        className={`min-h-16 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${faction.className}`}
-                                      >
-                                        <span className="block text-sm font-black text-on-surface">{faction.id === rankProfile.faction ? `${faction.name}（当前）` : faction.name}</span>
-                                        <span className="mt-1 block text-[11px] text-on-surface">{faction.id === rankProfile.faction ? `当前段位：${rankProfile.tier}${rankProfile.division ? ` ${["", "I", "II", "III"][rankProfile.division]}` : ""}` : "更换后重新参加定级赛"}</span>
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                              {rankRulesOpen && <RankFactionRules currentFaction={rankProfile.faction} />}
-                            </>
-                          )}
-                        </div>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={handleMatch}
-                        disabled={!canQueue}
-                        className={styles.primary + " h-12 w-full"}
-                      >
-                        开始{matchQueueLabel}匹配
-                      </button>
-                    </>
-                  )}
-                  {matchState === "submitting" && (
-                    <p role="status" className="py-2 text-center font-bold text-primary">正在提交匹配…</p>
-                  )}
-                  {matchState === "matching" && (
-                    <div className="flex flex-col items-center gap-3 py-2" role="status">
-                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                      <p className="font-bold text-primary">正在寻找{matchQueueLabel}对手…</p>
-                      {environment && <p className="text-sm text-on-surface-muted">当前环境 {environment.name}</p>}
-                      <button type="button" onClick={handleCancelMatch} className="min-h-11 rounded-lg px-4 text-sm text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface">
-                        取消匹配
-                      </button>
-                    </div>
-                  )}
-                  {matchState === "matched" && (
-                    <div className="py-2 text-center" role="status">
-                      <p className="font-bold text-success">匹配成功</p>
-                      <p className="mt-2 text-sm text-on-surface">对手：<strong className="text-on-surface"><PlayerName name={opponentName} /></strong></p>
-                      <p className="mt-1 text-sm text-on-surface-muted">正在进入牌桌…</p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {playMode === "practice" && (
-                <div className="flex flex-col gap-4">
-                  <ModeHeading title="单人练习" helpLabel="单人练习说明" onClick={() => setPracticeRuleOpen(true)} />
-                  <div>
-                    <p className="mb-2 text-sm text-on-surface-muted">先手方</p>
-                    <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="练习先手方">
-                      <button type="button" onClick={() => setPracticeGoFirst(true)} aria-pressed={practiceGoFirst} className="min-h-11 rounded-lg text-sm font-bold">一号位</button>
-                      <button type="button" onClick={() => setPracticeGoFirst(false)} aria-pressed={!practiceGoFirst} className="min-h-11 rounded-lg text-sm font-bold">二号位</button>
-                    </div>
-                  </div>
-                  <label className="grid gap-2 text-sm text-on-surface-muted">
-                    二号位卡组
-                    <select
-                      className="min-h-11 rounded-lg border border-outline bg-surface px-3 text-on-surface"
-                      value={opponentDeckName}
-                      onChange={(event) => setOpponentDeckName(event.target.value)}
-                    >
-                      <option value="">使用当前卡组</option>
-                      {Object.entries(savedDecks).filter(([, deck]) => deck.cards.length === 50).map(([name]) =>
-                        <option key={name} value={name}>{name}</option>)}
-                    </select>
-                  </label>
-                  <button type="button" onClick={handlePractice} disabled={!canEnter || matchState !== "idle"} className={styles.primary + " h-12 w-full"}>
-                    开始练习
-                  </button>
-                </div>
-              )}
-
-              {playMode === "friend" && (
-                <div className="flex flex-col gap-4">
-                  {roomMode === "none" && !roomCode && (
-                    <>
-                      <ModeHeading title="好友房" helpLabel="好友房规则" onClick={() => setFriendRuleOpen(true)} />
-                      <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="好友房玩法">
-                        <button type="button" onClick={() => setFriendHexMode(false)} aria-pressed={!friendHexMode} className="min-h-11 px-3 text-sm font-bold">普通模式</button>
-                        <button type="button" onClick={() => setFriendHexMode(true)} aria-pressed={friendHexMode} className="min-h-11 px-3 text-sm font-bold">海克斯模式</button>
-                      </div>
-                      <label className={styles.roomRules}>
-                        <input type="checkbox" checked={applyBanList} onChange={(event) => setApplyBanList(event.target.checked)} />
-                        创建房间时应用禁卡表
-                      </label>
-                      <div className="grid grid-cols-2 gap-3">
-                        <button type="button" onClick={handleCreateRoom} disabled={!canEnter} className={styles.primary}><Plus size={17} aria-hidden="true" />创建房间</button>
-                        <button type="button" onClick={handleJoinRoom} disabled={!canEnter} className={styles.secondary}><ArrowRight size={17} aria-hidden="true" />加入房间</button>
-                      </div>
-                    </>
-                  )}
-
-                  {!roomCode && roomMode === "create" && roomOperation === "creating" && (
-                    <div className="flex flex-col items-center gap-3 py-2" role="status">
-                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                      <p className="font-bold text-primary">正在创建房间…</p>
-                      <button type="button" onClick={handleCancelRoom} className={styles.secondary}>取消</button>
-                    </div>
-                  )}
-
-                  {roomCode && roomMode === "create" && (
-                    <div className="flex flex-col items-center gap-3 py-1" role="status">
-                      <div className={styles.codeRow}>
-                        <span>房间码</span>
-                        <strong className="select-all font-mono text-2xl tracking-widest">{roomCode}</strong>
-                        <CopyCodeButton code={roomCode} label="复制房间码" />
-                      </div>
-                      <button type="button" onClick={handleCancelRoom} className={styles.secondary}>取消房间</button>
-                      <p className="text-sm text-on-surface-muted">等待对手加入…</p>
-                    </div>
-                  )}
-
-                  {roomMode === "join" && !roomCode && (
-                    <div className="flex flex-col gap-3">
-                      <label htmlFor="join-room-code" className="text-sm font-medium text-on-surface">房间码</label>
-                      <input
-                        id="join-room-code"
-                        value={joinInput}
-                        onChange={(e) => setJoinInput(e.target.value.toUpperCase())}
-                        placeholder="输入 6 位房间码"
-                        maxLength={6}
-                        autoCapitalize="characters"
-                        className="h-12 w-full rounded-none border-0 border-b border-outline bg-transparent px-0 text-center font-mono text-lg tracking-[0.2em] text-on-surface outline-none transition-[border-color] focus:border-primary focus:ring-0"
-                        onKeyDown={(e) => e.key === "Enter" && confirmJoinRoom()}
-                      />
-                      <div className="grid grid-cols-2 gap-3">
-                        <button type="button" onClick={handleCancelRoom} className={styles.secondary}>取消</button>
-                        <button
-                          type="button"
-                          onClick={confirmJoinRoom}
-                          disabled={joinInput.trim().length < 6 || roomOperation === "joining" || connState !== "connected"}
-                          className={styles.primary}
-                        >
-                          {roomOperation === "joining" ? "正在加入…" : "加入房间"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-              {entryHint && matchState === "idle" && roomOperation === "idle" && (
-                <p className={styles.hint}>{entryHint}</p>
-              )}
-            </section>
             <SpectateSettingsPanel locked={modeLocked} />
           </div>
           <aside aria-label="平台声明" className="px-1 pb-3 text-xs leading-5 text-on-surface-muted">
