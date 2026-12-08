@@ -1,15 +1,193 @@
-.friend { display:flex; min-height:46px; align-items:flex-end; justify-content:space-between; gap:6px; border-bottom:1px solid #dedad7 }
-.identity { display:flex; align-items:center; gap:8px; min-width:0; padding:0 0 6px 2px; font-weight:700 }
-.dot { position:relative; flex:none; width:10px; height:10px; border-radius:50%; background:#21804d }
-.dot[data-state="对战中"] { background:#ba353c }
-.dot[data-state="离线"] { background:#858389 }
-.dot:hover::after { content:attr(data-state); position:absolute; z-index:1; bottom:calc(100% + 3px); left:0; padding:2px 6px; background:#28232b; color:white; font-size:12px; white-space:nowrap; pointer-events:none }
-.actions { display:flex; align-items:flex-end; flex:none }
-.actions .action { display:grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:0; background:transparent; color:var(--muted-ink); box-shadow:none }
-.actions .action svg { width:18px; height:18px; stroke-width:1.7 }
-.actions .action:enabled:hover { background:linear-gradient(#eadcc2,#eadcc2) center bottom / 100% 27px no-repeat; color:#332b20 }
-.actions .action:focus-visible { outline:2px solid #493179; outline-offset:-2px }
-.actions .action:disabled { opacity:.5 }
-.confirm { margin:auto; max-width:calc(100% - 2rem); padding:20px; border:1px solid #ccc; border-radius:8px; background:var(--paper); color:var(--ink) }
-.confirm::backdrop { background:#20162966 }
-@media (pointer:coarse) { .actions .action { width:44px; height:44px } }
+/*
+ * 好友栏字号按屏幕宽度分四档。2K 屏有两种常见情况：原生 2560（CSS 像素 2560）
+ * 和 2K 笔记本常见的 125%/150% 缩放（CSS 像素 1707~2048），所以断点取 1600 / 1900 / 2300。
+ * 所有尺寸走同一组变量，避免逐个选择器改字号时漏掉状态文字或角标。
+ */
+.groups {
+  --dock-name: 14px;
+  --dock-presence: 11px;
+  --dock-group: 11.5px;
+  --dock-count: 10.5px;
+  --dock-avatar: 36px;
+  --dock-avatar-font: 15px;
+  --dock-row-min: 52px;
+  --dock-action: 34px;
+  --dock-icon: 17px;
+  --dock-gap: 9px;
+  --dock-menu-font: 13.5px;
+  --dock-badge-name: 11.5px;
+  --dock-badge-number: 9.5px;
+
+  display:flex; flex-direction:column; gap:14px;
+}
+@container (min-width: 1600px) {
+  .groups {
+    --dock-name: 16px;
+    --dock-presence: 12.5px;
+    --dock-group: 12.5px;
+    --dock-count: 11.5px;
+    --dock-avatar: 40px;
+    --dock-avatar-font: 17px;
+    --dock-row-min: 58px;
+    --dock-action: 36px;
+    --dock-icon: 18px;
+    --dock-gap: 10px;
+    --dock-menu-font: 15px;
+    --dock-badge-name: 13px;
+    --dock-badge-number: 11px;
+  }
+}
+@container (min-width: 1900px) {
+  .groups {
+    --dock-name: 18px;
+    --dock-presence: 14px;
+    --dock-group: 14px;
+    --dock-count: 13px;
+    --dock-avatar: 46px;
+    --dock-avatar-font: 19px;
+    --dock-row-min: 70px;
+    --dock-action: 40px;
+    --dock-icon: 20px;
+    --dock-gap: 12px;
+    --dock-menu-font: 16.5px;
+    --dock-badge-name: 14.5px;
+    --dock-badge-number: 12.5px;
+  }
+}
+@container (min-width: 2300px) {
+  .groups {
+    --dock-name: 20px;
+    --dock-presence: 15.5px;
+    --dock-group: 15px;
+    --dock-count: 14px;
+    --dock-avatar: 52px;
+    --dock-avatar-font: 21px;
+    --dock-row-min: 78px;
+    --dock-action: 44px;
+    --dock-icon: 22px;
+    --dock-gap: 13px;
+    --dock-menu-font: 18px;
+    --dock-badge-name: 16px;
+    --dock-badge-number: 14px;
+  }
+}
+
+.group { display:flex; flex-direction:column; gap:7px }
+.groupTitle {
+  display:flex; align-items:center; gap:6px; margin:0;
+  color:var(--color-on-surface-muted, #52525b);
+  font-family:var(--font-mono, ui-monospace);
+  font-size:var(--dock-group); font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+}
+.groupCount {
+  min-width:18px; padding:0 5px; border-radius:9999px;
+  background:var(--color-surface-subtle, #ececf0); color:var(--color-on-surface-muted, #52525b);
+  font-size:var(--dock-count); line-height:18px; text-align:center; letter-spacing:0;
+}
+.list { display:flex; flex-direction:column; gap:5px; margin:0; padding:0; list-style:none }
+
+/* 悬浮栏内每行是紧凑卡片：头像 + 昵称/称号 + 图标操作，操作区不换行。 */
+.friend {
+  display:flex; align-items:center; gap:var(--dock-gap); min-height:var(--dock-row-min);
+  padding:6px 5px 6px 7px; border:1px solid transparent; border-radius:10px;
+  background:transparent;
+  transition:background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.friend:hover, .friend:focus-within {
+  border-color:var(--color-outline, #d4d4dc);
+  background:var(--color-surface-subtle, #ececf0);
+}
+
+.avatar {
+  position:relative; display:grid; place-items:center; flex:none;
+  width:var(--dock-avatar); height:var(--dock-avatar); border-radius:50%;
+  color:#fff; font-size:var(--dock-avatar-font); font-weight:900; line-height:1;
+  box-shadow:inset 0 0 0 1px rgb(255 255 255 / .28);
+  filter:grayscale(1) brightness(.82);
+}
+.avatar[data-online="true"] { filter:none }
+.busyMark {
+  position:absolute; right:-3px; bottom:-3px;
+  display:grid; place-items:center; width:16px; height:16px; border-radius:50%;
+  background:#ba353c; color:#fff; font-size:9.5px; line-height:1;
+  box-shadow:0 0 0 2px var(--color-surface, #fff);
+}
+
+.names { display:flex; min-width:0; flex:1 1 auto; flex-direction:column; gap:3px }
+/* 昵称必须单行省略：PlayerName 内部允许任意换行，这里在容器上强制截断，避免长昵称挤掉操作区。
+   2K 以上面板更宽、行更高，放宽为可换行，让长昵称能读全。 */
+.name { display:block; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--dock-name); font-weight:700; line-height:1.3 }
+.name :where(span) { white-space:nowrap; overflow-wrap:normal; overflow:hidden; text-overflow:ellipsis; max-width:100% }
+@container (min-width: 1600px) {
+  .name, .name :where(span) { white-space:normal; overflow-wrap:anywhere; text-overflow:clip; }
+}
+.meta { display:flex; align-items:center; gap:7px; min-width:0; flex-wrap:wrap; row-gap:3px }
+/* 称号徽章内部是固定字号；这里随档位补一档，避免昵称放大后徽章显得缩水。 */
+.badges { min-width:0; max-width:100%; flex-wrap:wrap }
+.badges [data-leader-champion] > span:first-child { font-size:var(--dock-badge-name) }
+.badges [data-leader-champion] > span:last-child { font-size:var(--dock-badge-number) }
+
+/* 状态用文字+小色点双编码，避免只靠颜色传达。 */
+.presence {
+  display:inline-flex; align-items:center; gap:4px; flex:none;
+  font-size:var(--dock-presence); font-weight:700; white-space:nowrap;
+}
+.presence::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor }
+.presence[data-state="idle"] { color:#1b7a43 }
+.presence[data-state="matching"] { color:#b36205 }
+.presence[data-state="playing"] { color:#ba1a1a }
+.presence[data-state="spectating"] { color:#563879 }
+.presence[data-state="offline"] { color:var(--color-on-surface-muted, #52525b) }
+
+.actions { display:flex; align-items:center; flex:none; gap:1px }
+.actions .action {
+  display:grid; place-items:center; width:var(--dock-action); height:var(--dock-action); padding:0;
+  border:0; border-radius:7px; background:transparent; color:var(--muted-ink); box-shadow:none;
+  cursor:pointer;
+  transition:background-color 120ms ease-out, color 120ms ease-out;
+}
+.actions .action svg { width:var(--dock-icon); height:var(--dock-icon); stroke-width:1.7 }
+.actions .action:enabled:hover { background:var(--color-surface, #fff); color:var(--color-primary, #563879) }
+.actions .action.danger:enabled:hover { background:rgb(186 26 26 / .1); color:#ba1a1a }
+.actions .action:focus-visible { outline:2px solid #493179; outline-offset:1px }
+.actions .action:disabled { opacity:.45; cursor:not-allowed }
+
+/* 精细指针（鼠标）常显四个图标；触屏收起为「更多」菜单，避免窄屏里点错。 */
+.coarseOnly { display:none !important }
+.more { position:relative; display:none }
+
+.menu {
+  position:absolute; right:0; top:calc(100% + 4px); z-index:10;
+  display:flex; flex-direction:column; min-width:9.5rem; padding:4px;
+  border:1px solid var(--color-outline, #d4d4dc); border-radius:10px;
+  background:var(--color-surface, #fff);
+  box-shadow:0 16px 32px -12px rgb(24 24 27 / .38);
+}
+.menu :is(button, a), .menuItem {
+  display:flex; align-items:center; gap:9px; width:100%; min-height:44px; padding:0 11px;
+  border:0; border-radius:7px; background:transparent; color:var(--color-on-surface, #18181b);
+  font-size:var(--dock-menu-font); font-weight:600; text-align:left; white-space:nowrap; cursor:pointer;
+}
+.menu :is(button, a):hover, .menuItem:hover { background:var(--color-surface-subtle, #ececf0) }
+.menu :is(button, a) svg { width:var(--dock-icon); height:var(--dock-icon); flex:none }
+.menuDanger { color:#ba1a1a !important }
+.menuDanger:hover { background:rgb(186 26 26 / .1) !important }
+
+.empty {
+  margin:0; padding:18px; border:1px dashed var(--color-outline-strong, #b4b4c2); border-radius:12px;
+  background:var(--color-surface-background, #f5f5f7);
+  color:var(--color-on-surface-muted, #52525b); font-size:var(--dock-name); text-align:center;
+}
+
+.confirm { margin:auto; max-width:calc(100% - 2rem); padding:20px; border:1px solid var(--color-outline, #d4d4dc); border-radius:12px; background:var(--color-surface, #fff); color:var(--color-on-surface, #18181b) }
+.confirm::backdrop { background:color-mix(in srgb, var(--color-primary-dark, #241536) 45%, transparent) }
+
+@media (pointer:coarse) {
+  .fineOnly { display:none !important }
+  .coarseOnly { display:grid !important }
+  .more { display:block }
+  .actions .action { width:44px; height:44px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .friend, .actions .action { transition:none }
+}

@@ -39,6 +39,7 @@ export function useVirtualList({
   getGridMetrics,
 }: VirtualListOptions): VirtualListResult {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const scrollFrameRef = useRef(0);
   const [scrollTop, setScrollTop] = useState(0);
   const [leadingHeight, setLeadingHeight] = useState(0);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number } | null>(null);
@@ -71,10 +72,13 @@ export function useVirtualList({
     visibleItems.push({ index: i, row, col });
   }
 
+  // 滚动事件按帧合并：一帧内只提交一次 scrollTop，避免高刷屏上每个 scroll 事件都触发整棵可见卡片重渲染。
   const handleScroll = useCallback(() => {
-    if (containerRef.current) {
-      setScrollTop(containerRef.current.scrollTop);
-    }
+    if (scrollFrameRef.current) return;
+    scrollFrameRef.current = requestAnimationFrame(() => {
+      scrollFrameRef.current = 0;
+      if (containerRef.current) setScrollTop(containerRef.current.scrollTop);
+    });
   }, []);
 
   // 监听容器宽度变化 + 滚动
@@ -95,6 +99,8 @@ export function useVirtualList({
     return () => {
       ro.disconnect();
       el.removeEventListener("scroll", handleScroll);
+      if (scrollFrameRef.current) cancelAnimationFrame(scrollFrameRef.current);
+      scrollFrameRef.current = 0;
     };
   }, [handleScroll, leadingContentRef]);
 

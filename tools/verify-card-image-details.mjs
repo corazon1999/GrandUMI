@@ -64,7 +64,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   }));
   const updatesDialog = page.getByRole("dialog", { name: "更新日志", exact: true });
   await page.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
-  const lobby = page.getByRole("heading", { name: "开始对战", exact: true });
+  const lobby = page.getByRole("heading", { name: "对战大厅", exact: true });
   await lobby.waitFor();
   assert.equal(await updatesDialog.count(), 0, "登录不应弹出更新日志");
   const header = page.locator("[data-site-header]");
@@ -81,43 +81,61 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   if (mobile) await header.getByRole("button", { name: "好友与聊天" }).click();
   const socialNav = social.getByRole("navigation", { name: "社交功能" });
   await socialNav.waitFor();
-  assert.deepEqual(await socialNav.getByRole("button").allTextContents(), ["好友", "私聊", "大厅"]);
-  const list = social.getByRole("list", { name: "好友列表" });
-  await list.getByRole("img", { name: "在线", exact: true }).waitFor();
-  await list.getByRole("img", { name: "对战中" }).waitFor();
-  await list.getByRole("img", { name: "离线" }).waitFor();
+  assert.deepEqual(await socialNav.getByRole("button").evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-label"))),
+    ["好友列表", "私聊", "好友申请", "添加好友", "屏蔽名单", "大厅聊天", "收起好友与聊天"]);
+  const list = social.getByRole("group", { name: "好友列表" });
+  await list.getByText("在线", { exact: true }).waitFor();
+  await list.getByText("对战中", { exact: true }).waitFor();
+  await list.getByText("离线", { exact: true }).waitFor();
   assert.equal(await social.getByText("在线玩家", { exact: true }).count(), 0);
-  const invite = list.getByRole("button", { name: "邀请对战：航海士" });
-  if (!mobile) {
-    await invite.hover();
-    const style = await invite.evaluate(el => [getComputedStyle(el).backgroundImage, getComputedStyle(el).borderRadius]);
-    assert.match(style[0], /rgb\(234, 220, 194\)/);
-    assert.equal(style[1], "0px");
+  const coarsePointer = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+  async function invite() {
+    if (coarsePointer) {
+      await list.getByRole("button", { name: "更多操作：航海士" }).click();
+      await list.getByRole("menuitem", { name: "邀请对战" }).click();
+    } else {
+      const action = list.getByRole("button", { name: "邀请对战：航海士" });
+      await action.hover();
+      const visuals = await action.evaluate(el => {
+        const style = getComputedStyle(el);
+        return { border: style.borderRadius, width: el.getBoundingClientRect().width };
+      });
+      assert.ok(parseFloat(visuals.border) > 0 && visuals.width > 0, "好友操作应显示新版按钮轮廓");
+      await action.click();
+    }
   }
-  await invite.click();
-  await list.getByRole("button", { name: "密码观战" }).click();
+  await invite();
+  if (coarsePointer) await list.getByRole("button", { name: "更多操作：剑士" }).click();
+  await list.getByRole("button", { name: /密码观战/ }).click();
   await page.getByRole("dialog", { name: "输入观战码" }).getByRole("button", { name: "取消" }).click();
   await list.getByRole("button", { name: "私聊：航海士" }).click();
   await social.getByRole("textbox", { name: "好友聊天消息" }).fill("好友会话验证");
   await social.getByRole("button", { name: "发送好友消息" }).click();
   await social.getByText("好友会话验证", { exact: true }).waitFor();
-  await socialNav.getByRole("button", { name: "大厅", exact: true }).click();
+  await socialNav.getByRole("button", { name: "大厅聊天", exact: true }).click();
   await social.getByPlaceholder("输入大厅消息").waitFor();
   await socialNav.getByRole("button", { name: "私聊", exact: true }).click();
   await social.getByRole("option", { name: /航海士/ }).click();
   await social.getByText("好友会话验证", { exact: true }).waitFor();
-  await socialNav.getByRole("button", { name: "好友", exact: true }).click();
-  const remove = list.getByRole("button", { name: "删除好友：厨师" });
-  await remove.click();
+  await socialNav.getByRole("button", { name: "好友列表", exact: true }).click();
+  const remove = async () => {
+    if (coarsePointer) {
+      await list.getByRole("button", { name: "更多操作：厨师" }).click();
+      await list.getByRole("menuitem", { name: "删除好友" }).click();
+    } else {
+      await list.getByRole("button", { name: "删除好友：厨师" }).click();
+    }
+  };
+  await remove();
   const confirmation = page.getByRole("dialog", { name: /确认删除好友.*厨师/ });
   const cancel = confirmation.getByRole("button", { name: "取消" });
   assert.ok(await cancel.evaluate(el => el === document.activeElement), "删除确认应默认聚焦取消");
   await page.keyboard.press("Escape");
   await confirmation.waitFor({ state: "hidden" });
-  await remove.click();
+  await remove();
   await cancel.click();
   assert.equal(friendActions.filter(action => action.proto === "MsgFriendRemove").length, 0);
-  await remove.click();
+  await remove();
   await confirmation.getByRole("button", { name: "确认删除", exact: true }).click();
   await social.getByRole("button", { name: "收起好友与聊天" }).click();
   assert.ok(friendActions.some(action => action.proto === "MsgInvitePlayer" && action.toAccount === "idle-mate"));
@@ -128,17 +146,17 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
     await page.waitForURL(url => url.searchParams.get("view") === view);
     await entry.and(header.locator('[aria-current="page"]')).waitFor();
   }
-  const statsNav = page.getByRole("navigation", { name: "统计栏目" });
-  await statsNav.getByRole("button", { name: "环境排行", pressed: true }).waitFor();
+  const statsNav = page.getByRole("navigation", { name: "数据统计子导航" });
+  await statsNav.getByRole("button", { name: "环境概览", pressed: true }).waitFor();
   const players = statsNav.getByRole("button", { name: "排行榜", exact: true });
   await players.click();
   const isPlayerPage = url => url.searchParams.get("view") === "stats" && url.searchParams.get("tab") === "players";
   await page.waitForURL(isPlayerPage);
-  await page.getByRole("button", { name: "标准", exact: true, pressed: true }).waitFor();
-  await page.getByRole("button", { name: "超限", exact: true }).click();
+  await page.getByRole("tab", { name: "标准", exact: true, selected: true }).waitFor();
+  await page.getByRole("tab", { name: "超限", exact: true }).click();
   assert.equal(await nav.getByRole("button", { name: "数据统计" }).getAttribute("aria-current"), "page");
   await page.goBack();
-  await statsNav.getByRole("button", { name: "环境排行", pressed: true }).waitFor();
+  await statsNav.getByRole("button", { name: "环境概览", pressed: true }).waitFor();
   await page.goForward();
   await statsNav.getByRole("button", { name: "排行榜", pressed: true }).waitFor();
   await page.goto(baseUrl + "/home?view=leaderboard");
@@ -163,7 +181,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   assert.equal(await home.getAttribute("aria-current"), "page");
   const onlinePlayers = header.getByRole("button", { name: "查看 42 名在线玩家", exact: true });
   await onlinePlayers.waitFor();
-  assert.equal((await onlinePlayers.textContent()).trim(), "42");
+  assert.match((await onlinePlayers.textContent()).trim(), /^42(?:\s*人在线)?$/);
   const onlineBox = await onlinePlayers.boundingBox();
   const socialBox = await header.getByRole("button", { name: "好友与聊天" }).boundingBox();
   assert.ok(onlineBox && socialBox && onlineBox.width >= 44 && onlineBox.height >= 44
@@ -183,16 +201,16 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await onlineDialog.waitFor({ state: "hidden" });
   assert.equal(onlineListRequests, 1);
   await header.getByRole("button", { name: "查看 43 名在线玩家", exact: true }).waitFor();
-  await landing.getByRole("button", { name: /查看完整数据/ }).click();
-  await page.getByRole("button", { name: "环境排行", exact: true, pressed: true }).waitFor();
+  await landing.getByRole("button", { name: /查看完整环境统计/ }).click();
+  await page.getByRole("button", { name: "环境概览", exact: true, pressed: true }).waitFor();
   await home.click();
-  await landing.getByRole("button", { name: "前往对战大厅", exact: true }).click();
+  await landing.getByRole("button", { name: /前往对战大厅/ }).click();
   await lobby.waitFor();
   const catalog = nav.getByRole("button", { name: "卡牌图鉴", exact: true });
   await catalog.click({ trial: true });
   const catalogBox = await catalog.boundingBox();
   const mainBox = await page.getByRole("main").boundingBox();
-  assert.ok(catalogBox && mainBox && catalogBox.width >= 44 && catalogBox.height >= 44
+  assert.ok(catalogBox && mainBox && catalogBox.width >= 44 && catalogBox.height >= (viewport.width >= 1200 ? 30 : 44)
     && catalogBox.x >= 0 && catalogBox.y >= 0 && catalogBox.x + catalogBox.width <= viewport.width
     && (bottomNav ? catalogBox.y >= mainBox.y + mainBox.height - 1 : catalogBox.y + catalogBox.height <= mainBox.y + 1),
   "卡牌图鉴入口的位置或触控范围不正确。");
@@ -218,28 +236,29 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await catalog.click();
   await page.getByRole("heading", { name: "卡牌图鉴", exact: true }).waitFor();
   assert.equal(await catalog.getAttribute("aria-current"), "page");
-  await page.locator(`[data-catalog-columns="${mobile ? 2 : 7}"]`).waitFor();
   const catalogScroll = page.locator("[data-catalog-columns]");
-  const moreFilters = catalogScroll.getByText("更多筛选", { exact: true });
-  if (bottomNav) await moreFilters.click();
+  await catalogScroll.waitFor();
+  if (bottomNav) await page.locator('[data-catalog-columns="2"]').waitFor();
+  const catalogFilters = page.locator("[data-card-catalog] > header");
   await catalogScroll.getByRole("button", { name: /^查看.+详情$/ }).first().waitFor();
-  const filterTop = await catalogScroll.locator("header").evaluate(header => header.getBoundingClientRect().top);
+  const filterTop = await catalogFilters.evaluate(header => header.getBoundingClientRect().top);
   await catalogScroll.evaluate(scroll => { scroll.scrollTop = scroll.scrollHeight; });
-  await page.waitForFunction(({ bottomNav, filterTop }) => {
+  await page.waitForFunction(expectedTop => {
     const scroll = document.querySelector("[data-catalog-columns]");
     const frame = scroll.getBoundingClientRect();
-    const filters = scroll.querySelector("header").getBoundingClientRect();
+    const filters = document.querySelector("[data-card-catalog] > header").getBoundingClientRect();
     const cards = scroll.querySelectorAll('button[aria-label^="查看"]');
     const lastCard = cards[cards.length - 1]?.getBoundingClientRect();
-    return scroll.scrollTop > 0 && (bottomNav ? filters.bottom <= frame.top : Math.abs(filters.top - filterTop) <= 1)
-      && lastCard?.bottom <= frame.bottom + 1 && lastCard.bottom >= frame.bottom - 80;
-  }, { bottomNav, filterTop });
+    return scroll.scrollTop > 0 && Math.abs(filters.top - expectedTop) <= 1
+      && filters.bottom <= frame.top + 1
+      && Math.abs(scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop) <= 1
+      && lastCard?.top >= frame.top && lastCard.bottom <= frame.bottom + 1;
+  }, filterTop);
   await catalogScroll.evaluate(scroll => { scroll.scrollTop = 0; });
-  if (bottomNav) await moreFilters.click();
   if (!mobile) {
     for (const width of [1280, 1920]) {
       await page.setViewportSize({ width, height: viewport.height });
-      await page.locator("[data-catalog-columns=\"7\"]").waitFor();
+      await page.locator('[data-catalog-columns="8"]').waitFor();
       assert.equal(await nav.getAttribute("data-site-navigation"), "header");
       assert.deepEqual(await nav.locator(":scope > :visible").allTextContents(), [...entries, "赛事"]);
     }

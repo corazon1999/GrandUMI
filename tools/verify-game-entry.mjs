@@ -86,7 +86,7 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
     });
     try {
       await current.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
-      await current.getByRole("heading", { name: "开始对战", exact: true }).waitFor({ state: "visible" });
+      await current.getByRole("heading", { name: "对战大厅", exact: true }).waitFor({ state: "visible" });
       matched = true;
       const send = value => sockets.at(-1).send(JSON.stringify(value));
       if (mode === "storage-failure") {
