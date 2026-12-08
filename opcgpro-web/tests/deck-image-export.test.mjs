@@ -10,7 +10,7 @@ const [exporter, panel] = await Promise.all([
 
 test("领袖进入图首，主卡组按行展示卡号与持有数量", () => {
   assert.match(exporter, /drawHeader\(context, deckName, leader, leaderImage\)[\s\S]+entries\.forEach/);
-  assert.match(exporter, /Math\.ceil\(entries\.length \/ DECK_IMAGE_COLUMNS\)/);
+  assert.match(exporter, /Math\.ceil\(entries\.length \/ columns\)/);
   assert.match(exporter, /entry\.count/);
   assert.match(exporter, /fillText\(card\.number/);
   assert.match(exporter, /fitText\(context, deckName/);

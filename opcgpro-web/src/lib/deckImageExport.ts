@@ -4,14 +4,24 @@ import { CARD_BACK_SRC, displaySrc } from "@/lib/sprite";
 
 export const DECK_IMAGE_WIDTH = 1440;
 export const DECK_IMAGE_COLUMNS = 7;
+export const DECK_IMAGE_PORTRAIT_COLUMNS = 4;
 
-const MARGIN = 42;
-const GAP = 16;
-const CARD_WIDTH = Math.floor((DECK_IMAGE_WIDTH - MARGIN * 2 - GAP * (DECK_IMAGE_COLUMNS - 1)) / DECK_IMAGE_COLUMNS);
-const CARD_HEIGHT = Math.round(CARD_WIDTH * 1.4);
-const CAPTION_HEIGHT = 44;
-const CARDS_TOP = 300;
-const ROW_HEIGHT = CARD_HEIGHT + CAPTION_HEIGHT + GAP;
+const DESKTOP_LAYOUT = {
+  width: DECK_IMAGE_WIDTH,
+  columns: DECK_IMAGE_COLUMNS,
+  margin: 42,
+  gap: 16,
+  cardsTop: 300,
+  captionHeight: 44,
+};
+const PORTRAIT_LAYOUT = {
+  width: 1080,
+  columns: DECK_IMAGE_PORTRAIT_COLUMNS,
+  margin: 32,
+  gap: 16,
+  cardsTop: 312,
+  captionHeight: 62,
+};
 const INK = "#10263a";
 const MUTED = "#48617c";
 const BLUE = "#2469ae";
@@ -23,6 +33,7 @@ interface DeckImageOptions {
   deckName: string;
   leader: CardData;
   entries: DeckEntry[];
+  portrait?: boolean;
 }
 
 export interface GeneratedDeckImage {
@@ -76,13 +87,14 @@ function fitText(context: CanvasRenderingContext2D, text: string, maxWidth: numb
 function drawHeader(
   context: CanvasRenderingContext2D, deckName: string, leader: CardData, image: HTMLImageElement,
 ): void {
-  const right = DECK_IMAGE_WIDTH - MARGIN;
-  const textX = MARGIN + 164;
+  const { width, margin } = DESKTOP_LAYOUT;
+  const right = width - margin;
+  const textX = margin + 164;
   context.fillStyle = "#edf4fa";
-  context.fillRect(0, 0, DECK_IMAGE_WIDTH, 226);
+  context.fillRect(0, 0, width, 226);
   context.fillStyle = BLUE;
-  context.fillRect(0, 0, DECK_IMAGE_WIDTH, 7);
-  drawContainedImage(context, image, MARGIN, 24, 130, 182);
+  context.fillRect(0, 0, width, 7);
+  drawContainedImage(context, image, margin, 24, 130, 182);
   context.textAlign = "right";
   context.fillStyle = INK;
   context.font = 'bold 38px Georgia, serif';
@@ -100,6 +112,29 @@ function drawHeader(
   context.fillText(fitText(context, `领袖  ${leader.name}  ·  ${leader.number}`, right - textX), textX, 185);
   context.fillStyle = LINE;
   context.fillRect(right - brandWidth, 82, brandWidth, 2);
+}
+
+function drawPortraitHeader(
+  context: CanvasRenderingContext2D, deckName: string, leader: CardData, image: HTMLImageElement,
+): void {
+  const { width, margin } = PORTRAIT_LAYOUT;
+  const right = width - margin;
+  const textX = margin + 164;
+  context.fillStyle = "#edf4fa";
+  context.fillRect(0, 0, width, 232);
+  context.fillStyle = BLUE;
+  context.fillRect(0, 0, width, 6);
+  drawContainedImage(context, image, margin, 24, 130, 182);
+  context.textAlign = "right";
+  context.fillStyle = INK;
+  context.font = 'bold 44px Georgia, serif';
+  context.fillText("GrandUMI", right, 57);
+  context.textAlign = "left";
+  context.font = `750 58px ${FONT_FAMILY}`;
+  context.fillText(fitText(context, deckName.trim() || "未命名卡组", right - textX), textX, 119);
+  context.fillStyle = MUTED;
+  context.font = `550 32px ${FONT_FAMILY}`;
+  context.fillText(fitText(context, `领袖  ${leader.name}  ·  ${leader.number}`, right - textX), textX, 162);
 }
 
 function imageCandidates(card: CardData): string[] {
@@ -143,28 +178,64 @@ async function loadCardImage(card: CardData): Promise<HTMLImageElement> {
   throw lastError instanceof Error ? lastError : new Error(`无法加载卡图: ${card.number}`);
 }
 
-function drawCard(
+function drawCardCaption(
   context: CanvasRenderingContext2D,
-  image: HTMLImageElement,
   card: CardData,
   count: number,
-  index: number,
+  x: number,
+  bottom: number,
+  cardWidth: number,
 ): void {
-  const x = MARGIN + (index % DECK_IMAGE_COLUMNS) * (CARD_WIDTH + GAP);
-  const y = CARDS_TOP + Math.floor(index / DECK_IMAGE_COLUMNS) * ROW_HEIGHT;
-  drawContainedImage(context, image, x, y, CARD_WIDTH, CARD_HEIGHT);
-  const baseline = y + CARD_HEIGHT + 30;
+  const baseline = bottom + 30;
   context.fillStyle = INK;
   context.font = `650 22px ${FONT_FAMILY}`;
   context.textAlign = "left";
-  context.fillText(card.number, x + 2, baseline, CARD_WIDTH - 54);
+  context.fillText(card.number, x + 2, baseline, cardWidth - 54);
   context.fillStyle = "#e6f0fa";
-  roundedRect(context, x + CARD_WIDTH - 48, baseline - 25, 48, 32, 12);
+  roundedRect(context, x + cardWidth - 48, baseline - 25, 48, 32, 12);
   context.fill();
   context.fillStyle = BLUE;
   context.font = `700 20px ${FONT_FAMILY}`;
   context.textAlign = "center";
-  context.fillText(`×${count}`, x + CARD_WIDTH - 24, baseline, 44);
+  context.fillText(`×${count}`, x + cardWidth - 24, baseline, 44);
+}
+
+function drawPortraitCardCaption(
+  context: CanvasRenderingContext2D,
+  card: CardData,
+  count: number,
+  x: number,
+  bottom: number,
+  cardWidth: number,
+): void {
+  const countFont = `800 44px ${FONT_FAMILY}`;
+  const symbolFont = `700 30px ${FONT_FAMILY}`;
+  const quantity = String(count);
+  context.font = countFont;
+  const countWidth = context.measureText(quantity).width;
+  context.font = symbolFont;
+  const symbolWidth = context.measureText("×").width;
+  const labelWidth = symbolWidth + 4 + countWidth;
+  const badgeWidth = Math.ceil(Math.max(82, labelWidth + 20));
+  const badgeX = x + cardWidth - badgeWidth;
+  const labelX = badgeX + (badgeWidth - labelWidth) / 2;
+  const centerY = bottom + 32;
+
+  context.save();
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.font = `700 31px ${FONT_FAMILY}`;
+  context.fillStyle = INK;
+  context.fillText(card.number, x, centerY, badgeX - x - 8);
+  context.fillStyle = count === 1 ? "#ece4f5" : "#51356f";
+  roundedRect(context, badgeX, bottom + 4, badgeWidth, 56, 12);
+  context.fill();
+  context.fillStyle = count === 1 ? "#51356f" : "#ffffff";
+  context.font = symbolFont;
+  context.fillText("×", labelX, centerY);
+  context.font = countFont;
+  context.fillText(quantity, labelX + symbolWidth + 4, centerY);
+  context.restore();
 }
 
 function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -185,11 +256,16 @@ export async function renderDeckImage({
   deckName,
   leader,
   entries,
+  portrait = false,
 }: DeckImageOptions): Promise<HTMLCanvasElement> {
-  const rows = Math.ceil(entries.length / DECK_IMAGE_COLUMNS);
+  const { width, columns, margin, gap, cardsTop, captionHeight } = portrait ? PORTRAIT_LAYOUT : DESKTOP_LAYOUT;
+  const cardWidth = Math.floor((width - margin * 2 - gap * (columns - 1)) / columns);
+  const cardHeight = Math.round(cardWidth * 1.4);
+  const rowHeight = cardHeight + captionHeight + gap;
+  const rows = Math.ceil(entries.length / columns);
   const canvas = document.createElement("canvas");
-  canvas.width = DECK_IMAGE_WIDTH;
-  canvas.height = CARDS_TOP + rows * ROW_HEIGHT - GAP + MARGIN;
+  canvas.width = width;
+  canvas.height = cardsTop + rows * rowHeight - gap + margin;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("当前浏览器不支持图片导出");
 
@@ -199,21 +275,30 @@ export async function renderDeckImage({
     Promise.all(entries.map((entry) => loadCardImage(entry.card))),
     loadCardImage(leader),
   ]);
-  drawHeader(context, deckName, leader, leaderImage);
+  if (portrait) drawPortraitHeader(context, deckName, leader, leaderImage);
+  else drawHeader(context, deckName, leader, leaderImage);
 
   const mainCount = entries.reduce((sum, entry) => sum + entry.count, 0);
   context.textAlign = "left";
   context.fillStyle = INK;
-  context.font = `700 32px ${FONT_FAMILY}`;
-  context.fillText("主卡组", MARGIN, 275);
+  context.font = `700 ${portrait ? 38 : 32}px ${FONT_FAMILY}`;
+  context.fillText("主卡组", margin, cardsTop - 25);
   context.fillStyle = MUTED;
   context.textAlign = "right";
-  context.font = `550 24px ${FONT_FAMILY}`;
+  context.font = `550 ${portrait ? 32 : 24}px ${FONT_FAMILY}`;
   const summary = `${entries.length} 种  ·  ${mainCount} 张`;
-  context.fillText(summary, DECK_IMAGE_WIDTH - MARGIN, 273);
-  context.fillStyle = LINE;
-  context.fillRect(MARGIN + 120, 263, DECK_IMAGE_WIDTH - MARGIN * 2 - 144 - context.measureText(summary).width, 2);
-  entries.forEach((entry, index) => drawCard(context, mainImages[index], entry.card, entry.count, index));
+  context.fillText(summary, width - margin, cardsTop - 27);
+  if (!portrait) {
+    context.fillStyle = LINE;
+    context.fillRect(margin + 120, 263, width - margin * 2 - 144 - context.measureText(summary).width, 2);
+  }
+  const drawCaption = portrait ? drawPortraitCardCaption : drawCardCaption;
+  entries.forEach((entry, index) => {
+    const x = margin + (index % columns) * (cardWidth + gap);
+    const y = cardsTop + Math.floor(index / columns) * rowHeight;
+    drawContainedImage(context, mainImages[index], x, y, cardWidth, cardHeight);
+    drawCaption(context, entry.card, entry.count, x, y + cardHeight, cardWidth);
+  });
 
   return canvas;
 }

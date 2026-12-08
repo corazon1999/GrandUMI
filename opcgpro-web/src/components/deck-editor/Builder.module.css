@@ -116,6 +116,32 @@
 .previewFooter { border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .previewFooter button { gap: 7px; padding: 0 16px; color: white; background: var(--brand-fill); font-size: 14px; font-weight: 650; }
 .previewFooter button:hover { background: #174f89; }
+.previewDialog[data-portrait] {
+  --preview-safe-top: max(8px, var(--layout-safe-top, env(safe-area-inset-top, 0px)));
+  --preview-safe-bottom: max(8px, var(--layout-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  inset: var(--preview-safe-top) max(12px, var(--layout-safe-right, env(safe-area-inset-right, 0px)))
+    auto max(12px, var(--layout-safe-left, env(safe-area-inset-left, 0px)));
+  width: auto;
+  max-width: 520px;
+  height: calc(100dvh - var(--preview-safe-top) - var(--preview-safe-bottom));
+  margin: 0 auto;
+}
+.previewDialog[data-portrait] :is(.previewHeader, .previewFooter) { gap: 8px; padding-inline: 12px; }
+.previewDialog[data-portrait] .previewHeader { padding-block: 5px; }
+.previewDialog[data-portrait] .previewHeader h2 { font-size: 18px; }
+.previewDialog[data-portrait] .previewStage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.previewDialog[data-portrait] .previewStage img { flex: none; margin-block: auto; }
+.previewDialog[data-portrait] .previewStage[data-scroll] img { max-height: none; }
+@media (max-height: 540px) {
+  .previewDialog[data-portrait] .previewStage img { max-height: none; }
+}
 .proxy { position: fixed; inset: 0; z-index: 12000; overflow: auto; background: #e4ebf2; color: #142f43; }
 .proxy header { position: sticky; top: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 12px; background: white; }
 .proxy button { border: 1px solid #b7c8d9; border-radius: 5px; padding: 4px 12px; }

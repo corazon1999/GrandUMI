@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -332,8 +333,9 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const importButton = editor.getByRole("button", { name: "导入", exact: true });
         await assertVisibleTouchTarget(importButton);
         await importButton.click();
-        const deckCode = ["领航: OP01-001", ...Array.from({ length: 13 }, (_, i) => (
-          `${i === 12 ? 2 : 4} OP01-${String(i + 4).padStart(3, "0")}`
+        const quantities = [4, 4, 4, 4, 4, 4, 4, 3, 3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1];
+        const deckCode = ["领航: OP01-001", ...quantities.map((count, i) => (
+          `${count} OP01-${String(i + 4).padStart(3, "0")}`
         ))].join("\n");
         await editor.getByPlaceholder(/^粘贴卡组码/).fill(deckCode);
         await editor.getByRole("button", { name: "导入", exact: true }).last().click();
@@ -354,34 +356,86 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
           });
           await toolbar.evaluate(node => { node.parentElement.scrollTop = 0; });
         }
-        if (!mobileDeckEditor) {
-          // 固定卡图，层级与键盘回归可在只含 Git 资源的验证副本中运行。
-          const artRoute = "**/cards-webp/**";
-          await page.route(artRoute, route => route.fulfill({
-            path: fileURLToPath(new URL("../opcgpro-web/public/deck-builder/don-1.webp", import.meta.url)),
-            contentType: "image/webp",
-          }));
-          try {
+        // 固定卡图，在只含 Git 资源的验证副本中检查实际预览和下载。
+        const artRoute = "**/cards-webp/**";
+        await page.route(artRoute, route => route.fulfill({
+          path: fileURLToPath(new URL("../opcgpro-web/public/deck-builder/don-1.webp", import.meta.url)),
+          contentType: "image/webp",
+        }));
+        try {
+          let filterBox;
+          if (!mobileDeckEditor) {
             const filter = page.locator("[data-deck-search-panel]").getByRole("button", { name: "颜色" });
             await filter.click();
-            const point = await filter.boundingBox();
-            const preview = editor.getByRole("button", { name: "预览", exact: true });
-            await preview.click();
-            const dialog = page.getByRole("dialog", { name: "卡组预览" });
-            await dialog.waitFor();
+            filterBox = await filter.boundingBox();
+          }
+          const preview = editor.getByRole("button", { name: "预览", exact: true });
+          await preview.click();
+          const dialog = page.getByRole("dialog", { name: "卡组预览" });
+          const image = dialog.locator("img");
+          await image.waitFor();
+          if (filterBox) {
             assert.ok(await dialog.evaluate((node, box) => node.contains(document.elementFromPoint(
               box.x + box.width / 2, box.y + box.height / 2,
-            )), point), "筛选栏必须在预览及其遮罩之下");
-            await page.keyboard.press("Escape");
-            await dialog.waitFor({ state: "detached" });
-            assert.ok(await preview.evaluate(node => node === document.activeElement), "Esc 关闭后应聚焦预览按钮");
-            await page.keyboard.press("Enter");
-            await dialog.getByRole("button", { name: "关闭一图流预览" }).click();
-            await dialog.waitFor({ state: "detached" });
-            assert.ok(await preview.evaluate(node => node === document.activeElement), "点关闭后应聚焦预览按钮");
-          } finally {
-            await page.unroute(artRoute);
+            )), filterBox), "筛选栏必须在预览及其遮罩之下");
           }
+          const portrait = viewport.width < 1024;
+          const result = await image.evaluate(async (img, isPortrait) => {
+            await img.decode();
+            const { naturalWidth: width, naturalHeight: height } = img;
+            const blob = await (await fetch(img.currentSrc)).arrayBuffer();
+            const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", blob));
+            const checksum = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+            if (!isPortrait) return { width, height, checksum };
+
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0);
+            const rowBadges = Array.from({ length: 5 }, (_, row) => {
+              // 在徽标的文字上方取一行像素，以底色识别每排单张和多张徽标。
+              const pixels = ctx.getImageData(0, 656 + row * 417, width, 1).data;
+              const colors = [];
+              let previous = "";
+              for (let i = 0; i < pixels.length; i += 4) {
+                const rgb = pixels.slice(i, i + 3).join(",");
+                const color = rgb === "81,53,111" ? "多张" : rgb === "236,228,245" ? "单张" : "";
+                if (color && color !== previous) colors.push(color);
+                previous = color;
+              }
+              return colors;
+            });
+            const stage = img.parentElement;
+            const bounds = img.getBoundingClientRect();
+            const stageBounds = stage.getBoundingClientRect();
+            return { width, height, checksum, rowBadges, fits: bounds.top >= stageBounds.top - 1 && bounds.bottom <= stageBounds.bottom + 1 };
+          }, portrait);
+          assert.deepEqual([result.width, result.height], portrait ? [1080, 2413] : [1440, 1262]);
+          if (portrait) {
+            assert.ok(result.fits, "手机应能一屏预览五排卡图。");
+            assert.deepEqual(result.rowBadges.map(row => row.length), [4, 4, 4, 4, 3]);
+            assert.equal(result.rowBadges.flat().filter(color => color === "单张").length, 4);
+          }
+          const close = dialog.getByRole("button", { name: "关闭一图流预览" });
+          const downloadButton = dialog.getByTestId("deck-image-download");
+          await assertVisibleTouchTarget(close);
+          await assertVisibleTouchTarget(downloadButton);
+          const [download] = await Promise.all([page.waitForEvent("download"), downloadButton.click()]);
+          assert.equal(download.suggestedFilename(), "访客测试卡组-一图流.png");
+          const savedHash = createHash("sha256");
+          for await (const chunk of await download.createReadStream()) savedHash.update(chunk);
+          assert.equal(savedHash.digest("hex"), result.checksum, "下载 PNG 必须与当前预览内容一致。");
+          await download.delete();
+          await page.keyboard.press("Escape");
+          await dialog.waitFor({ state: "detached" });
+          assert.ok(await preview.evaluate(node => node === document.activeElement), "Esc 关闭后应聚焦预览按钮");
+          await page.keyboard.press("Enter");
+          await close.click();
+          await dialog.waitFor({ state: "detached" });
+          assert.ok(await preview.evaluate(node => node === document.activeElement), "点关闭后应聚焦预览按钮");
+        } finally {
+          await page.unroute(artRoute);
         }
         const save = editor.getByRole("button", { name: "保存卡组", exact: true });
         await assertVisibleTouchTarget(save);

@@ -9,7 +9,8 @@ import { saveDeck, loadAllDecks, loadDeck, deleteDeck, nextDeckName, exportDeckS
 import { HomeRequest } from "@/net/HomeProtocol";
 import type { CardData } from "@/types/card";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
-import { downloadGeneratedDeckImage, generateDeckImage } from "@/lib/deckImageExport";
+import { DECK_IMAGE_PORTRAIT_COLUMNS, downloadGeneratedDeckImage, generateDeckImage } from "@/lib/deckImageExport";
+import { MOBILE_VIEWPORT_QUERY } from "@/lib/layoutSettings";
 import CardHoverPreview, { type HoverInfo } from "./CardHoverPreview";
 import SimulatePanel from "./SimulatePanel";
 import { BarChart3, ChevronDown, Copy, Download, Eye, Images, X, Printer, Share2, ShipWheel, ArrowDownUp } from "lucide-react";
@@ -22,6 +23,7 @@ const HOVER_DELAY = 180;
 const TOUCH_LONG_PRESS_DELAY = 500;
 const TOUCH_MOVE_TOLERANCE = 10;
 const TOUCH_CLICK_SUPPRESS_DURATION = 1000;
+const PORTRAIT_PREVIEW_FIT_ROWS = 5;
 
 type SaveState = "idle" | "saved" | "error";
 type ImageExportState = "idle" | "exporting" | "error";
@@ -31,6 +33,8 @@ interface DeckImagePreview {
   filename: string;
   width: number;
   height: number;
+  portrait: boolean;
+  scroll: boolean;
 }
 
 export default function DeckInfoPanel({ initialName, language, onPickLeader }: {
@@ -192,7 +196,8 @@ export default function DeckInfoPanel({ initialName, language, onPickLeader }: {
     if (!leader || entries.length === 0 || imageExportState === "exporting") return;
     setImageExportState("exporting");
     try {
-      const generated = await generateDeckImage({ deckName, leader, entries });
+      const portrait = window.matchMedia(MOBILE_VIEWPORT_QUERY).matches;
+      const generated = await generateDeckImage({ deckName, leader, entries, portrait });
       if (!previewButton.current) return;
       const url = URL.createObjectURL(generated.blob);
       if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current);
@@ -202,6 +207,8 @@ export default function DeckInfoPanel({ initialName, language, onPickLeader }: {
         filename: generated.filename,
         width: generated.width,
         height: generated.height,
+        portrait,
+        scroll: portrait && entries.length > DECK_IMAGE_PORTRAIT_COLUMNS * PORTRAIT_PREVIEW_FIT_ROWS,
       });
       setImageExportState("idle");
     } catch (error) {
@@ -406,6 +413,7 @@ export default function DeckInfoPanel({ initialName, language, onPickLeader }: {
 
       {imagePreview && (
         <dialog ref={previewDialog} className={ui.previewDialog} aria-labelledby="deck-image-preview-title"
+          data-portrait={imagePreview.portrait ? "" : undefined}
           data-testid="deck-image-preview" onClose={closeImagePreview}
           onClick={event => {
             if (event.target !== event.currentTarget) return;
@@ -418,7 +426,7 @@ export default function DeckInfoPanel({ initialName, language, onPickLeader }: {
             <h2 id="deck-image-preview-title">卡组预览</h2>
             <button type="button" autoFocus aria-label="关闭一图流预览" onClick={() => previewDialog.current?.close()}><X size={20}/></button>
           </header>
-          <div className={ui.previewStage}>
+          <div className={ui.previewStage} data-scroll={imagePreview.scroll ? "" : undefined}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={imagePreview.url} width={imagePreview.width} height={imagePreview.height}
               alt={`${deckName.trim() || "未命名卡组"} · 卡组预览`}/>

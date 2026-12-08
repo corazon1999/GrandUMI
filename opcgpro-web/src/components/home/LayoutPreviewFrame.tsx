@@ -10,6 +10,7 @@ import {
   LAYOUT_CANVAS_SIZES,
   LAYOUT_PREVIEW_OPTIONS,
   LAYOUT_PREVIEW_STORAGE_KEY,
+  MOBILE_VIEWPORT_QUERY,
   normalizeStoredLayoutPreviewMode,
   type LayoutPreviewMode,
   type SelectableLayoutPreviewMode,
@@ -21,8 +22,6 @@ export {
   type LayoutPreviewMode,
   type SelectableLayoutPreviewMode,
 } from "@/lib/layoutSettings";
-
-const MOBILE_VIEWPORT_QUERY = "(max-width: 767px), (max-width: 1024px) and (pointer: coarse)";
 
 function subscribeToMobileViewport(onChange: () => void) {
   const query = window.matchMedia(MOBILE_VIEWPORT_QUERY);

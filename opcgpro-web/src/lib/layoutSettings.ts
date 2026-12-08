@@ -2,6 +2,7 @@ export type LayoutPreviewMode = "desktop" | "mobile-landscape" | "mobile-portrai
 export type SelectableLayoutPreviewMode = Exclude<LayoutPreviewMode, "mobile-landscape">;
 
 export const LAYOUT_PREVIEW_STORAGE_KEY = "grandumi_home_layout_preview";
+export const MOBILE_VIEWPORT_QUERY = "(max-width: 767px), (max-width: 1024px) and (pointer: coarse)";
 
 // 手机横屏仅作为对局/回放自动旋转后的内部画布，不再暴露为玩家设置。
 export const LAYOUT_CANVAS_SIZES: Record<
