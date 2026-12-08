@@ -37,6 +37,7 @@ export async function verifyCardSortActions(page, baseUrl, viewport) {
     assert.equal(await sort.innerText(), "sort");
     const label = await sort.locator("span").evaluate(element => ({ width: element.offsetWidth, height: element.offsetHeight }));
     assert.ok(label.width <= 42 && label.height <= 22, "整理按钮的可见尺寸应收紧");
+    await verifyDesktopResourceAlignment(page, 1);
   }
   assert.equal(await page.locator("[data-game-chat-root]").getAttribute("data-layout-rotated"), String(mobile));
   const before = await page.locator("[data-hand-order-id]").evaluateAll(cards => cards.map(card => card.dataset.handOrderId));
@@ -77,6 +78,22 @@ export async function verifyCardSortActions(page, baseUrl, viewport) {
   if (!mobile) await verifyDesktopHandCosts(page, baseUrl, viewport);
   assert.deepEqual(errors, [], "整理与回合控制出现浏览器异常");
   console.log(`整理手牌与回合结束回归通过：${viewport.width}×${viewport.height}，旋转=${mobile}。`);
+}
+
+async function verifyDesktopResourceAlignment(page, opponentStageCount) {
+  const [opponent, mine] = await page.locator("[data-desktop-resource-row]").evaluateAll(rows => rows.map(row => {
+    const box = element => element.getBoundingClientRect();
+    const leader = box(row.querySelector("[data-battle-card-id]"));
+    const stages = [...row.querySelectorAll("[data-stage-index]")].map(box);
+    return { leader, stages, pileLabel: box(row.querySelector("[data-pile-label]")) };
+  }));
+  assert.equal(opponent.stages.length, opponentStageCount);
+  assert.ok(Math.abs(opponent.leader.left - mine.leader.left) < 1, "双方 Leader 应纵向对齐");
+  assert.ok(Math.abs(opponent.stages[0].left - mine.stages[0].left) < 1, "双方首个 Stage 应纵向对齐");
+  if (opponentStageCount > 1) {
+    assert.ok(opponent.stages[1].left > opponent.stages[0].right
+      && opponent.stages[1].right < opponent.pileLabel.left, "额外 Stage 应向右展开并与牌库分开");
+  }
 }
 
 async function verifyDesktopHandCosts(page, baseUrl, viewport) {
@@ -138,6 +155,7 @@ async function verifyDesktopHandCosts(page, baseUrl, viewport) {
       });
   }, null, { timeout: 10_000 });
   await allCostsVisible();
+  await verifyDesktopResourceAlignment(page, 2);
   if (process.env.GRANDUMI_SCREENSHOT_DIR) {
     await page.screenshot({ path: path.join(process.env.GRANDUMI_SCREENSHOT_DIR, `hand-17-${viewport.width}.png`) });
   }
@@ -145,6 +163,7 @@ async function verifyDesktopHandCosts(page, baseUrl, viewport) {
   try {
     await page.setViewportSize({ width: 1920, height: 720 });
     await allCostsVisible();
+    await verifyDesktopResourceAlignment(page, 2);
     await page.setViewportSize(viewport);
     for (const cardSize of ["md", "lg"]) {
       await page.evaluate((size) => {
@@ -153,6 +172,7 @@ async function verifyDesktopHandCosts(page, baseUrl, viewport) {
       }, cardSize);
       await page.reload({ waitUntil: "domcontentloaded" });
       await allCostsVisible();
+      await verifyDesktopResourceAlignment(page, 2);
     }
   } finally {
     await page.setViewportSize(viewport);

@@ -7,6 +7,7 @@ import { getGameCard } from "@/data/CardLoader";
 
 interface Props {
   side: "my" | "opponent";
+  alignPrimary?: boolean;
 }
 
 const slotSizes = {
@@ -15,7 +16,7 @@ const slotSizes = {
   lg: "w-[8rem] h-[11.2rem]",
 };
 
-export default function StageSlot({ side }: Props) {
+export default function StageSlot({ side, alignPrimary = false }: Props) {
   const player = useGameStore((s) => (side === "my" ? s.my : s.opponent));
   const isPending = useGameStore((s) => s.isPending);
   const selectedFieldId = useGameStore((s) => s.selectedFieldId);
@@ -31,7 +32,12 @@ export default function StageSlot({ side }: Props) {
   };
 
   return (
-    <div className="flex items-center justify-center gap-1.5" data-stage-slot-group data-zone-side={side}>
+    <div
+      // 桌面只用首个舞台的宽度参与居中，额外舞台向右排列。
+      className={`flex items-center gap-1.5 ${alignPrimary ? `${dimensions} justify-start [&>*]:shrink-0` : "justify-center"}`}
+      data-stage-slot-group
+      data-zone-side={side}
+    >
       {(stages.length > 0 ? stages : [null]).map((stage, index) => (
         <div
           key={stage?.id ?? `empty-stage-${side}`}

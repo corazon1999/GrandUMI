@@ -38,7 +38,8 @@ export default function CardSortLayoutVerification({ mobile, observer = false, c
     GameRequest.playCounterFromHand = (index) => { setRequest(`反击:${index}`); return true; };
     GameRequest.endTurn = () => { setRequest("结束回合"); return true; };
     useSettingsStore.setState({ animationSpeed: "off", visualEffectsEnabled: false });
-    loadCardSet("OP01").then(() => {
+    const cardSets = dense ? ["OP01", "OP02"] : ["OP01"];
+    Promise.all(cardSets.map(loadCardSet)).then(() => {
       if (cancelled) return;
       const store = useGameStore.getState();
       store.resetGame();
@@ -64,6 +65,14 @@ export default function CardSortLayoutVerification({ mobile, observer = false, c
         snapshot.my.deckCount = 28;
         snapshot.opponent.deckCount = 37;
         snapshot.my.trashNumbers = [];
+        snapshot.opponent.stages = ["OP02-024", "OP02-048"].map((number) => ({
+          id: `layout-stage-${number}`,
+          number,
+          tapped: false,
+          canActivateEffect: false,
+          activatedUsedThisTurn: false,
+          oncePerTurnEffectAvailable: false,
+        }));
       }
       if (crowded) {
         snapshot.my.name = "整理手牌布局验证玩家·双行昵称";

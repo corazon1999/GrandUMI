@@ -107,7 +107,7 @@ function PlayerMat({
   const leaderStage = (
     <div className="flex items-end justify-center gap-4 md:gap-5">
       {leader}
-      <StageSlot side={side} />
+      <StageSlot side={side} alignPrimary={desktop} />
     </div>
   );
   // 回放快照同样携带双方费用区与咚卡组数量；保持可见才能完整复盘出牌和贴咚。
@@ -135,22 +135,10 @@ function PlayerMat({
       </div>
     );
     const resourceRow = (
-      <div data-desktop-resource-row className="flex min-w-0 items-center justify-between gap-3">
+      <div data-desktop-resource-row className="flex min-w-0 items-center gap-3">
         {donZone}
-        {isOpponent ? (
-          <>
-            <div className="flex flex-1 items-center justify-end gap-6">
-              {leader}
-              <StageSlot side={side} />
-            </div>
-            <DeckPile side={side} labelOnLeft />
-          </>
-        ) : (
-          <>
-            <div className="flex flex-1 justify-center">{leaderStage}</div>
-            <TrashPile side={side} labelOnLeft />
-          </>
-        )}
+        <div className="flex flex-1 justify-center">{leaderStage}</div>
+        {isOpponent ? <DeckPile side={side} labelOnLeft /> : <TrashPile side={side} labelOnLeft />}
       </div>
     );
 
