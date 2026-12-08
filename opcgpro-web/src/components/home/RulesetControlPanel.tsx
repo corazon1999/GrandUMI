@@ -35,12 +35,12 @@ export default function RulesetControlPanel() {
   return (
     <section
       aria-label="卡效热更新"
-      className="rounded-2xl border border-cyan-800/70 bg-cyan-950/20 p-3 @[640px]:p-4"
+      className="rounded-md border border-outline bg-surface p-3 @[640px]:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-sm font-black text-cyan-100">卡牌内容热更新与回退</h2>
-          <p className="mt-1 break-all text-xs leading-5 text-cyan-200/70">
+          <h2 className="text-sm font-black text-on-surface">卡牌内容热更新与回退</h2>
+          <p className="mt-1 break-all text-xs leading-5 text-on-surface-muted">
             当前新对局版本：{rulesets.activeRulesetId || "读取中…"}
           </p>
         </div>
@@ -48,7 +48,7 @@ export default function RulesetControlPanel() {
           type="button"
           disabled={connState !== "connected" || pending}
           onClick={refresh}
-          className="min-h-11 shrink-0 rounded-xl border border-cyan-700 bg-cyan-950/40 px-4 text-sm font-bold text-cyan-200 hover:bg-cyan-900/50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 shrink-0 rounded-md border border-outline bg-surface px-4 text-sm font-bold text-on-surface hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
         >
           刷新规则包
         </button>
@@ -61,39 +61,39 @@ export default function RulesetControlPanel() {
           return (
             <article
               key={ruleset.id}
-              className={`rounded-xl border p-3 ${ruleset.active ? "border-emerald-700/70 bg-emerald-950/20" : "border-gray-800 bg-gray-950/70"}`}
+              className={`rounded-md border p-3 ${ruleset.active ? "border-primary bg-primary-tint" : "border-outline bg-surface-background"}`}
             >
               <div className="flex flex-col gap-3 @[520px]:flex-row @[520px]:items-center">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="break-all text-sm font-black text-white">{ruleset.id}</p>
-                    {ruleset.active && <span className="rounded-full bg-emerald-800/70 px-2 py-0.5 text-[11px] font-bold text-emerald-100">新局启用中</span>}
-                    {roomCount > 0 && <span className="rounded-full bg-amber-900/70 px-2 py-0.5 text-[11px] font-bold text-amber-200">进行中 {roomCount} 局</span>}
+                    <p className="break-all text-sm font-black text-on-surface">{ruleset.id}</p>
+                    {ruleset.active && <span className="rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold text-emerald-100">新局启用中</span>}
+                    {roomCount > 0 && <span className="rounded-full border border-amber-500/25 bg-amber-500/12 px-2 py-0.5 text-[11px] font-bold text-amber-200">进行中 {roomCount} 局</span>}
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-gray-400">{ruleset.description || "无版本说明"}</p>
+                  <p className="mt-1 text-xs leading-5 text-on-surface-muted">{ruleset.description || "无版本说明"}</p>
                   {ruleset.changedCards.length > 0 && (
-                    <p className="mt-1 break-words text-xs leading-5 text-gray-500">涉及卡牌：{ruleset.changedCards.join("、")}</p>
+                    <p className="mt-1 break-words text-xs leading-5 text-on-surface-muted">涉及卡牌：{ruleset.changedCards.join("、")}</p>
                   )}
                 </div>
 
                 {!ruleset.active && (confirming ? (
                   <div className="grid shrink-0 grid-cols-2 gap-2">
-                    <button type="button" onClick={() => setConfirmingId(null)} className="min-h-11 rounded-xl bg-gray-800 px-3 text-sm font-bold text-gray-200 hover:bg-gray-700">取消</button>
-                    <button type="button" disabled={pending} onClick={() => activate(ruleset.id)} className="min-h-11 rounded-xl bg-cyan-600 px-3 text-sm font-black text-white hover:bg-cyan-500 disabled:opacity-50">确认激活</button>
+                    <button type="button" onClick={() => setConfirmingId(null)} className="min-h-11 rounded-md border border-outline bg-surface px-3 text-sm font-bold text-on-surface hover:bg-surface-subtle">取消</button>
+                    <button type="button" disabled={pending} onClick={() => activate(ruleset.id)} className="min-h-11 rounded-md bg-primary px-3 text-sm font-black text-on-primary hover:bg-primary-hover disabled:opacity-50">确认激活</button>
                   </div>
                 ) : (
                   <button
                     type="button"
                     disabled={pending || connState !== "connected"}
                     onClick={() => setConfirmingId(ruleset.id)}
-                    className="min-h-11 shrink-0 rounded-xl bg-cyan-700 px-4 text-sm font-black text-white hover:bg-cyan-600 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-11 shrink-0 rounded-md bg-primary px-4 text-sm font-black text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     激活给新对局
                   </button>
                 ))}
               </div>
               {confirming && (
-                <p className="mt-2 text-xs leading-5 text-amber-200">
+                <p className="mt-2 text-xs leading-5 text-warning">
                   激活后只影响新建对局；当前所有进行中对局继续使用各自锁定的旧版本。
                 </p>
               )}
@@ -103,7 +103,7 @@ export default function RulesetControlPanel() {
       </div>
 
       {rulesets.availableRulesets.length === 0 && (
-        <p className="mt-3 rounded-xl border border-dashed border-gray-700 px-3 py-4 text-center text-xs leading-5 text-gray-500">
+        <p className="mt-3 rounded-md border border-dashed border-outline-strong bg-surface-background px-3 py-4 text-center text-xs leading-5 text-on-surface-muted">
           暂未读取到规则版本。将完整规则包放入服务端 Rulesets 目录后点击刷新。
         </p>
       )}

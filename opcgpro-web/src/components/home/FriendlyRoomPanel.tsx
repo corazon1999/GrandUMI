@@ -55,7 +55,7 @@ export default function FriendlyRoomPanel() {
       aria-labelledby="friendly-room-title"
       className="flex h-full flex-col items-center gap-5 overflow-y-auto px-4 py-5 @[640px]:p-8"
     >
-      <h1 id="friendly-room-title" className="text-center text-xl font-bold text-white @[640px]:text-2xl">
+      <h1 id="friendly-room-title" className="text-center text-xl font-bold text-on-surface @[640px]:text-2xl">
         {room.origin === "roomCode" ? "房间码友谊战" : "友谊战房间"}
       </h1>
 
@@ -63,8 +63,8 @@ export default function FriendlyRoomPanel() {
         data-friendly-room-gameplay={room.hexMode ? "hex" : "normal"}
         className={`flex min-h-11 w-full max-w-md items-center justify-between gap-3 rounded-xl border px-4 py-2.5 ${
           room.hexMode
-            ? "border-cyan-700/70 bg-cyan-950/30 text-cyan-200"
-            : "border-gray-700 bg-gray-900 text-gray-300"
+            ? "border-primary/40 bg-primary-tint text-primary"
+            : "border-outline bg-surface text-on-surface"
         }`}
       >
         <span className="text-sm font-black">{room.hexMode ? "海克斯模式" : "普通模式"}</span>
@@ -72,26 +72,26 @@ export default function FriendlyRoomPanel() {
       </div>
 
       {room.roomCode && (
-        <div className="flex w-full max-w-md items-center justify-between gap-3 rounded-2xl border border-blue-800 bg-blue-950/30 px-4 py-3">
+        <div className="flex w-full max-w-md items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary-tint px-4 py-3">
           <div className="min-w-0">
-            <p className="text-sm text-gray-500">等待对手加入，房间码</p>
-            <p className="select-all truncate font-mono text-2xl font-black tracking-widest text-blue-400">{room.roomCode}</p>
+            <p className="text-sm text-on-surface-muted">等待对手加入，房间码</p>
+            <p className="select-all truncate font-mono text-2xl font-black tracking-widest text-primary">{room.roomCode}</p>
           </div>
           <CopyCodeButton code={room.roomCode} label="复制房间码" />
         </div>
       )}
 
       {connState !== "connected" && (
-        <p role="status" className="w-full max-w-md rounded-xl border border-yellow-700/60 bg-yellow-950/30 px-4 py-3 text-sm leading-5 text-yellow-300">
+        <p role="status" className="w-full max-w-md rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm leading-5 text-warning">
           {connState === "recovering" ? "连接已恢复，正在同步房间状态…" : "连接中断，房间将保留 30 秒等待重连…"}
         </p>
       )}
 
       {/* 比分 */}
       <div className="flex w-full max-w-md items-center justify-center gap-3">
-        <span className="min-w-0 flex-1 truncate text-right text-sm text-gray-400">{me?.name ?? "我"}</span>
-        <span className="text-3xl font-black text-orange-400">{myScore} : {oppScore}</span>
-        <span className="min-w-0 flex-1 truncate text-sm text-gray-400">{opp?.name ?? "对方"}</span>
+        <span className="min-w-0 flex-1 truncate text-right text-sm text-on-surface-muted">{me?.name ?? "我"}</span>
+        <span className="text-3xl font-black text-primary">{myScore} : {oppScore}</span>
+        <span className="min-w-0 flex-1 truncate text-sm text-on-surface-muted">{opp?.name ?? "对方"}</span>
       </div>
 
       {/* 双方状态卡 */}
@@ -106,32 +106,32 @@ export default function FriendlyRoomPanel() {
           type="button"
           onClick={() => setPicking((v) => !v)}
           disabled={room.state !== "lobby" || connState !== "connected"}
-          className="min-h-12 w-full rounded-xl border border-gray-700 bg-gray-800 px-3 text-sm text-white transition-colors hover:border-orange-500 disabled:text-gray-600"
+          className="min-h-12 w-full rounded-xl border border-outline bg-surface-subtle px-3 text-sm text-on-surface transition-colors hover:border-primary disabled:text-on-surface-muted"
         >
           {me?.deckName ? `已选：${me.deckName}（点击更换）` : "选择卡组"}
         </button>
 
         {picking && (
-          <div className="flex max-h-52 w-full flex-col gap-1 overflow-y-auto rounded-xl border border-gray-800 bg-gray-900 p-2">
+          <div className="flex max-h-52 w-full flex-col gap-1 overflow-y-auto rounded-xl border border-outline bg-surface p-2">
             {deckEntries.length === 0 ? (
-              <p className="text-gray-600 text-xs text-center py-3">还没有卡组，去「卡组」面板创建</p>
+              <p className="text-on-surface-muted text-xs text-center py-3">还没有卡组，去「卡组」面板创建</p>
             ) : (
               deckEntries.map(([name, d]) => (
                 <button
                   key={name}
                   onClick={() => selectDeck(name)}
-                  className="flex min-h-12 items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-gray-800"
+                  className="flex min-h-12 items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface-subtle"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={thumbSrc(d.leaderSprite || CARD_BACK_SRC)}
                     alt={d.leaderName}
-                    className="w-7 h-10 object-cover rounded border border-gray-700 shrink-0"
+                    className="w-7 h-10 object-cover rounded border border-outline shrink-0"
                     onError={(e) => advanceImageFallback(e.currentTarget, [d.leaderSprite])}
                   />
                   <div className="min-w-0">
-                    <p className="text-white text-xs truncate">{name}</p>
-                    <p className="text-gray-500 text-[10px] truncate">{d.leaderName}</p>
+                    <p className="text-on-surface text-xs truncate">{name}</p>
+                    <p className="text-on-surface-muted text-[10px] truncate">{d.leaderName}</p>
                   </div>
                 </button>
               ))
@@ -143,25 +143,25 @@ export default function FriendlyRoomPanel() {
           type="button"
           onClick={toggleReady}
           disabled={!canReady}
-          className={`min-h-12 w-full rounded-xl text-sm font-bold transition-all ${
+          className={`min-h-12 w-full rounded-xl text-sm font-bold transition-[color,background-color,border-color,box-shadow,transform] ${
             !canReady
-              ? "bg-gray-800 text-gray-600 cursor-not-allowed"
+              ? "bg-surface-subtle text-on-surface-muted cursor-not-allowed"
               : me?.ready
-                ? "bg-green-600 hover:bg-green-500 text-white"
-                : "bg-orange-500 hover:bg-orange-400 text-white"
+                ? "bg-success text-on-primary hover:opacity-90"
+                : "bg-primary text-on-primary hover:bg-primary-hover"
           }`}
         >
           {!opp ? "等待对手加入" : room.state === "starting" ? "正在创建对局…" : me?.ready ? "✓ 已准备（点击取消）" : "准备"}
         </button>
 
         {me?.ready && opp?.ready && (
-          <p className="text-green-400 text-xs">双方已准备，即将开始对战…</p>
+          <p className="text-xs text-success">双方已准备，即将开始对战…</p>
         )}
 
         <button
           type="button"
           onClick={leave}
-          className="mt-1 min-h-11 rounded-lg px-4 text-sm text-gray-500 transition-colors hover:bg-gray-900 hover:text-red-400"
+          className="mt-1 min-h-11 rounded-lg px-4 text-sm text-on-surface-muted transition-colors hover:bg-surface hover:text-error"
         >
           退出房间
         </button>
@@ -181,12 +181,12 @@ function PlayerCard({ title, name, deckName, ready, connected, mine, waiting }: 
 }) {
   return (
     <div className={`flex w-full flex-col items-center gap-2 rounded-xl border-2 p-4 ${
-      mine ? "border-orange-500/60 bg-orange-500/5" : "border-gray-700 bg-gray-900"
+      mine ? "border-primary/60 bg-primary/5" : "border-outline bg-surface"
     }`}>
-      <span className="text-sm text-gray-500">{title}</span>
-      <p className="text-white font-bold text-sm truncate w-full text-center">{waiting ? "等待加入…" : <PlayerName name={name ?? "?"} align="center" />}</p>
-      <p className="text-gray-400 text-xs truncate w-full text-center">{waiting ? "房间码已开放" : (deckName ?? "未选卡组")}</p>
-      <span className={`text-sm font-bold ${ready ? "text-green-400" : "text-gray-600"}`}>
+      <span className="text-sm text-on-surface-muted">{title}</span>
+      <p className="text-on-surface font-bold text-sm truncate w-full text-center">{waiting ? "等待加入…" : <PlayerName name={name ?? "?"} align="center" />}</p>
+      <p className="text-on-surface-muted text-xs truncate w-full text-center">{waiting ? "房间码已开放" : (deckName ?? "未选卡组")}</p>
+      <span className={`text-sm font-bold ${ready ? "text-success" : "text-on-surface-muted"}`}>
         {waiting ? "等待中" : connected === false ? "重连中" : ready ? "已准备" : "未准备"}
       </span>
     </div>

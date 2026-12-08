@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Info } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { loadAllCards } from "@/data/CardLoader";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -22,14 +23,24 @@ import {
   type Navigate,
   type Pair,
 } from "@/lib/metaStats";
+import { UsageRankCard, WinRateRankCard } from "./MetaRankCards";
 import MetaLeaderAnalysis, { LeaderProfile } from "./MetaLeaderAnalysis";
 import MetaLeaderPicker from "./MetaLeaderPicker";
 import MetaMatchups from "./MetaMatchups";
 import { CardLabel, PairDetail, Select, Trend } from "./MetaStatsParts";
 import styles from "./MetaStats.module.css";
-import port from "./Campaign.module.css";
+import { SelectField } from "@/components/ui/FormControls";
+import { PillTabList } from "@/components/ui/PillTabList";
+import { BTN_SECONDARY, EMPTY, FIELD_UNDERLINE, TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 
-const tabs = { ranking: "环境排行", leader: "Leader 分析", matrix: "对阵一图流" };
+const tabs = { ranking: "环境概览", leader: "Leader分析", matrix: "对阵一图流" };
+const TITLE: Record<string, string> = { ranking: "数据统计 · 环境概览", leader: "数据统计 · Leader分析", matrix: "数据统计 · 对阵一图流", players: "数据统计 · 排行榜" };
+const EYEBROW: Record<string, string> = {
+  ranking: "Statistics · Meta Overview",
+  leader: "Statistics · Leader Analysis",
+  matrix: "Statistics · Matchup Matrix",
+  players: "Statistics · Rankings",
+};
 const playerTabs = { ...tabs, players: "排行榜" };
 const sorts = { usage: "使用率", rate: "总胜率", lower: "胜率下限", adjusted: "对手校正胜率" };
 const minimums = {
@@ -183,200 +194,320 @@ export default function MetaStatsWorkspace({
       setShare(url.href);
     }
   }
+
+  const totalGames = board?.data?.total;
+  const scopeNote = board?.data
+    ? `${board.since ?? EMPTY} 至 ${board.until ?? EMPTY} · ${board.data.total.toLocaleString()} 场有效对局`
+    : `读取中 ${EMPTY}`;
+  const tabButton = (key: string, label: string) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={tab === key}
+      onClick={() => go({ tab: key, opponent: null, from: null })}
+      className={TAB_BASE + " " + (tab === key ? TAB_ACTIVE : TAB_IDLE)}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <section data-paper-ui data-analysis={tab === "leader" || undefined} className={styles.page + (viewingPlayers ? " flex flex-col" : "")}
-      data-testid={viewingPlayers ? undefined : "leaderboard-page-scroll"} ref={scroll}>
-      <header className={port.paper + " " + styles.mast}>
-        <div>
-          <h2 className={port.heading}>数据统计</h2>
-          {!viewingPlayers && <p>有效公开对局 · 第 5 回合起计入，无回合上限，掉线结束的对局除外</p>}
+    <section
+      data-paper-ui
+      data-testid="stats-page-scroll"
+      ref={scroll}
+      className={styles.page + (viewingPlayers ? " flex min-h-0 flex-col" : "")}
+    >
+      {/* 1) 页头：眉标 + 标题 + 同周期说明 */}
+      <header className="shrink-0 border-b border-outline bg-surface">
+        <div className="stitch-container flex flex-wrap items-end justify-between gap-3 px-page-margin pb-4 pt-6">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">{EYEBROW[tab] ?? "Statistics"}</p>
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h1 className="font-display text-display-lg-mobile leading-tight text-on-surface sm:text-display-lg">{TITLE[tab] ?? "数据统计"}</h1>
+              {!viewingPlayers && <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">{scopeNote}</span>}
+            </div>
+          </div>
+          {!viewingPlayers && (
+            <label className="flex shrink-0 items-center gap-2">
+              <span className="whitespace-nowrap text-label-sm text-on-surface-muted">统计周期</span>
+              <SelectField
+                id="stats-period"
+                aria-label="统计周期"
+                value={period === "all" && era !== "all" ? "era" : period}
+                onChange={(event) => {
+                  const v = event.target.value;
+                  if (v === "era") setFilter({ period: "all", era: era === "all" ? "current" : era });
+                  else if (v === "all") setFilter({ period: "all", era: "all" });
+                  else setFilter({ period: v as typeof period });
+                }}
+                className="w-auto min-w-[8rem] py-1.5 pl-2.5"
+                wrapperClassName="w-auto min-w-[8rem]"
+              >
+                <option value="7d">近 7 天</option>
+                <option value="30d">近 30 天</option>
+                <option value="era">整个所选环境</option>
+                <option value="all">全部历史</option>
+              </SelectField>
+            </label>
+          )}
         </div>
-        {!viewingPlayers && <div className={styles.stamp}>
-          <strong>{board?.data ? board.data.total.toLocaleString() + " 场" : "读取中…"}</strong>
-          <small>{board?.since && board.since + " 至 " + board.until}</small>
-          <small>{board ? "更新时间 " + snapshotTime(board.version) + "（北京时间）" : "每小时更新"}</small>
-        </div>}
+
+        {/* 公共筛选：窄屏按两列等宽换行，宽屏同一行 */}
+        {!viewingPlayers && (
+          <div
+            aria-label="公共筛选"
+            className="stitch-container grid grid-cols-2 items-end gap-x-4 gap-y-3 px-page-margin pb-4 sm:grid-cols-3 lg:flex lg:flex-wrap"
+          >
+            <Select label="环境" value={era} options={eraOptions} change={(v) => setFilter({ era: v })} />
+            <Select
+              label="对局模式"
+              value={queue}
+              options={queues}
+              change={(v) => setFilter({ queue: v, level: v === "casual" ? "all" : level })}
+            />
+            <Select label="赛制" value={format} options={formats} change={(v) => setFilter({ format: v })} />
+            <Select
+              label="玩家水平"
+              value={level}
+              options={levels}
+              change={(v) => setFilter({ level: v, queue: v === "elite" ? "ranked" : queue })}
+            />
+            <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3 lg:col-span-1">
+              <button type="button" onClick={refresh} className={BTN_SECONDARY + " px-3"}>刷新</button>
+              <button type="button" onClick={shareView} className={BTN_SECONDARY + " px-3"}>分享当前视图</button>
+              {showChampions && (
+                <button type="button" onClick={onChampionRules} className={BTN_SECONDARY + " whitespace-nowrap px-3"}>最强使用者规则</button>
+              )}
+            </div>
+            {share && <output className="col-span-2 w-full font-mono text-mono-sm text-on-surface-muted sm:col-span-3 lg:col-span-1">{share}</output>}
+          </div>
+        )}
+
+        {/* 2) 统计子导航：原型为底色容器 + 主色胶囊选中态 */}
+        <div className="stitch-container px-page-margin pb-5">
+          <PillTabList
+            as="nav"
+            aria-label="数据统计子导航"
+            className="w-fit"
+          >
+            {Object.entries(canViewPlayers ? playerTabs : tabs).map(([k, v]) => tabButton(k, v))}
+          </PillTabList>
+        </div>
       </header>
-      {!viewingPlayers && <section className={styles.controls} aria-label="公共筛选">
-        <Select
-          label="统计周期"
-          value={period === "all" && era !== "all" ? "era" : period}
-          options={{ "7d": "近 7 天", "30d": "近 30 天", era: "整个所选环境", all: "全部历史" }}
-          change={(v) =>
-            v === "era"
-              ? setFilter({ period: "all", era: era === "all" ? "current" : era })
-              : v === "all"
-                ? setFilter({ period: "all", era: "all" })
-                : setFilter({ period: v })
-          }
-        />
-        <Select label="环境" value={era} options={eraOptions} change={(v) => setFilter({ era: v })} />
-        <Select
-          label="对局模式"
-          value={queue}
-          options={queues}
-          change={(v) => setFilter({ queue: v, level: v === "casual" ? "all" : level })}
-        />
-        <Select label="赛制" value={format} options={formats} change={(v) => setFilter({ format: v })} />
-        <Select
-          label="玩家水平"
-          value={level}
-          options={levels}
-          change={(v) => setFilter({ level: v, queue: v === "elite" ? "ranked" : queue })}
-        />
-        <button onClick={refresh}>刷新</button>
-        <button onClick={shareView}>分享当前视图</button>
-        {share && <output>{share}</output>}
-        {showChampions && <button onClick={onChampionRules}>最强使用者规则</button>}
-      </section>}
-      <nav className={styles.tabs} aria-label="统计栏目">
-        {Object.entries(canViewPlayers ? playerTabs : tabs).map(([k, v]) => (
-          <button key={k} aria-pressed={tab === k} onClick={() => go({ tab: k, opponent: null, from: null })}>
-            {v}
-          </button>
-        ))}
-      </nav>
-      {viewingPlayers ? <div className="min-h-0 flex-1">{playerRankings}</div> : <section className={styles.panel}>
-        {raw.error ? (
-          <p role="status">{raw.error}</p>
-        ) : !board?.data ? (
-          <p role="status">正在读取统计快照…</p>
-        ) : (
-          <>
-            {opponent &&
-              from &&
-              (pair.error ? (
-                <p>{pair.error}</p>
-              ) : pair.report ? (
-                <PairDetail
-                  leader={from}
-                  opponent={opponent}
-                  pair={pair.report.data}
-                  swap={() => go({ tab, from: opponent, opponent: from })}
-                  close={() => go({ tab, opponent: null, from: null })}
-                />
-              ) : (
-                <p>正在读取对阵详情…</p>
-              ))}
-            {tab === "ranking" ? (
+
+      {/* 3) 主内容。玩家排行榜自带内部滚动，单独占满剩余高度，不套统计页的内边距容器。 */}
+      {viewingPlayers ? (
+        <div className="min-h-0 flex-1">{playerRankings}</div>
+      ) : (
+        <div className="stitch-container flex min-h-0 flex-col gap-6 px-page-margin py-6">
+          {raw.error ? (
+              <p role="status" className="rounded-[12px] border border-error/40 bg-error/5 px-4 py-3 text-body-sm text-error">{raw.error}</p>
+            ) : !board?.data ? (
+              <p role="status" className="rounded-[12px] border border-outline bg-surface px-4 py-6 text-center text-body-sm text-on-surface-muted">
+                正在读取统计快照… {EMPTY}
+              </p>
+            ) : (
               <>
-                <Trend rows={board.data.trend} title="每日有效对局" />
-                <div className={styles.controls}>
-                  <input
-                    aria-label="搜索排行榜"
-                    placeholder="搜索 Leader 名称、卡号或卡包"
-                    value={keyword}
-                    onChange={(e) => go({ tab, mq: e.target.value }, true)}
-                  />
-                  <Select
-                    label="最低出场数"
-                    value={String(minimum)}
-                    options={minimums}
-                    change={(v) => go({ tab, min: v })}
-                  />
-                  <Select label="排序" value={sort} options={sorts} change={(v) => go({ tab, sort: v })} />
-                  <small>榜单前 30 · 当前 {sorted.length} 位 Leader</small>
-                </div>
-                <div className={styles.tableWrap} data-period={period} data-era={era} data-snapshot={board.version}>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>排名</th>
-                        <th>Leader</th>
-                        <th>出场数</th>
-                        <th>独立玩家</th>
-                        <th>使用率</th>
-                        <th>总胜率</th>
-                        <th>先手胜率</th>
-                        <th>后手胜率</th>
-                        <th title="95% 威尔逊区间下界">胜率下限</th>
-                        <th title="总胜率加上所遇对手的加权平均胜率与 50% 的差，排除镜像">对手校正</th>
-                        <th title="与上一等长周期的胜率差，单位为百分点">胜率变化</th>
-                        <th>使用率变化</th>
-                        {showChampions && <th>最强使用者</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sorted.map(({ leader: l, rank }) => (
-                        <tr key={l.code}>
-                          <td>{rank}</td>
-                          <th>
-                            <button
-                              onClick={() =>
-                                go({
-                                  tab: "leader",
-                                  leader: l.code,
-                                  sub: "overview",
-                                  opponent: null,
-                                  from: null,
-                                })
-                              }
-                            >
-                              <CardLabel code={l.code} />
-                            </button>
-                          </th>
-                          <td>{l.games.toLocaleString()}</td>
-                          <td>{l.players.toLocaleString()}</td>
-                          <td>{pct(l.usage)}</td>
-                          <td>
-                            <b>{pct(l.rate)}</b>
-                          </td>
-                          <td title={l.firstGames + " 场"}>{pct(l.firstRate)}</td>
-                          <td title={l.secondGames + " 场"}>{pct(l.secondRate)}</td>
-                          <td>{pct(l.lower)}</td>
-                          <td>{pct(l.adjusted)}</td>
-                          <td>{points(l.delta)}</td>
-                          <td>{points(l.usageDelta)}</td>
-                          {showChampions && <td>{champions.get(l.code) ?? "—"}</td>}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {!sorted.length && <p>当前筛选下没有符合条件的 Leader。</p>}
-              </>
-            ) : tab === "leader" ? (
-              <div className={styles.analysis}>
-                <aside className={styles.profile}>
-                  <MetaLeaderPicker
-                    key={scope}
-                    leaders={leaders}
-                    selected={selected?.code}
-                    onSelect={(code) => go({ tab, leader: code, opponent: null, from: null })}
-                  />
-                  {selected && <LeaderProfile leader={selected} />}
-                </aside>
-                {selected ? (
-                  <MetaLeaderAnalysis
-                    key={query + selected.code}
-                    leader={selected}
-                    tab={sub}
+                {opponent &&
+                  from &&
+                  (pair.error ? (
+                    <p className="rounded-[12px] border border-error/40 bg-error/5 px-4 py-3 text-body-sm text-error">{pair.error}</p>
+                  ) : pair.report ? (
+                    <div className="rounded-[12px] border border-outline bg-surface p-6 shadow-sm">
+                      <PairDetail
+                        leader={from}
+                        opponent={opponent}
+                        pair={pair.report.data}
+                        swap={() => go({ tab, from: opponent, opponent: from })}
+                        close={() => go({ tab, opponent: null, from: null })}
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-body-sm text-on-surface-muted">正在读取对阵详情… {EMPTY}</p>
+                  ))}
+                {tab === "ranking" ? (
+                  <>
+                    {/* 环境概览：原型双栏「领袖使用率 / 领袖胜率」 */}
+                    <div className="grid min-w-0 grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+                      <UsageRankCard
+                        rows={sorted.map((x) => x.leader)}
+                        totalGames={totalGames}
+                        onOpenMatrix={() => go({ tab: "matrix", opponent: null, from: null })}
+                      />
+                      <WinRateRankCard
+                        rows={sorted.map((x) => x.leader)}
+                        totalGames={totalGames}
+                        onOpenMatrix={() => go({ tab: "matrix", opponent: null, from: null })}
+                      />
+                    </div>
+                    {/* 口径说明条 */}
+                    <section
+                      aria-label="口径说明"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-outline bg-surface px-5 py-3.5 shadow-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Info size={18} aria-hidden="true" className="text-primary" />
+                        <span className="text-label-sm text-on-surface">口径说明：</span>
+                        <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
+                          {[
+                            periods[period],
+                            `样本量 ${(board.data.total ?? 0).toLocaleString()}`,
+                            `更新于 ${board.version ? snapshotTime(board.version) : EMPTY}`,
+                          ].join(" · ")}
+                        </span>
+                      </div>
+                      <span className="text-label-sm text-on-surface-muted">有效公开对局 · 第 5 回合起计入，掉线结束的对局除外</span>
+                    </section>
+                    {/* 每日有效对局趋势 */}
+                    <div className="rounded-[12px] border border-outline bg-surface p-5 shadow-sm">
+                      <Trend rows={board.data.trend} title="每日有效对局" />
+                    </div>
+                    {/* 完整数据表：原型之外的明细，折叠保留 */}
+                    <details className="min-w-0 max-w-full overflow-hidden rounded-[12px] border border-outline bg-surface shadow-sm">
+                      <summary className="cursor-pointer px-5 py-3 text-label-md text-on-surface">完整数据表 · {sorted.length} 位 Leader</summary>
+                      <section aria-label="排行筛选" className="flex flex-wrap items-center gap-3 border-t border-outline px-5 py-4">
+                        <label className="flex min-w-[220px] flex-1 items-center gap-2">
+                          <span className="sr-only">搜索排行榜</span>
+                          <input
+                            aria-label="搜索排行榜"
+                            placeholder="搜索 Leader 名称、卡号或卡包"
+                            value={keyword}
+                            onChange={(e) => go({ tab, mq: e.target.value }, true)}
+                            className={FIELD_UNDERLINE}
+                          />
+                        </label>
+                        <Select
+                          label="最低出场数"
+                          value={String(minimum)}
+                          options={minimums}
+                          change={(v) => go({ tab, min: v })}
+                        />
+                        <Select label="排序" value={sort} options={sorts} change={(v) => go({ tab, sort: v })} />
+                        <small className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
+                          榜单前 30 · 当前 {sorted.length} 位 Leader
+                        </small>
+                      </section>
+                      <div
+                        className="max-w-full overflow-x-auto border-t border-outline"
+                        data-period={period}
+                        data-era={era}
+                        data-snapshot={board.version}
+                      >
+                        <table className="w-full border-collapse text-left text-body-sm [&_tbody_tr:hover]:bg-surface-background [&_tbody_tr+tr]:border-t [&_tbody_tr+tr]:border-outline [&_td]:px-3 [&_td]:py-2.5 [&_td]:tabular-nums [&_th]:px-3 [&_th]:py-2.5 [&_thead]:border-b [&_thead]:border-outline [&_thead]:bg-surface-background [&_thead_th]:whitespace-nowrap [&_thead_th]:text-label-sm [&_thead_th]:text-on-surface-muted">
+                          <thead>
+                            <tr>
+                              <th>排名</th>
+                              <th>Leader</th>
+                              <th>出场数</th>
+                              <th>独立玩家</th>
+                              <th>使用率</th>
+                              <th>总胜率</th>
+                              <th>先手胜率</th>
+                              <th>后手胜率</th>
+                              <th title="95% 威尔逊区间下界">胜率下限</th>
+                              <th title="总胜率加上所遇对手的加权平均胜率与 50% 的差，排除镜像">对手校正</th>
+                              <th title="与上一等长周期的胜率差，单位为百分点">胜率变化</th>
+                              <th>使用率变化</th>
+                              {showChampions && <th>最强使用者</th>}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {sorted.map(({ leader: l, rank }) => (
+                              <tr key={l.code}>
+                                <td className="text-on-surface-muted">{rank}</td>
+                                <th className="text-label-md text-on-surface">
+                                  <button
+                                    type="button"
+                                    className="text-left text-primary hover:underline"
+                                    onClick={() =>
+                                      go({
+                                        tab: "leader",
+                                        leader: l.code,
+                                        sub: "overview",
+                                        opponent: null,
+                                        from: null,
+                                      })
+                                    }
+                                  >
+                                    <CardLabel code={l.code} />
+                                  </button>
+                                </th>
+                                <td>{l.games.toLocaleString()}</td>
+                                <td>{l.players.toLocaleString()}</td>
+                                <td>{pct(l.usage)}</td>
+                                <td>
+                                  <b className="text-on-surface">{pct(l.rate)}</b>
+                                </td>
+                                <td title={l.firstGames + " 场"}>{pct(l.firstRate)}</td>
+                                <td title={l.secondGames + " 场"}>{pct(l.secondRate)}</td>
+                                <td>{pct(l.lower)}</td>
+                                <td>{pct(l.adjusted)}</td>
+                                <td>{points(l.delta)}</td>
+                                <td>{points(l.usageDelta)}</td>
+                                {showChampions && <td>{champions.get(l.code) ?? EMPTY}</td>}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {!sorted.length && <p className="px-5 pb-4 text-body-sm text-on-surface-muted">当前筛选下没有符合条件的 Leader。</p>}
+                      </div>
+                    </details>
+                  </>
+                ) : tab === "leader" ? (
+                  <div className={styles.analysis}>
+                    {/* 左侧 4 栏：领袖搜索 + 颜色筛选 + 卡网格（参考稿 aside） */}
+                    <aside aria-label="领袖选择" className={styles.profile}>
+                      <div className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
+                        <MetaLeaderPicker
+                          key={scope}
+                          leaders={leaders}
+                          selected={selected?.code}
+                          onSelect={(code) => go({ tab, leader: code, opponent: null, from: null })}
+                        />
+                      </div>
+                    </aside>
+                    {/* 右侧 8 栏：当前分析领袖 + 分析内容 */}
+                    <div className={styles.analysisBody}>
+                      {selected ? (
+                        <>
+                          <LeaderProfile leader={selected} />
+                          <MetaLeaderAnalysis
+                            key={query + selected.code}
+                            leader={selected}
+                            tab={sub}
+                            query={query}
+                            expired={refresh}
+                            navigate={go}
+                            onPair={openPair}
+                          />
+                        </>
+                      ) : (
+                        <section className="flex flex-col items-center gap-3 rounded-[12px] border border-outline bg-surface p-8 text-center shadow-sm">
+                          <h2 className="font-display text-headline-md text-on-surface">所选范围内暂无该领袖的出场记录</h2>
+                          <p className="text-body-sm text-on-surface-muted">调整上方环境、模式或统计周期后重试。</p>
+                        </section>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <MetaMatchups
+                    board={board}
                     query={query}
                     expired={refresh}
-                    navigate={go}
+                    label={[periods[period], eraOptions[era], queues[queue], formats[format], levels[level]].join(
+                      " · ",
+                    )}
+                    period={period}
+                    pinned={params.get("pin") ?? ""}
+                    onPin={(code) => go({ tab, pin: code })}
                     onPair={openPair}
                   />
-                ) : (
-                  <p>所选范围内暂无该 Leader 的出场记录。</p>
                 )}
-              </div>
-            ) : (
-              <MetaMatchups
-                board={board}
-                query={query}
-                expired={refresh}
-                label={[periods[period], eraOptions[era], queues[queue], formats[format], levels[level]].join(
-                  " · ",
-                )}
-                period={period}
-                pinned={params.get("pin") ?? ""}
-                onPin={(code) => go({ tab, pin: code })}
-                onPair={openPair}
-              />
+              </>
             )}
-          </>
-        )}
-      </section>}
+        </div>
+      )}
     </section>
   );
 }

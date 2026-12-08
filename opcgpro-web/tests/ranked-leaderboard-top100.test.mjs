@@ -18,7 +18,7 @@ test("排位榜返回前100并在底部固定显示当前玩家", async () => {
   assert.match(panel, /item\.rank <= 100/);
   assert.match(panel, /items\.find\(\(item\) => item\.isCurrentPlayer\)/);
   assert.match(panel, /我的排名/);
-  assert.match(panel, /border-t-2 border-violet-400\/50/);
+  assert.match(panel, /shrink-0 border-t-2 border-primary\/50 bg-surface-background shadow-lg/);
   assert.match(panel, /<RankedTable items=\{\[currentPlayer\]\} pinned/);
   assert.match(panel, /<RankedMobileRow item=\{currentPlayer\} pinned/);
 });

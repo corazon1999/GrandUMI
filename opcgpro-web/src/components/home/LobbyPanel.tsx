@@ -6,7 +6,7 @@ import styles from "./Lobby.module.css";
 import PlayerName from "@/components/ui/PlayerName";
 import { RANK_AFFILIATION_NAMES } from "@/lib/rankAffiliation";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNetStore } from "@/store/netStore";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { showMessage } from "@/components/ui/MessageBox";
@@ -17,56 +17,52 @@ import HunterSeasonPanel from "./HunterSeasonPanel";
 import VolumeCoverCarousel from "./VolumeCoverCarousel";
 import CopyCodeButton from "./CopyCodeButton";
 import SpectateSettingsPanel from "./SpectateSettingsPanel";
+import { AiRuleModal, FriendRoomRuleModal, MatchRuleModal } from "./LobbyRuleModals";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import { formatRankBounty } from "@/lib/rankBounty";
 import type { RankFaction, RankedMode } from "@/types/net";
 
 const RANK_FACTIONS: ReadonlyArray<{ id: RankFaction; name: string; titles: readonly string[]; className: string }> = [
-  { id: "pirate", name: "海贼阵营", titles: ["见习海贼", "海贼战斗员", "海贼干部", "副船长", "船长"], className: "border-rose-700/70 bg-rose-950/30 hover:border-rose-400" },
-  { id: "marine", name: "海军阵营", titles: ["海军三等兵", "海军少尉", "海军少校", "海军少将", "海军中将"], className: "border-sky-700/70 bg-sky-950/30 hover:border-sky-400" },
-  { id: "government", name: "世界政府阵营", titles: ["政府线人", "初级特工", "CP9 特工", "CP0 特工", "浅海契约"], className: "border-amber-700/70 bg-amber-950/30 hover:border-amber-400" },
+  { id: "pirate", name: "海贼阵营", titles: ["见习海贼", "海贼战斗员", "海贼干部", "副船长", "船长"], className: "border-error/40 bg-error/5 hover:border-error" },
+  { id: "marine", name: "海军阵营", titles: ["海军三等兵", "海军少尉", "海军少校", "海军少将", "海军中将"], className: "border-primary/40 bg-primary-tint/50 hover:border-primary" },
+  { id: "government", name: "世界政府阵营", titles: ["政府线人", "初级特工", "CP9 特工", "CP0 特工", "浅海契约"], className: "border-warning/40 bg-warning/5 hover:border-warning" },
 ];
 
 const RANK_FACTION_NAMES = RANK_AFFILIATION_NAMES;
 
-function ModeHeading({ title, helpLabel, badge, children }: {
+function ModeHeading({ title, helpLabel, badge, onClick }: {
   title: string;
   helpLabel: string;
   badge?: ReactNode;
-  children: ReactNode;
+  onClick: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
   return (
-    <div>
-      <div className="flex items-center gap-2">
-        <h2>{title}</h2>{badge}
-        <button type="button" className={styles.iconButton + " ml-auto"} title={helpLabel} aria-label={helpLabel}
-          aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-          <CircleHelp size={19} aria-hidden="true" />
-        </button>
-      </div>
-      <div id={id} hidden={!open} className="mt-1 text-sm leading-6 text-gray-500">{children}</div>
+    <div className="flex items-center gap-2">
+      <h2>{title}</h2>{badge}
+      <button type="button" className={styles.iconButton + " ml-auto"} title={helpLabel} aria-label={helpLabel}
+        aria-haspopup="dialog" onClick={onClick}>
+        <CircleHelp size={19} aria-hidden="true" />
+      </button>
     </div>
   );
 }
 
 function RankFactionRules({ currentFaction }: { currentFaction?: RankFaction | null }) {
   return (
-    <div id="rank-faction-rules" className="mt-2 rounded-xl border border-violet-800/60 bg-black/20 p-3 text-xs leading-5 text-gray-300">
-      <p className="font-bold text-violet-200">阵营只改变排位称号，不影响匹配范围或悬赏金结算。</p>
+    <div id="rank-faction-rules" className="mt-2 rounded-xl border border-outline bg-surface-background p-3 text-xs leading-5 text-on-surface">
+      <p className="font-bold text-primary">阵营只改变排位称号，不影响匹配范围或悬赏金结算。</p>
       <div className="mt-3 grid gap-2 @[640px]:grid-cols-3">
         {RANK_FACTIONS.map((faction) => (
           <section
             key={faction.id}
-            className={`rounded-lg border p-2.5 ${faction.id === currentFaction ? "border-violet-400 bg-violet-950/40" : "border-gray-800 bg-gray-950/60"}`}
+            className={`rounded-lg border p-2.5 ${faction.id === currentFaction ? "border-primary bg-primary-tint" : "border-outline bg-surface-background"}`}
           >
-            <h3 className="font-black text-white">{faction.name}{faction.id === currentFaction ? "（当前）" : ""}</h3>
-            <p className="mt-1 text-gray-400">{faction.titles.join("、")}</p>
+            <h3 className="font-black text-on-surface">{faction.name}{faction.id === currentFaction ? "（当前）" : ""}</h3>
+            <p className="mt-1 text-on-surface-muted">{faction.titles.join("、")}</p>
           </section>
         ))}
       </div>
-      <ul className="mt-3 list-disc space-y-1 pl-4 text-gray-400">
+      <ul className="mt-3 list-disc space-y-1 pl-4 text-on-surface-muted">
         <li>先完成 5 场定级赛；定级结果最高为各阵营第三阶 I。</li>
         <li>每个称号分 III、II、I 三个小段；悬赏金每增加 1000万贝里变化一个小段，每增加 3000万贝里进入下一称号。</li>
         <li>悬赏金未达到 1亿5000万贝里时，基础胜负会增加或减少 200万贝里；11 连胜起奖励封顶 100万贝里，6 连败起保护封顶 50万贝里。</li>
@@ -122,6 +118,10 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const [pendingFaction, setPendingFaction] = useState<RankFaction | null>(null);
   const [factionEditorOpen, setFactionEditorOpen] = useState(false);
   const [rankRulesOpen, setRankRulesOpen] = useState(false);
+  // 三个规则弹窗的开关（42 匹配 / 44 好友房 / 45 AI），内容与触发器同处一个组件。
+  const [matchRuleOpen, setMatchRuleOpen] = useState(false);
+  const [friendRuleOpen, setFriendRuleOpen] = useState(false);
+  const [aiRuleOpen, setAiRuleOpen] = useState(false);
 
   // 主卡组须恰好 50 张（后端 DeckValidator 强制，不满会被拒，bug #183）。
   // 这里前置拦截：未满 50 时置灰按钮并提示，避免「点了没反应」。
@@ -244,7 +244,8 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
           <header className={styles.hero}>
             <VolumeCoverCarousel placement="lobby" paused={modeLocked} />
             <div className={styles.heroIntro}>
-              <h1>开始对战</h1>
+              <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">Battle · Lobby</p>
+              <h1>对战大厅</h1>
             </div>
             <button type="button" onClick={onGoToDeck} className={styles.deck}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -265,7 +266,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
           </header>
 
           {deckIncomplete && (
-            <p role="alert" className="rounded-xl border border-red-900/70 bg-red-950/30 px-3 py-2.5 text-sm text-red-300">
+            <p role="alert" className="rounded-xl border border-error/40 bg-error/5 px-3 py-2.5 text-body-sm text-error">
               卡组需正好 50 张，当前 {mainCount} 张。请补满后再开始对战。
             </p>
           )}
@@ -293,19 +294,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                 <div className="flex flex-col gap-3">
                   {matchState === "idle" && (
                     <>
-                      <ModeHeading title="公开匹配" helpLabel="匹配规则">
-                        <p data-matchmaking-rules className={`text-xs leading-5 ${isHex ? "text-cyan-200/80" : "text-gray-500"}`}>
-                          {isHex
-                            ? "海克斯使用超限公开卡池与禁卡表；每局随机生成 3 段可重复的银/金/棱彩品质序列，双方共享，并分别在自己的第 1、3、6 回合开始前私密三选一。每轮三个候选各可刷新 1 次，已向该玩家展示过的海克斯整局不会再次出现。"
-                            : rankedMode === "standard"
-                              ? isRanked
-                                ? "标准排位使用统一卡池，遵循标准轮换与禁限卡表。"
-                                : "标准休闲遵循当前环境禁限卡表。"
-                              : isRanked
-                                ? "超限排位可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用。"
-                                : "超限休闲可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用。"}
-                        </p>
-                      </ModeHeading>
+                      <ModeHeading title="公开匹配" helpLabel="匹配规则" onClick={() => setMatchRuleOpen(true)} />
                       <div className={styles.choices + " grid grid-cols-3"} aria-label="公开匹配类型">
                         <button
                           type="button"
@@ -352,11 +341,11 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                           </button>
                         </div>}
 
-                      {environment && <details className="rounded-lg border border-violet-900/40 px-3 text-sm">
-                        <summary className="py-2 font-bold text-violet-300" data-match-environment aria-live="polite">
+                      {environment && <details className="rounded-lg border border-outline/40 px-3 text-sm">
+                        <summary className="py-2 font-bold text-primary" data-match-environment aria-live="polite">
                           当前环境 {environment.name}
                         </summary>
-                        <dl className="grid gap-2 pb-3 text-xs leading-5 text-gray-400">
+                        <dl className="grid gap-2 pb-3 text-xs leading-5 text-on-surface-muted">
                           <div>
                             <dt className="font-bold">可用卡集</dt>
                             <dd>{environment.allowedSets.join("、") || "按当前模式规则开放"}</dd>
@@ -369,11 +358,11 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                       </details>}
 
                       {isRanked && rankProfile && (isHunterSeason ? <HunterSeasonPanel profile={rankProfile} mode={rankedMode} /> : (
-                        <div className="rounded-xl border border-violet-800/70 bg-violet-950/25 p-3">
+                        <div className="rounded-xl border border-primary/30 bg-primary-tint/40 p-3">
                           {!rankProfile.faction ? (
                             <div>
-                              <p className="text-sm font-black text-violet-200">{rankProfile.seasonId} · 选择你的排位阵营</p>
-                              <p className="mt-1 text-xs leading-5 text-gray-400">阵营只影响称号和阵营榜名次，不影响悬赏金结算或匹配；之后可更换，但会清空本赛季排位进度。</p>
+                              <p className="text-sm font-black text-primary">{rankProfile.seasonId} · 选择你的排位阵营</p>
+                              <p className="mt-1 text-xs leading-5 text-on-surface-muted">阵营只影响称号和阵营榜名次，不影响悬赏金结算或匹配；之后可更换，但会清空本赛季排位进度。</p>
                               <div className="mt-3 grid gap-2 @[640px]:grid-cols-3">
                                 {RANK_FACTIONS.map((faction) => (
                                   <button
@@ -382,8 +371,8 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                                     onClick={() => requestFactionChange(faction.id)}
                                     className={`min-h-16 rounded-lg border px-3 py-2 text-left transition-colors ${faction.className}`}
                                   >
-                                    <span className="block text-sm font-black text-white">{faction.name}</span>
-                                    <span className="mt-1 block text-[11px] text-gray-300">完成定级后获得对应阵营称号</span>
+                                    <span className="block text-sm font-black text-on-surface">{faction.name}</span>
+                                    <span className="mt-1 block text-[11px] text-on-surface">完成定级后获得对应阵营称号</span>
                                   </button>
                                 ))}
                               </div>
@@ -391,18 +380,18 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                           ) : (
                             <>
                               <div>
-                                <p className="text-xs font-bold text-violet-300">{RANK_FACTION_NAMES[rankProfile.faction]} · {rankProfile.seasonId}</p>
-                                <p className="mt-1 text-[11px] font-bold text-gray-500">当前段位</p>
+                                <p className="text-xs font-bold text-primary">{RANK_FACTION_NAMES[rankProfile.faction]} · {rankProfile.seasonId}</p>
+                                <p className="mt-1 text-[11px] font-bold text-on-surface-muted">当前段位</p>
                                 <div className="mt-0.5 flex min-h-7 min-w-0 flex-wrap items-center gap-2">
                                   {rankProfile.placementGames < rankProfile.placementRequired
-                                    ? <span className="text-lg font-black text-white">定级中 {rankProfile.placementGames}/{rankProfile.placementRequired}</span>
+                                    ? <span className="text-lg font-black text-on-surface">定级中 {rankProfile.placementGames}/{rankProfile.placementRequired}</span>
                                     : <RankTierBadge faction={rankProfile.faction} tier={rankProfile.tier} division={rankProfile.division} className="text-sm" />}
                                   <LeaderChampionBadgeList leaderNumbers={rankProfile.championLeaderNumbers} maxVisible={2} />
                                 </div>
-                                <p className="mt-1 text-xs font-bold text-violet-300">悬赏金 {formatRankBounty(rankProfile.rankPoints)}</p>
+                                <p className="mt-1 text-xs font-bold text-primary">悬赏金 {formatRankBounty(rankProfile.rankPoints)}</p>
                               </div>
-                              <p className="mt-2 text-xs text-gray-500">战绩 {rankProfile.wins} 胜 / {rankProfile.losses} 负 · 北京时间 {new Date(rankProfile.seasonEndsAtUtc).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "medium", timeStyle: "short" })} 截止</p>
-                              <div className="mt-2 grid grid-cols-2 border-y border-violet-900/60" aria-label="排位阵营操作">
+                              <p className="mt-2 text-xs text-on-surface-muted">战绩 {rankProfile.wins} 胜 / {rankProfile.losses} 负 · 北京时间 {new Date(rankProfile.seasonEndsAtUtc).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "medium", timeStyle: "short" })} 截止</p>
+                              <div className="mt-2 grid grid-cols-2 border-y border-outline" aria-label="排位阵营操作">
                                 <button
                                   type="button"
                                   aria-expanded={factionEditorOpen}
@@ -411,7 +400,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                                     setFactionEditorOpen((open) => !open);
                                     setRankRulesOpen(false);
                                   }}
-                                  className="min-h-11 px-2 text-left text-sm font-bold text-violet-300 transition-colors hover:bg-violet-900/30"
+                                  className="min-h-11 px-2 text-left text-sm font-bold text-primary transition-colors hover:bg-primary/10/30"
                                 >
                                   更换阵营
                                 </button>
@@ -430,7 +419,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                               </div>
                               {factionEditorOpen && (
                                 <div id="rank-faction-editor" className="mt-2">
-                                  <p className="mb-2 text-xs leading-5 text-gray-400">更换后将清空本赛季悬赏金、定级进度和战绩，并从头定级。</p>
+                                  <p className="mb-2 text-xs leading-5 text-on-surface-muted">更换后将清空本赛季悬赏金、定级进度和战绩，并从头定级。</p>
                                   <div className="grid gap-2 @[640px]:grid-cols-3">
                                     {RANK_FACTIONS.map((faction) => (
                                       <button
@@ -440,8 +429,8 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                                         onClick={() => requestFactionChange(faction.id)}
                                         className={`min-h-16 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${faction.className}`}
                                       >
-                                        <span className="block text-sm font-black text-white">{faction.id === rankProfile.faction ? `${faction.name}（当前）` : faction.name}</span>
-                                        <span className="mt-1 block text-[11px] text-gray-300">{faction.id === rankProfile.faction ? `当前段位：${rankProfile.tier}${rankProfile.division ? ` ${["", "I", "II", "III"][rankProfile.division]}` : ""}` : "更换后重新参加定级赛"}</span>
+                                        <span className="block text-sm font-black text-on-surface">{faction.id === rankProfile.faction ? `${faction.name}（当前）` : faction.name}</span>
+                                        <span className="mt-1 block text-[11px] text-on-surface">{faction.id === rankProfile.faction ? `当前段位：${rankProfile.tier}${rankProfile.division ? ` ${["", "I", "II", "III"][rankProfile.division]}` : ""}` : "更换后重新参加定级赛"}</span>
                                       </button>
                                     ))}
                                   </div>
@@ -463,23 +452,23 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                     </>
                   )}
                   {matchState === "submitting" && (
-                    <p role="status" className="py-2 text-center font-bold text-orange-300">正在提交匹配…</p>
+                    <p role="status" className="py-2 text-center font-bold text-primary">正在提交匹配…</p>
                   )}
                   {matchState === "matching" && (
                     <div className="flex flex-col items-center gap-3 py-2" role="status">
-                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
-                      <p className="font-bold text-orange-300">正在寻找{matchQueueLabel}对手…</p>
-                      {environment && <p className="text-sm text-gray-400">当前环境 {environment.name}</p>}
-                      <button type="button" onClick={handleCancelMatch} className="min-h-11 rounded-lg px-4 text-sm text-gray-400 hover:bg-gray-800 hover:text-white">
+                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                      <p className="font-bold text-primary">正在寻找{matchQueueLabel}对手…</p>
+                      {environment && <p className="text-sm text-on-surface-muted">当前环境 {environment.name}</p>}
+                      <button type="button" onClick={handleCancelMatch} className="min-h-11 rounded-lg px-4 text-sm text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface">
                         取消匹配
                       </button>
                     </div>
                   )}
                   {matchState === "matched" && (
                     <div className="py-2 text-center" role="status">
-                      <p className="font-bold text-green-400">匹配成功</p>
-                      <p className="mt-2 text-sm text-gray-300">对手：<strong className="text-white"><PlayerName name={opponentName} /></strong></p>
-                      <p className="mt-1 text-sm text-gray-500">正在进入牌桌…</p>
+                      <p className="font-bold text-success">匹配成功</p>
+                      <p className="mt-2 text-sm text-on-surface">对手：<strong className="text-on-surface"><PlayerName name={opponentName} /></strong></p>
+                      <p className="mt-1 text-sm text-on-surface-muted">正在进入牌桌…</p>
                     </div>
                   )}
                 </div>
@@ -487,13 +476,10 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
 
               {playMode === "bot" && (
                 <div className="flex flex-col gap-4">
-                  <ModeHeading title="AI 对战（实验）" helpLabel="AI 对战说明"
-                    badge={<span className="rounded-full border border-sky-700/70 px-2 py-0.5 text-xs text-sky-300">synthetic</span>}>
-                    <p>AI 会出牌、分配咚并主动攻击，可用于体验卡组对战。</p>
-                    <p>此模型未使用真人对局训练，只用于体验与工程验证。</p>
-                  </ModeHeading>
+                  <ModeHeading title="AI 对战（实验）" helpLabel="AI 对战说明" onClick={() => setAiRuleOpen(true)}
+                    badge={<span className="rounded-full border border-primary/40 px-2 py-0.5 text-label-sm text-primary">synthetic</span>} />
                   <div>
-                    <p className="mb-2 text-sm text-gray-400">选择顺序</p>
+                    <p className="mb-2 text-sm text-on-surface-muted">选择顺序</p>
                     <div className={styles.choices + " grid grid-cols-2"}>
                       <button type="button" onClick={() => setBotGoFirst(true)} aria-pressed={botGoFirst} className="min-h-11 rounded-lg text-sm font-bold">先手</button>
                       <button type="button" onClick={() => setBotGoFirst(false)} aria-pressed={!botGoFirst} className="min-h-11 rounded-lg text-sm font-bold">后手</button>
@@ -509,11 +495,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                 <div className="flex flex-col gap-4">
                   {roomMode === "none" && !roomCode && (
                     <>
-                      <ModeHeading title="好友房" helpLabel="好友房规则">
-                        <p>{friendHexMode
-                          ? "海克斯模式会在对局中进行三轮私密强化选择；房间创建后玩法锁定。"
-                          : "普通模式不启用海克斯强化。加入房间时沿用房主锁定的玩法。"}</p>
-                      </ModeHeading>
+                      <ModeHeading title="好友房" helpLabel="好友房规则" onClick={() => setFriendRuleOpen(true)} />
                       <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="好友房玩法">
                         <button
                           type="button"
@@ -541,8 +523,8 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
 
                   {!roomCode && roomMode === "create" && roomOperation === "creating" && (
                     <div className="flex flex-col items-center gap-3 py-2" role="status">
-                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
-                      <p className="font-bold text-blue-300">正在创建房间…</p>
+                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                      <p className="font-bold text-primary">正在创建房间…</p>
                       <button type="button" onClick={handleCancelRoom} className={styles.secondary}>取消</button>
                     </div>
                   )}
@@ -555,13 +537,13 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                         <CopyCodeButton code={roomCode} label="复制房间码" />
                       </div>
                       <button type="button" onClick={handleCancelRoom} className={styles.secondary}>取消房间</button>
-                      <p className="text-sm text-gray-500">等待对手加入…</p>
+                      <p className="text-sm text-on-surface-muted">等待对手加入…</p>
                     </div>
                   )}
 
                   {roomMode === "join" && !roomCode && (
                     <div className="flex flex-col gap-3">
-                      <label htmlFor="join-room-code" className="text-sm font-medium text-gray-300">房间码</label>
+                      <label htmlFor="join-room-code" className="text-sm font-medium text-on-surface">房间码</label>
                       <input
                         id="join-room-code"
                         value={joinInput}
@@ -569,7 +551,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                         placeholder="输入 6 位房间码"
                         maxLength={6}
                         autoCapitalize="characters"
-                        className="h-12 w-full rounded-xl border border-gray-700 bg-gray-800 px-3 text-center font-mono text-lg tracking-[0.2em] text-white outline-none focus:border-green-500"
+                        className="h-12 w-full rounded-none border-0 border-b border-outline bg-transparent px-0 text-center font-mono text-lg tracking-[0.2em] text-on-surface outline-none transition-[border-color] focus:border-primary focus:ring-0"
                         onKeyDown={(e) => e.key === "Enter" && confirmJoinRoom()}
                       />
                       <div className="grid grid-cols-2 gap-3">
@@ -593,11 +575,54 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
             </section>
             <SpectateSettingsPanel locked={modeLocked} />
           </div>
-          <aside aria-label="平台声明" className="px-1 pb-3 text-xs leading-5 text-gray-500">
+          <aside aria-label="平台声明" className="px-1 pb-3 text-xs leading-5 text-on-surface-muted">
             平台声明：本平台仅供技术学习与交流使用，不提供商品、服务或任何商业交易，亦不参与或支持任何形式的商业行为。
           </aside>
         </div>
       </div>
+
+      <MatchRuleModal
+        open={matchRuleOpen}
+        onClose={() => setMatchRuleOpen(false)}
+        onConfirm={() => { setMatchRuleOpen(false); handleMatch(); }}
+        canStart={canQueue}
+        queueLabel={`${matchQueueLabel}匹配`}
+        poolRule={
+          isHex
+            ? "海克斯使用超限公开卡池与禁卡表；每局随机生成 3 段可重复的银/金/棱彩品质序列，双方共享，并分别在自己的第 1、3、6 回合开始前私密三选一。每轮三个候选各可刷新 1 次，已向该玩家展示过的海克斯整局不会再次出现。"
+            : rankedMode === "standard"
+              ? isRanked
+                ? "标准排位使用统一卡池，遵循标准轮换与禁限卡表。"
+                : "标准休闲遵循当前环境禁限卡表。"
+              : isRanked
+                ? "超限排位可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用。"
+                : "超限休闲可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用。"
+        }
+      />
+
+      <AiRuleModal
+        open={aiRuleOpen}
+        onClose={() => setAiRuleOpen(false)}
+        onConfirm={() => { setAiRuleOpen(false); handleBotMatch(); }}
+        canStart={canEnter}
+        goFirst={botGoFirst}
+        onGoFirstChange={setBotGoFirst}
+        deckName={selectedDeck?.name}
+        modelNote="此模型未使用真人对局训练，只用于体验与工程验证。"
+      />
+
+      <FriendRoomRuleModal
+        open={friendRuleOpen}
+        onClose={() => setFriendRuleOpen(false)}
+        onCreate={() => { setFriendRuleOpen(false); handleCreateRoom(); }}
+        canStart={canEnter}
+        hexMode={friendHexMode}
+        onHexModeChange={setFriendHexMode}
+        roomCodeLabel={roomCode ? `房间号 ${roomCode}` : "房间号 —"}
+        modeNote={friendHexMode
+          ? "海克斯模式会在对局中进行三轮私密强化选择；房间创建后玩法锁定。"
+          : "普通模式不启用海克斯强化。加入房间时沿用房主锁定的玩法。"}
+      />
 
       <Modal
         open={Boolean(pendingFaction)}
@@ -606,10 +631,10 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
         mobileSheet
         maxWidthClass="max-w-md"
       >
-        <p className="text-sm leading-6 text-gray-300">确认改为{pendingFaction ? RANK_FACTION_NAMES[pendingFaction] : "新阵营"}吗？此操作会清空本赛季的悬赏金、定级进度和战绩，且无法恢复。</p>
+        <p className="text-sm leading-6 text-on-surface">确认改为{pendingFaction ? RANK_FACTION_NAMES[pendingFaction] : "新阵营"}吗？此操作会清空本赛季的悬赏金、定级进度和战绩，且无法恢复。</p>
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => setPendingFaction(null)} className="min-h-11 rounded-xl bg-gray-800 px-4 text-sm font-bold text-gray-200 hover:bg-gray-700">取消</button>
-          <button type="button" onClick={confirmFactionChange} className="min-h-11 rounded-xl bg-violet-600 px-4 text-sm font-black text-white hover:bg-violet-500">确认更换并清空</button>
+          <button type="button" onClick={() => setPendingFaction(null)} className="min-h-11 rounded-xl bg-surface-subtle px-4 text-sm font-bold text-on-surface hover:bg-surface-subtle">取消</button>
+          <button type="button" onClick={confirmFactionChange} className="min-h-11 rounded-xl bg-primary px-4 text-label-md font-bold text-on-primary hover:bg-primary-hover">确认更换并清空</button>
         </div>
       </Modal>
     </div>

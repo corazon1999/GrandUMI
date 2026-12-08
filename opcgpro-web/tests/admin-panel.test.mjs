@@ -40,7 +40,7 @@ test("统计区移除当前在线玩家卡并保留峰值趋势与快捷入口",
   assert.doesNotMatch(admin, /detail="正式服当前在线人数"/);
   assert.match(admin, /label="峰值在线玩家"/);
   assert.match(admin, /controls="online-peak-panel"/);
-  assert.match(admin, /<span className="block text-sm font-black text-white">在线玩家<\/span>/);
+  assert.match(admin, /<span className="block text-sm font-black text-on-surface">在线玩家<\/span>/);
   assert.match(admin, /typeof authoritativeOnlineCount === "number"/);
   assert.match(admin, /className="col-span-2 @\[720px\]:col-span-3 @\[1040px\]:col-span-2"/);
 });
@@ -61,7 +61,7 @@ test("趋势统计卡明确显示选中与收起状态并关联对应面板", ()
   assert.match(admin, /data-selected=\{expanded \? "true" : "false"\}/);
   assert.match(admin, /expanded \? "已展开" : "点击查看"/);
   assert.match(admin, /expanded \? "▲" : "▼"/);
-  assert.match(admin, /border-white\/80 bg-gray-800\/90 shadow-/);
+  assert.match(admin, /expanded\s*\?\s*"border-primary bg-primary-tint shadow-sm ring-2 ring-primary"/);
   assert.equal([...admin.matchAll(/controls="(?:online-peak|daily-active|daily-match)-panel"/g)].length, 3);
 });
 
