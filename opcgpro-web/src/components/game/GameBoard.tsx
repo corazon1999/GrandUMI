@@ -10,6 +10,7 @@ import { snapshotSeasonTitle } from "@/lib/seasonTitles";
 
 import { useState, useEffect, useRef, type MouseEvent as ReactMouseEvent } from "react";
 import HandArea from "@/components/game/HandArea";
+import CardBack from "@/components/ui/CardBack";
 import FieldArea from "@/components/game/FieldArea";
 import LeaderCard from "@/components/game/LeaderCard";
 import LifeArea from "@/components/game/LifeArea";
@@ -44,18 +45,38 @@ import { LeaderCinematicAnchor } from "@/components/game/GameCinematicLayer";
 const STAGE_W = 1280;
 const STAGE_H = 720;
 const DESKTOP_STAGE_SIZES = {
-  auto: { width: 1340, height: 720 },
-  sm: { width: 1340, height: 720 },
+  auto: { width: 1340, height: 768 },
+  sm: { width: 1340, height: 768 },
   md: { width: 1540, height: 900 },
   lg: { width: 1740, height: 1130 },
 };
 
-function OpponentHandCount() {
-  const count = useGameStore((state) => state.opponent?.handCount ?? 0);
+function DesktopOpponentHand({ stageHeight, stageScale }: { stageHeight: number; stageScale: number }) {
+  const opponent = useGameStore((state) => state.opponent);
+  const count = opponent?.handCount ?? 0;
   return (
-    <span data-opponent-hand-count data-zone="hand" data-zone-side="opponent" className="shrink-0 whitespace-nowrap rounded-md border border-violet-200/25 bg-violet-400/10 px-2.5 py-1.5 text-xs font-bold text-violet-100">
-      手牌 <span className="text-sm tabular-nums text-white">{count}</span>
-    </span>
+    <div
+      className="pointer-events-none absolute inset-x-0 flex justify-center px-3"
+      // 用视口高度抵消固定画布的居中留白，卡背贴齐屏幕上沿。
+      style={{ top: `calc(${stageHeight / 2}px - 50cqh / ${stageScale || 1} - .75rem)` }}
+    >
+      <div data-zone="hand" data-zone-side="opponent" className="flex min-w-0 items-center gap-2">
+        {count > 0 && (
+          <div data-opponent-hand-cards aria-hidden="true" className="flex h-[2.45rem] min-w-0 gap-1 overflow-hidden">
+            {Array.from({ length: count }, (_, index) => (
+              <div key={index} className="relative h-full w-14 min-w-0 last:shrink-0">
+                <div className="absolute bottom-0 left-0 h-[4.9rem] w-14 rounded-md">
+                  <CardBack cardBackId={opponent?.cardBackId} side="opponent" decorative />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <span data-opponent-hand-count title="对手手牌" className="shrink-0 whitespace-nowrap rounded-md border border-violet-200/25 bg-violet-400/10 px-2 py-1 text-xs font-bold text-violet-100">
+          手牌 <span className="text-sm tabular-nums text-white">{count}</span>
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -121,7 +142,6 @@ function PlayerMat({
             <div className="flex flex-1 items-center justify-end gap-6">
               {leader}
               <StageSlot side={side} />
-              <OpponentHandCount />
             </div>
             <DeckPile side={side} labelOnLeft />
           </>
@@ -144,7 +164,7 @@ function PlayerMat({
           <>
             {fieldRow}
             {resourceRow}
-            <div className="mt-auto min-w-0">
+            <div className="relative min-w-0 shrink-0">
               <HandArea side={side} desktop showSort={!isObserver} hidden={hideMyHand} />
             </div>
           </>
@@ -532,7 +552,7 @@ export default function GameBoard({
       {/* 固定设计画布 + 整体等比缩放居中（scale-to-fit），保证任何宽高比下比例恒定、不裁切 */}
       <div
         ref={viewportRef}
-        className="absolute inset-0 z-10 flex items-center justify-center"
+        className={`absolute inset-0 z-10 flex items-center justify-center ${desktop ? "[container-type:size]" : ""}`}
         onClick={handleBoardBlankClick}
       >
         <CardSizeOverride.Provider value="sm">
@@ -556,7 +576,8 @@ export default function GameBoard({
               <div className="absolute inset-3 flex gap-3">
                 <LeftRail />
 
-                <main className="relative z-0 flex min-w-0 flex-1 flex-col gap-2">
+                <main className={`relative z-0 flex min-w-0 flex-1 flex-col gap-2 ${desktop ? "pt-9" : ""}`}>
+                  {desktop && <DesktopOpponentHand stageHeight={stageHeight} stageScale={stageScale} />}
                   <PlayerMat
                     side="opponent"
                     desktop={desktop}

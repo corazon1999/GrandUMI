@@ -23,9 +23,9 @@ interface Props {
 }
 
 const desktopCardRowHeights = {
-  sm: "h-[7.5rem]",
-  md: "h-[9.6rem]",
-  lg: "h-[12.4rem]",
+  sm: "h-[7rem]",
+  md: "h-[9.1rem]",
+  lg: "h-[11.9rem]",
 };
 
 export default function HandArea({ side, hidden = false, sortRequest = 0, desktop = false, showSort = false }: Props) {
@@ -219,8 +219,8 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, deskto
   return (
     <>
       {desktop && (
-        <div data-hand-toolbar className="flex h-11 items-center justify-between border-b border-white/10 px-1">
-          <span className="text-xs font-bold text-slate-300">手牌 {player.handCount}</span>
+        <div data-hand-toolbar className="pointer-events-none absolute inset-0 flex items-center justify-between">
+          <span className="whitespace-nowrap text-xs font-bold text-slate-300">手牌 {player.handCount}</span>
           {showSort && (
             <button
               type="button"
@@ -230,16 +230,16 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, deskto
               aria-pressed={sortByCost}
               aria-label={sortByCost ? "恢复手牌原顺序" : "整理手牌"}
               title={sortByCost ? "恢复整理前的手牌顺序" : "按卡面费用从低到高整理，相同卡号放在一起"}
-              className="min-h-11 rounded-lg bg-sky-700 px-4 py-1.5 text-sm font-bold text-white hover:bg-sky-600 focus-visible:outline-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
+              className="group pointer-events-auto flex h-11 w-11 items-center justify-center rounded-md text-xs font-bold text-white focus-visible:outline-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {sortByCost ? "恢复原顺序" : "一键整理"}
+              <span className="w-10 rounded border border-sky-400/40 bg-sky-900 py-px leading-4 group-hover:bg-sky-700 group-aria-pressed:bg-sky-700">sort</span>
             </button>
           )}
         </div>
       )}
       <div
       ref={wrapRef}
-      className={`relative z-30 w-full min-w-0 ${desktop ? desktopCardRowHeights[cardSize] : "h-full"} ${scrollHand ? "overflow-x-auto" : "overflow-visible"}`}
+      className={`relative z-30 min-w-0 ${desktop ? `mx-auto w-[calc(100%-6.5rem)] ${desktopCardRowHeights[cardSize]}` : "h-full w-full"} ${scrollHand ? "overflow-x-auto" : "overflow-visible"}`}
       data-zone="hand"
       data-zone-side={side}
     >

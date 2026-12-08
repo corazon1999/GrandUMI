@@ -33,6 +33,11 @@ export async function verifyCardSortActions(page, baseUrl, viewport) {
   assert.equal(await sort.evaluate((element, selector) => !!element.closest(selector), sortContainer), true,
     "整理入口应位于对应布局的工具栏");
   await clickable(sort);
+  if (!mobile) {
+    assert.equal(await sort.innerText(), "sort");
+    const label = await sort.locator("span").evaluate(element => ({ width: element.offsetWidth, height: element.offsetHeight }));
+    assert.ok(label.width <= 42 && label.height <= 22, "整理按钮的可见尺寸应收紧");
+  }
   assert.equal(await page.locator("[data-game-chat-root]").getAttribute("data-layout-rotated"), String(mobile));
   const before = await page.locator("[data-hand-order-id]").evaluateAll(cards => cards.map(card => card.dataset.handOrderId));
   assert.equal(before.length, 5);
@@ -43,7 +48,9 @@ export async function verifyCardSortActions(page, baseUrl, viewport) {
   if (!mobile) {
     await page.locator("[data-hand-order-id='sort-hand-1']").locator("[data-card-cost]").click();
     assert.equal(await page.locator("[data-card-sort-verification]").getAttribute("data-card-sort-selected"), "1");
-    await page.getByRole("button", { name: "恢复手牌原顺序", exact: true }).click();
+    const restore = page.getByRole("button", { name: "恢复手牌原顺序", exact: true });
+    assert.equal(await restore.innerText(), "sort");
+    await restore.click();
     assert.deepEqual(await page.locator("[data-hand-order-id]").evaluateAll(cards => cards.map(card => card.dataset.handOrderId)), before);
   }
   const dockButtons = page.locator("[data-game-control-dock] button:visible");
@@ -78,11 +85,21 @@ async function verifyDesktopHandCosts(page, baseUrl, viewport) {
   await cards.nth(16).waitFor({ state: "visible" });
   await page.mouse.move(0, 0);
   assert.equal(await cards.count(), 17);
-  const board = page.locator("[data-desktop-player-mat][data-side='opponent']");
-  assert.equal(await board.locator("[data-zone='hand'][data-zone-index]").count(), 0);
-  assert.equal(await board.locator("[data-opponent-hand-count]").innerText(), "手牌 7");
-  assert.ok(await board.locator("[data-opponent-hand-count]").evaluate(element =>
-    element.getBoundingClientRect().left > element.parentElement.querySelector("[data-stage-slot-group]").getBoundingClientRect().right));
+  const opponentHand = page.locator("[data-zone='hand'][data-zone-side='opponent']");
+  assert.equal(await opponentHand.locator("[data-zone-index], [data-hand-order-id], button").count(), 0);
+  assert.equal(await opponentHand.locator("[data-opponent-hand-count]").innerText(), "手牌 7");
+  const backs = opponentHand.locator("[data-opponent-hand-cards]");
+  assert.equal(await backs.locator("[data-card-back]").count(), 7);
+  assert.ok(await backs.evaluate(element => {
+    const strip = element.getBoundingClientRect();
+    const opponentMat = document.querySelector("[data-desktop-player-mat][data-side='opponent']").getBoundingClientRect();
+    return Math.abs(strip.top) < 1 && strip.bottom < opponentMat.top
+      && getComputedStyle(element).overflowY === "hidden"
+      && [...element.querySelectorAll("[data-card-back]")].every(back => {
+        const card = back.getBoundingClientRect();
+        return Math.abs(card.bottom - strip.bottom) < 1 && Math.abs(strip.height * 2 - card.height) < 1;
+      });
+  }), "对手卡背应贴齐屏幕上沿，露出一半且留在对手场地外");
   for (const side of ["my", "opponent"]) {
     for (const zone of ["deck", "trash"]) {
       const pile = page.locator(`[data-desktop-player-mat][data-side="${side}"] [data-zone="${zone}"]`);
@@ -97,9 +114,13 @@ async function verifyDesktopHandCosts(page, baseUrl, viewport) {
     if (!row) return false;
     const cards = [...row.querySelectorAll("[data-hand-order-id]")];
     const bounds = row.getBoundingClientRect();
-    const mat = row.closest("[data-desktop-player-mat]").getBoundingClientRect();
+    const mat = row.closest("[data-desktop-player-mat]");
+    const matBounds = mat.getBoundingClientRect();
+    const leader = mat.querySelector("[data-desktop-resource-row] [data-battle-card-id]").getBoundingClientRect();
+    const handGap = cards[0]?.getBoundingClientRect().top - leader.bottom;
     return cards.length === 17
-      && bounds.bottom <= mat.bottom && bounds.right <= mat.right
+      && handGap >= 6 && handGap <= 34
+      && bounds.bottom <= Math.min(matBounds.bottom, window.innerHeight) && bounds.right <= matBounds.right
       && cards[0].getBoundingClientRect().left - bounds.left < 16
       && bounds.right - cards[16].getBoundingClientRect().right < 16
       && cards.every((card, index) => {
@@ -122,6 +143,9 @@ async function verifyDesktopHandCosts(page, baseUrl, viewport) {
   }
   const savedSettings = await page.evaluate(() => localStorage.getItem("grandumi_settings"));
   try {
+    await page.setViewportSize({ width: 1920, height: 720 });
+    await allCostsVisible();
+    await page.setViewportSize(viewport);
     for (const cardSize of ["md", "lg"]) {
       await page.evaluate((size) => {
         const settings = JSON.parse(localStorage.getItem("grandumi_settings") || "{}");
@@ -131,6 +155,7 @@ async function verifyDesktopHandCosts(page, baseUrl, viewport) {
       await allCostsVisible();
     }
   } finally {
+    await page.setViewportSize(viewport);
     await page.evaluate((saved) => {
       if (saved === null) localStorage.removeItem("grandumi_settings");
       else localStorage.setItem("grandumi_settings", saved);
