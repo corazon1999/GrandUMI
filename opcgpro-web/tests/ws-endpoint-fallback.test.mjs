@@ -21,6 +21,8 @@ async function createConnectionFixture(t) {
     static OPEN = 1;
     readyState = 0;
     sent = [];
+    pongDelay = 50;
+    deferClose = false;
 
     constructor(url) {
       this.url = url;
@@ -35,7 +37,9 @@ async function createConnectionFixture(t) {
     send(data) {
       const message = JSON.parse(data);
       this.sent.push(message);
-      if (message.proto === "MsgPing") setTimeout(() => this.receive(message), 50);
+      if (message.proto === "MsgPing" && this.pongDelay !== null) {
+        setTimeout(() => this.receive(message), this.pongDelay);
+      }
     }
 
     receive(message) {
@@ -43,8 +47,16 @@ async function createConnectionFixture(t) {
     }
 
     close(code) {
-      this.readyState = 3;
       this.closeCode = code;
+      if (this.deferClose) {
+        this.readyState = 2;
+        return;
+      }
+      this.finishClose(code);
+    }
+
+    finishClose(code) {
+      this.readyState = 3;
       this.onclose({ code });
     }
   }
@@ -114,6 +126,67 @@ test("弱网握手可在首选线路完成，握手完全无回包仍会切换�
   assert.equal(sockets[1].closeCode, 4001);
   t.mock.timers.tick(2_000);
   assert.equal(sockets[2].url, endpoints[0]);
+});
+
+test("对局心跳超时立即换线恢复，旧连接迟迟未关闭也不会卡住或重复重连", async (t) => {
+  const { NetManager, eventBus, sockets } = await createConnectionFixture(t);
+  let losses = 0;
+  let resumed = 0;
+  eventBus.on("close", () => losses++);
+  eventBus.on("reconnected", () => {
+    resumed++;
+    assert.equal(NetManager.send({ proto: "MsgLogin", resume: true }), true);
+    NetManager.startLoginRecovery();
+  });
+  eventBus.on("message", ({ proto }) => {
+    if (proto === "MsgLogin") NetManager.finishRecovery();
+  });
+
+  NetManager.connect(endpoints);
+  const original = sockets[0];
+  original.pongDelay = null;
+  original.deferClose = true;
+  original.open();
+  original.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(5_000);
+  t.mock.timers.tick(5_000);
+
+  assert.equal(original.readyState, 2);
+  assert.equal(original.closeCode, 4000);
+  assert.deepEqual(sockets.map(({ url }) => url), endpoints);
+  assert.equal(NetManager.state, "reconnecting");
+  assert.equal(losses, 1);
+
+  const backup = sockets[1];
+  backup.open();
+  backup.receive({ proto: "MsgSecret", result: true });
+  assert.equal(resumed, 1);
+  assert.equal(NetManager.state, "recovering");
+  assert.ok(backup.sent.some(({ proto, resume }) => proto === "MsgLogin" && resume));
+  original.receive({ proto: "MsgSessionReplaced" });
+  original.finishClose(4000);
+  assert.equal(NetManager.state, "recovering");
+  backup.receive({ proto: "MsgLogin", result: true });
+  assert.equal(NetManager.state, "connected");
+  assert.equal(sockets.length, 2);
+  assert.equal(losses, 1);
+});
+
+test("已建立的连接给慢心跳完整的回包时间", async (t) => {
+  const { NetManager, sockets } = await createConnectionFixture(t);
+  NetManager.connect(endpoints);
+  const socket = sockets[0];
+  socket.open();
+  socket.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(50);
+  socket.pongDelay = 7_800;
+  t.mock.timers.tick(4_950);
+  t.mock.timers.tick(5_000);
+  assert.equal(sockets.length, 1);
+  assert.equal(socket.closeCode, undefined);
+  t.mock.timers.tick(2_800);
+  assert.equal(NetManager.state, "connected");
+  assert.equal(NetManager.getDiagnostics().rttMs, 7_800);
 });
 
 test("心跳正常但登录回包丢失时自动换线，迟到回包和旧计时器不影响新会话", async (t) => {

@@ -402,12 +402,15 @@ class NetManagerClass {
 
   /** 浏览器从后台或休眠恢复时立即验证当前连接，坏连接不再等待下一轮定时心跳。 */
   handleForegroundResume(url?: string | readonly string[]) {
-    if (url !== undefined) this.endpoints = this.rankEndpoints(normalizeEndpoints(url));
+    if (url !== undefined) {
+      this.endpoints = this.rankEndpoints(normalizeEndpoints(url));
+      this.endpointIndex = this.endpoints.indexOf(this.url);
+    }
     const socket = this.ws;
     if (socket?.readyState === WebSocket.OPEN && this._state === "recovering") return;
     if (socket?.readyState === WebSocket.OPEN && this.isConnected) {
       if (Date.now() - this.lastPongAt > 20_000) {
-        socket.close(4003, "页面恢复时心跳已过期");
+        this.abandonTimedOutSocket(socket, 4003, "页面恢复时心跳已过期");
       } else {
         this.sendHeartbeat(socket);
       }
@@ -480,20 +483,27 @@ class NetManagerClass {
     const reason = waitingForLogin ? "恢复登录超时" : "连接握手超时";
     this.connectionTimeoutTimer = setTimeout(() => {
       if (!this.isCurrentSocket(socket, generation)) return;
-      console.warn(`[NetManager] ${reason}，准备切换线路：${this.url}`);
-      this.ws = null;
-      this.socketGeneration++;
-      this.connectionTimeoutTimer = null;
-      this.stopHeartbeat();
-      this.stateBaseline = null;
-      this.lastDisconnectReason = reason;
-      this.notifyConnectionLoss();
-      try {
-        socket.close(waitingForLogin ? 4004 : 4001, reason);
-      } finally {
-        this.onConnectionFailed();
-      }
+      this.abandonTimedOutSocket(socket, waitingForLogin ? 4004 : 4001, reason);
     }, timeoutMs);
+  }
+
+  private abandonTimedOutSocket(socket: WebSocket, code: number, reason: string) {
+    console.warn(`[NetManager] ${reason}，准备切换线路：${this.url}`);
+    // 先脱离旧连接，网络中断时浏览器可能迟迟收不到关闭回执。
+    this.ws = null;
+    this.socketGeneration++;
+    this.clearConnectionTimeout();
+    this.stopHeartbeat();
+    this.stateBaseline = null;
+    this.pendingPings.clear();
+    this.lastDisconnectReason = reason;
+    this.notifyConnectionLoss();
+    try {
+      socket.close(code, reason);
+    } catch {
+      // 浏览器可能已经回收异常连接，仍继续恢复。
+    }
+    this.onConnectionFailed();
   }
 
   private scheduleReconnect() {
@@ -529,9 +539,10 @@ class NetManagerClass {
     this.sendHeartbeat(socket);
     this.pingTimer = setInterval(() => {
       if (this.ws !== socket || socket.readyState !== WebSocket.OPEN) return;
-      if (Date.now() - this.lastPongAt > this.HEARTBEAT_TIMEOUT_MS) {
-        console.warn("[NetManager] 心跳超时，主动重建连接");
-        socket.close(4000, "心跳超时");
+      const oldestPingAt = this.pendingPings.values().next().value;
+      const replyStillPending = oldestPingAt !== undefined && now() - oldestPingAt < this.HEARTBEAT_TIMEOUT_MS;
+      if (Date.now() - this.lastPongAt > this.HEARTBEAT_TIMEOUT_MS && !replyStillPending) {
+        this.abandonTimedOutSocket(socket, 4000, "心跳超时");
         return;
       }
       this.sendHeartbeat(socket);
