@@ -9,11 +9,21 @@ const FADE_MS = 450;
 const PAN_MS = SLIDE_MS - FADE_MS;
 // 每卷从约 30% 移至 70%，轮播放慢时保持相同取景范围。
 const PAN_OFFSET_PERCENT = 19.9;
-const ART_SIZES = {
-  home: "(max-width: 820px) max(100vw, 42rem), 100vw",
-  lobby: "(max-width: 38rem) max(90vw, 26rem), min(68vw, 41rem)",
+const PLACEMENTS = {
+  home: {
+    className: styles.coverGallery,
+    sizes: "(max-width: 820px) max(100vw, 42rem), 100vw",
+  },
+  lobby: {
+    className: styles.lobbyGallery,
+    sizes: "(max-width: 38rem) max(90vw, 26rem), min(68vw, 41rem)",
+  },
+  deck: {
+    className: styles.deckGallery,
+    sizes: "max(min(57vw, 55rem), 28rem)",
+  },
 };
-type Placement = keyof typeof ART_SIZES;
+type Placement = keyof typeof PLACEMENTS;
 const artUrl = (index: number, width: number) => `/volume-art-hd/${width}/${artwork[index].isbn}.webp`;
 const artSources = (index: number, compact: boolean) => (compact ? [480, 640] : [1024, 2048])
   .map(width => `${artUrl(index, width)} ${width}w`).join(", ");
@@ -27,7 +37,7 @@ function ArtworkSlide({ index, placement, compact, canRotate, onNext }: {
 }) {
   const art = artwork[index];
   const volume = index + 1;
-  const sizes = compact ? (placement === "home" ? "100vw" : "88vw") : ART_SIZES[placement];
+  const sizes = compact ? (placement === "home" ? "100vw" : "88vw") : PLACEMENTS[placement].sizes;
   const fallbackWidth = compact ? 640 : 2048;
   const Frame = placement === "home" ? "a" : "div";
   const link = placement === "home" ? {
@@ -129,8 +139,8 @@ export default function VolumeCoverCarousel({ placement = "home", paused = false
   }, []);
 
   return (
-    <section ref={root} className={placement === "home" ? styles.coverGallery : styles.lobbyGallery}
-      aria-label="航海王单行本插画" aria-roledescription="轮播" aria-hidden={placement === "lobby" || undefined}>
+    <section ref={root} className={PLACEMENTS[placement].className}
+      aria-label="航海王单行本插画" aria-roledescription="轮播" aria-hidden={placement !== "home" || undefined}>
       {index === null
         ? <noscript><ArtworkSlide placement={placement} index={0} compact canRotate={false} onNext={setIndex} /></noscript>
         : <ArtworkSlide placement={placement} key={index} index={index} compact={compact} canRotate={canRotate && !paused} onNext={setIndex} />}

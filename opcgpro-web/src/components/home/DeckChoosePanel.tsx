@@ -23,6 +23,7 @@ import Modal from "@/components/ui/Modal";
 import { CARD_BACK_SRC } from "@/lib/sprite";
 import CardArtImage from "@/components/ui/CardArtImage";
 import DeckPlazaPanel from "./DeckPlazaPanel";
+import VolumeCoverCarousel from "./VolumeCoverCarousel";
 
 type DeckTab = "editor" | "mine" | "plaza";
 
@@ -159,6 +160,7 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft }: {
     <section aria-labelledby="deck-library-title" className={styles.scroller}>
       <div className={styles.page}>
         <header className={styles.deckCover}>
+          <VolumeCoverCarousel placement="deck" />
           <div className={styles.coverContent}>
             <h1 id="deck-library-title">我的卡组</h1>
             <p><Layers3 size={16} aria-hidden="true" /> 已保存 {deckEntries.length} 副卡组</p>

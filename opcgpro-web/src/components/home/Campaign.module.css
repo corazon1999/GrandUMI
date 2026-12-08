@@ -126,7 +126,7 @@
   background: var(--cover);
 }
 
-.coverGallery, .lobbyGallery {
+.coverGallery, .lobbyGallery, .deckGallery {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -142,6 +142,14 @@
     opacity: .85;
     mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .16) 28%, rgb(0 0 0 / .72) 56%, black 72%, black 90%, transparent);
   }
+}
+.deckGallery {
+  inset-inline-start: 38%;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, black 26%);
+}
+@container (max-width: 620px) {
+  .deckGallery { inset-inline-start: 34%; opacity: .46; }
 }
 .coverGallery::after {
   content: "";

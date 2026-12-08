@@ -130,14 +130,6 @@
 }
 
 .deckCover { border-radius: .55rem; background-size: auto 170%; background-position: left 45%; background-repeat: repeat-x; }
-.deckCover::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 38%;
-  background: url("/home-preview/campaign-poster.webp") right 20% / 155% auto no-repeat;
-  mask-image: linear-gradient(90deg, transparent, #000 26%);
-}
 .coverContent { position: relative; padding: clamp(1.35rem, 3cqw, 2.8rem); }
 .coverActions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.35rem; }
 .create {
@@ -200,6 +192,3 @@
 .empty svg { color: var(--brand); }
 .empty h2 { font-weight: 800; }
 .empty p { color: var(--muted-ink); font-size: .85rem; }
-@container (max-width: 620px) {
-  .deckCover::after { inset-inline-start: 34%; opacity: .46; background-size: auto 120%; }
-}
