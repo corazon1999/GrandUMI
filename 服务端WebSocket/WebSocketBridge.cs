@@ -64,6 +64,7 @@ public static partial class WebSocketBridge
     private static readonly ConcurrentQueue<WsSession>              RankedMatchQueue = new();
     private static readonly ConcurrentQueue<WsSession>              WildRankedMatchQueue = new();
     private static readonly ConcurrentQueue<WsSession>              HexMatchQueue = new();
+    private static readonly ConcurrentQueue<WsSession>              ExpansionMatchQueue = new();
     private static readonly object                                  MatchQueueGate = new();
     private static readonly ConcurrentDictionary<string, string>    MatchAccountReservations = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>近期匹配对手记忆（按账号），仅用于匹配回避；服务器重启后自然清空。</summary>
@@ -289,6 +290,7 @@ public static partial class WebSocketBridge
 
     private static void CloseSession(WsSession session)
     {
+        ClosePractice(session);
         var wasCurrentAccountSession = false;
         lock (AccountIndexGate)
         {
@@ -393,6 +395,7 @@ public static partial class WebSocketBridge
             case "MsgLikeDeckPlaza": OnLikeDeckPlaza(session, msg); break;
             case "MsgCopyDeckPlaza": OnCopyDeckPlaza(session, msg); break;
             case "MsgDeleteDeckPlaza": OnDeleteDeckPlaza(session, msg); break;
+            case "MsgLobbyActivity": OnLobbyActivity(session); break;
             case "MsgEnterMatch":  OnEnterMatch(session, msg);   break;
             case "MsgRankSnapshot": SendRankSnapshot(session, RankedModeWire.Parse(Str(msg, "mode")), Str(msg, "requestId")); break;
             case "MsgSelectRankFaction": OnSelectRankFaction(session, msg); break;
@@ -403,6 +406,8 @@ public static partial class WebSocketBridge
                 Send(session.SessionId, new { proto = "MsgChatDecorationExchange", action = (Str(msg, "action") ?? "snapshot").Trim().ToLowerInvariant(), requestId = Str(msg, "requestId"), result = false, logStr = "聊天装饰交易所已关闭。" });
                 break;
             case "MsgEnterBotMatch": OnEnterBotMatch(session, msg); break;
+            case "MsgEnterPractice": OnEnterPractice(session, msg); break;
+            case "MsgPracticeControl": OnPracticeControl(session, msg); break;
             case "MsgCancelMatch": OnCancelMatch(session, msg);  break;
             case "MsgCreateRoom":  OnCreateRoom(session, msg);   break;
             case "MsgJoinRoom":    OnJoinRoom(session, msg);     break;
@@ -1209,6 +1214,48 @@ public static partial class WebSocketBridge
         });
     }
 
+    private static void OnLobbyActivity(WsSession session)
+    {
+        if (!session.IsLoggedIn || !IsCurrentAccountSession(session)
+            || !session.TryConsumeRateLimit("lobby-activity", capacity: 3, refillPerSecond: 0.5))
+            return;
+
+        var rooms = GameRoomManager.CountActiveRoomsByMatchKind();
+        var waiting = SnapshotCurrentAccountSessions()
+            .Where(player => player.IsMatching && player.Socket.State == WebSocketState.Open)
+            .GroupBy(player => player.MatchQueueKind)
+            .ToDictionary(group => group.Key, group => group.Count());
+
+        Send(session.SessionId, new
+        {
+            proto = "MsgLobbyActivity",
+            modes = new
+            {
+                ranked = new
+                {
+                    rooms = rooms.GetValueOrDefault(MatchKind.Ranked) + rooms.GetValueOrDefault(MatchKind.RankedWild),
+                    matching = waiting.GetValueOrDefault("ranked") + waiting.GetValueOrDefault("rankedWild"),
+                },
+                casual = new
+                {
+                    rooms = rooms.GetValueOrDefault(MatchKind.CasualStandard) + rooms.GetValueOrDefault(MatchKind.CasualWild)
+                        + rooms.GetValueOrDefault(MatchKind.Casual) + rooms.GetValueOrDefault(MatchKind.Matchmaking),
+                    matching = waiting.GetValueOrDefault("casualStandard") + waiting.GetValueOrDefault("casual"),
+                },
+                expansion = new
+                {
+                    rooms = rooms.GetValueOrDefault(MatchKind.NewCardExpansion),
+                    matching = waiting.GetValueOrDefault("expansion"),
+                },
+                hex = new
+                {
+                    rooms = rooms.GetValueOrDefault(MatchKind.Hex),
+                    matching = waiting.GetValueOrDefault("hex"),
+                },
+            },
+        });
+    }
+
     private static void OnEnterMatch(WsSession s, Dictionary<string, JsonElement> msg)
     {
         if (!TryRequireNewGameAccess(s, "MsgEnterMatch")) return;
@@ -1218,6 +1265,7 @@ public static partial class WebSocketBridge
 
         var queueKind = Str(msg, "queueKind") switch
         {
+            var value when string.Equals(value, "expansion", StringComparison.OrdinalIgnoreCase) => "expansion",
             var value when string.Equals(value, "hex", StringComparison.OrdinalIgnoreCase) => "hex",
             var value when string.Equals(value, "casualStandard", StringComparison.OrdinalIgnoreCase) => "casualStandard",
             var value when string.Equals(value, "rankedWild", StringComparison.OrdinalIgnoreCase) => "rankedWild",
@@ -1277,6 +1325,112 @@ public static partial class WebSocketBridge
         Log($"{QueueLabel(queueKind)}匹配加入 {s.Account}");
         TryMatch(queueKind);
         _ = RetryMatchSweepAsync(s, queueKind);
+    }
+
+    private static void OnEnterPractice(WsSession session, Dictionary<string, JsonElement> msg)
+    {
+        const string protocol = "MsgEnterPractice";
+        if (!TryRequireNewGameAccess(session, protocol)
+            || RejectForMaintenance(session, protocol)
+            || RejectForAccountRoomOccupancy(session, protocol)) return;
+        if (StatusOf(session) != "idle")
+        {
+            Send(session.SessionId, new { proto = "MsgEnterPractice", result = false, logStr = "你正在匹配、房间、观战或对局中" });
+            return;
+        }
+
+        var firstDeck = Str(msg, "deck") ?? "";
+        var secondDeck = Str(msg, "opponentDeck") ?? firstDeck;
+        var rules = CardContentReleases.ForNewRoom(null).Rules;
+        var firstResult = DeckValidator.Validate(firstDeck, DeckValidator.FormatUnrestricted, DateTime.UtcNow, rules);
+        var secondResult = DeckValidator.Validate(secondDeck, DeckValidator.FormatUnrestricted, DateTime.UtcNow, rules);
+        if (!firstResult.Ok || !secondResult.Ok)
+        {
+            var reason = !firstResult.Ok ? $"一号位卡组：{firstResult.Reason}" : $"二号位卡组：{secondResult.Reason}";
+            Send(session.SessionId, new { proto = "MsgEnterPractice", result = false, logStr = reason });
+            return;
+        }
+
+        var practice = new PracticeGame(firstDeck, secondDeck, Bool(msg, "goFirst", true) ? 0 : 1, rules);
+        session.Practice = practice;
+        practice.TryRun(async () =>
+        {
+            await practice.StartAsync();
+            if (!ReferenceEquals(session.Practice, practice)) return;
+            var snapshot = practice.Snapshot();
+            Send(session.SessionId, new { proto = "MsgGameStart", MainDeck = firstDeck, EnemyDeck = secondDeck, practice = true });
+            Send(session.SessionId, snapshot);
+        }, error =>
+        {
+            ClosePractice(session);
+            LogWarn($"练习开局失败：{error.Message}");
+            Send(session.SessionId, new { proto = "MsgEnterPractice", result = false, logStr = "练习开局失败，请重试" });
+        });
+    }
+
+    private static void ClosePractice(WsSession session)
+    {
+        var practice = session.Practice;
+        session.Practice = null;
+        practice?.Close();
+    }
+
+    private static void OnPracticeControl(WsSession session, Dictionary<string, JsonElement> msg)
+    {
+        var operation = Str(msg, "operation");
+        var practice = session.Practice;
+        if (practice is null) return;
+        if (operation == "leave")
+        {
+            ClosePractice(session);
+            return;
+        }
+
+        if (!msg.TryGetValue("value", out var raw) || raw.ValueKind != JsonValueKind.Number || !raw.TryGetInt32(out var value))
+        {
+            Send(session.SessionId, new { proto = "MsgPracticeControl", result = false, logStr = "练习操作参数无效" });
+            return;
+        }
+
+        if (!practice.TryRun(async () =>
+        {
+            if (operation == "seat") practice.SelectSeat(value);
+            else if (operation == "rewind") await practice.RewindAsync(value);
+            else throw new ArgumentException("练习操作无效");
+            if (ReferenceEquals(session.Practice, practice)) Send(session.SessionId, practice.Snapshot());
+        }, error => Send(session.SessionId, new { proto = "MsgPracticeControl", result = false, logStr = error.Message })))
+            Send(session.SessionId, new { proto = "MsgPracticeControl", result = false, logStr = "当前步骤正在结算，请稍后重试" });
+    }
+
+    private static bool TryHandlePracticeAction(WsSession session, Dictionary<string, JsonElement> msg,
+        string action, JsonElement data, string? requestId)
+    {
+        var practice = session.Practice;
+        var hasRevision = msg.TryGetValue("practiceRevision", out var raw);
+        if (practice is null && !hasRevision) return false;
+
+        void Reject(string reason)
+            => Send(session.SessionId, new { proto = "MsgActionRejected", reason, requestId });
+
+        if (practice is null || !hasRevision || raw.ValueKind != JsonValueKind.Number || !raw.TryGetInt32(out var revision))
+        {
+            Reject("练习牌桌已变化，请刷新后继续操作");
+            return true;
+        }
+
+        if (!practice.TryRun(async () =>
+        {
+            var error = await practice.ApplyAsync(revision, action, data);
+            if (!ReferenceEquals(session.Practice, practice)) return;
+            if (error is null) Send(session.SessionId, practice.Snapshot(requestId));
+            else Reject(error);
+        }, error =>
+        {
+            LogWarn($"练习动作失败：{error.Message}");
+            Reject("练习动作未完成，请重试");
+        }))
+            Reject("当前步骤正在结算，请稍后重试");
+        return true;
     }
 
     /// <summary>单人测试模式：人类(P0,先手) vs 机器人(P1,同卡组)，立即建房</summary>
@@ -1476,12 +1630,13 @@ public static partial class WebSocketBridge
         {
             MatchKind.Ranked => DeckValidator.FormatStandardRanked,
             MatchKind.CasualStandard => DeckValidator.FormatStandard,
-            MatchKind.Friendly or MatchKind.RoomCode => DeckValidator.FormatUnrestricted,
+            MatchKind.Friendly or MatchKind.RoomCode or MatchKind.Hex => DeckValidator.FormatUnrestricted,
             _ => DeckValidator.FormatPublicUnrestricted,
         };
 
     private static ConcurrentQueue<WsSession> QueueFor(string queueKind) => queueKind switch
     {
+        "expansion" => ExpansionMatchQueue,
         "hex" => HexMatchQueue,
         "casualStandard" => StandardCasualMatchQueue,
         "ranked" => RankedMatchQueue,
@@ -1491,6 +1646,7 @@ public static partial class WebSocketBridge
 
     private static MatchKind MatchKindForQueue(string queueKind) => queueKind switch
     {
+        "expansion" => MatchKind.NewCardExpansion,
         "hex" => MatchKind.Hex,
         "casualStandard" => MatchKind.CasualStandard,
         "ranked" => MatchKind.Ranked,
@@ -1500,6 +1656,7 @@ public static partial class WebSocketBridge
 
     private static string QueueLabel(string queueKind) => queueKind switch
     {
+        "expansion" => "新卡扩展",
         "hex" => "海克斯",
         "casualStandard" => "标准休闲",
         "ranked" => "标准排位",
@@ -1987,7 +2144,8 @@ public static partial class WebSocketBridge
 
         var deck = Str(msg, "deck") ?? "";
         var deckName = Str(msg, "deckName") ?? "大厅所选卡组";
-        var v = DeckValidator.Validate(deck, DeckFormatForMatchKind(MatchKind.RoomCode));
+        var applyBanList = Bool(msg, "applyBanList");
+        var v = DeckValidator.Validate(deck, applyBanList ? DeckValidator.FormatPublicUnrestricted : DeckValidator.FormatUnrestricted);
         if (!v.Ok)
         {
             Send(s.SessionId, new { proto = "MsgCreateRoom", result = false, logStr = $"卡组不合法: {v.Reason}" });
@@ -2001,6 +2159,7 @@ public static partial class WebSocketBridge
             MatchKind = MatchKind.RoomCode,
             JoinCode = GenerateRoomCode(),
             HexMode = Bool(msg, "hexMode"),
+            ApplyBanList = applyBanList,
         };
         room.Accounts[0] = s.Account!;
         room.Names[0] = s.PlayerName ?? s.Account!;
@@ -2061,13 +2220,6 @@ public static partial class WebSocketBridge
             return;
         }
 
-        var v = DeckValidator.Validate(deck, DeckFormatForMatchKind(MatchKind.RoomCode));
-        if (!v.Ok)
-        {
-            Send(s.SessionId, new { proto = "MsgJoinRoom", result = false, logStr = $"卡组不合法: {v.Reason}" });
-            Log($"加入房间拒绝 {s.Account}: {v.Reason}");
-            return;
-        }
         var existingRoom = GetFriendlyRoomOf(s);
         if (existingRoom is not null)
         {
@@ -2090,6 +2242,13 @@ public static partial class WebSocketBridge
             !FriendlyRooms.TryGetValue(roomId, out var room))
         {
             Send(s.SessionId, new { proto = "MsgJoinRoom", result = false, logStr = "房间不存在或已失效" });
+            return;
+        }
+
+        var validation = DeckValidator.Validate(deck, room.DeckFormat);
+        if (!validation.Ok)
+        {
+            Send(s.SessionId, new { proto = "MsgJoinRoom", result = false, logStr = $"卡组不合法: {validation.Reason}" });
             return;
         }
 
@@ -2168,6 +2327,7 @@ public static partial class WebSocketBridge
             MatchKind = source.MatchKind,
             JoinCode = roomCode,
             HexMode = source.HexMode,
+            ApplyBanList = source.ApplyBanList,
             State = source.State,
         };
         for (var i = 0; i < 2; i++)
@@ -2188,6 +2348,7 @@ public static partial class WebSocketBridge
     /// <summary>玩家当前状态:对战中 / 匹配中 / 空闲</summary>
     private static string StatusOf(WsSession s)
     {
+        if (s.Practice is not null) return "playing";
         if (GameOpponent.ContainsKey(s.SessionId)) return "playing";
         if (s.Account is not null && FriendlyByAccount.ContainsKey(s.Account)) return "playing";
         if (s.IsMatching) return "matching";
@@ -3211,7 +3372,8 @@ public static partial class WebSocketBridge
         string? guestDeckName,
         string friendlyRoomId,
         MatchKind matchKind,
-        bool hexMode)
+        bool hexMode,
+        bool applyBanList)
     {
         try
         {
@@ -3238,6 +3400,7 @@ public static partial class WebSocketBridge
                 p0SpectateCode: host.SpectateCode,
                 p1SpectateCode: guest.SpectateCode,
                 hexMode: hexMode,
+                applyBanList: applyBanList,
                 openingReadinessMask: (host.SupportsOpeningPreparation ? 1 : 0) | (guest.SupportsOpeningPreparation ? 2 : 0)));
             GameOpponent[host.SessionId]  = guest.SessionId;
             GameOpponent[guest.SessionId] = host.SessionId;
@@ -3318,6 +3481,7 @@ public static partial class WebSocketBridge
                 origin = room.IsRoomCode ? "roomCode" : "invite",
                 roomCode = room.IsRoomCode && !room.IsFull ? room.JoinCode : null,
                 hexMode = room.HexMode,
+                applyBanList = room.ApplyBanList,
                 players = FriendlyPlayers(room),
                 scores = room.Scores.ToArray(),
                 state = room.State,
@@ -3372,7 +3536,7 @@ public static partial class WebSocketBridge
         }
 
         var deck = Str(msg, "deck") ?? "";
-        var v = DeckValidator.Validate(deck, DeckFormatForMatchKind(MatchKind.Friendly));
+        var v = DeckValidator.Validate(deck, room.DeckFormat);
         if (!v.Ok) { PushFriendlyRoom(room, $"卡组不合法: {v.Reason}"); return; }
 
         lock (room.Gate)
@@ -3442,7 +3606,7 @@ public static partial class WebSocketBridge
         var gameRoomId = StartDuel(
             host, start.HostDeck, start.HostDeckName,
             guest, start.GuestDeck, start.GuestDeckName,
-            room.RoomId, room.MatchKind, start.HexMode);
+            room.RoomId, room.MatchKind, start.HexMode, room.ApplyBanList);
         room.CompleteStart(gameRoomId is not null);
         if (gameRoomId is null && GameRoomManager.GetMaintenanceSnapshot().Enabled)
         {
@@ -3679,6 +3843,7 @@ public static partial class WebSocketBridge
         var action = Str(msg, "action") ?? "";
         var requestId = Str(msg, "requestId");
         var data   = msg.TryGetValue("data", out var d) ? d : default;
+        if (TryHandlePracticeAction(s, msg, action, data, requestId)) return;
         GameRoomManager.HandleAction(s.SessionId, action, data, requestId, receivedAt);
         if (ProtocolLogEnabled)
             Log($"GameAction {s.Account ?? "?"} action={action}");
@@ -4060,6 +4225,15 @@ public static partial class WebSocketBridge
     /// </summary>
     private static void OnRequestState(WsSession s, bool checkMatchQueue)
     {
+        if (s.Practice is { } practice)
+        {
+            practice.TryRun(() =>
+            {
+                Send(s.SessionId, practice.Snapshot());
+                return Task.CompletedTask;
+            }, error => LogWarn($"练习状态读取失败：{error.Message}"));
+            return;
+        }
         if (checkMatchQueue)
         {
             if (!s.IsLoggedIn) return;
@@ -4206,6 +4380,7 @@ public static partial class WebSocketBridge
         var receivedAt = LatencyDiagnostics.Start();
         var requestId = Str(msg, "requestId");
         var data = JsonSerializer.SerializeToElement(msg);
+        if (TryHandlePracticeAction(s, msg, "PromptResponse", data, requestId)) return;
         GameRoomManager.HandleAction(s.SessionId, "PromptResponse", data, requestId, receivedAt);
     }
 

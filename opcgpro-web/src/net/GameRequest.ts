@@ -104,6 +104,7 @@ function sendNow(
     action,
     data,
     requestId,
+    practiceRevision: store.practice?.revision,
   } as MsgGameAction);
   if (sent) markActionSent(requestId, action);
   else {
@@ -166,6 +167,12 @@ export function clearPendingAttachDonState() {
 
 export const GameRequest = {
   /** 准备确认只更新传输状态，不属于卡牌动作，也不改变操作棋钟。 */
+  practiceControl: (operation: "seat" | "rewind" | "leave", value?: number) => {
+    const sent = NetManager.send({ proto: "MsgPracticeControl", operation, value } as MsgBase);
+    if (sent && operation !== "leave") useGameStore.getState().setPending(true);
+    return sent;
+  },
+
   prepared: (roomId: string) => NetManager.send({ proto: "MsgGamePrepared", roomId } as MsgBase),
   /** 开局骰点胜者选择自己先手或后手。 */
   chooseFirstPlayer: (goFirst: boolean) => send("ChooseFirstPlayer", { goFirst }),
@@ -264,8 +271,11 @@ export const GameRequest = {
 
   /** 响应服务器发起的 Prompt */
   respondPrompt: (promptId: string, chosen: string[], requestId: string) => {
-    useGameStore.getState().setPending(true);
-    const sent = NetManager.send({ proto: "MsgPromptResponse", promptId, chosen, requestId } as MsgPromptResponse);
+    const store = useGameStore.getState();
+    store.setPending(true);
+    const sent = NetManager.send({
+      proto: "MsgPromptResponse", promptId, chosen, requestId, practiceRevision: store.practice?.revision,
+    } as MsgPromptResponse);
     if (sent) markActionSent(requestId, "PromptResponse");
     else {
       pendingLatencies.delete(requestId);

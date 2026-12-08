@@ -224,7 +224,6 @@ public class DeckValidatorTests
         Assert.False(result.Ok);
         Assert.Contains("平台禁卡", result.Reason ?? "");
         Assert.Contains("OP14-020", result.Reason ?? "");
-        Assert.Contains("仅好友或房间对战允许", result.Reason ?? "");
         Assert.DoesNotContain("官方禁卡", result.Reason ?? "");
         Assert.Equal("OP14-020", result.LeaderNumber);
     }
@@ -296,7 +295,6 @@ public class DeckValidatorTests
         Assert.False(standard.Ok);
         Assert.Contains("官方禁卡", standard.Reason ?? "");
         Assert.Contains(leaderNumber, standard.Reason ?? "");
-        Assert.Contains("仅好友或房间对战允许", standard.Reason ?? "");
         Assert.False(publicWild.Ok);
         Assert.Contains("官方禁卡", publicWild.Reason ?? "");
         Assert.Contains(leaderNumber, publicWild.Reason ?? "");

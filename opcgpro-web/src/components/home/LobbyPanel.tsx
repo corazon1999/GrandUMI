@@ -1,7 +1,7 @@
 "use client";
 
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
-import { ArrowRight, Bot, CircleHelp, Gem, Layers, Plus, Swords, Users } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, CircleHelp, Gem, Layers, Plus, RotateCcw, Sparkles, Swords, Users, X } from "lucide-react";
 import styles from "./Lobby.module.css";
 import PlayerName from "@/components/ui/PlayerName";
 import { RANK_AFFILIATION_NAMES } from "@/lib/rankAffiliation";
@@ -19,7 +19,9 @@ import CopyCodeButton from "./CopyCodeButton";
 import SpectateSettingsPanel from "./SpectateSettingsPanel";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import { formatRankBounty } from "@/lib/rankBounty";
-import type { RankFaction, RankedMode } from "@/types/net";
+import { loadAllDecks, subscribeDecksUpdated } from "@/data/DeckMapper";
+import { eventBus } from "@/net/eventBus";
+import type { LobbyActivity, MatchQueueKind, MsgLobbyActivity, RankFaction, RankedMode } from "@/types/net";
 
 const RANK_FACTIONS: ReadonlyArray<{ id: RankFaction; name: string; titles: readonly string[]; className: string }> = [
   { id: "pirate", name: "海贼阵营", titles: ["见习海贼", "海贼战斗员", "海贼干部", "副船长", "船长"], className: "border-rose-700/70 bg-rose-950/30 hover:border-rose-400" },
@@ -28,6 +30,35 @@ const RANK_FACTIONS: ReadonlyArray<{ id: RankFaction; name: string; titles: read
 ];
 
 const RANK_FACTION_NAMES = RANK_AFFILIATION_NAMES;
+
+const LOBBY_MODES = [
+  { id: "ranked", label: "排位模式", Icon: Swords },
+  { id: "casual", label: "休闲模式", Icon: Layers },
+  { id: "friend", label: "好友模式", Icon: Users },
+  { id: "expansion", label: "新卡扩展模式", Icon: Sparkles },
+  { id: "practice", label: "单人练习模式", Icon: RotateCcw },
+  { id: "hex", label: "海克斯模式", Icon: Gem },
+] as const;
+
+type LobbyMode = typeof LOBBY_MODES[number]["id"];
+type PublicLobbyMode = Exclude<LobbyMode, "friend" | "practice">;
+
+function publicLobbyMode(queue: MatchQueueKind): PublicLobbyMode {
+  if (queue === "ranked" || queue === "rankedWild") return "ranked";
+  if (queue === "expansion" || queue === "hex") return queue;
+  return "casual";
+}
+
+function ActivityLine({ mode, activity }: { mode: PublicLobbyMode; activity: LobbyActivity | undefined }) {
+  const BanIcon = mode === "hex" ? X : Check;
+  return (
+    <span className={styles.activity}>
+      <span>禁卡表 <BanIcon size={15} role="img" aria-label={mode === "hex" ? "未启用" : "已启用"} /></span>
+      <span>当前房间数量 <strong>{activity?.rooms ?? "—"}</strong></span>
+      <span>匹配中人数 <strong>{activity?.matching ?? "—"}</strong></span>
+    </span>
+  );
+}
 
 function ModeHeading({ title, helpLabel, badge, children }: {
   title: string;
@@ -104,7 +135,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const selectedDeck  = useNetStore((s) => s.selectedDeck);
   const opponentName  = useNetStore((s) => s.opponentName);
   const matchQueueKind = useNetStore((s) => s.matchQueueKind);
-  const environment = useNetStore((s) => s.matchQueueKind === "hex" ? null : s.matchEnvironment?.queues[s.matchQueueKind]);
+  const environment = useNetStore((s) => s.matchQueueKind === "hex" || s.matchQueueKind === "expansion" ? null : s.matchEnvironment?.queues[s.matchQueueKind]);
   const rankedMode: RankedMode = matchQueueKind === "rankedWild" || matchQueueKind === "casual" ? "wild" : "standard";
   const rankProfile = useNetStore((s) => s.rankProfiles[rankedMode]);
   const isHunterSeason = rankProfile?.seasonId === "S2";
@@ -115,10 +146,16 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const maintenance   = useNetStore((s) => s.maintenance);
 
   const [roomMode, setRoomMode] = useState<"none" | "create" | "join">("none");
-  const [playMode, setPlayMode] = useState<"match" | "friend" | "bot">(initialMode);
+  const [playMode, setPlayMode] = useState<"match" | "friend" | "practice">(
+    initialMode === "bot" ? "practice" : initialMode,
+  );
+  const [activity, setActivity] = useState<MsgLobbyActivity["modes"] | null>(null);
   const [joinInput, setJoinInput] = useState("");
+  const [applyBanList, setApplyBanList] = useState(false);
   const [friendHexMode, setFriendHexMode] = useState(false);
-  const [botGoFirst, setBotGoFirst] = useState(true);
+  const [opponentDeckName, setOpponentDeckName] = useState("");
+  const [savedDecks, setSavedDecks] = useState<ReturnType<typeof loadAllDecks>>({});
+  const [practiceGoFirst, setPracticeGoFirst] = useState(true);
   const [pendingFaction, setPendingFaction] = useState<RankFaction | null>(null);
   const [factionEditorOpen, setFactionEditorOpen] = useState(false);
   const [rankRulesOpen, setRankRulesOpen] = useState(false);
@@ -131,8 +168,38 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const canEnter      = !!selectedDeck && !deckIncomplete && connState === "connected" && roomOperation === "idle" && !maintenance.enabled;
   const isRanked = matchQueueKind === "ranked" || matchQueueKind === "rankedWild";
   const isHex = matchQueueKind === "hex";
+  const isExpansion = matchQueueKind === "expansion";
+  const activeMode = playMode === "match" ? publicLobbyMode(matchQueueKind) : playMode;
+
+  const selectMode = (mode: LobbyMode) => {
+    if (mode === "friend" || mode === "practice") {
+      setPlayMode(mode);
+      return;
+    }
+    setPlayMode("match");
+    if (mode === publicLobbyMode(matchQueueKind)) return;
+    const queue = mode === "ranked" ? (rankedMode === "wild" ? "rankedWild" : "ranked")
+      : mode === "casual" ? (rankedMode === "wild" ? "casual" : "casualStandard")
+      : mode;
+    useNetStore.getState().setMatchQueueKind(queue);
+  };
+
+  useEffect(() => {
+    if (connState !== "connected" || playMode !== "match") return;
+    const onMessage = (msg: { proto: string }) => {
+      if (msg.proto === "MsgLobbyActivity") setActivity((msg as MsgLobbyActivity).modes);
+    };
+    eventBus.on("message", onMessage);
+    HomeRequest.requestLobbyActivity();
+    const interval = window.setInterval(() => HomeRequest.requestLobbyActivity(), 5000);
+    return () => {
+      eventBus.off("message", onMessage);
+      window.clearInterval(interval);
+    };
+  }, [connState, playMode]);
   const matchQueueLabel = matchQueueKind === "hex"
     ? "海克斯"
+    : isExpansion ? "新卡扩展"
     : matchQueueKind === "rankedWild"
     ? "超限排位"
     : matchQueueKind === "ranked"
@@ -143,8 +210,8 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const canQueue = canEnter && (!isRanked || Boolean(rankProfile?.faction));
 
   useEffect(() => {
-    if (isRanked && !rankProfile) HomeRequest.requestRankSnapshot(rankedMode);
-  }, [isRanked, rankProfile, rankedMode]);
+    if (activeMode === "ranked" && !rankProfile) HomeRequest.requestRankSnapshot(rankedMode);
+  }, [activeMode, rankProfile, rankedMode]);
 
   useEffect(() => {
     if (roomMode === "create" && roomOperation === "idle" && !roomCode) {
@@ -182,10 +249,18 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
     HomeRequest.cancelMatch();
   };
 
-  // AI 对战：仍复用隔离于排位统计的 Bot 房间协议。
-  const handleBotMatch = () => {
+  useEffect(() => {
+    if (playMode !== "practice") return;
+    const refresh = () => setSavedDecks(loadAllDecks());
+    refresh();
+    return subscribeDecksUpdated(refresh);
+  }, [playMode]);
+
+  const handlePractice = () => {
     if (!selectedDeck) return;
-    const sent = HomeRequest.enterBotMatch(selectedDeck.cards, botGoFirst, selectedDeck.name);
+    const opponentDeck = opponentDeckName ? savedDecks[opponentDeckName] : undefined;
+    const opponentCards = opponentDeck ? [opponentDeck.leader, ...opponentDeck.cards].join("\n") : undefined;
+    const sent = HomeRequest.enterPractice(selectedDeck.cards, practiceGoFirst, opponentCards);
     if (!sent) {
       showMessage("服务器未连接，请稍后重试", "error");
     }
@@ -195,7 +270,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
     if (!selectedDeck) return;
     setRoomMode("create");
     useNetStore.getState().setRoomOperation("creating");
-    const sent = HomeRequest.createRoom(selectedDeck.cards, selectedDeck.name, friendHexMode);
+    const sent = HomeRequest.createRoom(selectedDeck.cards, selectedDeck.name, friendHexMode, applyBanList);
     if (!sent) {
       showMessage("服务器未连接，请稍后重试", "error");
       useNetStore.getState().setRoomOperation("idle");
@@ -272,23 +347,33 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
 
           <div className={styles.playPanel}>
             <div className={styles.modeBar} role="group" aria-label="对战模式">
-              {([
-                ["match", "匹配", Swords],
-                ["friend", "好友房", Users],
-                ["bot", "AI", Bot],
-              ] as const).map(([mode, label, Icon]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setPlayMode(mode)}
-                  disabled={modeLocked && playMode !== mode}
-                  aria-pressed={playMode === mode}
-                >
-                  <Icon size={19} aria-hidden="true" />{label}
-                </button>
-              ))}
+              {LOBBY_MODES.map(({ id, label, Icon }) => {
+                const selected = activeMode === id;
+                const StatusIcon = selected ? Check : ChevronRight;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={styles.modeOption}
+                    data-mode={id}
+                    onClick={() => selectMode(id)}
+                    disabled={modeLocked && !selected}
+                    aria-pressed={selected}
+                    aria-controls={selected ? "lobby-mode-content" : undefined}
+                  >
+                    <span className={styles.modeIcon}><Icon size={25} aria-hidden="true" /></span>
+                    <span className={styles.modeContent}>
+                      <span className={styles.modeName}>{label}</span>
+                      {selected && id === "practice" && <span className={styles.activity}>一人控制双方 · 可回溯到任意一步</span>}
+                      {selected && id !== "friend" && id !== "practice" &&
+                        <ActivityLine mode={id} activity={connState === "connected" ? activity?.[id] : undefined} />}
+                    </span>
+                    <StatusIcon className={styles.modeStatus} size={21} aria-hidden="true" />
+                  </button>
+                );
+              })}
             </div>
-            <section className={styles.playBody}>
+            <section id="lobby-mode-content" className={styles.playBody} aria-label="对战设置">
               {playMode === "match" && (
                 <div className="flex flex-col gap-3">
                   {matchState === "idle" && (
@@ -296,44 +381,19 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                       <ModeHeading title="公开匹配" helpLabel="匹配规则">
                         <p data-matchmaking-rules className={`text-xs leading-5 ${isHex ? "text-cyan-200/80" : "text-gray-500"}`}>
                           {isHex
-                            ? "海克斯使用超限公开卡池与禁卡表；每局随机生成 3 段可重复的银/金/棱彩品质序列，双方共享，并分别在自己的第 1、3、6 回合开始前私密三选一。每轮三个候选各可刷新 1 次，已向该玩家展示过的海克斯整局不会再次出现。"
-                            : rankedMode === "standard"
+                            ? "海克斯使用全卡池，关闭禁卡表；每局随机生成 3 段可重复的银/金/棱彩品质序列，双方共享，并分别在自己的第 1、3、6 回合开始前私密三选一。每轮三个候选各可刷新 1 次，已向该玩家展示过的海克斯整局不会再次出现。"
+                            : isExpansion
+                              ? "新卡扩展使用全卡池与禁卡表。"
+                              : rankedMode === "standard"
                               ? isRanked
                                 ? "标准排位使用统一卡池，遵循标准轮换与禁限卡表。"
                                 : "标准休闲遵循当前环境禁限卡表。"
                               : isRanked
-                                ? "超限排位可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用。"
-                                : "超限休闲可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用。"}
+                                ? "超限排位可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表。"
+                                : "超限休闲可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表。"}
                         </p>
                       </ModeHeading>
-                      <div className={styles.choices + " grid grid-cols-3"} aria-label="公开匹配类型">
-                        <button
-                          type="button"
-                          onClick={() => useNetStore.getState().setMatchQueueKind(rankedMode === "wild" ? "rankedWild" : "ranked")}
-                          aria-pressed={isRanked}
-                          className="min-h-11 rounded-lg px-3 text-sm font-black"
-                        >
-                          排位匹配
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => useNetStore.getState().setMatchQueueKind(rankedMode === "wild" ? "casual" : "casualStandard")}
-                          aria-pressed={!isRanked && !isHex}
-                          className="min-h-11 rounded-lg px-2 text-sm font-black"
-                        >
-                          休闲匹配
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => useNetStore.getState().setMatchQueueKind("hex")}
-                          aria-pressed={isHex}
-                          className="min-h-11 rounded-lg px-2 text-sm font-black"
-                        >
-                          海克斯
-                        </button>
-                      </div>
-
-                      {!isHex && <div className={styles.choices + " grid grid-cols-2"} aria-label={isRanked ? "排位模式" : "休闲模式"}>
+                      {!isHex && !isExpansion && <div className={styles.choices + " grid grid-cols-2"} aria-label={isRanked ? "排位模式" : "休闲模式"}>
                           <button
                             type="button"
                             onClick={() => useNetStore.getState().setMatchQueueKind(isRanked ? "ranked" : "casualStandard")}
@@ -485,22 +545,29 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                 </div>
               )}
 
-              {playMode === "bot" && (
+              {playMode === "practice" && (
                 <div className="flex flex-col gap-4">
-                  <ModeHeading title="AI 对战（实验）" helpLabel="AI 对战说明"
-                    badge={<span className="rounded-full border border-sky-700/70 px-2 py-0.5 text-xs text-sky-300">synthetic</span>}>
-                    <p>AI 会出牌、分配咚并主动攻击，可用于体验卡组对战。</p>
-                    <p>此模型未使用真人对局训练，只用于体验与工程验证。</p>
-                  </ModeHeading>
                   <div>
-                    <p className="mb-2 text-sm text-gray-400">选择顺序</p>
-                    <div className={styles.choices + " grid grid-cols-2"}>
-                      <button type="button" onClick={() => setBotGoFirst(true)} aria-pressed={botGoFirst} className="min-h-11 rounded-lg text-sm font-bold">先手</button>
-                      <button type="button" onClick={() => setBotGoFirst(false)} aria-pressed={!botGoFirst} className="min-h-11 rounded-lg text-sm font-bold">后手</button>
+                    <p className="mb-2 text-sm text-gray-500">先手方</p>
+                    <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="练习先手方">
+                      <button type="button" onClick={() => setPracticeGoFirst(true)} aria-pressed={practiceGoFirst} className="min-h-11 rounded-lg text-sm font-bold">一号位</button>
+                      <button type="button" onClick={() => setPracticeGoFirst(false)} aria-pressed={!practiceGoFirst} className="min-h-11 rounded-lg text-sm font-bold">二号位</button>
                     </div>
                   </div>
-                  <button type="button" onClick={handleBotMatch} disabled={!canEnter} className={styles.primary + " h-12 w-full"}>
-                    创建 AI 对局
+                  <label className="grid gap-2 text-sm text-gray-500">
+                    二号位卡组
+                    <select
+                      className="min-h-11 rounded-lg border border-gray-700 bg-gray-900 px-3 text-gray-100"
+                      value={opponentDeckName}
+                      onChange={(event) => setOpponentDeckName(event.target.value)}
+                    >
+                      <option value="">使用当前卡组</option>
+                      {Object.entries(savedDecks).filter(([, deck]) => deck.cards.length === 50).map(([name]) =>
+                        <option key={name} value={name}>{name}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" onClick={handlePractice} disabled={!canEnter || matchState !== "idle"} className={styles.primary + " h-12 w-full"}>
+                    开始练习
                   </button>
                 </div>
               )}
@@ -509,29 +576,14 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                 <div className="flex flex-col gap-4">
                   {roomMode === "none" && !roomCode && (
                     <>
-                      <ModeHeading title="好友房" helpLabel="好友房规则">
-                        <p>{friendHexMode
-                          ? "海克斯模式会在对局中进行三轮私密强化选择；房间创建后玩法锁定。"
-                          : "普通模式不启用海克斯强化。加入房间时沿用房主锁定的玩法。"}</p>
-                      </ModeHeading>
                       <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="好友房玩法">
-                        <button
-                          type="button"
-                          onClick={() => setFriendHexMode(false)}
-                          aria-pressed={!friendHexMode}
-                          className="min-h-11 rounded-lg px-3 text-sm font-bold"
-                        >
-                          <Layers size={16} aria-hidden="true" /> 普通模式
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setFriendHexMode(true)}
-                          aria-pressed={friendHexMode}
-                          className="min-h-11 rounded-lg px-3 text-sm font-bold"
-                        >
-                          <Gem size={16} aria-hidden="true" /> 海克斯模式
-                        </button>
+                        <button type="button" onClick={() => setFriendHexMode(false)} aria-pressed={!friendHexMode} className="min-h-11 px-3 text-sm font-bold">普通模式</button>
+                        <button type="button" onClick={() => setFriendHexMode(true)} aria-pressed={friendHexMode} className="min-h-11 px-3 text-sm font-bold">海克斯模式</button>
                       </div>
+                      <label className={styles.roomRules}>
+                        <input type="checkbox" checked={applyBanList} onChange={(event) => setApplyBanList(event.target.checked)} />
+                        创建房间时应用禁卡表
+                      </label>
                       <div className="grid grid-cols-2 gap-3">
                         <button type="button" onClick={handleCreateRoom} disabled={!canEnter} className={styles.primary}><Plus size={17} aria-hidden="true" />创建房间</button>
                         <button type="button" onClick={handleJoinRoom} disabled={!canEnter} className={styles.secondary}><ArrowRight size={17} aria-hidden="true" />加入房间</button>

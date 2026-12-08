@@ -56,6 +56,11 @@ public static partial class GameRoomManager
     private static CloudReplayStore? CloudReplays;
 
     public static int RoomCount => _rooms.Count;
+
+    internal static IReadOnlyDictionary<MatchKind, int> CountActiveRoomsByMatchKind()
+        => _rooms.Values.Where(room => !room.Engine.State.IsGameOver)
+            .GroupBy(room => room.MatchKind)
+            .ToDictionary(group => group.Key, group => group.Count());
     public static bool HasActivePlayerAccount(string account)
         => !string.IsNullOrWhiteSpace(account)
            && _accountRoom.TryGetValue(account, out var roomId)
@@ -326,7 +331,8 @@ public static partial class GameRoomManager
                                           bool hexMode = false,
                                           int openingReadinessMask = 0,
                                           string? assignedRoomId = null,
-                                          CardRuleset? pinnedRuleset = null, string? pinnedContentId = null)
+                                          CardRuleset? pinnedRuleset = null, string? pinnedContentId = null,
+                                          bool applyBanList = false)
     {
         if (string.Equals(p0Sid, p1Sid, StringComparison.Ordinal))
             throw new InvalidOperationException("同一连接不能同时作为对局双方");
@@ -335,8 +341,11 @@ public static partial class GameRoomManager
 
         var content = pinnedContentId is null ? CardContentReleases.ForNewRoom(pinnedRuleset) : CardContentReleases.Get(pinnedContentId);
         if (pinnedRuleset is not null && content.Rules != pinnedRuleset) throw new InvalidDataException("房间规则与锁定的内容版本不符");
-        EnsureNewGameDeckPlayable("玩家 1", p0Deck, content.Rules, matchKind);
-        EnsureNewGameDeckPlayable(vsBot ? "机器人" : "玩家 2", p1Deck, content.Rules, matchKind);
+        var deckFormat = applyBanList && matchKind == MatchKind.RoomCode
+            ? DeckValidator.FormatPublicUnrestricted
+            : WebSocketBridge.DeckFormatForMatchKind(matchKind);
+        EnsureNewGameDeckPlayable("玩家 1", p0Deck, content.Rules, deckFormat);
+        EnsureNewGameDeckPlayable(vsBot ? "机器人" : "玩家 2", p1Deck, content.Rules, deckFormat);
         if (MatchEnvironmentStore.Shared.Current.For(matchKind) is { } environment &&
             (environment.RejectDeck(p0Deck, content.Rules) ?? environment.RejectDeck(p1Deck, content.Rules)) is not null)
             throw new MatchEnvironmentDeckException();
@@ -552,11 +561,11 @@ public static partial class GameRoomManager
         return entry;
     }
 
-    private static void EnsureNewGameDeckPlayable(string playerLabel, string deck, CardRuleset rules, MatchKind kind)
+    private static void EnsureNewGameDeckPlayable(string playerLabel, string deck, CardRuleset rules, string deckFormat)
     {
         var validation = rules.Catalog.Count == 0
             ? DeckValidator.ValidateNewGamePlayability(deck, rules)
-            : DeckValidator.Validate(deck, WebSocketBridge.DeckFormatForMatchKind(kind), DateTime.UtcNow, rules);
+            : DeckValidator.Validate(deck, deckFormat, DateTime.UtcNow, rules);
         if (!validation.Ok)
             throw new InvalidOperationException($"无法开始对局：{playerLabel}卡组{validation.Reason}");
     }
@@ -4117,6 +4126,7 @@ public static partial class GameRoomManager
             or MatchKind.CasualStandard
             or MatchKind.CasualWild
             or MatchKind.Hex
+            or MatchKind.NewCardExpansion
             or MatchKind.Matchmaking;
 
     private static bool TryRecordLeaderStats(

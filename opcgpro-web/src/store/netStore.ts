@@ -63,6 +63,7 @@ export type FriendlyRoomState = {
   origin: "roomCode" | "invite";
   roomCode: string | null;
   hexMode: boolean;
+  applyBanList?: boolean;
   players: FriendlyPlayer[];
   scores: number[];
   state: "lobby" | "starting" | "playing";

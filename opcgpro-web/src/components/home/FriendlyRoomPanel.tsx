@@ -68,7 +68,7 @@ export default function FriendlyRoomPanel() {
         }`}
       >
         <span className="text-sm font-black">{room.hexMode ? "海克斯模式" : "普通模式"}</span>
-        <span className="text-xs opacity-75">房主已锁定</span>
+        <span className="text-xs opacity-75">禁卡表 {room.applyBanList ? "已启用" : "未启用"}</span>
       </div>
 
       {room.roomCode && (

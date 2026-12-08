@@ -21,4 +21,6 @@ public enum MatchKind
     Hex,
     /// <summary>玩家自办赛事对局；独立结算，不计入排位与普通领航统计。</summary>
     Tournament,
+    /// <summary>开放全卡池并应用禁卡表的独立公开队列。</summary>
+    NewCardExpansion,
 }

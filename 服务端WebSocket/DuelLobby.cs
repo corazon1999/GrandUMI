@@ -10,6 +10,10 @@ public sealed class DuelLobby
     public string? JoinCode { get; init; }
     /// <summary>房主建房时锁定的海克斯玩法；房间生命周期内不可变。</summary>
     public bool HexMode { get; init; }
+    public bool ApplyBanList { get; init; }
+    public string DeckFormat => ApplyBanList
+        ? Game.Validation.DeckValidator.FormatPublicUnrestricted
+        : Game.Validation.DeckValidator.FormatUnrestricted;
     public string?[] Accounts { get; } = new string?[2];
     public string?[] Names { get; } = new string?[2];
     public string?[] Decks { get; } = new string?[2];

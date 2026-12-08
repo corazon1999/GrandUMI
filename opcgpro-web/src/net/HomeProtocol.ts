@@ -383,6 +383,12 @@ export function registerHomeProtocols() {
         if (Array.isArray(identities)) usePlayerIdentityStore.getState().merge(identities);
         break;
       }
+      case "MsgEnterPractice": {
+        const failure = msg as MsgBase & { logStr?: string };
+        useNetStore.getState().setMatchState("idle");
+        showMessage(failure.logStr || "无法开始练习", "error");
+        break;
+      }
       case "MsgMatchFound":
         handleMatchFound(msg as MsgMatchFound);
         break;
@@ -1044,6 +1050,10 @@ function handleGameStart(msg: MsgGameStart) {
   NetManager.resetGameStateBaseline();
   // 先后手信息由服务端 MsgGameState 决定，这里仅切换为对战模式。
   gameStore.setMode("Player");
+  if (msg.practice) {
+    cacheGameEntry("isBotMatch", "0");
+    useNetStore.getState().setMatchState("matched");
+  }
 
   if (typeof window !== "undefined") {
     cacheGameEntry("myDeck", msg.MainDeck ?? "");
@@ -1455,6 +1465,7 @@ function handleFriendlyRoom(msg: MsgFriendlyRoom) {
     origin: msg.origin ?? "invite",
     roomCode: msg.roomCode ?? null,
     hexMode: msg.hexMode === true,
+    applyBanList: msg.applyBanList === true,
     players: msg.players,
     scores: msg.scores,
     state: msg.state,
@@ -1697,6 +1708,22 @@ export const HomeRequest = {
     return NetManager.send({ proto: "MsgDeleteDeckPlaza", publicationId } as MsgDeleteDeckPlaza);
   },
 
+  enterPractice(deck: string, goFirst: boolean, opponentDeck?: string) {
+    const store = useNetStore.getState();
+    if (store.matchState !== "idle") return true;
+    const sent = NetManager.send({ proto: "MsgEnterPractice", deck, opponentDeck, goFirst } as MsgBase);
+    if (sent) {
+      store.setMatchState("submitting");
+      void preloadDeckCards(deck).catch(() => {});
+      if (opponentDeck) void preloadDeckCards(opponentDeck).catch(() => {});
+    }
+    return sent;
+  },
+
+  requestLobbyActivity() {
+    return NetManager.send({ proto: "MsgLobbyActivity" });
+  },
+
   enterMatch(deck: string, deckName?: string, queueKind: MatchQueueKind = "casualStandard") {
     const store = useNetStore.getState();
     if (store.matchState !== "idle") return true;
@@ -1791,13 +1818,14 @@ export const HomeRequest = {
     return NetManager.send({ proto: "MsgAckSeasonTitleNotice", id } as MsgAckSeasonTitleNotice);
   },
 
-  createRoom(deck: string, deckName: string, hexMode = false) {
+  createRoom(deck: string, deckName: string, hexMode = false, applyBanList = false) {
     if (typeof window !== "undefined") sessionStorage.setItem("isBotMatch", "0");
     const sent = NetManager.send({
       proto: "MsgCreateRoom",
       deck,
       deckName,
       hexMode,
+      applyBanList,
     } as MsgCreateRoom);
     if (sent) armRoomRequestTimer();
     return sent;

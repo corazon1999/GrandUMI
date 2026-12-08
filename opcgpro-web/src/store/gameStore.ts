@@ -203,6 +203,7 @@ export interface GameCinematicPresentationState {
 interface GameStore {
   // 元信息
   mode: GameMode;
+  practice: MsgGameState["practice"];
   isStart: boolean;
   tick: number;
   serverNowUtc: string | null;
@@ -336,6 +337,7 @@ interface GameStore {
 export const useGameStore = create<GameStore>()(
   immer((set) => ({
     mode: "Player",
+    practice: undefined,
     isStart: false,
     tick: 0,
     serverNowUtc: null,
@@ -464,6 +466,7 @@ export const useGameStore = create<GameStore>()(
         const my = clonePlayerView(msg.my ?? null);
         const opponent = clonePlayerView(msg.opponent ?? null);
         s.tick = incomingTick;
+        s.practice = msg.practice;
         s.serverNowUtc = msg.serverNowUtc ?? null;
         s.snapshotConnectionEpoch = connectionEpoch;
         s.phase = (msg.phase as BattlePhase) ?? "Main";
@@ -706,6 +709,7 @@ export const useGameStore = create<GameStore>()(
     resetGame: () => set((s) => {
       s.isStart = false;
       s.tick = 0;
+      s.practice = undefined;
       s.serverNowUtc = null;
       s.snapshotConnectionEpoch = 0;
       s.currentTurn = false;

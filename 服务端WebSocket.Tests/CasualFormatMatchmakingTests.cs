@@ -26,6 +26,10 @@ public sealed class CasualFormatMatchmakingTests
         var standardRanked = QueueFor("ranked");
         var wildRanked = QueueFor("rankedWild");
         var hex = QueueFor("hex");
+        var expansion = QueueFor("expansion");
+
+        Assert.All(new[] { standardCasual, wildCasual, standardRanked, wildRanked, hex },
+            existing => Assert.NotSame(existing, expansion));
 
         Assert.NotSame(standardCasual, wildCasual);
         Assert.NotSame(standardCasual, standardRanked);
@@ -43,7 +47,8 @@ public sealed class CasualFormatMatchmakingTests
     [InlineData("casual", DeckValidator.FormatPublicUnrestricted, MatchKind.CasualWild)]
     [InlineData("ranked", DeckValidator.FormatStandardRanked, MatchKind.Ranked)]
     [InlineData("rankedWild", DeckValidator.FormatPublicUnrestricted, MatchKind.RankedWild)]
-    [InlineData("hex", DeckValidator.FormatPublicUnrestricted, MatchKind.Hex)]
+    [InlineData("hex", DeckValidator.FormatUnrestricted, MatchKind.Hex)]
+    [InlineData("expansion", DeckValidator.FormatPublicUnrestricted, MatchKind.NewCardExpansion)]
     public void 队列协议_同时决定牌组规则与房间来源(
         string queueKind,
         string expectedDeckFormat,
@@ -71,9 +76,9 @@ public sealed class CasualFormatMatchmakingTests
     [InlineData("casual")]
     [InlineData("ranked")]
     [InlineData("rankedWild")]
-    [InlineData("hex")]
+    [InlineData("expansion")]
     [InlineData("unknown-client-value")]
-    public void 所有公开匹配队列_包括旧客户端回退_都拒绝官网禁卡(string queueKind)
+    public void 启用禁卡表的公开匹配队列_包括旧客户端回退_都拒绝官网禁卡(string queueKind)
     {
         TestScene.New();
         var leader = CardDatabase.Get("OP03-040")!;
@@ -84,7 +89,6 @@ public sealed class CasualFormatMatchmakingTests
         Assert.False(result.Ok);
         Assert.Contains("官方禁卡", result.Reason ?? "");
         Assert.Contains("OP03-040", result.Reason ?? "");
-        Assert.Contains("仅好友或房间对战允许", result.Reason ?? "");
     }
 
     [Theory]
@@ -92,9 +96,9 @@ public sealed class CasualFormatMatchmakingTests
     [InlineData("casual")]
     [InlineData("ranked")]
     [InlineData("rankedWild")]
-    [InlineData("hex")]
+    [InlineData("expansion")]
     [InlineData("unknown-client-value")]
-    public void 所有公开匹配队列_包括旧客户端回退_都拒绝米霍克领航(string queueKind)
+    public void 启用禁卡表的公开匹配队列_包括旧客户端回退_都拒绝米霍克领航(string queueKind)
     {
         TestScene.New();
         var leader = CardDatabase.Get("OP14-020")!;
@@ -131,7 +135,8 @@ public sealed class CasualFormatMatchmakingTests
     [InlineData(MatchKind.Matchmaking, DeckValidator.FormatPublicUnrestricted)]
     [InlineData(MatchKind.Ranked, DeckValidator.FormatStandardRanked)]
     [InlineData(MatchKind.RankedWild, DeckValidator.FormatPublicUnrestricted)]
-    [InlineData(MatchKind.Hex, DeckValidator.FormatPublicUnrestricted)]
+    [InlineData(MatchKind.Hex, DeckValidator.FormatUnrestricted)]
+    [InlineData(MatchKind.NewCardExpansion, DeckValidator.FormatPublicUnrestricted)]
     [InlineData(MatchKind.Bot, DeckValidator.FormatPublicUnrestricted)]
     [InlineData(MatchKind.Friendly, DeckValidator.FormatUnrestricted)]
     [InlineData(MatchKind.RoomCode, DeckValidator.FormatUnrestricted)]
@@ -208,9 +213,32 @@ public sealed class CasualFormatMatchmakingTests
     [InlineData(MatchKind.CasualWild)]
     [InlineData(MatchKind.Casual)]
     [InlineData(MatchKind.Hex)]
+    [InlineData(MatchKind.NewCardExpansion)]
     public void 新旧休闲房间_都启用公开匹配棋钟(MatchKind matchKind)
     {
         Assert.True((bool)UsesPublicMatchClockMethod.Invoke(null, [matchKind])!);
+    }
+
+    [Theory]
+    [InlineData("OP14-020")]
+    [InlineData("OP03-040")]
+    public void 海克斯使用全卡池且关闭禁卡表(string leaderNumber)
+    {
+        TestScene.New();
+        var deck = string.Join('\n', BuildValidDeck(CardDatabase.Get(leaderNumber)!));
+        Assert.True(ValidateForQueue(deck, "hex").Ok);
+        Assert.False(ValidateForQueue(deck, "expansion").Ok);
+    }
+
+    [Fact]
+    public void 好友房按房主的禁卡表配置校验卡组()
+    {
+        TestScene.New();
+        var deck = string.Join('\n', BuildValidDeck(CardDatabase.Get("OP14-020")!));
+        var restricted = new DuelLobby { RoomId = "restricted", MatchKind = MatchKind.RoomCode, ApplyBanList = true };
+        var unrestricted = new DuelLobby { RoomId = "unrestricted", MatchKind = MatchKind.RoomCode };
+        Assert.False(DeckValidator.Validate(deck, restricted.DeckFormat).Ok);
+        Assert.True(DeckValidator.Validate(deck, unrestricted.DeckFormat).Ok);
     }
 
     private static MethodInfo RequiredMethod(string name)

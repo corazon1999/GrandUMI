@@ -11,8 +11,8 @@ test("公开匹配明确保留排位与休闲两个入口", async () => {
     readSource("../src/types/net.ts"),
   ]);
 
-  assert.match(lobby, />\s*排位匹配\s*</);
-  assert.match(lobby, />\s*休闲匹配\s*</);
+  assert.match(lobby, /{ id: "ranked", label: "排位模式"/);
+  assert.match(lobby, /{ id: "casual", label: "休闲模式"/);
   assert.match(lobby, /setMatchQueueKind\(isRanked \? "ranked" : "casualStandard"\)/);
   assert.match(lobby, /setMatchQueueKind\(isRanked \? "rankedWild" : "casual"\)/);
   assert.match(protocol, /enterMatch\(deck: string, deckName\?: string, queueKind: MatchQueueKind = "casualStandard"/);

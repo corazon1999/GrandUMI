@@ -102,9 +102,9 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
         await current.getByText("当前环境 周末休闲", { exact: true }).click();
         await current.getByText("OP15-002", { exact: true }).waitFor();
         send({ proto: "MsgMatchEnvironment", revision: 1, queues });
-        await current.getByRole("button", { name: "排位匹配", exact: true }).click();
+        await current.getByRole("button", { name: /^排位模式/ }).click();
         await current.getByText("当前环境 周末排位", { exact: true }).waitFor();
-        await current.getByRole("button", { name: "休闲匹配", exact: true }).click();
+        await current.getByRole("button", { name: /^休闲模式/ }).click();
         await current.getByText("当前环境 周末休闲", { exact: true }).waitFor();
         const start = current.getByRole("button", { name: /^开始.*匹配$/ });
         await start.evaluate(button => { button.click(); button.click(); });

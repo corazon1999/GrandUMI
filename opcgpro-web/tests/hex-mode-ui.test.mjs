@@ -273,7 +273,8 @@ test("大厅、协议与对局页面完整挂接海克斯模式", async () => {
     readSource("../src/app/game/page.tsx"),
   ]);
 
-  assert.match(lobby, /setMatchQueueKind\("hex"\)/);
+  assert.match(lobby, /\{ id: "hex", label: "海克斯模式", Icon: Gem \}/);
+  assert.match(lobby, /海克斯使用全卡池，关闭禁卡表/);
   assert.match(lobby, /三个候选各可刷新 1 次/);
   assert.match(lobby, /展示过的海克斯整局不会再次出现/);
   assert.match(lobby, /第 1、3、6 回合开始前/);

@@ -19,11 +19,11 @@ test("好友房创建可选择海克斯并把房主选项写入建房协议", as
   assert.match(lobby, /普通模式/);
   assert.match(lobby, /海克斯模式/);
   assert.ok((lobby.match(/min-h-11 rounded-lg/g)?.length ?? 0) >= 2);
-  assert.match(lobby, /HomeRequest\.createRoom\(selectedDeck\.cards, selectedDeck\.name, friendHexMode\)/);
-  assert.match(lobby, /加入房间时沿用房主锁定的玩法/);
+  assert.match(lobby, /HomeRequest\.createRoom\(selectedDeck\.cards, selectedDeck\.name, friendHexMode, applyBanList\)/);
+  assert.match(lobby, /创建房间时应用禁卡表/);
 
-  assert.match(protocol, /createRoom\(deck: string, deckName: string, hexMode = false\)/);
-  assert.match(protocol, /proto: "MsgCreateRoom",[\s\S]*deckName,[\s\S]*hexMode,/);
+  assert.match(protocol, /createRoom\(deck: string, deckName: string, hexMode = false, applyBanList = false\)/);
+  assert.match(protocol, /proto: "MsgCreateRoom",[\s\S]*deckName,[\s\S]*hexMode,\s*applyBanList,/);
   assert.match(types, /interface MsgCreateRoom[\s\S]*hexMode\?: boolean/);
 });
 
@@ -41,7 +41,7 @@ test("好友房状态以服务端玩法为准且旧服务端安全回退普通�
   assert.match(types, /interface MsgJoinRoom[\s\S]*hexMode\?: boolean/);
   assert.match(panel, /data-friendly-room-gameplay=\{room\.hexMode \? "hex" : "normal"\}/);
   assert.match(panel, /room\.hexMode \? "海克斯模式" : "普通模式"/);
-  assert.match(panel, /房主已锁定/);
+  assert.match(panel, /room\.applyBanList \? "已启用" : "未启用"/);
   assert.match(panel, /min-h-11/);
 });
 

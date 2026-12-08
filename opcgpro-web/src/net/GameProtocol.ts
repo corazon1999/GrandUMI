@@ -61,7 +61,7 @@ export function registerGameProtocols() {
           useNetStore.getState().connectionEpoch,
         );
         // 本地录制对局快照流（仅玩家视角；观战不记）→ 供首页战绩/回放
-        matchRecorder.onSnapshot(gs);
+        if (!gs.practice) matchRecorder.onSnapshot(gs);
         // 重启恢复/刷新后：若收到己方对局快照（非观战、未结束）但当前不在 /game，
         // 说明该账号有进行中的对局，自动回到对战页（服务端 TryReclaim 已发回 Resync 快照）。
         if (
@@ -74,6 +74,13 @@ export function registerGameProtocols() {
           useGameStore.getState().setMode("Player");
           useNetStore.getState().setNavigateTo("/game");
         }
+        break;
+      }
+
+      case "MsgPracticeControl": {
+        const response = msg as MsgBase & { logStr?: string };
+        useGameStore.getState().setPending(false);
+        if (response.logStr) showMessage(response.logStr, "error");
         break;
       }
 

@@ -51,7 +51,7 @@ public static class DeckValidator
 
     /// <summary>
     /// ONE PIECE CARD GAME 亚洲官网自 2026-05-01 起生效的完全禁用卡。
-    /// 所有公开对战与单人测试均禁用；仅好友对战和房间码对战允许使用。
+    /// 适用于启用禁卡表的排位、休闲、新卡扩展及好友房等对局。
     /// </summary>
     private static readonly HashSet<string> OfficialBannedCards = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -84,7 +84,7 @@ public static class DeckValidator
 
     /// <summary>
     /// GrandUMI 平台额外禁用卡，与官网禁卡分开维护。
-    /// 适用范围与官网禁卡一致：公开对战及单人测试禁用，好友或房间码对战允许。
+    /// 适用范围与官网禁卡一致。
     /// </summary>
     private static readonly HashSet<string> PlatformBannedCards = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -212,7 +212,7 @@ public static class DeckValidator
             foreach (var (cardA, cardB) in officialBannedPairs)
             {
                 if (includedCards.Contains(cardA) && includedCards.Contains(cardB))
-                    return new(false, $"公开对战不能同时使用官方禁用组合：{cardA} + {cardB}；仅好友或房间对战允许", leader.Number);
+                    return new(false, $"当前模式不能同时使用官方禁用组合：{cardA} + {cardB}", leader.Number);
             }
         }
 
@@ -253,13 +253,13 @@ public static class DeckValidator
     private static Result OfficialBannedCard(string cardNumber, string leaderNumber)
         => new(
             false,
-            $"公开对战不能使用官方禁卡：{cardNumber}；仅好友或房间对战允许",
+            $"当前模式不能使用官方禁卡：{cardNumber}",
             leaderNumber);
 
     private static Result PlatformBannedCard(string cardNumber, string leaderNumber)
         => new(
             false,
-            $"公开对战不能使用平台禁卡：{cardNumber}；仅好友或房间对战允许",
+            $"当前模式不能使用平台禁卡：{cardNumber}",
             leaderNumber);
 
     private static string[] ParseCardNumbers(string deckRaw)

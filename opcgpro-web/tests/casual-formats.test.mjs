@@ -19,7 +19,7 @@ test("休闲匹配可选择标准与超限且新客户端默认标准", async ()
   assert.match(lobby, /setMatchQueueKind\(isRanked \? "ranked" : "casualStandard"\)/);
   assert.match(lobby, /setMatchQueueKind\(isRanked \? "rankedWild" : "casual"\)/);
   assert.match(lobby, /标准休闲.*遵循当前环境禁限卡表/s);
-  assert.match(lobby, /超限休闲可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表；禁卡仅好友或房间对战可用/);
+  assert.match(lobby, /超限休闲可使用角标 1 等已轮换卡牌，但仍执行官网禁卡表/);
 });
 
 test("标准与超限休闲贯穿牌组校验、独立队列和房间快照", async () => {
@@ -36,7 +36,7 @@ test("标准与超限休闲贯穿牌组校验、独立队列和房间快照", as
   assert.match(bridge, /MatchKind\.Ranked => DeckValidator\.FormatStandardRanked/);
   assert.match(bridge, /MatchKind\.CasualStandard => DeckValidator\.FormatStandard/);
   assert.match(bridge, /_ => DeckValidator\.FormatPublicUnrestricted/);
-  assert.match(bridge, /MatchKind\.Friendly or MatchKind\.RoomCode => DeckValidator\.FormatUnrestricted/);
+  assert.match(bridge, /MatchKind\.Friendly or MatchKind\.RoomCode or MatchKind\.Hex => DeckValidator\.FormatUnrestricted/);
   assert.match(bridge, /"casualStandard" => MatchKind\.CasualStandard/);
   assert.match(bridge, /_ => MatchKind\.CasualWild/);
   assert.match(matchKind, /CasualStandard/);

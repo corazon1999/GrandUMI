@@ -32,6 +32,7 @@ public class WsSession
     public string?   Deck       { get; set; }
     public string?   DeckName   { get; set; }
     public bool      IsMatching       { get; set; }
+    internal Game.PracticeGame? Practice { get; set; }
     /// <summary>公开匹配队列类型；旧客户端未传时默认兼容超限休闲，但仍执行官网禁卡表。</summary>
     public string    MatchQueueKind   { get; set; } = "casual";
     public DateTime  MatchEnqueuedAtUtc { get; set; }

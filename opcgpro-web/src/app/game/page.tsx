@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import GameBoard from "@/components/game/GameBoard";
+import PracticeControls from "@/components/game/PracticeControls";
 import ReconnectOverlay from "@/components/game/ReconnectOverlay";
 import OpponentDisconnectBanner from "@/components/game/OpponentDisconnectBanner";
 import FirstPlayerOverlay from "@/components/game/FirstPlayerOverlay";
@@ -40,6 +41,7 @@ export default function GamePage() {
   const mode = useGameStore((s) => s.mode);
   const isPending = useGameStore((s) => s.isPending);
   const isGameOver = useGameStore((s) => s.isGameOver);
+  const practice = useGameStore((s) => s.practice);
   const preparationDeadline = useGameStore((s) => s.openingPreparationDeadlineUtc);
   const roomId = useGameStore((s) => s.roomId);
   const hasSnapshot = useGameStore((s) => Boolean(s.my && s.opponent));
@@ -96,7 +98,8 @@ export default function GamePage() {
   }), []);
 
   const returnToHome = () => {
-    GameRequest.leaveGameChat();
+    if (practice) GameRequest.practiceControl("leave");
+    else GameRequest.leaveGameChat();
     if (isObserver) HomeRequest.leaveSpectate();
     useGameStore.getState().resetGame();
     useGameStore.getState().setMode("Player");
@@ -108,7 +111,8 @@ export default function GamePage() {
   return (
     <TournamentGameContacts><div className={styles.boardRoot + " relative h-full w-full overflow-hidden text-white select-none"}>
       {!isObserver && !isPlayback && <ReconnectOverlay />}
-      {!isObserver && !isPlayback && <OpponentDisconnectBanner />}
+      {!isObserver && !isPlayback && !practice && <OpponentDisconnectBanner />}
+      {practice && <PracticeControls practice={practice} disabled={isPending || connState !== "connected"} onExit={returnToHome} />}
       {!isObserver && !isPlayback && (
         <>
           {showIntro && !isGameOver && <LeaderClashOverlay key={roomId} ready={gameReady} onComplete={handleLeaderClashComplete} />}

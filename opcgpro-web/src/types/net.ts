@@ -354,7 +354,17 @@ export interface MsgCancelMatch extends MsgBase {
 export type RankFaction = "pirate" | "marine" | "government" | "east" | "west" | "south" | "north";
 export type RankedMode = "standard" | "wild";
 // casual 保留为旧客户端兼容值，语义等同超限休闲；新客户端默认使用 casualStandard。
-export type MatchQueueKind = "ranked" | "rankedWild" | "casualStandard" | "casual" | "hex";
+export type MatchQueueKind = "ranked" | "rankedWild" | "casualStandard" | "casual" | "hex" | "expansion";
+
+export interface LobbyActivity {
+  rooms: number;
+  matching: number;
+}
+
+export interface MsgLobbyActivity extends MsgBase {
+  proto: "MsgLobbyActivity";
+  modes: Record<"ranked" | "casual" | "expansion" | "hex", LobbyActivity>;
+}
 
 export interface MatchEnvironment {
   name: string;
@@ -365,7 +375,7 @@ export interface MatchEnvironment {
 export interface MsgMatchEnvironment extends MsgBase {
   proto: "MsgMatchEnvironment";
   revision: number;
-  queues: Record<Exclude<MatchQueueKind, "hex">, MatchEnvironment>;
+  queues: Record<Exclude<MatchQueueKind, "hex" | "expansion">, MatchEnvironment>;
 }
 
 export interface MsgLeaderIntroQuotes extends MsgBase {
@@ -546,6 +556,7 @@ export interface MsgCreateRoom extends MsgBase {
   deck: string;
   deckName?: string;
   hexMode?: boolean;
+  applyBanList?: boolean;
   roomCode?: string;  // 服务器返回的房间码
   result?: boolean;
   logStr?: string;
@@ -581,11 +592,18 @@ export interface MsgGamePrepared extends MsgBase {
   roomId: string;
 }
 
+export interface PracticeSnapshot {
+  seat: 0 | 1;
+  step: number;
+  revision: number;
+}
+
 export interface MsgGameStart extends MsgBase {
   proto: "MsgGameStart";
   MainDeck?: string;  // 自己的卡组（1张领航+50张）
   EnemyDeck?: string; // 对手的卡组
   IsFirst?: boolean;  // 是否先手
+  practice?: boolean;
 }
 
 // ── 游戏中 ──────────────────────────────────────────────────────────────
@@ -1029,6 +1047,7 @@ export interface MsgFriendlyRoom extends MsgBase {
   origin?: "roomCode" | "invite";
   roomCode?: string | null;
   hexMode?: boolean;
+  applyBanList?: boolean;
   players: FriendlyPlayer[];
   scores: number[];
   state: "lobby" | "starting" | "playing";
@@ -1307,6 +1326,7 @@ export interface GameCinematicSnapshot {
 
 /** 服务器 → 双方：权威游戏状态快照 */
 export interface MsgGameState extends MsgBase {
+  practice?: PracticeSnapshot;
   roomId?: string;
   proto: "MsgGameState";
   /** 生成该快照时的服务端 UTC 时间，供客户端校准权威倒计时。 */
@@ -1352,7 +1372,7 @@ export interface MsgGameState extends MsgBase {
   operationClockActive?: "my" | "opponent" | null;
   operationClockSyncUtc?: string | null;
   operationClockPaused?: boolean;
-  matchKind?: "Ranked" | "RankedWild" | "Casual" | "CasualStandard" | "CasualWild" | "Matchmaking" | "RoomCode" | "Friendly" | "Bot" | "Hex" | "UnknownHuman" | "Tournament";
+  matchKind?: "Ranked" | "RankedWild" | "Casual" | "CasualStandard" | "CasualWild" | "Matchmaking" | "RoomCode" | "Friendly" | "Bot" | "Hex" | "UnknownHuman" | "Tournament" | "NewCardExpansion";
   hexState?: HexModeSnapshot | null;
   cinematic?: GameCinematicSnapshot | null;
   isGameOver: boolean;
