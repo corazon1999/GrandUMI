@@ -437,6 +437,12 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
 }
 .fieldSide[data-side="opponent"] { --side-mark: #f7a3af; }
 .fieldSide[data-side="my"] { --side-mark: #8bcde6; }
+/* 收紧桌面牌桌的纵向留白，双方铺满场面时也给己方手牌留足整张卡的高度。 */
+.fieldSide[data-desktop-player-mat] {
+  gap: .5rem;
+  padding-block: .5rem;
+}
+.fieldSide [data-desktop-field-row] > div > [data-zone="field"] { padding-block: .25rem; }
 .battlePanel {
   color: #f7f4fc;
   background-color: #211e2ff2;
