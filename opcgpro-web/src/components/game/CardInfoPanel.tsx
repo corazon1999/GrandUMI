@@ -36,8 +36,8 @@ export default function CardInfoPanel({
     <Modal
       open={!!card}
       onClose={onClose}
-      title={card?.name}
-      maxWidthClass="max-w-5xl"
+      eyebrow="CARD DATABASE · DETAILS" title={card?.name}
+      size="w820"
       mobileSheet={mobileSheet}
     >
       {card && (
@@ -151,36 +151,35 @@ function CardInfoContent({
           {card.playability === "pending" && (
             <div
               data-card-playability="pending"
-              className="rounded-lg border border-amber-500/60 bg-amber-950/50 px-3 py-2 text-sm leading-relaxed text-amber-100"
+              className="rounded-lg border border-amber-500/35 bg-amber-500/15 px-3 py-2 text-sm leading-relaxed text-amber-100"
             >
               <p className="font-bold text-amber-300">效果开发中</p>
               <p>资料与卡图可查阅，当前暂不可用于对战。</p>
             </div>
           )}
           {/* 编号 + 颜色 + 类型 */}
-          <div className="flex flex-wrap gap-1.5 items-center">
-            <span className="text-orange-400 font-bold text-sm">{card.number}</span>
-            <span className={`text-sm font-bold px-2 py-0.5 rounded ${colorStyle?.bg ?? "bg-gray-700"} text-white`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-sm font-bold tracking-tight text-primary">{card.number}</span>
+            <span className={`rounded-md px-2 py-0.5 text-xs font-bold shadow-xs ${colorStyle?.bg ?? "bg-gray-700"} text-white`}>
               {displayColor}
             </span>
-            <span className="text-gray-400 text-sm">
+            <span className="text-sm font-medium text-on-surface-muted">
               {TYPE_LABELS[card.type] ?? card.type}
             </span>
           </div>
 
           {/* 稀有度 + 角标 */}
-          <div className="flex flex-wrap gap-1.5 items-center">
+          <div className="flex flex-wrap items-center gap-2">
             {card.rarity && (
-              <span className={`text-xs font-bold px-2 py-0.5 rounded ${
-                card.rarity === 'L'   ? 'bg-yellow-500 text-black' :
-                card.rarity === 'SR'  ? 'bg-pink-500 text-white' :
-                card.rarity === 'R'   ? 'bg-sky-500 text-white' :
-                card.rarity === 'UC'  ? 'bg-gray-500 text-white' :
-                card.rarity === 'U'   ? 'bg-gray-500 text-white' :
-                card.rarity === 'C'   ? 'bg-gray-700 text-gray-300' :
-                card.rarity === 'SEC' ? 'bg-red-600 text-white' :
-                card.rarity === 'P'   ? 'bg-emerald-500 text-white' :
-                'bg-gray-700 text-white'
+              <span className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${
+                card.rarity === 'L'   ? 'border-amber-500/40 bg-amber-500/15 text-amber-200' :
+                card.rarity === 'SR'  ? 'border-purple-500/35 bg-purple-500/15 text-purple-200' :
+                card.rarity === 'R'   ? 'border-sky-500/35 bg-sky-500/15 text-sky-200' :
+                card.rarity === 'UC' || card.rarity === 'U' ? 'border-yellow-500/55 bg-yellow-400/25 font-bold text-yellow-200' :
+                card.rarity === 'C'   ? 'border-outline bg-surface-background text-on-surface-muted' :
+                card.rarity === 'SEC' ? 'border-rose-500/40 bg-rose-500/15 text-rose-200' :
+                card.rarity === 'P'   ? 'border-teal-500/35 bg-teal-500/15 text-teal-200' :
+                'border-outline bg-surface-subtle text-on-surface'
               }`}>
                 {card.rarity === 'L' ? '领袖' :
                  card.rarity === 'SR' ? '超稀有' :
@@ -193,48 +192,50 @@ function CardInfoContent({
               </span>
             )}
             {card.subscript > 0 && (
-              <span className="text-yellow-400 text-sm font-bold">角标 {card.subscript}</span>
+              <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-200">
+                角标 {card.subscript}
+              </span>
             )}
           </div>
 
           {/* 属性 */}
           {card.property && (
-            <p className="text-gray-400 text-sm">
-              属性 <span className="text-white">{card.property}</span>
+            <p className="text-sm text-on-surface-muted">
+              属性 <span className="font-semibold text-on-surface">{card.property}</span>
             </p>
           )}
 
           {/* 威力 */}
           {card.power > 0 && (
             <p className="text-sm">
-              <span className="text-gray-400 mr-1">威力</span>
-              <span className="text-white font-bold">{card.power.toLocaleString()}</span>
+              <span className="mr-1.5 text-on-surface-muted">威力</span>
+              <span className="font-bold tabular-nums text-on-surface">{card.power.toLocaleString()}</span>
             </p>
           )}
 
           {/* 费用 */}
           {card.cost > 0 && (
             <p className="text-sm">
-              <span className="text-gray-400 mr-1">费用</span>
-              <span className="text-white font-bold">{card.cost}</span>
+              <span className="mr-1.5 text-on-surface-muted">费用</span>
+              <span className="font-bold tabular-nums text-on-surface">{card.cost}</span>
             </p>
           )}
 
           {/* 反击 */}
           {card.counter > 0 && (
             <p className="text-sm">
-              <span className="text-gray-400 mr-1">反击</span>
-              <span className="text-white font-bold">+{card.counter}</span>
+              <span className="mr-1.5 text-on-surface-muted">反击</span>
+              <span className="font-bold tabular-nums text-on-surface">+{card.counter}</span>
             </p>
           )}
 
           {/* 关键词 */}
           {card.keyWords.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-bold text-gray-500">特征</p>
-              <div className="flex flex-wrap gap-1">
+              <p className="mb-1.5 text-xs font-semibold text-on-surface-muted">特征</p>
+              <div className="flex flex-wrap gap-1.5">
                 {card.keyWords.map((k) => (
-                  <span key={k} className="text-xs bg-blue-900/60 text-blue-300 px-2 py-0.5 rounded">
+                  <span key={k} className="rounded-md border border-sky-500/25 bg-sky-500/12 px-2 py-0.5 text-xs font-medium text-sky-200">
                     {k}
                   </span>
                 ))}
@@ -244,12 +245,12 @@ function CardInfoContent({
 
           {card.abilities.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-bold text-gray-500">能力</p>
-              <div className="flex flex-wrap gap-1">
+              <p className="mb-1.5 text-xs font-semibold text-on-surface-muted">能力</p>
+              <div className="flex flex-wrap gap-1.5">
                 {card.abilities.map((ability) => (
                   <span
                     key={ability}
-                    className="rounded bg-emerald-900/60 px-2 py-0.5 text-xs text-emerald-300"
+                    className="rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 text-xs font-medium text-emerald-200"
                   >
                     {ability}
                   </span>

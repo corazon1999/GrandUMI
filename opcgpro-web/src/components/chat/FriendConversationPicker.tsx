@@ -38,24 +38,24 @@ export default function FriendConversationPicker({
             aria-selected={selected}
             aria-label={`${friend.name}，${friend.online ? "在线" : "离线"}${unread ? `，${unread} 条未读消息` : ""}`}
             onClick={() => onSelect(friend.account)}
-            className={`relative flex min-h-11 max-w-48 shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors ${
+            className={`relative flex min-h-11 max-w-48 shrink-0 items-center gap-2 rounded-md border px-3 py-1.5 text-left transition-colors ${
               selected
-                ? "border-sky-400 bg-sky-700 text-white"
-                : "border-gray-700 bg-gray-900 text-gray-300 hover:border-gray-500 hover:bg-gray-800"
+                ? "border-primary bg-primary text-on-primary"
+                : "border-outline bg-surface text-on-surface hover:border-outline-strong hover:bg-surface-subtle"
             }`}
           >
             <span
               aria-hidden="true"
-              className={`h-2 w-2 shrink-0 rounded-full ${friend.online ? "bg-emerald-400" : "bg-gray-600"}`}
+              className={`h-2 w-2 shrink-0 rounded-full ${friend.online ? "bg-success" : "bg-outline-strong"}`}
             />
             <span className="min-w-0">
               <span className="block truncate text-xs font-bold"><PlayerName name={friend.name} /></span>
-              <span className={`block truncate text-[10px] ${selected ? "text-sky-100" : "text-gray-500"}`}>
+              <span className={`block truncate text-[10px] ${selected ? "text-on-primary/80" : "text-on-surface-muted"}`}>
                 @{friend.account}
               </span>
             </span>
             {unread > 0 && (
-              <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-black text-white">
+              <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-error px-1 text-[10px] font-black text-on-primary">
                 {unread > 9 ? "9+" : unread}
               </span>
             )}

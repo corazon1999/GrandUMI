@@ -39,6 +39,15 @@ html[data-appearance="night"] [data-paper-ui] {
   --color-gray-300: #dbd3e4;
   --color-gray-200: #ede7f2;
   --color-gray-100: var(--ink);
+  /* 语义令牌同步切换：表单控件（bg-surface / border-outline / text-on-surface）
+     若停留在日间值，会在深色纸面上出现白底白字。 */
+  --color-surface: var(--paper);
+  --color-surface-background: var(--wash);
+  --color-surface-subtle: #36313f;
+  --color-on-surface: var(--ink);
+  --color-on-surface-muted: var(--muted-ink);
+  --color-outline: #595262;
+  --color-outline-strong: #7b7387;
 }
 [data-modal-dialog][data-paper-ui] { background: var(--paper); }
 [data-paper-ui] :where(.text-white, .text-gray-50, .text-slate-50, .text-gray-700, .text-slate-700, .text-gray-950, .text-slate-950) {
@@ -69,22 +78,25 @@ html[data-appearance="night"] [data-paper-ui] {
   .bg-red-500, .bg-red-600, .bg-red-700, .bg-red-800, .bg-red-900, .bg-red-950,
   .bg-rose-500, .bg-rose-600, .bg-rose-700,
   .bg-orange-600, .bg-orange-700,
-  .bg-amber-600, .bg-amber-950,
-  .bg-yellow-600, .bg-yellow-900,
-  .bg-green-600,
-  .bg-emerald-600, .bg-emerald-700, .bg-emerald-950,
-  .bg-cyan-600, .bg-cyan-700,
-  .bg-sky-600, .bg-sky-700, .bg-sky-800, .bg-sky-950,
-  .bg-blue-500, .bg-blue-600, .bg-blue-950,
+  .bg-amber-600, .bg-amber-700, .bg-amber-800, .bg-amber-900, .bg-amber-950,
+  .bg-yellow-600, .bg-yellow-700, .bg-yellow-800, .bg-yellow-900,
+  .bg-green-600, .bg-green-700, .bg-green-800, .bg-green-900,
+  .bg-emerald-600, .bg-emerald-700, .bg-emerald-800, .bg-emerald-900, .bg-emerald-950,
+  .bg-cyan-600, .bg-cyan-700, .bg-cyan-800, .bg-cyan-900,
+  .bg-sky-600, .bg-sky-700, .bg-sky-800, .bg-sky-900, .bg-sky-950,
+  .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-blue-900, .bg-blue-950,
   .bg-indigo-500, .bg-indigo-800,
   .bg-violet-500, .bg-violet-600, .bg-violet-700, .bg-violet-950,
   .bg-purple-500, .bg-purple-600, .bg-purple-950,
-  .bg-fuchsia-500, .bg-fuchsia-600
+  .bg-fuchsia-500, .bg-fuchsia-600,
+  .bg-tcg-red, .bg-tcg-green, .bg-tcg-blue, .bg-tcg-purple, .bg-tcg-black,
+  .bg-gray-500, .bg-gray-600, .bg-gray-700, .bg-slate-600, .bg-slate-700
 ) { --fill-text: #fff; }
 [data-paper-ui] :where(
   .bg-orange-500,
   .bg-amber-500,
   .bg-yellow-500,
+  .bg-tcg-yellow,
   .bg-green-500,
   .bg-emerald-500,
   .bg-cyan-500,

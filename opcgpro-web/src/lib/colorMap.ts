@@ -8,12 +8,13 @@ const COLOR_DISPLAY_NAME_SET = new Set<string>(COLOR_DISPLAY_NAMES);
 
 // 每种颜色对应的 Tailwind 样式
 export const COLOR_STYLES: Record<string, { bg: string; text: string; border: string }> = {
-  红: { bg: "bg-red-600",    text: "text-red-400",    border: "border-red-500"    },
-  绿: { bg: "bg-green-600",  text: "text-green-400",  border: "border-green-500"  },
-  蓝: { bg: "bg-blue-600",   text: "text-blue-400",   border: "border-blue-500"   },
-  紫: { bg: "bg-purple-600", text: "text-purple-400", border: "border-purple-500" },
-  黑: { bg: "bg-gray-600",   text: "text-gray-400",   border: "border-gray-500"   },
-  黄: { bg: "bg-yellow-500", text: "text-yellow-400", border: "border-yellow-400" },
+  // 统一使用设计令牌色板（tcg-*），不再引用 Tailwind 默认调色板。
+  红: { bg: "bg-tcg-red",    text: "text-tcg-red",    border: "border-tcg-red"    },
+  绿: { bg: "bg-tcg-green",  text: "text-tcg-green",  border: "border-tcg-green"  },
+  蓝: { bg: "bg-tcg-blue",   text: "text-tcg-blue",   border: "border-tcg-blue"   },
+  紫: { bg: "bg-tcg-purple", text: "text-tcg-purple", border: "border-tcg-purple" },
+  黑: { bg: "bg-tcg-black",  text: "text-tcg-black",  border: "border-tcg-black"  },
+  黄: { bg: "bg-tcg-yellow", text: "text-tcg-yellow", border: "border-tcg-yellow" },
 };
 
 /** 卡牌颜色字符串（如 "红/绿"）按原样返回（数据层已是显示色，保留函数以兼容调用点） */

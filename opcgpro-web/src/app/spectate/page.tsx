@@ -30,7 +30,7 @@ export default function SpectatePage() {
       <div className={styles.paper + " w-full max-w-sm p-7 shadow-2xl"}>
         <h1 className={styles.heading + " mb-6 text-center text-2xl"}>观战</h1>
         <input
-          className="w-full bg-gray-700 text-white rounded-lg px-4 py-2 mb-4 outline-none"
+          className="mb-4 min-h-11 w-full min-w-0 rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface outline-none transition-colors placeholder:text-on-surface-muted focus:border-primary focus:ring-0"
           placeholder="输入房间 ID"
           value={roomId}
           disabled={isJoining}

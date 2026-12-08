@@ -1,6 +1,7 @@
 "use client";
 
 import port from "./Campaign.module.css";
+import styles from "./PlayerCollection.module.css";
 import PlayerName from "@/components/ui/PlayerName";
 
 import { useEffect, useState, useCallback, useRef, type ChangeEvent } from "react";
@@ -25,6 +26,9 @@ import { getCard } from "@/data/CardLoader";
 import { getMatchOpeningLabels } from "@/data/matchHistoryOpening";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import CloudReplayPanel from "./CloudReplayPanel";
+import { PillTabList } from "@/components/ui/PillTabList";
+import { TAB_ACTIVE, TAB_BASE, TAB_IDLE, BTN_SECONDARY } from "@/components/ui/SiteChrome";
+import { Trash2, Upload } from "lucide-react";
 
 function fmtTime(ts: number, locale: string): string {
   try {
@@ -158,15 +162,17 @@ export default function HistoryPanel() {
   }
 
   return (
-    <div className="flex h-full flex-col p-3 @[640px]:p-6">
+    <section data-paper-ui className={styles.scroller} aria-label="对局记录">
+      <div className={styles.page + " flex min-h-full flex-col"}>
       <div className="mb-3 flex flex-wrap items-start gap-3 @[640px]:mb-4">
         <div className="min-w-0 flex-1">
-          <h2 className={port.heading + " text-xl"}>对局记录</h2>
-          <div className="mt-2 inline-flex rounded-lg border border-gray-700 bg-gray-950 p-1" role="tablist" aria-label="记录来源">
-            <button type="button" role="tab" aria-selected="true" className="min-h-11 rounded-md bg-orange-500 px-4 text-sm font-bold text-white">本机</button>
-            <button type="button" role="tab" aria-selected="false" onClick={() => setSource("cloud")} className="min-h-11 rounded-md px-4 text-sm text-gray-400">云端</button>
-          </div>
-          <p className="mt-1 text-xs text-gray-500">仅保存在本设备浏览器，最多保留最近 30 局</p>
+          <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">Records · Match History</p>
+          <h1 className={port.heading + " text-headline-lg"}>对局记录</h1>
+          <PillTabList className="mt-2" role="tablist" aria-label="记录来源">
+            <button type="button" role="tab" aria-selected="true" className={TAB_BASE + " " + TAB_ACTIVE}>本机</button>
+            <button type="button" role="tab" aria-selected="false" onClick={() => setSource("cloud")} className={TAB_BASE + " " + TAB_IDLE}>云端</button>
+          </PillTabList>
+          <p className="mt-1 text-xs text-on-surface-muted">仅保存在本设备浏览器，最多保留最近 30 局</p>
         </div>
         <div className="ml-auto flex shrink-0 flex-wrap justify-end gap-2">
           <input
@@ -182,16 +188,18 @@ export default function HistoryPanel() {
             onClick={handleChooseImport}
             disabled={importing}
             aria-busy={importing}
-            className="min-h-11 rounded-lg border border-orange-500/70 px-3 text-sm text-orange-300 transition-colors hover:border-orange-400 hover:text-orange-200 disabled:cursor-wait disabled:opacity-60 @[640px]:text-xs"
+            className={BTN_SECONDARY}
           >
+            <Upload aria-hidden="true" className="size-4 shrink-0" />
             {importing ? "导入中…" : t("导入")}
           </button>
           {list.length > 0 && (
             <button
               type="button"
               onClick={handleClear}
-              className="min-h-11 rounded-lg border border-gray-700 px-3 text-sm text-gray-400 transition-colors hover:border-red-600 hover:text-red-400 @[640px]:text-xs"
+              className={BTN_SECONDARY + " hover:border-error hover:text-error"}
             >
+              <Trash2 aria-hidden="true" className="size-4 shrink-0" />
               清空
             </button>
           )}
@@ -202,7 +210,7 @@ export default function HistoryPanel() {
         {feedback && (
           <p
             role={feedback.type === "error" ? "alert" : "status"}
-            className={`mb-2 text-xs ${feedback.type === "error" ? "text-red-400" : "text-emerald-400"}`}
+            className={`mb-2 text-xs ${feedback.type === "error" ? "text-error" : "text-success"}`}
           >
             {feedback.text}
           </p>
@@ -211,9 +219,9 @@ export default function HistoryPanel() {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {loading ? (
-          <p className="py-12 text-center text-sm text-gray-600">加载中…</p>
+          <p className="py-12 text-center text-sm text-on-surface-muted">加载中…</p>
         ) : list.length === 0 ? (
-          <p className="py-12 text-center text-sm text-gray-600">
+          <p className="py-12 text-center text-sm text-on-surface-muted">
             暂无对局记录，打一局后会出现在这里
           </p>
         ) : (
@@ -223,7 +231,7 @@ export default function HistoryPanel() {
               return (
                 <li
                   key={m.id}
-                  className="group flex items-center gap-2 rounded-xl border border-gray-800 bg-gray-900 px-2 py-2 transition-colors hover:border-orange-600/60 @[640px]:gap-3 @[640px]:px-4 @[640px]:py-3"
+                  className="group flex items-center gap-2 rounded-xl border border-outline bg-surface px-2 py-2 transition-colors hover:border-primary/60 @[640px]:gap-3 @[640px]:px-4 @[640px]:py-3"
                 >
                   <button
                     type="button"
@@ -234,21 +242,21 @@ export default function HistoryPanel() {
                     <span
                       className={`shrink-0 rounded-md px-2 py-1 text-xs font-bold ${
                         m.isDraw
-                          ? "bg-sky-500/20 text-sky-300"
+                          ? "bg-primary/15 text-primary"
                           : m.winnerIsMe
-                          ? "bg-yellow-500/20 text-yellow-400"
-                          : "bg-gray-700/60 text-gray-400"
+                          ? "bg-warning/15 text-warning"
+                          : "bg-surface-subtle/60 text-on-surface-muted"
                       }`}
                     >
                       {m.isDraw ? "平" : m.winnerIsMe ? "胜" : "负"}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm text-white">
-                        <span className="text-sky-300">{leaderLabel(m.myLeader)}</span>
-                        <span className="mx-1.5 text-gray-600">vs</span>
-                        <span className="text-red-300">{leaderLabel(m.opponentLeader)}</span>
+                      <p className="truncate text-sm text-on-surface">
+                        <span className="text-primary">{leaderLabel(m.myLeader)}</span>
+                        <span className="mx-1.5 text-on-surface-muted">vs</span>
+                        <span className="text-error">{leaderLabel(m.opponentLeader)}</span>
                       </p>
-                      <p className="mt-0.5 truncate text-xs text-gray-500">
+                      <p className="mt-0.5 truncate text-xs text-on-surface-muted">
                         对手 <PlayerName name={m.opponentName || "—"} /> · {m.turnCount} 回合 · {fmtTime(m.startedAt, locale)}
                       </p>
                       {openingLabels.length > 0 && (
@@ -256,7 +264,7 @@ export default function HistoryPanel() {
                           {openingLabels.map((label) => (
                             <span
                               key={label}
-                              className="max-w-full rounded border border-gray-700 bg-gray-800/80 px-1.5 py-0.5 text-[11px] leading-4 text-gray-300"
+                              className="max-w-full rounded border border-outline bg-surface-subtle/80 px-1.5 py-0.5 text-[11px] leading-4 text-on-surface"
                             >
                               {label}
                             </span>
@@ -264,7 +272,7 @@ export default function HistoryPanel() {
                         </div>
                       )}
                     </div>
-                    <span className="shrink-0 text-sm text-gray-600 transition-colors group-hover:text-orange-400">
+                    <span className="shrink-0 text-sm text-on-surface-muted transition-colors group-hover:text-primary">
                       ▶ <span className="hidden @[640px]:inline">回放</span>
                     </span>
                   </button>
@@ -272,7 +280,7 @@ export default function HistoryPanel() {
                     type="button"
                     onClick={() => handleExport(m)}
                     disabled={exportingId !== null}
-                    className="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-2 text-sm text-gray-500 transition-colors hover:bg-gray-800 hover:text-orange-300 disabled:cursor-wait disabled:opacity-50 @[640px]:gap-1.5 @[640px]:px-3"
+                    className="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-2 text-sm text-on-surface-muted transition-colors hover:bg-surface-subtle hover:text-primary disabled:cursor-wait disabled:opacity-50 @[640px]:gap-1.5 @[640px]:px-3"
                     title="导出此回放"
                     aria-label={`导出与 ${m.opponentName || "对手"} 的回放`}
                     aria-busy={exportingId === m.id}
@@ -285,7 +293,7 @@ export default function HistoryPanel() {
                   <button
                     type="button"
                     onClick={() => handleDelete(m.id)}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sm text-gray-600 transition-colors hover:bg-gray-800 hover:text-red-400"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sm text-on-surface-muted transition-colors hover:bg-surface-subtle hover:text-error"
                     title="删除此记录"
                     aria-label={`删除与 ${m.opponentName || "对手"} 的记录`}
                   >
@@ -297,6 +305,7 @@ export default function HistoryPanel() {
           </ul>
         )}
       </div>
-    </div>
+      </div>
+    </section>
   );
 }
