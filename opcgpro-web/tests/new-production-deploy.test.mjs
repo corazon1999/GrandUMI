@@ -360,7 +360,13 @@ function runDomainSwitchSandbox(sandbox) {
     sandbox.bashPath,
     [
       "-lc",
-      'export PATH="$GRANDUMI_DOMAIN_CUTOVER_FAKE_BIN:$PATH"; source "$GRANDUMI_DOMAIN_CUTOVER_CURL_FUNCTION"; bash "$GRANDUMI_DOMAIN_CUTOVER_SCRIPT" "$GRANDUMI_DOMAIN_CUTOVER_TEST_ACTION"',
+      [
+        'export PATH="$GRANDUMI_DOMAIN_CUTOVER_FAKE_BIN:$PATH"',
+        'source "$GRANDUMI_DOMAIN_CUTOVER_CURL_FUNCTION"',
+        'unset SECONDS; SECONDS=0',
+        'sleep() { SECONDS=$(( SECONDS + $1 )); }',
+        'source "$GRANDUMI_DOMAIN_CUTOVER_SCRIPT" "$GRANDUMI_DOMAIN_CUTOVER_TEST_ACTION"',
+      ].join("; "),
     ],
     {
       encoding: "utf8",
@@ -373,11 +379,11 @@ function runDomainSwitchSandbox(sandbox) {
         GRANDUMI_DOMAIN_CUTOVER_TEST_MODE: "1",
         GRANDUMI_DOMAIN_CUTOVER_TEST_ROOT: sandbox.bashRoot,
         GRANDUMI_DOMAIN_CUTOVER_TEST_SCENARIO: sandbox.scenario,
-        GRANDUMI_DOMAIN_CUTOVER_PROBE_TIMEOUT_SECONDS: "10",
+        GRANDUMI_DOMAIN_CUTOVER_PROBE_TIMEOUT_SECONDS: "3",
         GRANDUMI_DOMAIN_CUTOVER_PROBE_INTERVAL_SECONDS: "1",
       },
-      // Windows 的 Bash 启动开销由外层测试吸收，脚本内的 10 秒探测期限保持不变。
-      timeout: process.platform === "win32" ? 75_000 : 30_000,
+      // 探测期限由上面的模拟时钟推进，外层超时只约束测试子进程。
+      timeout: process.platform === "win32" ? 180_000 : 30_000,
     },
   );
   return { ...result, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };

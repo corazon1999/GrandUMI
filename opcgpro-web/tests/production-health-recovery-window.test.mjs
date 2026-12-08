@@ -297,7 +297,7 @@ const createBehaviorFixture = async ({
         SLEEP_ADVANCE_SECONDS: String(sleepAdvanceSeconds),
       },
       // 恢复窗口由夹具的模拟时钟推进。Windows 的 Git Bash 子进程在并行测试时启动较慢。
-      timeout: process.platform === "win32" ? 30_000 : 10_000,
+      timeout: process.platform === "win32" ? 120_000 : 10_000,
     },
   );
 
