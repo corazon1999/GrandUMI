@@ -53,6 +53,20 @@ grandumi_is_builtin_recovery_compatible_change() {
     服务端WebSocket/Persistence/CloudReplayStore.cs)
       return 0
       ;;
+    服务端WebSocket/Effects/Rules/CardContentReleases.cs)
+      # 此次转换只允许赛事的新桌和赛前校验在旧规则不可用时读取部署基线，房间仍通过严格入口加载。
+      grandumi_has_exact_blob_transition \
+        "$repository" "$source_commit" "$target_commit" "$changed_path" \
+        db3feb763e67b952c68a3141e5921c65a391f6b8 \
+        32c81f5c51d0e36c894d416b9a4b81f3551045e9
+      ;;
+    服务端WebSocket/WebSocketBridge.Tournaments.cs)
+      # 只替换赛事报名、开赛和新桌建房的取规则入口，已经写入房间日志的对局路径保持原样。
+      grandumi_has_exact_blob_transition \
+        "$repository" "$source_commit" "$target_commit" "$changed_path" \
+        c072bf6648e42a5cd06edbf1d32c85ff48f955c1 \
+        6175156b9c2eaccda15875c3d1e9e102caf9c70a
+      ;;
     服务端WebSocket/Persistence/QqAccessStore.cs)
       # 此转换已逐 hunk 审计：只增加双群 QQ 白名单快照的校验、幂等与审计，
       # 未改变卡牌规则、对局状态、动作日志/快照恢复或共享账号库激活/schema。

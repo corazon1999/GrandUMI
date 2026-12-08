@@ -17,11 +17,14 @@ namespace GrandUMI.Tests;
 public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
 {
     [Theory]
-    [InlineData(128, 0)]
-    [InlineData(128, 6)]
-    [InlineData(256, 0)]
-    [InlineData(256, 7)]
-    public async Task 同版本集中报名签到落座并分批建房(int playerCount, int historicalRounds)
+    [InlineData(128, 0, "")]
+    [InlineData(128, 6, "")]
+    [InlineData(256, 0, "")]
+    [InlineData(256, 7, "")]
+    [InlineData(8, 0, "builtin")]
+    [InlineData(8, 2, "cc")]
+    [InlineData(8, 0, "摘要变化")]
+    public async Task 集中报名签到落座并分批建房(int playerCount, int historicalRounds, string previousRelease)
     {
         TestScene.New();
         var root = Path.Combine(Environment.GetEnvironmentVariable("GRANDUMI_TEST_TEMP_ROOT")!, "tournament-burst-" + Guid.NewGuid().ToString("N"));
@@ -93,10 +96,15 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
                 Action = "apply", RequestId = "apply", Name = $"{playerCount} 人并发赛事", Capacity = playerCount, Format = "wild",
                 RegistrationOpensAt = now - 5_000, RegistrationClosesAt = now + 300_000, StartsAt = now + 600_000, Managers = [manager],
             }, now: now);
+            var originalRulesId = previousRelease is "builtin" or "cc"
+                ? "builtin-" + new string('a', 40)
+                : CardRulesetManager.Current.Id;
+            var originalRulesHash = previousRelease.Length > 0 ? new string('b', 64) : CardRulesetManager.Current.ManifestHash;
+            var originalContentId = previousRelease == "cc" ? "cc-" + new string('c', 64) : "";
             tournament = store.Execute("platform-admin", "平台管理员", true, new TournamentCommand
             {
                 Id = tournament.Id, Action = "approve", RequestId = "approve", Revision = tournament.Revision,
-            }, now: now, rulesetId: CardRulesetManager.Current.Id, rulesetHash: CardRulesetManager.Current.ManifestHash);
+            }, now: now, rulesetId: originalRulesId, rulesetHash: originalRulesHash, contentRelease: originalContentId);
             var tournamentId = tournament.Id;
 
             Task<JsonElement> Send(string account, string action, long revision, string tableId = "", bool compact = true,
@@ -155,6 +163,7 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
 
             var opened = await Send(manager, "openRound", store.Read(tournamentId).Revision);
             Assert.True(opened.GetProperty("result").GetBoolean(), opened.GetRawText());
+            var blockedRoomId = previousRelease == "cc" ? Guid.NewGuid().ToString("N")[..12] : null;
             if (historicalRounds > 0)
             {
                 // 还原后段轮次的历史数据量，当前轮仍通过正式配对及开桌流程。
@@ -172,6 +181,13 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
                     });
                     current.Number = historicalRounds + 1;
                     t.Rounds.InsertRange(0, past);
+                    if (blockedRoomId is not null)
+                    {
+                        var blocked = current.Tables[0];
+                        blocked.Status = "blocked";
+                        blocked.RoomId = blockedRoomId;
+                        blocked.Reason = "赛事锁定的规则版本不可用，请裁判处理。";
+                    }
                     return true;
                 });
             }
@@ -231,11 +247,19 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
                 await run;
             }
             var persisted = new TournamentStore(Path.Combine(root, "tournaments.db")).Read(tournamentId);
+            Assert.Equal(originalRulesId, persisted.RulesetId);
+            Assert.Equal(originalRulesHash, persisted.RulesetHash);
+            Assert.Equal(originalContentId, persisted.ContentRelease);
+            if (blockedRoomId is not null) Assert.Equal(blockedRoomId, persisted.CurrentRound!.Tables[0].RoomId);
             Assert.All(persisted.CurrentRound!.Tables, table =>
             {
                 Assert.Equal("playing", table.Status);
+                Assert.Empty(table.Reason);
                 Assert.Contains(table.RoomId!, roomIds);
-                Assert.Equal(MatchKind.Tournament, GameRoomManager.GetRoom(table.RoomId!)?.MatchKind);
+                var room = GameRoomManager.GetRoom(table.RoomId!);
+                Assert.NotNull(room);
+                Assert.Equal(MatchKind.Tournament, room.MatchKind);
+                Assert.Equal(previousRelease.Length > 0 ? CardRulesetManager.BuiltIn.Id : originalRulesId, room.Engine.State.RulesetId);
             });
             Assert.Equal(playerCount, persisted.Audit.Count(entry => entry.Action == "seat"));
         }

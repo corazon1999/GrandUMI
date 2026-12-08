@@ -277,13 +277,15 @@ public static class CardRulesetManager
         }
     }
 
-    public static CardRuleset GetRequired(string rulesetId)
+    public static CardRuleset GetRequired(string rulesetId) =>
+        FindRegistered(rulesetId) ?? throw new InvalidOperationException($"对局要求的规则版本不可用：{rulesetId}");
+
+    internal static CardRuleset? FindRegistered(string rulesetId)
     {
         lock (Gate)
         {
             if (Rulesets.TryGetValue(rulesetId, out var ruleset)) return ruleset;
-            if (BuiltInRecoveryAliases.TryGetValue(rulesetId, out var recoveryAlias)) return recoveryAlias;
-            throw new InvalidOperationException($"对局要求的规则版本不可用：{rulesetId}");
+            return BuiltInRecoveryAliases.TryGetValue(rulesetId, out var recoveryAlias) ? recoveryAlias : null;
         }
     }
 

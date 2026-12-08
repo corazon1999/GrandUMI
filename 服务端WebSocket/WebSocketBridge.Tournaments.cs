@@ -15,7 +15,7 @@ public static partial class WebSocketBridge
     private static readonly ConcurrentDictionary<string, TournamentContactsCache> TournamentContactsByRoom = new();
 
     private static CardContentRelease TournamentContent(Tournament tournament) =>
-        CardContentReleases.Get(string.IsNullOrEmpty(tournament.ContentRelease) ? tournament.RulesetId : tournament.ContentRelease);
+        CardContentReleases.ForTournament(tournament.RulesetId, tournament.RulesetHash, tournament.ContentRelease);
 
     private static async Task OnTournamentAsync(WsSession session, Dictionary<string, JsonElement> message)
     {
@@ -83,10 +83,11 @@ public static partial class WebSocketBridge
             if (request.Action == "openRound")
             {
                 var current = store.Read(request.Id);
+                CardContentRelease? content = null;
                 foreach (var member in current.Entrants.Where(e => e.CheckedIn && e.Status is "registered" or "waitlist").OrderBy(e => e.Order).Take(current.Capacity))
                 {
                     var validation = DeckValidator.Validate(member.DeckRaw, current.Format == "standard" ? DeckValidator.FormatStandard : DeckValidator.FormatPublicUnrestricted,
-                        DateTime.UtcNow, TournamentContent(current).Rules);
+                        DateTime.UtcNow, (content ??= TournamentContent(current)).Rules);
                     if (!validation.Ok) throw new InvalidOperationException($"{member.Name}的卡组不符合本场规则：{validation.Reason}");
                 }
             }
@@ -306,7 +307,6 @@ public static partial class WebSocketBridge
                 throw new InvalidOperationException("请先退出普通匹配或好友房间，再重新落座。");
             var content = TournamentContent(tournament);
             var ruleset = content.Rules;
-            if (ruleset.ManifestHash != tournament.RulesetHash) throw new InvalidOperationException("赛事锁定的规则版本不可用，请裁判处理。");
             var room = _qqAccessStore.ExecuteNewGameAdmission(new[] { p0.Account, p1.Account }, () =>
             {
                 var created = GameRoomManager.CreateRoom(
