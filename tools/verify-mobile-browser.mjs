@@ -164,18 +164,20 @@ async function verifyCatalogNumberSort(page, baseUrl) {
   const sort = page.getByRole("combobox", { name: "排序方式", exact: true });
   const firstCard = page.locator('[data-card-catalog] button[aria-label^="查看 "]').first();
   try {
-    assert.equal(await sort.locator("option:checked").textContent(), "卡集顺序 · 卡号降序");
+    assert.equal((await sort.innerText()).trim(), "卡集顺序 · 卡号降序");
     await firstCard.waitFor({ state: "visible" });
     assert.match(await firstCard.getAttribute("aria-label"), /OP01-120/, "首屏预览应按卡号降序显示。");
   } finally {
     bundleReady.resolve();
   }
 
-  await sort.selectOption({ label: "卡集顺序 · 卡号升序" });
+  await sort.click();
+  await page.getByRole("option", { name: "卡集顺序 · 卡号升序", exact: true }).click();
   await firstCard.waitFor({ state: "visible" });
   assert.match(await firstCard.getAttribute("aria-label"), /OP01-016/, "全量图鉴应支持切换至卡号升序。");
 
-  await sort.selectOption({ label: "卡集顺序 · 卡号降序" });
+  await sort.click();
+  await page.getByRole("option", { name: "卡集顺序 · 卡号降序", exact: true }).click();
   assert.match(await firstCard.getAttribute("aria-label"), /OP01-120/, "全量图鉴的降序应与首屏预览一致。");
 }
 
@@ -187,15 +189,17 @@ async function verifyKnowledgePropertySearch(page, baseUrl, viewport) {
   if (await moreFilters.isVisible()) await moreFilters.click();
   const property = page.getByRole("combobox", { name: "属性", exact: true });
   await property.waitFor({ state: "visible" });
-  assert.equal(await property.locator('option[value="智"]').count(), 0, "属性列表仍显示智。");
-  await property.selectOption("知");
-  assert.equal(await property.inputValue(), "知");
+  await property.click();
+  assert.equal(await page.getByRole("option", { name: "智", exact: true }).count(), 0, "属性列表仍显示智。");
+  await page.getByRole("option", { name: "知", exact: true }).click();
+  assert.equal((await property.innerText()).trim(), "知");
   await page.locator('button[aria-label*="OP14-103"]').first().waitFor({ state: "visible" });
   const box = await property.boundingBox();
   assert.ok(box && box.x >= -1 && box.x + box.width <= viewport.width + 1,
     `属性筛选器超出视口：${JSON.stringify(box)}`);
   if (viewport.width < 1024) assert.ok(box.width >= 44 && box.height >= 44, "属性筛选触控区不足44×44。");
-  await property.selectOption("");
+  await property.click();
+  await page.getByRole("option", { name: "属性：全部", exact: true }).click();
 }
 
 async function verifyHunters(page, baseUrl, viewport) {
@@ -267,6 +271,7 @@ async function verifyHunters(page, baseUrl, viewport) {
       assert.equal(new Set(colors).size, 4, "荣誉阵营与王冠配色未区分。");
       if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `hunters-${viewport.width}.png`), fullPage: true });
       await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.waitForFunction(() => document.documentElement.dataset.visualEffects === "off");
       const animated = await page.locator("[data-season-honor] *").evaluateAll(elements => elements.filter(el => getComputedStyle(el).animationName !== "none").length);
       assert.equal(animated, 0, "减少动态效果设置未生效。");
       await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -383,7 +388,7 @@ async function verifyChangelog(page, baseUrl, viewport) {
   await page.goto(`${baseUrl}/layout-verification/changelog`, { waitUntil: "domcontentloaded" });
   const dialog = page.getByRole("dialog", { name: "更新日志", exact: true });
   await dialog.waitFor({ state: "visible" });
-  const confirm = dialog.getByRole("button", { name: "我知道了", exact: true });
+  const confirm = dialog.getByRole("button", { name: "知道了", exact: true });
   // 等待弹窗入场动画结束，避免在缩放期间测量触控区域。
   await page.waitForFunction(() => {
     const dialog = document.querySelector("[data-modal-dialog]");
@@ -420,7 +425,7 @@ async function verifyChangelog(page, baseUrl, viewport) {
     && button.x >= -1 && button.y >= -1
     && button.x + button.width <= viewport.width + 1
     && button.y + button.height <= viewport.height + 1),
-  `更新日志主要操作不可见或不足44px：${JSON.stringify(layout.buttons)}`);
+  `更新日志主要操作不可见或触控区域不足：${JSON.stringify(layout.buttons)}`);
   await dialog.evaluate((element) => {
     const contents = element.querySelector("section")?.parentElement;
     if (contents) contents.scrollTop = contents.scrollHeight;
@@ -783,9 +788,9 @@ try {
     assert.equal(operationsLayout.filterColumns, 1, `运营工作台筛选器在手机竖屏未切为单列：${JSON.stringify(operationsLayout)}`);
     assert.deepEqual(operationsLayout.undersized, [], `运营工作台存在不足 44px 的触控区：${JSON.stringify(operationsLayout.undersized)}`);
 
-    await page.getByRole("button", { name: "审计", exact: true }).click();
+    await page.getByRole("tab", { name: "审计", exact: true }).click();
     await page.locator("[data-operations-audit]").waitFor({ state: "visible" });
-    await page.getByRole("button", { name: "Doctor", exact: true }).click();
+    await page.getByRole("tab", { name: "Doctor", exact: true }).click();
     await page.locator("[data-operations-doctor]").waitFor({ state: "visible" });
     const doctorButton = page.getByRole("button", { name: "申请修复凭证", exact: true });
     await doctorButton.scrollIntoViewIfNeeded();

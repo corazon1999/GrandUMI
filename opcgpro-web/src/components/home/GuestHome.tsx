@@ -8,6 +8,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { getSavedLoginAccount } from "@/net/HomeProtocol";
 import { useNetStore } from "@/store/netStore";
 import Modal from "@/components/ui/Modal";
+import { PillTabList } from "@/components/ui/PillTabList";
+import { TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 import HomeLanding from "./HomeLanding";
 import { useHomeLocation, type HomeLocation } from "./homeLocation";
 import { SiteHeader, type PrimaryActions } from "./SiteNavigation";
@@ -24,7 +26,15 @@ const LoginPanel = dynamic(() => import("./LoginPanel"));
 const InternationalAuthPanel = dynamic(() => import("./InternationalAuthPanel"));
 
 
-const PORT_BUTTON = styles.control + " inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm font-bold";
+/* 访客态顶栏入口：登录为透明白字，注册为白底实心（对应参考稿的活跃 CTA）。 */
+const PORT_BUTTON =
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded px-3.5 py-1.5 text-label-md " +
+  "text-on-primary/90 transition-colors duration-state-change hover:bg-on-primary/10 hover:text-on-primary " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary";
+const PORT_BUTTON_PRIMARY =
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded bg-on-primary px-3.5 py-1.5 text-label-md " +
+  "text-on-surface shadow-sm transition-colors duration-state-change hover:bg-surface-subtle " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary";
 
 const AUTH_TITLE: Record<"signIn" | InternationalAuthView, string> = {
   signIn: "登录 GrandUMI",
@@ -163,7 +173,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
                 <span className="sr-only @[768px]:hidden">登录或注册</span>
                 <span className="hidden @[768px]:inline">登录</span>
               </button>
-              <button type="button" onClick={() => setLoginMode("email")} className={PORT_BUTTON + " " + styles.desktopRegister + " " + styles.primary}>注册</button>
+              <button type="button" onClick={() => setLoginMode("email")} className={PORT_BUTTON_PRIMARY + " " + styles.desktopRegister}>注册</button>
             </>
           )}
         </SiteHeader>
@@ -185,8 +195,23 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
         <Modal
           open={authModalOpen}
           onClose={() => { setLoginMode(null); setEmailToken(""); if (needsLogin) destination.open({ view: "home" }, true); }}
+          eyebrow={loginMode === "signIn" || loginMode === "email" ? "ACCOUNT · SIGN IN" : "ACCOUNT · REGISTER"}
           title={loginMode ? AUTH_TITLE[loginMode] : undefined}
-          maxWidthClass="max-w-md"
+          size={loginMode === "signIn" || loginMode === "email" ? "w520" : "w520"}
+          footer={
+            loginMode === "signIn" || loginMode === "email" ? (
+              <p className="w-full text-center text-body-sm text-on-surface-muted">
+                {loginMode === "signIn" ? "还没有账号？" : "已有账号？"}
+                <button
+                  type="button"
+                  onClick={() => setLoginMode(loginMode === "signIn" ? "email" : "signIn")}
+                  className="ml-1 font-label text-label-sm text-primary hover:underline"
+                >
+                  {loginMode === "signIn" ? "去注册" : "去登录"}
+                </button>
+              </p>
+            ) : undefined
+          }
         >
           {(loginMode === "signIn" || loginMode === "email") && (
             <div className="mb-4 space-y-3">
@@ -194,17 +219,13 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
                 <ShipWheel size={18} aria-hidden="true" className="shrink-0 text-[var(--brand)]" />
                 <span>登录以同步卡组、匹配对战与参与赛事</span>
               </div>
-              <div role="tablist" aria-label="认证方式" className="grid grid-cols-2 rounded-lg border border-[var(--rule)] bg-[var(--wash)] p-1">
+              <PillTabList role="tablist" aria-label="认证方式" className="grid w-full grid-cols-2">
                 <button
                   type="button"
                   role="tab"
                   aria-selected={loginMode === "signIn"}
                   onClick={() => setLoginMode("signIn")}
-                  className={`min-h-11 rounded-md text-xs font-bold transition-colors ${
-                    loginMode === "signIn"
-                      ? "bg-[var(--paper)] text-[var(--brand)] shadow-xs"
-                      : "text-[var(--muted-ink)] hover:text-[var(--ink)]"
-                  }`}
+                  className={TAB_BASE + " " + (loginMode === "signIn" ? TAB_ACTIVE : TAB_IDLE)}
                 >
                   账号登录
                 </button>
@@ -213,15 +234,11 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
                   role="tab"
                   aria-selected={loginMode === "email"}
                   onClick={() => setLoginMode("email")}
-                  className={`min-h-11 rounded-md text-xs font-bold transition-colors ${
-                    loginMode === "email"
-                      ? "bg-[var(--paper)] text-[var(--brand)] shadow-xs"
-                      : "text-[var(--muted-ink)] hover:text-[var(--ink)]"
-                  }`}
+                  className={TAB_BASE + " " + (loginMode === "email" ? TAB_ACTIVE : TAB_IDLE)}
                 >
                   邮箱注册
                 </button>
-              </div>
+              </PillTabList>
             </div>
           )}
           {loginMode === "signIn"

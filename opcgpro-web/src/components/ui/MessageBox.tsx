@@ -38,10 +38,10 @@ export default function MessageBox() {
     };
   }, []);
 
-  const colorMap = {
-    info: "bg-gray-800 border-gray-600",
-    warn: "bg-yellow-900 border-yellow-600",
-    error: "bg-red-900 border-red-600",
+  const colorMap: Record<Message["type"], string> = {
+    info: "border-outline bg-surface text-on-surface",
+    warn: "border-warning bg-warning text-on-primary",
+    error: "border-error bg-error text-on-primary",
   };
 
   return (
@@ -51,7 +51,8 @@ export default function MessageBox() {
           {messages.map((msg) => (
             <motion.div
               key={msg.id}
-              className={`px-4 py-2 rounded-lg border text-white text-sm shadow-lg ${colorMap[msg.type]}`}
+              data-paper-ui
+              className={`rounded-[8px] border px-4 py-2 text-label-md shadow-xl ${colorMap[msg.type]}`}
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}

@@ -75,7 +75,7 @@ export async function verifyDonAttack(page, baseUrl, viewport) {
   };
   try {
     await page.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("heading", { name: "开始对战", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
     socket.send(JSON.stringify({ proto: "MsgMatchFound", queueKind: "casual", opponentName: "贴咚验证对手" }));
     socket.send(JSON.stringify({ proto: "MsgGameStart", MainDeck: "OP01-001" }));
     send("GameStart");

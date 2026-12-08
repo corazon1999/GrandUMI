@@ -18,8 +18,8 @@ export default function AppearanceSettings({ className }: { className: string })
   const { appearanceMode, dayAccent, setAppearanceMode, setDayAccent } = useSettingsStore();
 
   return (
-    <section className={className} aria-labelledby={titleId}>
-      <h3 id={titleId} className="text-sm font-bold">界面外观</h3>
+    <section className={`${className} rounded-md border border-outline bg-surface p-3`} aria-labelledby={titleId}>
+      <h3 id={titleId} className="text-sm font-bold text-on-surface">界面外观</h3>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {([["day", "日间模式"], ["night", "夜间模式"]] as const).map(([mode, label]) => (
           <button key={mode} type="button" aria-pressed={appearanceMode === mode}
@@ -28,7 +28,7 @@ export default function AppearanceSettings({ className }: { className: string })
       </div>
       {appearanceMode === "day" && (
         <fieldset className="mt-4">
-          <legend className="text-sm font-semibold">日间主题色</legend>
+          <legend className="text-sm font-semibold text-on-surface">日间主题色</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {presets.map(([color, label]) => (
               <button key={color} type="button" aria-pressed={dayAccent === color}

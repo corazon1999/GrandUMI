@@ -35,7 +35,7 @@ export default function LayoutPreviewRoute({ children }: { children: ReactNode }
       rotateQuarterTurn={layout.rotateQuarterTurn}
       edgeToEdge={layout.edgeToEdge}
     >
-      <div className="layout-preview-route relative h-full w-full overflow-hidden">
+      <div data-stage="game" className="layout-preview-route relative h-full w-full overflow-hidden">
         {children}
         <MobileFullscreenButton />
         <div

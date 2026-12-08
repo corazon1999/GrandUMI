@@ -2,6 +2,16 @@ import assert from "node:assert/strict";
 import path from "node:path";
 
 /** 验证真实设置、旋转牌桌、动态开关和持久化，不依赖截图识别或线上账号。 */
+export async function selectBattleSettings(dialog) {
+  const layout = await dialog.locator("[data-settings-layout]").getAttribute("data-settings-layout");
+  if (layout === "landscape-compact") {
+    await dialog.getByRole("heading", { name: "通用设置", exact: true }).waitFor();
+  } else {
+    await dialog.getByRole("button", { name: "对局", exact: true }).click();
+  }
+  await dialog.getByRole("heading", { name: "对局设置", exact: true }).waitFor();
+}
+
 export async function verifyVisualEffects(page, baseUrl, viewport) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -37,8 +47,7 @@ export async function verifyVisualEffects(page, baseUrl, viewport) {
     await page.getByRole("button", { name: "打开设置", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "设置", exact: true });
     await dialog.waitFor({ state: "visible" });
-    assert.equal(await dialog.getByRole("button", { name: /^通用设置/, expanded: false }).count(), 1);
-    await dialog.getByRole("button", { name: /^对局设置/, expanded: false }).click();
+    await selectBattleSettings(dialog);
     const toggle = dialog.getByRole("switch", { name: "动态特效", exact: true });
     await dialog.locator('section[aria-labelledby="animation-settings-title"]').scrollIntoViewIfNeeded();
     const layout = await dialog.evaluate(el => {
@@ -121,7 +130,7 @@ export async function verifyVisualEffects(page, baseUrl, viewport) {
   await page.waitForFunction(() => document.documentElement.dataset.visualEffects === "on" && document.querySelectorAll("animateMotion").length > 0);
   await page.getByRole("button", { name: "打开设置", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "设置", exact: true });
-  await dialog.getByRole("button", { name: /^对局设置/, expanded: false }).click();
+  await selectBattleSettings(dialog);
   const toggle = dialog.getByRole("switch", { name: "动态特效", exact: true });
   await toggle.scrollIntoViewIfNeeded();
   assert.equal(await dialog.getByRole("button", { name: "快速", exact: true }).getAttribute("aria-pressed"), "true");
@@ -141,7 +150,7 @@ export async function verifyVisualEffects(page, baseUrl, viewport) {
   await intro.waitFor({ state: "visible" });
   await page.getByRole("button", { name: "打开设置", exact: true }).click();
   const introSettings = page.getByRole("dialog", { name: "设置", exact: true });
-  await introSettings.getByRole("button", { name: /^对局设置/, expanded: false }).click();
+  await selectBattleSettings(introSettings);
   const introToggle = introSettings.getByRole("switch", { name: "动态特效", exact: true });
   await introToggle.scrollIntoViewIfNeeded();
   await introToggle.click();
