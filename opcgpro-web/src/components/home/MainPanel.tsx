@@ -484,12 +484,13 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
           </main>
 
 
-          {/* 好友栏整条贴右缘拉满高度，白底覆盖在主区之上，不再占用分栏宽度也不露出后面的灰。 */}
           {socialOpen && (
             <aside
               aria-label="好友与聊天"
               data-paper-ui
-              className="pointer-events-none absolute inset-y-0 right-0 z-30 flex min-h-0 text-on-surface [padding-right:var(--layout-safe-right,0px)]"
+              className={`pointer-events-none z-30 flex min-h-0 text-on-surface [padding-right:var(--layout-safe-right,0px)] ${
+                wide && view === "lobby" ? "shrink-0" : "absolute inset-y-0 right-0"
+              }`}
             >
               <FriendsPanel open embedded onClose={() => setSocialOpen(false)} />
             </aside>
