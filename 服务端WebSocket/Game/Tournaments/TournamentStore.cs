@@ -55,10 +55,12 @@ public sealed class TournamentStore
             command.Parameters.AddWithValue("$id", roomId); command.Parameters.AddWithValue("$p0", Math.Clamp(p0, 0, 120_000)); command.Parameters.AddWithValue("$p1", Math.Clamp(p1, 0, 120_000)); command.ExecuteNonQuery();
         }
     }
-    public IReadOnlyList<Tournament> ReadAll()
+    public IReadOnlyList<Tournament> ReadAll(bool includeArchived = false)
     {
         using var connection = Open();
-        return ReadMany(connection, null, "SELECT document FROM tournaments ORDER BY rowid DESC");
+        return ReadMany(connection, null, includeArchived
+            ? "SELECT document FROM tournaments ORDER BY rowid DESC"
+            : "SELECT document FROM tournaments WHERE json_extract(document, '$.archivedAt') IS NULL ORDER BY rowid DESC");
     }
 
     internal IReadOnlyList<Tournament> ReadOpen()
@@ -336,6 +338,15 @@ public sealed class TournamentStore
                         Require((manager || Same(t.Owner, actor)) && t.Status != "completed", "没有取消赛事的权限。");
                         Require(round is null || round.Status == "settled", "请先结束并结算当前轮次。");
                         t.Announcement = Text(request.Reason, 1000, "取消原因", true); t.Status = "cancelled"; break;
+                    case "archive":
+                    case "restoreArchive":
+                        Require(admin, "仅平台管理员可归档或恢复赛事。");
+                        Require(t.Status is "completed" or "cancelled", "只能归档或恢复已结束或已取消的赛事。");
+                        var archive = request.Action == "archive";
+                        if (archive == t.ArchivedAt.HasValue) { changed = false; break; }
+                        Text(request.Reason, 500, "归档操作原因", true);
+                        t.ArchivedAt = archive ? at : null;
+                        break;
                     default: throw new InvalidOperationException("未知赛事操作。");
                 }
             }

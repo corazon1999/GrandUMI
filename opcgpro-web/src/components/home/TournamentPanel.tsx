@@ -35,7 +35,7 @@ const detailSections = (t: TournamentDetail): [string, string][] => [
   ...(t.canHost || t.canManage || t.canJudge || t.canReview || t.canEdit ? [["manage", "管理"] as [string, string]] : []),
 ];
 const OUTCOME: Record<string, string> = { p0: "甲方胜", p1: "乙方胜", doubleLoss: "双败", bye: "轮空胜", void: "空桌" };
-const ACTION: Record<string, string> = { apply: "提交申请", edit: "修改并重审", approve: "审核通过", reject: "驳回申请", register: "报名或换卡组", checkin: "签到", withdraw: "退赛", openRound: "开启轮次", seat: "落座", endRound: "主动结束本轮", settle: "逐桌确认", correct: "改判", announce: "发布公告", appeal: "申诉", resolveAppeal: "处理申诉", cancel: "取消赛事" };
+const ACTION: Record<string, string> = { apply: "提交申请", edit: "修改并重审", approve: "审核通过", reject: "驳回申请", register: "报名或换卡组", checkin: "签到", withdraw: "退赛", openRound: "开启轮次", seat: "落座", endRound: "主动结束本轮", settle: "逐桌确认", correct: "改判", announce: "发布公告", appeal: "申诉", resolveAppeal: "处理申诉", cancel: "取消赛事", archive: "归档赛事", restoreArchive: "恢复赛事" };
 const stamp = (value: number) => new Date(value).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 const localInput = (value: number) => { const date = new Date(value); return new Date(value - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 const accountList = (value: string) => value.split(/[,，\n]/).map(a => a.trim()).filter(Boolean);
@@ -124,7 +124,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
     const known = quiet && previous?.id === id ? previous : null;
     const revision = known && Date.now() - known.readAt < FULL_DETAIL_INTERVAL ? known.revision : undefined;
     try {
-      const response = await requestTournament(id ? "detail" : "list", id ? { id, revision, knownRoundCount: known?.roundCount } : {}, controller.signal);
+      const response = await requestTournament(id ? "detail" : "list", id ? { id, revision, knownRoundCount: known?.roundCount } : { includeArchived: true }, controller.signal);
       if (reading.current === controller && id === selectedRef.current) accept(response);
     } catch (error) {
       if (!quiet && reading.current === controller) setFeedback({ text: (error as Error).message, error: true });
@@ -197,6 +197,8 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
     .map((line): [string, string] => { const at = line.search(/[:：]/); return at > 0 && at <= 10 ? [line.slice(0, at), line.slice(at + 1).trim()] : ["奖励", line]; });
   const filtered = items.filter(item => {
     if (search && !`${item.name} ${item.ownerName}`.toLowerCase().includes(search.toLowerCase())) return false;
+    if (filter === "archived") return item.archivedAt != null;
+    if (item.archivedAt != null) return false;
     if (filter === "mine") return item.mine || item.canManage;
     if (filter === "review") return item.status === "pending";
     if (filter === "active") return ["swiss", "cut"].includes(item.status);
@@ -249,7 +251,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
       <section aria-label="赛事筛选与搜索" className="flex flex-col gap-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-col gap-3">
           <PillTabList role="tablist" aria-label="赛事分类" className="w-fit max-w-full">
-            {[["all", "全部赛事"], ["open", "报名与签到"], ["active", "进行中"], ["mine", "我的赛事"], ["finished", "已结束"], ...(canReview ? [["review", "待审核"]] : [])].map(([key, label]) => (
+            {[["all", "全部赛事"], ["open", "报名与签到"], ["active", "进行中"], ["mine", "我的赛事"], ["finished", "已结束"], ["archived", "已归档"], ...(canReview ? [["review", "待审核"]] : [])].map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}
                 className={TAB_BASE + " " + (filter === key ? TAB_ACTIVE : TAB_IDLE)}>{label}</button>
             ))}
@@ -588,6 +590,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
             {detail.canEdit && <button className={BUTTON} disabled={busy} onClick={() => { setEditing(true); setFormOpen(true); }}>修改申请并重新审核</button>}
             {(detail.canHost || detail.canManage || detail.canEdit) && <AnnouncementForm initial={detail.announcement} busy={busy} onSubmit={announcement => mutate("announce", { announcement })} />}
             {(detail.canHost || detail.canEdit || detail.canManage) && !["completed", "cancelled"].includes(detail.status) && <CancelForm busy={busy} onSubmit={reason => mutate("cancel", { reason })} />}
+            {detail.canReview && ["completed", "cancelled"].includes(detail.status) && <ArchiveForm key={`${detail.id}-${detail.archivedAt}`} archived={detail.archivedAt != null} busy={busy} onSubmit={reason => mutate(detail.archivedAt == null ? "archive" : "restoreArchive", { reason })} />}
             {detail.audit.length > 0 && <details className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm"><summary className="min-h-11 cursor-pointer py-2 text-title-md text-on-surface">最近操作记录</summary><ol className="mt-3 flex flex-col gap-3 text-label-sm text-on-surface-muted">{[...detail.audit].reverse().map((entry, i) => <li key={`${entry.at}-${i}`} className="break-words border-t border-outline pt-2 first:border-0 first:pt-0"><span className="font-mono tabular-nums text-on-surface">{stamp(entry.at)}</span> · {person(entry.actor)} · {ACTION[entry.action] || entry.action} {entry.detail}</li>)}</ol></details>}
           </aside>
         </div>}
@@ -899,4 +902,19 @@ function AnnouncementForm({ initial, busy, onSubmit }: { initial: string; busy: 
 function CancelForm({ busy, onSubmit }: { busy: boolean; onSubmit: (text: string) => Promise<unknown> }) {
   const [value, setValue] = useState("");
   return <details className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm"><summary className="min-h-11 cursor-pointer py-2 text-label-md text-error">取消赛事</summary><form className="mt-2 flex flex-col gap-3" onSubmit={e => { e.preventDefault(); void onSubmit(value); }}><p className="text-label-sm leading-5 text-on-surface-muted">进行中的赛事须先结束并结算当前轮次。取消后不再接受报名或开启新轮次。</p><input className={INPUT} aria-label="取消赛事原因" placeholder="填写取消原因" required maxLength={1000} value={value} onChange={e => setValue(e.target.value)} /><button className={`${BUTTON} border-error/40 text-error`} disabled={busy || !value.trim()}>确认取消赛事</button></form></details>;
+}
+
+function ArchiveForm({ archived, busy, onSubmit }: { archived: boolean; busy: boolean; onSubmit: (reason: string) => Promise<unknown> }) {
+  const [reason, setReason] = useState("");
+  const action = archived ? "恢复赛事" : "归档赛事";
+  return <details className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
+    <summary className="min-h-11 cursor-pointer py-2 text-label-md text-on-surface">{action}</summary>
+    <form className="mt-2 flex flex-col gap-3" onSubmit={event => { event.preventDefault(); void onSubmit(reason.trim()); }}>
+      <p className="text-label-sm leading-5 text-on-surface-muted">{archived ? "恢复后，卡片将重新显示在常用赛事列表。" : "归档后，卡片可在「已归档」中查看。"}</p>
+      <label className="block text-label-sm text-on-surface-muted">操作原因
+        <input className={INPUT} required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} />
+      </label>
+      <button type="submit" className={BUTTON} disabled={busy || !reason.trim()}>确认{action}</button>
+    </form>
+  </details>;
 }

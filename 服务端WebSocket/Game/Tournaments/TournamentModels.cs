@@ -11,6 +11,7 @@ public sealed class Tournament
     public string Owner { get; set; } = "";
     public string OwnerName { get; set; } = "";
     public string Status { get; set; } = "pending";
+    public long? ArchivedAt { get; set; }
     public int Capacity { get; set; } = 8;
     public string Format { get; set; } = "standard";
     public long RegistrationOpensAt { get; set; }
@@ -114,6 +115,7 @@ public sealed class TournamentCommand
     public long? Revision { get; set; }
     public int? KnownRoundCount { get; set; }
     public bool CompactResponse { get; set; }
+    public bool IncludeArchived { get; set; }
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
     public int Capacity { get; set; }

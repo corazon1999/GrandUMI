@@ -1,6 +1,7 @@
 export interface TournamentSummary {
   id: string; revision: number; name: string; owner: string; ownerName: string;
   status: string; capacity: number; format: string; startsAt: number;
+  archivedAt?: number | null;
   registrationOpensAt: number; registrationClosesAt: number;
   registered: number; mine: boolean; canManage: boolean;
   ownerQq?: string | null;
@@ -25,6 +26,7 @@ export interface TournamentStanding {
 export interface TournamentDetail {
   id: string; revision: number; name: string; description: string; owner: string;
   ownerName: string; status: string; capacity: number; format: string;
+  archivedAt?: number | null;
   registrationOpensAt: number; registrationClosesAt: number; startsAt: number;
   rewards: string; announcement: string; reviewReason: string;
   swissRounds: number; cutSize: number; managers: string[]; judges: string[];

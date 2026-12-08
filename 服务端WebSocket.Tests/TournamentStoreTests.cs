@@ -51,6 +51,57 @@ public sealed partial class TournamentStoreTests : IDisposable
     }
 
     [Theory]
+    [InlineData("completed")]
+    [InlineData("cancelled")]
+    public void 平台管理员可归档和恢复终态赛事并保留记录(string status)
+    {
+        var t = Ready();
+        NaturalFinish(t.Id);
+        if (status == "cancelled")
+            Command(t.Id, "cancel", configure: request => request.Reason = "赛事取消");
+        else
+            _store.SystemUpdate(t.Id, current => { current.Status = "completed"; return true; });
+        var before = _store.Read(t.Id);
+        var table = before.CurrentRound!.Tables[0];
+
+        foreach (var actor in new[] { "host", "manager", "judge", "p0" })
+            Assert.Throws<InvalidOperationException>(() => Command(t.Id, "archive", actor, request => request.Reason = "整理列表"));
+        Assert.Throws<InvalidOperationException>(() => Command(t.Id, "archive", "admin", admin: true));
+
+        var archived = Command(t.Id, "archive", "admin", request => request.Reason = "整理列表", at: Start, admin: true);
+        var reloaded = new TournamentStore(Path.Combine(_root, "tournaments.db"));
+        Assert.Equal(Start, reloaded.Read(t.Id).ArchivedAt);
+        Assert.DoesNotContain(reloaded.ReadAll(), item => item.Id == t.Id);
+        Assert.Contains(reloaded.ReadAll(includeArchived: true), item => item.Id == t.Id);
+        Assert.Equal(status, archived.Status);
+        Assert.Equal(table.Outcome, archived.CurrentRound!.Tables[0].Outcome);
+        Assert.Equal(before.Entrants.Count, archived.Entrants.Count);
+        Assert.Equal(new TournamentAudit(Start, "admin", "archive", "整理列表"), archived.Audit[^1]);
+        Assert.Equal(status == "completed", TournamentStore.CanView(archived, "ordinary", false));
+        Assert.True(TournamentStore.CanView(archived, "host", false));
+        Assert.Equal(Start, WebSocketBridge.BuildTournamentResponse(archived, "admin", true, "archive-result")
+            .GetProperty("tournament").GetProperty("archivedAt").GetInt64());
+        Assert.Equal(archived.Revision, Command(t.Id, "archive", "admin", admin: true).Revision);
+        Assert.Throws<InvalidOperationException>(() => Command(t.Id, "restoreArchive", "manager", request => request.Reason = "恢复展示"));
+
+        var restored = Command(t.Id, "restoreArchive", "admin", request => request.Reason = "恢复展示", at: Start, admin: true);
+        Assert.Null(restored.ArchivedAt);
+        Assert.Contains(reloaded.ReadAll(), item => item.Id == t.Id);
+        Assert.Equal(status, restored.Status);
+        Assert.Equal("restoreArchive", restored.Audit[^1].Action);
+    }
+
+    [Fact]
+    public void 平台管理员无法归档报名中或进行中的赛事()
+    {
+        foreach (var t in new[] { Create(count: 16), Ready() })
+        {
+            Assert.Throws<InvalidOperationException>(() => Command(t.Id, "archive", "admin", request => request.Reason = "归档", admin: true));
+            Assert.Null(_store.Read(t.Id).ArchivedAt);
+        }
+    }
+
+    [Theory]
     [InlineData(8, true)] [InlineData(16, true)] [InlineData(32, true)] [InlineData(64, true)] [InlineData(128, true)] [InlineData(256, true)]
     [InlineData(2, false)] [InlineData(4, false)] [InlineData(10, false)] [InlineData(12, false)] [InlineData(24, false)] [InlineData(512, false)]
     public void 人数仅接受已批准的二次幂规格(int value, bool valid) => Assert.Equal(valid, TournamentStore.IsCapacityValid(value));

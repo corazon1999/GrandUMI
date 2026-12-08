@@ -30,11 +30,11 @@ public static partial class WebSocketBridge
             var actor = session.Account!; var admin = AdministratorPolicy.IsAuthorized(actor);
             if (request.Action == "list")
             {
-                var visible = store.ReadAll().Where(t => TournamentStore.CanView(t, actor, admin)).ToArray();
+                var visible = store.ReadAll(request.IncludeArchived).Where(t => TournamentStore.CanView(t, actor, admin)).ToArray();
                 var owners = _qqAccessStore.ReadTournamentContacts(visible.Select(t => t.Owner));
                 var list = visible.Select(t => new
                 {
-                    t.Id, t.Name, t.OwnerName, t.Owner, t.Status, t.Capacity, t.Format, t.StartsAt, t.RegistrationOpensAt, t.RegistrationClosesAt,
+                    t.Id, t.Name, t.OwnerName, t.Owner, t.Status, t.ArchivedAt, t.Capacity, t.Format, t.StartsAt, t.RegistrationOpensAt, t.RegistrationClosesAt,
                     ownerQq = owners.GetValueOrDefault(t.Owner)?.Qq,
                     registered = t.Entrants.Count(e => e.Status is "registered" or "active"),
                     mine = t.Owner.Equals(actor, StringComparison.OrdinalIgnoreCase) || t.Entrants.Any(e => e.Account.Equals(actor, StringComparison.OrdinalIgnoreCase)),
@@ -232,7 +232,7 @@ public static partial class WebSocketBridge
         return JsonSerializer.SerializeToElement(new { proto = "MsgTournament", requestId, result = true, confirmationToken, roundsFrom,
             tournament = new
             {
-                t.Id, t.Revision, t.Name, t.Description, t.Owner, t.OwnerName, t.Status, t.Capacity, t.Format,
+                t.Id, t.Revision, t.Name, t.Description, t.Owner, t.OwnerName, t.Status, t.ArchivedAt, t.Capacity, t.Format,
                 t.RegistrationOpensAt, t.RegistrationClosesAt, t.StartsAt, t.Rewards, t.Announcement, t.ReviewReason,
                 t.SwissRounds, t.CutSize, t.ConfiguredSwissRounds, t.ConfiguredCutSize, t.Managers, t.Judges, t.RulesetId, t.Champion,
                 t.StartedEntrantCount, t.ActualStartedAt,
