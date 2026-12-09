@@ -70,7 +70,7 @@ public sealed class AccountAuthenticationStoreTests : IDisposable
             Assert.False(result.NeedsPasswordSetup);
         }
         Assert.Throws<PlayerDataValidationException>(() => players.GetPlayerData("新玩家"));
-        var token = auth.BeginInternationalEmailRegistration("test", "NEW@EXAMPLE.TEST")!;
+        var token = auth.BeginInternationalEmailRegistration("test", "NEW@EXAMPLE.TEST")!.VerificationToken!;
         auth.RegisterInternationalEmail("test", token, "新玩家", "valid-password");
         Assert.False(auth.Authenticate("新玩家", "replacement-password", null, AccountAuthenticationIntent.Register).Success);
         Assert.True(auth.Authenticate("新玩家", "valid-password", null, AccountAuthenticationIntent.SignIn).Success);

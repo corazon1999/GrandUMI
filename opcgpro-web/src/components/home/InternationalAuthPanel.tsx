@@ -152,7 +152,7 @@ export default function InternationalAuthPanel({
         </div>
       ) : emailSent ? (
         <p role="status" className="rounded-lg border border-[var(--rule)] bg-[var(--wash)] px-3.5 py-3 text-sm leading-6 text-[var(--ink)]">
-          如果该邮箱可用于注册，你将收到一封验证邮件。请在 30 分钟内打开链接继续。
+          请查收 GrandUMI 邮件。新玩家请在 30 分钟内打开注册链接。如果邮箱已注册，或 QQ 已绑定旧账号，请按邮件指引登录。
         </p>
       ) : (view === "email" || view === "verifyEmail") && (
         <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
@@ -169,7 +169,7 @@ export default function InternationalAuthPanel({
                 autoComplete="email"
                 maxLength={254}
               />
-              <p className="text-xs leading-5 text-[var(--muted-ink)]">我们将向该邮箱发送验证链接，用于创建玩家账号。</p>
+              <p className="text-xs leading-5 text-[var(--muted-ink)]">新玩家将通过邮件验证邮箱并创建账号。</p>
             </div>
           ) : (
             <>

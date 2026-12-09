@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 namespace GrandUMI.Persistence;
 
 internal sealed record InternationalSession(string Account, string AuthToken);
+internal sealed record RegistrationMail(string DeliveryKey, string? VerificationToken);
 
 public sealed partial class AccountAuthenticationStore
 {
@@ -63,20 +64,19 @@ public sealed partial class AccountAuthenticationStore
         return number.Length is >= 5 and <= 12 && number.All(char.IsAsciiDigit) ? number : null;
     }
 
-    internal string? BeginInternationalEmailRegistration(string scope, string emailKey)
+    internal RegistrationMail? BeginInternationalEmailRegistration(string scope, string emailKey)
     {
         var token = CreateToken();
+        var hash = HashToken(token);
         var now = Now();
         using var connection = _accounts.OpenConnection();
         using var transaction = connection.BeginTransaction(deferred: false);
         using var command = InternationalCommand(connection, transaction, $"""
             DELETE FROM shared_international_email_challenges WHERE expires_at<=$now;
             INSERT INTO shared_international_email_challenges(scope,email_key,token_hash,sent_at,expires_at)
-            SELECT $scope,$email,$hash,$now,$expires
-            WHERE NOT EXISTS (
+            VALUES ($scope,$email,CASE WHEN EXISTS (
                 SELECT 1 FROM shared_international_accounts WHERE scope=$scope AND email_key=$email
-            )
-              AND NOT EXISTS ({LegacyQqOwner})
+            ) OR EXISTS ({LegacyQqOwner}) THEN 'notice:' || $hash ELSE $hash END,$now,$expires)
             ON CONFLICT(scope,email_key) DO UPDATE SET
                 token_hash=excluded.token_hash, sent_at=excluded.sent_at, expires_at=excluded.expires_at
             WHERE shared_international_email_challenges.sent_at<=$resendAfter
@@ -84,22 +84,23 @@ public sealed partial class AccountAuthenticationStore
             """, scope);
         command.Parameters.AddWithValue("$email", emailKey);
         command.Parameters.AddWithValue("$qq", (object?)QqNumberFromEmail(emailKey) ?? DBNull.Value);
-        command.Parameters.AddWithValue("$hash", HashToken(token));
+        command.Parameters.AddWithValue("$hash", hash);
         command.Parameters.AddWithValue("$now", now);
         command.Parameters.AddWithValue("$resendAfter", now - 120_000);
         command.Parameters.AddWithValue("$expires", now + 1_800_000);
-        var sent = command.ExecuteScalar() is not null;
+        // 登录指引只占用重发冷却；带前缀的投递标识无法匹配任何注册链接的哈希。
+        var deliveryKey = command.ExecuteScalar() as string;
         transaction.Commit();
-        return sent ? token : null;
+        return deliveryKey is null ? null : new RegistrationMail(deliveryKey, deliveryKey == hash ? token : null);
     }
 
-    internal void CancelInternationalEmailRegistration(string scope, string token)
+    internal void CancelInternationalEmailRegistration(string scope, string deliveryKey)
     {
         using var connection = _accounts.OpenConnection();
         using var command = InternationalCommand(connection, null, """
             DELETE FROM shared_international_email_challenges WHERE scope=$scope AND token_hash=$hash;
             """, scope);
-        command.Parameters.AddWithValue("$hash", HashToken(token));
+        command.Parameters.AddWithValue("$hash", deliveryKey);
         command.ExecuteNonQuery();
     }
 

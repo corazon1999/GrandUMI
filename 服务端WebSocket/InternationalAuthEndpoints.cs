@@ -159,9 +159,9 @@ internal static class InternationalAuthEndpoints
     }
 
     internal static void Map(WebApplication app, InternationalAuthOptions options, AccountAuthenticationStore accounts,
-        Func<InternationalSmtpOptions, string, string, bool, CancellationToken, Task>? sendEmail = null)
+        Func<InternationalSmtpOptions, MailMessage, CancellationToken, Task>? sendEmail = null)
     {
-        sendEmail ??= SendVerificationEmailAsync;
+        sendEmail ??= SendEmailAsync;
         app.Use(async (context, next) =>
         {
             if (context.Request.Path.StartsWithSegments(Prefix))
@@ -209,19 +209,22 @@ internal static class InternationalAuthEndpoints
             if (!IsSameOrigin(context, options)) return Problem(403, "无法验证请求来源。");
             var emailKey = AccountAuthenticationStore.NormalizeInternationalEmail(input.Email);
             if (emailKey is null) return Problem(400, "请输入有效的邮箱地址。");
-            var token = accounts.BeginInternationalEmailRegistration(options.Scope!, emailKey);
-            if (token is null) return Results.NoContent();
-            var link = new Uri(options.Origin!, "/home#verify-email=" + token).AbsoluteUri;
+            var mail = accounts.BeginInternationalEmailRegistration(options.Scope!, emailKey);
+            if (mail is null) return Results.NoContent();
             try
             {
+                var address = input.Email!.Trim();
+                using var message = mail.VerificationToken is { } token
+                    ? VerificationMessage(smtp, address, new Uri(options.Origin!, "/home#verify-email=" + token).AbsoluteUri, recovery: false)
+                    : ExistingAccountMessage(smtp, address, options.Origin!);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
                 timeout.CancelAfter(TimeSpan.FromSeconds(15));
-                await sendEmail(smtp, input.Email!.Trim(), link, false, timeout.Token);
+                await sendEmail(smtp, message, timeout.Token);
             }
             catch (Exception error) when (error is SmtpException or IOException or OperationCanceledException)
             {
-                accounts.CancelInternationalEmailRegistration(options.Scope!, token);
-                Console.Error.WriteLine($"[邮箱注册] 验证邮件投递失败：{error.GetType().Name}。");
+                accounts.CancelInternationalEmailRegistration(options.Scope!, mail.DeliveryKey);
+                Console.Error.WriteLine($"[邮箱注册] 邮件投递失败：{error.GetType().Name}。");
                 return Problem(503, "暂时无法发送邮件，请稍后重试。");
             }
             return Results.NoContent();
@@ -238,9 +241,10 @@ internal static class InternationalAuthEndpoints
             var link = new Uri(options.Origin!, "/recover#reset-password=" + mail.Token).AbsoluteUri;
             try
             {
+                using var message = VerificationMessage(smtp, mail.Address, link, recovery: true);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
                 timeout.CancelAfter(TimeSpan.FromSeconds(15));
-                await sendEmail(smtp, mail.Address, link, true, timeout.Token);
+                await sendEmail(smtp, message, timeout.Token);
             }
             catch (Exception error) when (error is SmtpException or IOException or OperationCanceledException)
             {
@@ -326,13 +330,25 @@ internal static class InternationalAuthEndpoints
     private static IResult Problem(int status, string message)
         => Results.Json(new { message }, statusCode: status);
 
-    private static async Task SendVerificationEmailAsync(
-        InternationalSmtpOptions options, string address, string link, bool recovery, CancellationToken cancel)
-    {
-        using var message = new MailMessage(options.From, address,
+    private static MailMessage VerificationMessage(InternationalSmtpOptions options, string address, string link, bool recovery)
+        => new(options.From, address,
             recovery ? "重设 GrandUMI 密码 | Reset your GrandUMI password" : "验证你的 GrandUMI 邮箱 | Verify your GrandUMI email",
             recovery ? $"请在 30 分钟内打开链接设置新密码。如果并非你本人申请，请忽略此邮件。\nOpen this link within 30 minutes to reset your password.\n\n{link}" :
             $"请在 30 分钟内打开链接来创建账号。\nOpen this link within 30 minutes to create your account.\n\n{link}");
+
+    private static MailMessage ExistingAccountMessage(InternationalSmtpOptions options, string address, Uri origin)
+        => new(options.From, address, "登录已有 GrandUMI 账号 | Sign in to GrandUMI",
+            $"""
+            此邮箱已关联 GrandUMI 账号。请使用原来的登录方式。已绑定 QQ 的玩家可用完整 QQ 邮箱和原密码登录。
+            登录 / Sign in: {new Uri(origin, "/home#sign-in")}
+            忘记密码 / Forgot password: {new Uri(origin, "/recover")}
+
+            This email is linked to an existing GrandUMI account. Use your original sign-in method.
+            如果这次注册申请并非由你发起，可忽略此邮件。If you did not request this email, you can ignore it.
+            """);
+
+    private static async Task SendEmailAsync(InternationalSmtpOptions options, MailMessage message, CancellationToken cancel)
+    {
         using var smtp = new SmtpClient(options.Host, options.Port)
         {
             Credentials = new NetworkCredential(options.Username, options.Password),

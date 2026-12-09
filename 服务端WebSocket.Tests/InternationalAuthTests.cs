@@ -46,7 +46,7 @@ public sealed class InternationalAuthTests : IDisposable
         access.Import("释迦", "[\"12345\",\"23456\"]");
         Assert.True(access.EvaluateLogin("Mainland", "12345").Allowed);
 
-        var token = _accounts.BeginInternationalEmailRegistration(Scope, "PLAYER@EXAMPLE.TEST")!;
+        var token = _accounts.BeginInternationalEmailRegistration(Scope, "PLAYER@EXAMPLE.TEST")!.VerificationToken!;
         Assert.Null(_accounts.BeginInternationalEmailRegistration(Scope, "PLAYER@EXAMPLE.TEST"));
         Assert.Throws<PlayerDataValidationException>(() =>
             _accounts.RegisterInternationalEmail("other", token, "Overseas", "valid-password"));
@@ -133,7 +133,7 @@ public sealed class InternationalAuthTests : IDisposable
             allowUnverifiedAccountClaim: false).Success);
         Assert.False(_accounts.Authenticate("Ordinary", password, null, AccountAuthenticationIntent.Register,
             allowUnverifiedAccountClaim: false).Success);
-        var token = _accounts.BeginInternationalEmailRegistration(Scope, "ORDINARY@EXAMPLE.TEST")!;
+        var token = _accounts.BeginInternationalEmailRegistration(Scope, "ORDINARY@EXAMPLE.TEST")!.VerificationToken!;
         _accounts.RegisterInternationalEmail(Scope, token, "Ordinary", password);
         Assert.True(_accounts.Authenticate("Ordinary", password, null, AccountAuthenticationIntent.SignIn,
             allowUnverifiedAccountClaim: false).Success);
@@ -165,7 +165,7 @@ public sealed class InternationalAuthTests : IDisposable
     [Fact]
     public async Task 退出登录只撤销当前令牌且可重复提交()
     {
-        var registration = _accounts.BeginInternationalEmailRegistration(Scope, "logout@example.test")!;
+        var registration = _accounts.BeginInternationalEmailRegistration(Scope, "logout@example.test")!.VerificationToken!;
         var outgoing = _accounts.RegisterInternationalEmail(Scope, registration, "LogoutPlayer", "valid-password");
         var other = _accounts.Authenticate(outgoing.Account, "valid-password", null);
         Assert.True(other.Success);
@@ -218,10 +218,11 @@ public sealed class InternationalAuthTests : IDisposable
         await using var app = builder.Build();
         app.UseRouting();
         string? emailedLink = null;
-        InternationalAuthEndpoints.Map(app, options, _accounts, (_, address, link, _, _) =>
+        InternationalAuthEndpoints.Map(app, options, _accounts, (_, message, _) =>
         {
-            Assert.Equal("player@example.test", address);
-            emailedLink = link;
+            Assert.Equal("player@example.test", Assert.Single(message.To).Address);
+            emailedLink = message.Body.TrimEnd().Split('\n')[^1];
+            Assert.StartsWith(Origin + "/home#verify-email=", emailedLink);
             return Task.CompletedTask;
         });
         await app.StartAsync();
@@ -280,7 +281,7 @@ public sealed class InternationalAuthTests : IDisposable
         const string email = "12345@qq.com";
         var access = new QqAccessStore(_database, requiresWhitelist: false);
         Assert.True(_accounts.Authenticate("Mainland", "valid-password", null).Success);
-        var pending = _accounts.BeginInternationalEmailRegistration(Scope, "12345@QQ.COM")!;
+        var pending = _accounts.BeginInternationalEmailRegistration(Scope, "12345@QQ.COM")!.VerificationToken!;
         var binding = access.AdminUpdateBinding("释迦", "Mainland", "set", "12345", 0, Guid.NewGuid().ToString("N"));
 
         var login = SignInByEmail("12345@QQ.COM", "valid-password");
@@ -289,7 +290,8 @@ public sealed class InternationalAuthTests : IDisposable
         var wrongPassword = SignInByEmail(email, "wrong-password");
         Assert.False(wrongPassword.Success);
         Assert.Equal(email, wrongPassword.Account);
-        Assert.Null(_accounts.BeginInternationalEmailRegistration("other", "12345@QQ.COM"));
+        var notice = Assert.IsType<RegistrationMail>(_accounts.BeginInternationalEmailRegistration("other", "12345@QQ.COM"));
+        Assert.Null(notice.VerificationToken);
         Assert.Throws<PlayerDataValidationException>(() =>
             _accounts.RegisterInternationalEmail(Scope, pending, "Duplicate", "valid-password"));
 
@@ -299,11 +301,60 @@ public sealed class InternationalAuthTests : IDisposable
         Assert.False(_accounts.Authenticate("Mainland", null, login.AuthToken).Success);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task 已绑定QQ和已注册邮箱收到登录指引且发送失败后可以重试(bool legacyQq)
+    {
+        const string email = "12345@qq.com";
+        const string password = "original-password";
+        if (legacyQq)
+        {
+            Assert.True(_accounts.Authenticate("Mainland", password, null).Success);
+            new QqAccessStore(_database, requiresWhitelist: false)
+                .AdminUpdateBinding("释迦", "Mainland", "set", "12345", 0, Guid.NewGuid().ToString("N"));
+        }
+        else
+        {
+            var mail = _accounts.BeginInternationalEmailRegistration(Scope, email.ToUpperInvariant())!;
+            _accounts.RegisterInternationalEmail(Scope, mail.VerificationToken!, "Registered", password);
+        }
+
+        var options = new InternationalAuthOptions(Scope, new Uri(Origin),
+            new InternationalSmtpOptions("smtp.example.test", 587, "test", "test", "mail@example.test"), null);
+        var builder = WebApplication.CreateSlimBuilder([]);
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseKestrel(server => server.Listen(IPAddress.Loopback, 0));
+        InternationalAuthEndpoints.ConfigureServices(builder.Services, options, _accounts);
+        await using var app = builder.Build();
+        app.UseRouting();
+        var attempts = 0;
+        InternationalAuthEndpoints.Map(app, options, _accounts, (_, message, _) =>
+        {
+            Assert.Equal(email, Assert.Single(message.To).Address);
+            Assert.Contains(Origin + "/home#sign-in", message.Body);
+            Assert.Contains(Origin + "/recover", message.Body);
+            Assert.DoesNotContain("verify-email=", message.Body);
+            Assert.DoesNotContain("reset-password=", message.Body);
+            if (Interlocked.Increment(ref attempts) == 1) throw new System.Net.Mail.SmtpException("模拟投递失败");
+            return Task.CompletedTask;
+        });
+        await app.StartAsync();
+        using var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(app.Urls.Single()) };
+        client.DefaultRequestHeaders.Add("Origin", Origin);
+        Task<HttpResponseMessage> RequestMail() => client.PostAsJsonAsync(AuthPath + "/email/start", new { email });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await RequestMail()).StatusCode);
+        var concurrent = await Task.WhenAll(RequestMail(), RequestMail());
+        Assert.All(concurrent, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
+        Assert.Equal(2, attempts);
+        Assert.True(SignInByEmail(email, password).Success);
+    }
+
     [Fact]
     public void 同一邮箱已注册时保留当前环境的注册账号且不会重置另一个QQ账号()
     {
         const string email = "12345@QQ.COM";
-        var registration = _accounts.BeginInternationalEmailRegistration(Scope, email)!;
+        var registration = _accounts.BeginInternationalEmailRegistration(Scope, email)!.VerificationToken!;
         _accounts.RegisterInternationalEmail(Scope, registration, "Registered", "registered-password");
         Assert.True(_accounts.Authenticate("Mainland", "legacy-password", null).Success);
         var access = new QqAccessStore(_database, requiresWhitelist: false);
@@ -357,7 +408,7 @@ public sealed class InternationalAuthTests : IDisposable
     public async Task 邮箱找回验证链接一次有效且新密码无需QQ即可开局()
     {
         const string email = "RECOVERY@EXAMPLE.TEST";
-        var registration = _accounts.BeginInternationalEmailRegistration(Scope, email)!;
+        var registration = _accounts.BeginInternationalEmailRegistration(Scope, email)!.VerificationToken!;
         var previous = _accounts.RegisterInternationalEmail(Scope, registration, "RecoveryUser", "old-password");
         var options = new InternationalAuthOptions(Scope, new Uri(Origin),
             new InternationalSmtpOptions("smtp.example.test", 587, "test", "test", "mail@example.test"), null);
@@ -368,10 +419,10 @@ public sealed class InternationalAuthTests : IDisposable
         await using var app = builder.Build();
         app.UseRouting();
         string? token = null;
-        InternationalAuthEndpoints.Map(app, options, _accounts, (_, address, link, recovery, _) =>
+        InternationalAuthEndpoints.Map(app, options, _accounts, (_, message, _) =>
         {
-            Assert.True(recovery);
-            Assert.Equal(email, address);
+            Assert.Equal(email, Assert.Single(message.To).Address);
+            var link = message.Body.TrimEnd().Split('\n')[^1];
             Assert.StartsWith(Origin + "/recover#reset-password=", link);
             token = new Uri(link).Fragment["#reset-password=".Length..];
             return Task.CompletedTask;
@@ -407,7 +458,7 @@ public sealed class InternationalAuthTests : IDisposable
 
     private void SeedExistingGoogleAccount(string subject)
     {
-        var token = _accounts.BeginInternationalEmailRegistration(Scope, "GOOGLE@EXAMPLE.TEST")!;
+        var token = _accounts.BeginInternationalEmailRegistration(Scope, "GOOGLE@EXAMPLE.TEST")!.VerificationToken!;
         _accounts.RegisterInternationalEmail(Scope, token, "ExistingGoogle", Guid.NewGuid().ToString("N"));
         using var connection = _database.OpenConnection();
         using var command = connection.CreateCommand();

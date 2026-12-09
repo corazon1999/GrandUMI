@@ -250,7 +250,7 @@ public sealed class SharedAccountDatabaseTests : IDisposable
             (Store: testAuth, Scope: "test", Password: "testing-password"),
         }.Select(item => Task.Run(() =>
         {
-            var token = item.Store.BeginInternationalEmailRegistration(item.Scope, "PLAYER@EXAMPLE.TEST")!;
+            var token = item.Store.BeginInternationalEmailRegistration(item.Scope, "PLAYER@EXAMPLE.TEST")!.VerificationToken!;
             start.Wait();
             try
             {
