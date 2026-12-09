@@ -2,12 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  calculateCardHoverPlacement,
-  DESKTOP_CARD_HOVER_PREVIEW_HEIGHT_APPROX,
-  DESKTOP_CARD_HOVER_PREVIEW_WIDTH,
-  shouldShowDesktopCardHoverPreview,
-} from "@/lib/cardHoverPlacement";
+import { calculateCardHoverPlacement } from "@/lib/cardHoverPlacement";
+import HomeMarketPie, { type MarketSlice } from "./HomeMarketPie";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { useNetStore } from "@/store/netStore";
 import type { MsgLeaderLeaderboard } from "@/types/net";
@@ -26,25 +22,7 @@ const SECONDARY_BUTTON =
 const CARD = "flex min-w-0 flex-col gap-5 rounded-[12px] border border-outline bg-surface p-4 shadow-sm @[720px]:p-6";
 const CARD_HEAD = "flex flex-wrap items-center justify-between gap-2 border-b border-outline pb-3";
 const CARD_TITLE = "font-display text-headline-md text-on-surface";
-const ROW = "grid min-h-11 grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 py-3 min-[760px]:grid-cols-12 min-[760px]:gap-3";
-const TRACK = "col-span-1 col-start-2 h-1.5 overflow-hidden rounded-full bg-surface-subtle min-[760px]:col-span-4 min-[760px]:col-start-auto";
-const LEADER_THUMB = "size-8 shrink-0 overflow-hidden rounded-[4px] border";
 const count = (value: number) => value.toLocaleString("zh-CN");
-const percent = (value: number) => (100 * value).toFixed(1) + "%";
-/** 进度条视觉缩放：参考稿把最高占比放大到约 49%，其余按比例。 */
-const barWidth = (rate: number, max: number) => Math.max(2, (rate / max) * 49).toFixed(1) + "%";
-
-function LeaderThumb({ card, highlight }: { card?: HomeCardPreview; highlight: boolean }) {
-  if (!card) {
-    return <span data-leader-thumb className={LEADER_THUMB + " flex items-center justify-center border-outline bg-surface-subtle font-mono text-mono-sm text-on-surface-muted"}>…</span>;
-  }
-  return (
-    <span data-leader-thumb className={LEADER_THUMB + (highlight ? " border-primary" : " border-outline")}>
-      <HomeCardImage card={card} sizes="32px" className="size-full object-cover" />
-    </span>
-  );
-}
-
 function LeaderHoverPopover({ card, rect }: { card: HomeCardPreview; rect: DOMRect }) {
   if (typeof document === "undefined") return null;
   const previewWidth = 260;
@@ -89,12 +67,6 @@ export default function HomeMarketPreview({ leaders, onNavigate }: {
   const [hoverPreview, setHoverPreview] = useState<{ card: HomeCardPreview; rect: DOMRect } | null>(null);
   const connection = useNetStore((state) => state.connState);
 
-  const showHoverPreview = (card: HomeCardPreview | undefined, targetEl: HTMLElement) => {
-    if (!card) return;
-    const thumb = targetEl.querySelector<HTMLElement>("[data-leader-thumb]") ?? targetEl;
-    setHoverPreview({ card, rect: thumb.getBoundingClientRect() });
-  };
-
   useEffect(() => {
     const node = target.current;
     if (!node) return;
@@ -127,8 +99,18 @@ export default function HomeMarketPreview({ leaders, onNavigate }: {
 
   const updatedAt = payload?.generatedAtUtc ? new Date(payload.generatedAtUtc) : null;
   const summary = summarizeHomeMarket(payload?.items ?? []);
-  const usageMax = summary.topUsage[0]?.games ?? 0;
-  const winMax = summary.topWin[0]?.winRate ?? 0;
+  const usageSlices: MarketSlice[] = summary.topUsage.map(item => ({
+    id: item.leaderNumber, card: leaders[item.leaderNumber], games: item.games,
+    rate: item.games / summary.appearances, winRate: item.winRate,
+  }));
+  if (summary.otherGames) usageSlices.push({
+    id: "others", games: summary.otherGames, rate: summary.otherGames / summary.appearances,
+  });
+  const winSlices = summary.topWin.map(item => ({
+    id: item.leaderNumber, card: leaders[item.leaderNumber], games: item.games, rate: item.winRate,
+  }));
+  const openLeader = (leader: string) => onNavigate({ view: "stats", leader });
+  const preview = (card?: HomeCardPreview, rect?: DOMRect) => setHoverPreview(card && rect ? { card, rect } : null);
   const hasData = summary.topUsage.length > 0;
 
   return (
@@ -167,53 +149,8 @@ export default function HomeMarketPreview({ leaders, onNavigate }: {
                   <h3 className={CARD_TITLE}>领航使用率</h3>
                   <span className="font-mono text-mono-md text-on-surface-muted tabular-nums">{count(summary.appearances)} 场</span>
                 </div>
-                <span className="text-label-md text-on-surface-muted">按占比排序</span>
               </header>
-              <div className="flex flex-col divide-y divide-outline">
-                {summary.topUsage.map((item, index) => {
-                  const card = leaders[item.leaderNumber];
-                  const rate = item.games / summary.appearances;
-                  return (
-                    <button key={item.leaderNumber} type="button" onClick={() => onNavigate({ view: "stats", leader: item.leaderNumber })}
-                      onPointerEnter={(e) => { if (shouldShowDesktopCardHoverPreview(e.pointerType)) showHoverPreview(card, e.currentTarget); }}
-                      onPointerLeave={() => setHoverPreview(null)}
-                      onBlur={() => setHoverPreview(null)}
-                      className={ROW + " text-left transition-colors duration-state-change hover:bg-surface-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"}>
-                      <span className="col-span-1 flex justify-center font-display text-headline-md tabular-nums" style={{ color: index === 0 ? undefined : "var(--color-on-surface-muted)" }}>
-                        <span className={index === 0 ? "font-bold text-primary" : ""}>{index + 1}</span>
-                      </span>
-                      <span className="col-span-1 flex min-w-0 items-center gap-2.5 min-[760px]:col-span-4">
-                        <LeaderThumb card={card} highlight={index === 0} />
-                        <span className={"truncate text-label-lg text-on-surface " + (index === 0 ? "font-semibold" : "")}>{card?.name ?? item.leaderNumber}</span>
-                      </span>
-                      <span className={TRACK}>
-                        <span className={"block h-full rounded-full " + (index === 0 ? "bg-primary" : "bg-on-surface-muted/45")} style={{ width: barWidth(rate, 1) }} />
-                      </span>
-                      <span className="col-span-1 flex min-w-0 flex-col items-end min-[760px]:col-span-3">
-                        <span className={"font-mono text-mono-md tabular-nums " + (index === 0 ? "font-bold text-primary" : "text-on-surface")}>
-                          {percent(rate)} · {count(item.games)} 场
-                        </span>
-                        <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">胜率 {percent(item.winRate)}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-                {summary.otherGames > 0 && (
-                  <div className={ROW}>
-                    <span className="col-span-1 flex justify-center font-mono text-mono-sm text-on-surface-muted">—</span>
-                    <span className="col-span-1 flex min-w-0 items-center gap-2.5 min-[760px]:col-span-4">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-[4px] border border-outline bg-surface-subtle font-mono text-mono-sm text-on-surface-muted">…</span>
-                      <span className="text-label-lg text-on-surface">其他</span>
-                    </span>
-                    <span className={TRACK}>
-                      <span className="block h-full rounded-full bg-on-surface-muted/45" style={{ width: barWidth(summary.otherGames / summary.appearances, 1) }} />
-                    </span>
-                    <span className="col-span-1 min-w-0 text-right font-mono text-mono-md text-on-surface tabular-nums min-[760px]:col-span-3">
-                      {percent(summary.otherGames / summary.appearances)} · {count(summary.otherGames)} 场
-                    </span>
-                  </div>
-                )}
-              </div>
+              <HomeMarketPie slices={usageSlices} onOpen={openLeader} onPreview={preview} />
             </article>
 
             {/* 领航胜率 */}
@@ -223,37 +160,10 @@ export default function HomeMarketPreview({ leaders, onNavigate }: {
                   <h3 className={CARD_TITLE}>领航胜率</h3>
                   <span className="font-mono text-mono-md text-on-surface-muted">前 {Math.min(HOME_MARKET_LIMIT, summary.topWin.length || HOME_MARKET_LIMIT)} 名</span>
                 </div>
-                <span className="font-mono text-mono-md text-on-surface-muted">虚线：50% 基准线</span>
+                <span className="text-label-md text-on-surface-muted">扇区按各领航胜率的相对大小绘制</span>
               </header>
-              {summary.topWin.length > 0 ? (
-                <div className="flex flex-col divide-y divide-outline">
-                  {summary.topWin.map((item, index) => {
-                    const card = leaders[item.leaderNumber];
-                    return (
-                      <button key={item.leaderNumber} type="button" onClick={() => onNavigate({ view: "stats", leader: item.leaderNumber })}
-                        onPointerEnter={(e) => { if (shouldShowDesktopCardHoverPreview(e.pointerType)) showHoverPreview(card, e.currentTarget); }}
-                        onPointerLeave={() => setHoverPreview(null)}
-                        onBlur={() => setHoverPreview(null)}
-                        className={ROW + " text-left transition-colors duration-state-change hover:bg-surface-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"}>
-                        <span className="col-span-1 flex justify-center font-display text-headline-md tabular-nums">
-                          <span className={index === 0 ? "font-bold text-primary" : "text-on-surface-muted"}>{index + 1}</span>
-                        </span>
-                        <span className="col-span-1 flex min-w-0 items-center gap-2.5 min-[760px]:col-span-4">
-                          <LeaderThumb card={card} highlight={index === 0} />
-                          <span className={"truncate text-label-lg text-on-surface " + (index === 0 ? "font-semibold" : "")}>{card?.name ?? item.leaderNumber}</span>
-                        </span>
-                        <span className={TRACK + " relative"}>
-                          <span className={"block h-full rounded-full " + (index === 0 ? "bg-primary" : "bg-on-surface-muted/45")}
-                            style={{ width: barWidth(item.winRate, Math.max(winMax, 0.01)) }} />
-                          <span aria-hidden="true" className="absolute inset-y-0 left-1/2 border-l border-dashed border-on-surface/50" />
-                        </span>
-                        <span className={"col-span-1 min-w-0 whitespace-nowrap text-right font-mono text-mono-md tabular-nums min-[760px]:col-span-3 " + (index === 0 ? "font-bold text-primary" : "text-on-surface")}>
-                          {percent(item.winRate)} · {count(item.games)} 场
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+              {winSlices.length > 0 ? (
+                <HomeMarketPie slices={winSlices} onOpen={openLeader} onPreview={preview} />
               ) : (
                 <p className="rounded-[8px] border border-dashed border-outline-strong bg-surface-background/40 px-4 py-8 text-center text-body-sm text-on-surface-muted">
                   近 7 天暂无领航达到 {HOME_WIN_MIN_GAMES} 场样本门槛。

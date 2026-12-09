@@ -208,14 +208,18 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const usage = section("market").getByRole("article", { name: "领航使用率" });
     const win = section("market").getByRole("article", { name: "领航胜率" });
     assert.equal(await usage.getByRole("button").count(), 10);
-    await usage.getByText("8.9% · 220 场", { exact: true }).waitFor();
+    await usage.getByRole("img", { name: "其他 · 8.9% · 220 场" }).waitFor();
+    const panda = usage.locator('foreignObject img[src*="pandaman"]');
+    await panda.evaluate(img => img.decode());
     const winRows = win.getByRole("button");
     assert.equal(await winRows.count(), 10);
-    const lengths = await win.locator("button span[style^='width']").evaluateAll(bars =>
-      bars.map(bar => parseFloat(bar.style.width)));
+    const lengths = await win.locator("path[data-leader]").evaluateAll(paths => {
+      const radius = paths[0].ownerSVGElement.querySelector("circle").r.baseVal.value;
+      return paths.map(path => path.getTotalLength() - 2 * radius);
+    });
     assert.equal(lengths.length, 10);
-    assert.ok(Math.abs(lengths[0] / lengths[1] - (110 / 174) / 0.59) < 0.001, "胜率条长度应与实际胜率成正比");
-    assert.equal(await win.getByText(/74\\.7%/).count(), 0, "99 次出场不能入围");
+    assert.ok(Math.abs(lengths[0] / lengths[1] - (110 / 174) / 0.59) < 0.001, "胜率扇区的圆弧长度应与实际胜率成正比");
+    assert.equal(await win.getByRole("button", { name: /74\.7%/ }).count(), 0, "99 次出场不能入围");
     if (!mobile) {
       for (const [group, index, number, rate] of [
         [usage, 0, "OP14-020", "21.9%"], [usage, 9, "OP18-060", "4.5%"],
@@ -231,7 +235,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
         assert.ok((await image.evaluate(img => img.currentSrc)).includes(number), "悬停时应显示对应领航的卡面");
       }
     }
-    await winRows.filter({ hasText: "59.0% · 100 场" }).click();
+    await win.getByRole("button", { name: /59\.0% · 100 场/ }).click();
     await page.waitForURL(url => url.searchParams.get("leader") === "OP05-060");
     await brand.click();
     await usage.getByRole("button", { name: /米霍克/ }).click();
@@ -305,6 +309,7 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     const builder = page.locator("[data-deck-workspace]");
     const minus = builder.getByRole("button", { name: /^减少一张/ }).first();
     const plusLabel = (await minus.getAttribute("aria-label")).replace("减少一张", "增加一张");
+    if (!mobile) await builder.locator("[data-deck-card-grid-item]").first().hover();
     await minus.click();
     await builder.getByText("49/50", { exact: true }).waitFor();
     await builder.getByRole("button", { name: plusLabel, exact: true }).click();
