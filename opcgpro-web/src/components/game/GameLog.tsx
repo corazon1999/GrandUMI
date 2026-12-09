@@ -9,6 +9,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useGameStore } from "@/store/gameStore";
+import { useLanguage } from "@/i18n/LanguageProvider";
+import { localizeGameLogLine } from "@/i18n/gameLog.mjs";
 import { getCard, loadCardSet } from "@/data/CardLoader";
 import { CARD_SET_PATHS } from "@/data/cardSets";
 import { showMessage } from "@/components/ui/MessageBox";
@@ -18,7 +20,11 @@ import { CARD_BACK_SRC } from "@/lib/sprite";
 
 const CARD_NUMBER_PATTERN = /(?:OP|ST|EB|PRB|P)\d{0,2}-\d{3}/gi;
 
-function renderLogContent(content: string, onOpenCard: (number: string) => void): ReactNode[] {
+function renderLogContent(
+  content: string,
+  viewCardLabel: string,
+  onOpenCard: (number: string) => void,
+): ReactNode[] {
   const nodes: ReactNode[] = [];
   let cursor = 0;
   for (const match of content.matchAll(CARD_NUMBER_PATTERN)) {
@@ -33,8 +39,8 @@ function renderLogContent(content: string, onOpenCard: (number: string) => void)
           type="button"
           onClick={() => onOpenCard(number)}
           className="rounded px-0.5 font-black text-sky-300 underline decoration-sky-400/45 underline-offset-2 hover:bg-sky-400/15 hover:text-sky-100 focus-visible:outline-2 focus-visible:outline-sky-300"
-          aria-label={`查看卡牌 ${number} 大图`}
-          title={`查看 ${number} 大图`}
+          aria-label={`${viewCardLabel} ${number}`}
+          title={`${viewCardLabel} ${number}`}
         >
           {rawNumber}
         </button>,
@@ -50,6 +56,7 @@ function renderLogContent(content: string, onOpenCard: (number: string) => void)
 
 export default function GameLog() {
   const logLines = useGameStore((s) => s.logLines);
+  const { locale, t } = useLanguage();
   const bottomRef = useRef<HTMLDivElement>(null);
   const [zoomCardNumber, setZoomCardNumber] = useState<string | null>(null);
   const [zoomCard, setZoomCard] = useState<ReturnType<typeof getCard>>();
@@ -77,45 +84,44 @@ export default function GameLog() {
   }, [logLines.length]);
 
   if (logLines.length === 0) {
-    return <p className="mt-2 text-[11px] text-slate-600">暂无操作</p>;
+    return <p data-no-i18n className="mt-2 text-[11px] text-slate-600">{t("暂无操作")}</p>;
   }
+
+  const viewCardLabel = t("查看卡牌大图");
 
   return (
     <>
-      <div className="mt-2 flex flex-col gap-1">
-      {logLines.map((l) => {
-        const isTurnMark = l.text.startsWith("——");
-        const categoryMatch = l.text.match(/^\[([^\]]+)]\s*/);
-        const category = categoryMatch?.[1] ?? "";
-        const content = categoryMatch ? l.text.slice(categoryMatch[0].length) : l.text;
-        const badgeClass = CATEGORY_COLORS[category] ?? "border-slate-600/70 bg-slate-800/70 text-slate-300";
-        return (
-          <div
-            key={l.id}
-            className={
-              isTurnMark
-                ? "py-0.5 text-center text-[11px] font-bold text-amber-300/80"
-                : "flex items-start gap-1.5 rounded-md px-1 py-0.5 text-[11px] leading-snug text-slate-300 hover:bg-white/[0.03]"
-            }
-          >
-            {isTurnMark ? (
-              l.text
-            ) : (
-              <>
-                {category && (
-                  <span className={`mt-px shrink-0 rounded border px-1 py-px text-[9px] font-bold leading-none ${badgeClass}`}>
-                    {category}
+      <div data-no-i18n className="mt-2 flex flex-col gap-1">
+        {logLines.map(({ id, text }) => {
+          const { category, label, content, isTurnMark } = localizeGameLogLine(text, locale);
+          const badgeClass = CATEGORY_COLORS[category] ?? "border-slate-600/70 bg-slate-800/70 text-slate-300";
+          return (
+            <div
+              key={id}
+              className={
+                isTurnMark
+                  ? "py-0.5 text-center text-[11px] font-bold text-amber-300/80"
+                  : "flex items-start gap-1.5 rounded-md px-1 py-0.5 text-[11px] leading-snug text-slate-300 hover:bg-white/[0.03]"
+              }
+            >
+              {isTurnMark ? (
+                content
+              ) : (
+                <>
+                  {category && (
+                    <span className={`mt-px shrink-0 rounded border px-1 py-px text-[9px] font-bold leading-none ${badgeClass}`}>
+                      {label}
+                    </span>
+                  )}
+                  <span className="min-w-0 break-words">
+                    {renderLogContent(content, viewCardLabel, setZoomCardNumber)}
                   </span>
-                )}
-                <span className="min-w-0 break-words">
-                  {renderLogContent(content, setZoomCardNumber)}
-                </span>
-              </>
-            )}
-          </div>
-        );
-      })}
-      <div ref={bottomRef} />
+                </>
+              )}
+            </div>
+          );
+        })}
+        <div ref={bottomRef} />
       </div>
       {zoomCard && (
         <GameOverlayPortal>

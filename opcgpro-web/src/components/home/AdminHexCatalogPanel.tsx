@@ -114,6 +114,7 @@ export default function AdminHexCatalogPanel({ previewState }: { previewState?: 
       if (tierFilter !== "all" && tier !== tierFilter) return false;
       return !normalized
         || entry.name.toLocaleLowerCase("zh-CN").includes(normalized)
+        || entry.description.toLocaleLowerCase("zh-CN").includes(normalized)
         || String(entry.id).includes(normalized);
     });
   }, [query, sortedEntries, tierFilter, tiers]);
@@ -284,7 +285,7 @@ export default function AdminHexCatalogPanel({ previewState }: { previewState?: 
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="按编号或名称搜索"
+                placeholder="按编号、名称或效果搜索"
                 className="min-h-11 w-full rounded-none border-0 border-b border-outline bg-transparent px-0 py-2 text-body-md text-on-surface transition-[border-color] duration-state-change placeholder:text-on-surface-muted hover:border-outline-strong focus:border-primary focus:outline-none focus:ring-0"
               />
             </label>
