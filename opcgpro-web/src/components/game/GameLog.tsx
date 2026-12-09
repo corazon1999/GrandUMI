@@ -22,7 +22,7 @@ const CARD_NUMBER_PATTERN = /(?:OP|ST|EB|PRB|P)\d{0,2}-\d{3}/gi;
 
 function renderLogContent(
   content: string,
-  viewCardLabel: string,
+  translate: (text: string) => string,
   onOpenCard: (number: string) => void,
 ): ReactNode[] {
   const nodes: ReactNode[] = [];
@@ -33,14 +33,15 @@ function renderLogContent(
     const rawNumber = match[0];
     const number = rawNumber.toUpperCase();
     if (Object.hasOwn(CARD_SET_PATHS, number.split("-")[0])) {
+      const viewCardLabel = translate(`查看卡牌 ${number} 大图`);
       nodes.push(
         <button
           key={`${index}-${number}`}
           type="button"
           onClick={() => onOpenCard(number)}
           className="rounded px-0.5 font-black text-sky-300 underline decoration-sky-400/45 underline-offset-2 hover:bg-sky-400/15 hover:text-sky-100 focus-visible:outline-2 focus-visible:outline-sky-300"
-          aria-label={`${viewCardLabel} ${number}`}
-          title={`${viewCardLabel} ${number}`}
+          aria-label={viewCardLabel}
+          title={viewCardLabel}
         >
           {rawNumber}
         </button>,
@@ -87,8 +88,6 @@ export default function GameLog() {
     return <p data-no-i18n className="mt-2 text-[11px] text-slate-600">{t("暂无操作")}</p>;
   }
 
-  const viewCardLabel = t("查看卡牌大图");
-
   return (
     <>
       <div data-no-i18n className="mt-2 flex flex-col gap-1">
@@ -114,7 +113,7 @@ export default function GameLog() {
                     </span>
                   )}
                   <span className="min-w-0 break-words">
-                    {renderLogContent(content, viewCardLabel, setZoomCardNumber)}
+                    {renderLogContent(content, t, setZoomCardNumber)}
                   </span>
                 </>
               )}

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { localizeGameLogLine } from "../src/i18n/gameLog.mjs";
+import { translateText } from "../src/i18n/core.mjs";
+
+test("卡号大图按钮的三语标签保留卡号", () => {
+  const label = "查看卡牌 OP16-021 大图";
+  assert.equal(translateText(label, "zh-CN"), label);
+  assert.equal(translateText(label, "en"), "Enlarge card OP16-021");
+  assert.equal(translateText(label, "ja"), "カード OP16-021 を拡大");
+});
 
 test("对局日志可用同一条原始记录切换中日英文", () => {
   const source = "[出牌] 我方打出【OP16-021 莫比】";
