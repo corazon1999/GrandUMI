@@ -7,7 +7,8 @@ import port from "@/components/home/Campaign.module.css";
 import type { CardData } from "@/types/card";
 
 export default function SimulatePanel() {
-  const { leader, entries } = useDeckStore();
+  const leader = useDeckStore((s) => s.leader);
+  const entries = useDeckStore((s) => s.entries);
   const [hand, setHand] = useState<CardData[]>([]);
   const [drawPile, setDrawPile] = useState<CardData[]>([]);
 

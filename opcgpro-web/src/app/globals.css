@@ -104,6 +104,11 @@ body[data-modal-open-count] [data-game-fullscreen-trigger] {
   display: none;
 }
 
+/* 页面已渲染 SiteHeader（内置顶栏设置按钮）时，首帧即隐藏全局浮动齿轮，避免水合前闪现叠加。 */
+html:has([data-site-header]) [data-layout-settings-trigger] {
+  display: none;
+}
+
 @keyframes global-announcement-scroll {
   from { transform: translateX(100vw); }
   to { transform: translateX(-100%); }
@@ -985,6 +990,8 @@ html:not([data-visual-effects="on"]) *::after {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 html:not([data-visual-effects="on"]) .global-announcement-marquee {

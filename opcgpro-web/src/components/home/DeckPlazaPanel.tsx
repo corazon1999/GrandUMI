@@ -52,14 +52,48 @@ function countedCards(cards: string[]) {
 type DeckImagePreview = { url: string; width: number; height: number };
 type DeckImageState = "loading" | "ready" | "error";
 
+const DECK_PREVIEW_CACHE_LIMIT = 12;
+const deckPreviewCache = new Map<string, DeckImagePreview>();
+
+function getCachedDeckPreview(key: string): DeckImagePreview | undefined {
+  const hit = deckPreviewCache.get(key);
+  if (!hit) return undefined;
+  deckPreviewCache.delete(key);
+  deckPreviewCache.set(key, hit);
+  return hit;
+}
+
+function setCachedDeckPreview(key: string, preview: DeckImagePreview) {
+  const existing = deckPreviewCache.get(key);
+  if (existing && existing.url !== preview.url) URL.revokeObjectURL(existing.url);
+  deckPreviewCache.delete(key);
+  deckPreviewCache.set(key, preview);
+  while (deckPreviewCache.size > DECK_PREVIEW_CACHE_LIMIT) {
+    const oldestKey = deckPreviewCache.keys().next().value;
+    if (!oldestKey) break;
+    const oldest = deckPreviewCache.get(oldestKey);
+    deckPreviewCache.delete(oldestKey);
+    if (oldest) {
+      const previewUrl = oldest.url;
+      URL.revokeObjectURL(previewUrl);
+    }
+  }
+}
+
 function DeckDetail({ item, cardsReady }: { item: DeckPlazaItem; cardsReady: boolean }) {
   const { locale } = useLanguage();
-  const [preview, setPreview] = useState<DeckImagePreview | null>(null);
-  const [previewState, setPreviewState] = useState<DeckImageState>("loading");
+  const cacheKey = `${item.id}:${item.updatedAt}`;
+  const [preview, setPreview] = useState<DeckImagePreview | null>(() => getCachedDeckPreview(cacheKey) ?? null);
+  const [previewState, setPreviewState] = useState<DeckImageState>(() => (getCachedDeckPreview(cacheKey) ? "ready" : "loading"));
 
   useEffect(() => {
     let disposed = false;
-    let previewUrl = "";
+    const cached = getCachedDeckPreview(cacheKey);
+    if (cached) {
+      setPreview(cached);
+      setPreviewState("ready");
+      return;
+    }
     setPreview(null);
     setPreviewState("loading");
 
@@ -83,12 +117,11 @@ function DeckDetail({ item, cardsReady }: { item: DeckPlazaItem; cardsReady: boo
       leader: { ...leader, sprite: item.leaderSprite || leader.sprite },
       entries: mainEntries,
     }).then((generated) => {
-      previewUrl = URL.createObjectURL(generated.blob);
-      if (disposed) {
-        URL.revokeObjectURL(previewUrl);
-        return;
-      }
-      setPreview({ url: previewUrl, width: generated.width, height: generated.height });
+      const previewUrl = URL.createObjectURL(generated.blob);
+      const next = { url: previewUrl, width: generated.width, height: generated.height };
+      setCachedDeckPreview(cacheKey, next);
+      if (disposed) return;
+      setPreview(next);
       setPreviewState("ready");
     }).catch(() => {
       if (!disposed) setPreviewState("error");
@@ -96,9 +129,8 @@ function DeckDetail({ item, cardsReady }: { item: DeckPlazaItem; cardsReady: boo
 
     return () => {
       disposed = true;
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
-  }, [cardsReady, item]);
+  }, [cacheKey, cardsReady, item]);
 
   return (
     <div className="space-y-3">
@@ -138,6 +170,7 @@ export default function DeckPlazaPanel({
   const pageData = useNetStore((state) => state.deckPlazaPage);
   const revision = useNetStore((state) => state.deckPlazaRevision);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [color, setColor] = useState("");
   const [sort, setSort] = useState<DeckPlazaSort>("popular");
   const [mineOnly, setMineOnly] = useState(false);
@@ -151,6 +184,13 @@ export default function DeckPlazaPanel({
   useEffect(() => { loadAllCards().finally(() => setCardsReady(true)); }, []);
 
   useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed === debouncedQuery) return;
+    const timer = window.setTimeout(() => setDebouncedQuery(trimmed), 250);
+    return () => window.clearTimeout(timer);
+  }, [debouncedQuery, query]);
+
+  useEffect(() => {
     if (!publishDeckName) return;
     setPublish({ sourceDeckName: publishDeckName, title: publishDeckName });
     onPublishOpened?.();
@@ -158,11 +198,8 @@ export default function DeckPlazaPanel({
 
   useEffect(() => {
     if (connState !== "connected") return;
-    const timer = window.setTimeout(() => {
-      HomeRequest.requestDeckPlaza({ page, pageSize: 20, sort, query: query.trim(), color, mineOnly });
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [color, connState, mineOnly, page, query, revision, sort]);
+    HomeRequest.requestDeckPlaza({ page, pageSize: 20, sort, query: debouncedQuery, color, mineOnly });
+  }, [color, connState, debouncedQuery, mineOnly, page, revision, sort]);
 
   useEffect(() => {
     if (!detail || !pageData) return;

@@ -13,7 +13,7 @@ import { PillTabList } from "@/components/ui/PillTabList";
 import { TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 import HomeLanding from "./HomeLanding";
 import { useHomeLocation, type HomeLocation } from "./homeLocation";
-import { publicSiteActions, SiteHeader, type PrimaryActions } from "./SiteNavigation";
+import { publicSiteActions, SiteBottomNav, SiteHeader, type PrimaryActions } from "./SiteNavigation";
 import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import { useLayoutSettings } from "./LayoutSettingsProvider";
 import styles from "./Campaign.module.css";
@@ -27,15 +27,16 @@ const LoginPanel = dynamic(() => import("./LoginPanel"));
 const InternationalAuthPanel = dynamic(() => import("./InternationalAuthPanel"));
 
 
-/* 访客态顶栏入口：登录为透明白字，注册为白底实心（对应参考稿的活跃 CTA）。 */
+/* 访客态顶栏入口：登录为暗玻璃描边按钮，注册为微光白底主按钮，与登录后顶栏工具组统一高度与圆角。
+   手机竖屏按钮撑到 44px 触控高度；≥1200px 的桌面顶栏才收回 36px 紧凑高度。 */
 const PORT_BUTTON =
-  "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded px-3.5 py-1.5 text-label-md " +
-  "text-on-primary/90 transition-colors duration-state-change hover:bg-on-primary/10 hover:text-on-primary " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary";
+  "inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-[10px] border border-on-primary/16 bg-black/18 px-3.5 text-label-md " +
+  "text-on-primary/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm transition-all duration-state-change hover:border-on-primary/28 hover:bg-on-primary/14 hover:text-on-primary " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-9 @[1200px]:min-w-9";
 const PORT_BUTTON_PRIMARY =
-  "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded bg-on-primary px-3.5 py-1.5 text-label-md " +
-  "text-on-surface shadow-sm transition-colors duration-state-change hover:bg-surface-subtle " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary";
+  "inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-[10px] border border-on-primary/30 bg-on-primary px-4 text-label-md " +
+  "text-primary shadow-sm transition-all duration-state-change hover:bg-primary-tint " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-9 @[1200px]:min-w-9";
 
 const AUTH_TITLE: Record<"signIn" | InternationalAuthView, string> = {
   signIn: "登录 GrandUMI",
@@ -209,6 +210,8 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
           {view === "catalog" && <CardCatalogPanel key={JSON.stringify(destination.catalog)} initialFilters={destination.catalog} />}
           {view === "stats" && <LeaderLeaderboardPanel publicStats initialLeader={destination.leader} initialMatchups={destination.matchups} />}
         </main>
+        {/* 底栏在 shell 内、主区之后：flex 子元素不会盖住内容，安全区已由 shell 承担。 */}
+        <SiteBottomNav active={view === "builder" ? "deck" : view} actions={navigation} guest />
         <Modal
           open={authModalOpen}
           onClose={() => { setLoginMode(null); setEmailToken(""); if (needsLogin) destination.open({ view: "home" }, true); }}
@@ -222,7 +225,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
                 <button
                   type="button"
                   onClick={() => setLoginMode(loginMode === "signIn" ? "email" : "signIn")}
-                  className="ml-1 font-label text-label-sm text-primary hover:underline"
+                  className="ml-1 inline-flex min-h-11 items-center px-1 font-label text-label-sm text-primary hover:underline pointer-fine:min-h-0 pointer-fine:px-0"
                 >
                   {loginMode === "signIn" ? "去注册" : "去登录"}
                 </button>

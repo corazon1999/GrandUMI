@@ -127,17 +127,18 @@ export function thumbSrc(src?: string | null): string {
 }
 
 /** 图鉴根据卡片的实际显示宽度和屏幕像素密度选择清晰图。 */
-export function catalogImageSrcSet(src: string): string | undefined {
+export function catalogImageSrcSet(src: string, options?: { direct?: boolean }): string | undefined {
   if (currentArtVersion() === "loading") return undefined;
   const match = src.match(CARD_SOURCE_RE);
   if (!match) return undefined;
   const [, path, , suffix] = match;
+  const resolveUrl = (url: string) => (options?.direct ? directAssetSrc(url) ?? url : url);
   const hot = hotImage(src, "192");
   if (hot) return CATALOG_IMAGE_VARIANTS.map(({ width }) =>
-    `${hotImage(src, String(width) as keyof ArtVariants)} ${width}w`).join(", ");
+    `${resolveUrl(hotImage(src, String(width) as keyof ArtVariants)!)} ${width}w`).join(", ");
   const version = withCardAssetVersion(path, suffix);
   return CATALOG_IMAGE_VARIANTS.map(({ directory, width }) =>
-    `${assetSrc(`/${directory}/${path}.avif${version}`)} ${width}w`,
+    `${resolveUrl(assetSrc(`/${directory}/${path}.avif${version}`))} ${width}w`,
   ).join(", ");
 }
 

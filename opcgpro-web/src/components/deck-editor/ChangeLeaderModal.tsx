@@ -208,7 +208,7 @@ export default function ChangeLeaderModal({
                   setError("");
                 }}
                 className={
-                  "flex flex-col gap-2 rounded-[8px] p-3 text-left transition-colors duration-state-change " +
+                  "flex flex-col gap-2 rounded-[8px] p-3 text-left transition-colors duration-state-change [contain-intrinsic-size:180px_280px] [content-visibility:auto] " +
                   (selected
                     ? "border-2 border-primary bg-surface"
                     : "border border-outline bg-surface hover:border-outline-strong")

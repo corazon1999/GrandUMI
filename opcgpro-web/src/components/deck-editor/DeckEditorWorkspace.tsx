@@ -40,7 +40,21 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
   const total = DEFAULT_SEARCH_SETS.length;
   const leaderNumber = useDeckStore(state => state.leader?.number);
   const [poolRevision, setPoolRevision] = useState(0);
+  const leader = useDeckStore((state) => state.leader);
+  const entries = useDeckStore((state) => state.entries);
+  const mainSize = useDeckStore((state) => state.getMainSize());
+  const valid = useDeckStore((state) => state.isValid());
   const cardCount = useDeckStore((state) => state.totalCards());
+  const charCount = entries.filter((e) => e.card.type === "Character").reduce((n, e) => n + e.count, 0);
+  const eventCount = entries.filter((e) => e.card.type === "Event").reduce((n, e) => n + e.count, 0);
+  const stageCount = entries.filter((e) => e.card.type === "Stage").reduce((n, e) => n + e.count, 0);
+  const costBuckets = [1, 2, 3, 4, 5, 6, 7, 8].map((cost) =>
+    entries.reduce((sum, e) => {
+      const c = e.card.cost ?? 0;
+      return (cost === 8 ? c >= 8 : c === cost || (cost === 1 && c === 0)) ? sum + e.count : sum;
+    }, 0),
+  );
+  const peakCost = Math.max(1, ...costBuckets);
   const contentVersion = useContentVersion();
 
   useEffect(() => {
@@ -165,7 +179,7 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
           setLanguage(value);
           localStorage.setItem("deckEditor_cardLanguage", value);
         }}
-        className="min-h-9 w-auto px-0 py-1 text-xs"
+        className="min-h-11 w-auto px-0 py-1 text-xs pointer-fine:min-h-9"
         wrapperClassName="w-auto min-w-[7rem]"
       >
         <option value="zh">简体中文</option><option value="ja">日本語</option><option value="en">English</option>
@@ -175,9 +189,61 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
 
   return (
     <div data-paper-ui data-deck-editor-page className={ui.page}>
-      <div className="stitch-workbench mx-auto flex flex-col gap-gutter-lg px-page-margin py-6">
+      <div className="stitch-workbench mx-auto flex flex-col gap-3 px-3 py-3 @[768px]:gap-gutter-lg @[768px]:px-page-margin @[768px]:py-6">
         {draftError && <p role="alert" className="rounded-[8px] border border-error/30 bg-error/10 px-4 py-2 text-body-sm text-error">{draftError}</p>}
-        <PillTabList data-deck-mobile-nav className="grid w-full grid-cols-2 lg:hidden" role="tablist" aria-label="卡组编辑视图">
+
+        {/* 移动端紧凑卡组摘要条：对齐 Stitch 手机端-编辑卡组，不占满半屏 */}
+        <section
+          aria-label="卡组概览"
+          data-deck-mobile-summary
+          className="flex flex-col gap-2.5 rounded-[12px] border border-outline bg-surface p-3 shadow-sm @[1024px]:hidden"
+        >
+          <div className="flex items-center justify-between gap-2.5">
+            <button
+              type="button"
+              onClick={() => { setMobilePanel("cards"); setPoolRevision(n => n + 1); useDeckStore.setState({ filterType: "Leader", searchQuery: "", filterHasTrigger: false }); }}
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-left transition-colors hover:bg-surface-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              title="点击更换领袖"
+            >
+              {leader ? (
+                <img src={leader.sprite} alt="" className="h-10 w-7 shrink-0 rounded-[4px] border border-primary/40 object-cover" />
+              ) : (
+                <span className="flex h-10 w-7 shrink-0 items-center justify-center rounded-[4px] border border-dashed border-outline-strong bg-surface-subtle text-[10px] text-on-surface-muted">领</span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-label-md font-bold text-on-surface">
+                  {draftName || leader?.name || "新卡组"}
+                </span>
+                <span className="block truncate text-[11px] text-on-surface-muted tabular-nums">
+                  {leader ? `${leader.name} · 角色 ${charCount} / 事件 ${eventCount} / 舞台 ${stageCount}` : "请先选择一位领袖"}
+                </span>
+              </span>
+            </button>
+            <span
+              className={
+                "shrink-0 rounded-[6px] border px-2.5 py-1 font-mono text-label-md font-bold tabular-nums " +
+                (valid ? "border-success/40 bg-success/10 text-success" : "border-outline bg-surface-background text-primary")
+              }
+            >
+              {cardCount}/{mainSize}
+            </span>
+          </div>
+          <div className="grid grid-cols-8 items-end gap-1 border-t border-outline/60 pt-2" aria-hidden="true">
+            {costBuckets.map((count, idx) => (
+              <div key={idx} className="flex flex-col items-center gap-0.5">
+                <div className="flex h-5 w-full items-end rounded-[2px] bg-surface-subtle/70">
+                  <div
+                    className="w-full rounded-[2px] bg-primary/80 transition-[height]"
+                    style={{ height: `${count > 0 ? Math.max(18, Math.round((count / peakCost) * 100)) : 0}%` }}
+                  />
+                </div>
+                <span className="font-mono text-[9px] leading-none text-on-surface-muted">{idx === 7 ? "8+" : idx + 1}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <PillTabList data-deck-mobile-nav className="grid w-full grid-cols-2 @[1024px]:hidden" role="tablist" aria-label="卡组编辑视图">
           <button
             type="button"
             role="tab"
@@ -197,9 +263,9 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
             卡组 · {cardCount}
           </button>
         </PillTabList>
-        <div data-deck-workspace className="grid grid-cols-1 items-start gap-gutter-lg lg:grid-cols-12">
+        <div data-deck-workspace className="grid grid-cols-1 items-start gap-4 @[1024px]:grid-cols-12 @[1024px]:gap-gutter-lg">
           <DeckInfoPanel
-        data-deck-editor-panel
+            data-deck-editor-panel
             initialName={draftName || undefined}
             language={language}
             languageSlot={languagePicker}
@@ -209,7 +275,7 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
           <section
             data-deck-card-pool
             aria-label="卡牌池"
-            className={`lg:col-span-7 flex-col gap-4 rounded-[12px] border border-outline bg-surface p-5 shadow-sm ${mobilePanel === "cards" ? "flex" : "hidden lg:flex"}`}
+            className={`@[1024px]:col-span-7 @[1024px]:sticky @[1024px]:top-4 @[1024px]:max-h-[calc(100dvh-2rem)] flex-col gap-3 @[768px]:gap-4 rounded-[12px] border border-outline bg-surface p-3 @[768px]:p-4 shadow-sm ${mobilePanel === "cards" ? "flex" : "hidden @[1024px]:flex"}`}
           >
             <SearchResultPanel key={JSON.stringify([leaderNumber, poolRevision])} language={language} />
           </section>

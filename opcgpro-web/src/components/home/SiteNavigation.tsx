@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ShipWheel, Trophy } from "lucide-react";
-import type { ReactNode } from "react";
+import { Settings, ShipWheel, Trophy } from "lucide-react";
+import { useEffect, type ReactNode } from "react";
+import { useOptionalLayoutSettings } from "./LayoutSettingsProvider";
 import styles from "./Campaign.module.css";
 
 type PublicPage = "home" | "catalog" | "deck" | "stats" | "lobby";
@@ -30,51 +31,78 @@ const playerEntries = [
   { id: "tournaments", label: "赛事", path: "M8 3h8v5a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 1v6m-4 2h8" },
 ] as const;
 
-/* 对齐 Stitch 参考稿：px-3 py-1.5、gap-1.5、rounded(8px)、label-md 13px/600、图标 16px。
-   手机端导航仍是底部横排，保留 44px 触控高度；桌面端才收成参考稿的紧凑高度。 */
+type NavEntry = { readonly id: PrimaryPage; readonly label: string; readonly path: string };
+
+/* 桌面顶栏入口：对齐 Stitch 参考稿的 px-3 py-1.5、gap-1.5、rounded(8px)、label-md 13px。
+   桌面端导航收成紧凑高度，横向触控高度由底部 Tab 栏承担。 */
 const NAV_BASE =
-  "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[8px] px-2 py-1.5 " +
-  "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary " +
-  "@[1200px]:min-h-0 @[1200px]:px-3";
+  "inline-flex min-h-0 min-w-0 items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 " +
+  "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary";
 const NAV_IDLE =
   NAV_BASE + " text-on-primary/90 hover:bg-on-primary/10 hover:text-on-primary";
 const NAV_CURRENT =
   NAV_BASE + " bg-on-primary text-primary shadow-sm";
 
-function SiteNavigation({ active, actions, guest }: {
-  active?: PrimaryPage;
+/* 底部 Tab 格：44px 触控高度，图标在上、10px 文案在下，等宽由父级 grid 决定。 */
+const TAB_BASE =
+  "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[8px] px-1 py-1 " +
+  "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const TAB_IDLE = TAB_BASE + " text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface";
+const TAB_CURRENT = TAB_BASE + " bg-primary-tint text-primary";
+
+function NavItems({ entries, actions, active, variant }: {
+  entries: ReadonlyArray<NavEntry>;
   actions: PrimaryActions;
-  guest: boolean;
+  active?: PrimaryPage;
+  variant: "header" | "bottom";
 }) {
-  const entries = actions.tournaments ? playerEntries : publicEntries;
   return (
-    <nav
-      aria-label={guest ? "访客导航" : "主要导航"}
-      data-site-navigation="header"
-      className={styles.siteNav + " col-span-2 row-start-2 grid w-full min-w-0 auto-cols-max grid-flow-col gap-0.5 overflow-x-auto pb-1.5 [scrollbar-width:none] @[1200px]:col-auto @[1200px]:flex @[1200px]:w-auto @[1200px]:items-center @[1200px]:self-stretch @[1200px]:gap-1 @[1200px]:overflow-visible @[1200px]:pb-0"}
-    >
+    <>
       {entries.map(({ id, label, path }) => {
         const action = actions[id];
         const current = active === id ? "page" : undefined;
         const content = (
           <>
-            <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              className={(variant === "bottom" ? "size-5" : "size-4") + " shrink-0"}
+              fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+            >
               <path d={path} />
             </svg>
-            <span className="whitespace-nowrap text-[11px] font-semibold leading-[14px] @[1200px]:text-label-md @[1200px]:leading-[18px]">{label}</span>
-            {current && <span aria-hidden="true" className={styles.navMark + " " + styles.selectionMark} />}
+            <span className={variant === "bottom"
+              ? "w-full truncate text-center text-[10px] font-semibold leading-[14px]"
+              : "whitespace-nowrap text-label-md leading-[18px]"}
+            >{label}</span>
           </>
         );
-        const className = [
-          current ? NAV_CURRENT : NAV_IDLE,
-          "relative flex-col @[1200px]:flex-row",
-          id === "home" ? styles.mobileEntry : "",
-          id === "tournaments" ? styles.desktopTournament : "",
-        ].join(" ");
+        const className = current
+          ? (variant === "bottom" ? TAB_CURRENT : NAV_CURRENT)
+          : (variant === "bottom" ? TAB_IDLE : NAV_IDLE);
         return typeof action === "string"
           ? <Link key={id} href={action} aria-current={current} className={className}>{content}</Link>
           : <button key={id} type="button" onClick={action} aria-current={current} className={className}>{content}</button>;
       })}
+    </>
+  );
+}
+
+/* 底部 Tab 栏：作为 shell 的 flex 子元素排在内容之后，天生不遮挡主区，也不需要 z-index。
+   安全区已由 shell 的外层内边距承担，这里不再叠加，否则 iOS 会多出一条空白。 */
+export function SiteBottomNav({ active, actions, guest }: {
+  active?: PrimaryPage;
+  actions: PrimaryActions;
+  guest: boolean;
+}) {
+  const entries = publicEntries;
+  return (
+    <nav
+      aria-label={guest ? "访客导航" : "主要导航"}
+      data-site-navigation="bottom"
+      style={{ gridTemplateColumns: `repeat(${entries.length}, minmax(0,1fr))` }}
+      className="grid shrink-0 gap-0.5 border-t border-outline bg-surface px-1 py-1.5 @[1200px]:hidden"
+    >
+      <NavItems entries={entries} actions={actions} active={active} variant="bottom" />
     </nav>
   );
 }
@@ -85,6 +113,12 @@ export function SiteHeader({ active, actions, guest = false, children }: {
   guest?: boolean;
   children?: ReactNode;
 }) {
+  const layoutSettings = useOptionalLayoutSettings();
+  const suppressSettingsTrigger = layoutSettings?.suppressSettingsTrigger;
+  const openSettings = layoutSettings?.openSettings;
+  useEffect(() => suppressSettingsTrigger?.(), [suppressSettingsTrigger]);
+
+  const entries = actions.tournaments ? playerEntries : publicEntries;
   const brand = (
     <>
       <ShipWheel aria-hidden="true" className={styles.brandMark + " size-8 shrink-0 @[1200px]:size-9"} strokeWidth={1.7} />
@@ -106,21 +140,48 @@ export function SiteHeader({ active, actions, guest = false, children }: {
       data-cover={active === "home"}
       className="header-gradient sticky top-0 z-40 shrink-0 border-b border-primary-dark text-on-primary shadow-sm"
     >
-      <div className={styles.siteHeaderLayout + " grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-gutter-md gap-y-1 px-2 pt-1.5 @[1200px]:flex @[1200px]:h-16 @[1200px]:items-center @[1200px]:justify-start @[1200px]:gap-6 @[1200px]:py-0 @[1200px]:pr-16 @[1200px]:pl-page-margin @[1200px]:pt-0"}>
+      {/* pr-16 是顶栏右侧给设置入口预留的窄带；齿轮在手机端绝对定位落进这条带里，
+          桌面端回到内联，右侧内边距归零，保持桌面顶栏原样。 */}
+      <div className="relative flex h-14 min-w-0 items-center gap-2 px-3 @[1200px]:h-16 @[1200px]:gap-6 @[1200px]:px-page-margin">
         {typeof actions.home === "string"
           ? <Link href={actions.home} aria-label="返回首页" aria-current={homeCurrent} className={brandClass}>{brand}</Link>
           : <button type="button" onClick={actions.home} aria-label="返回首页" aria-current={homeCurrent} className={brandClass}>{brand}</button>}
-        <SiteNavigation active={active} actions={actions} guest={guest} />
-        <div className={styles.headerTools + " col-start-2 row-start-1 ml-auto flex min-h-12 min-w-0 shrink items-center gap-1.5 pr-16 @[768px]:gap-3 @[1200px]:pr-0"}>
+        <nav
+          aria-label={guest ? "访客导航" : "主要导航"}
+          data-site-navigation="header"
+          className="hidden min-w-0 items-center gap-1 @[1200px]:flex"
+        >
+          <NavItems entries={entries} actions={actions} active={active} variant="header" />
+        </nav>
+        <div className="ml-auto flex min-w-0 shrink items-center gap-2 pr-16 @[1200px]:pr-0">
           {actions.tournaments && (
-            <button type="button" aria-label="赛事" title="赛事"
+            <button
+              type="button"
+              aria-label="赛事"
+              title="赛事"
               aria-current={active === "tournaments" ? "page" : undefined}
               onClick={actions.tournaments}
-              className={styles.mobileEntry + " size-11 shrink-0 " + (active === "tournaments" ? NAV_CURRENT : NAV_IDLE)}>
+              className={"size-11 shrink-0 @[1200px]:hidden " + (active === "tournaments" ? NAV_CURRENT : NAV_IDLE)}
+            >
               <Trophy size={18} aria-hidden="true" />
             </button>
           )}
           {children}
+          {openSettings && (
+            <button
+              type="button"
+              onClick={openSettings}
+              aria-label="打开设置"
+              title="设置"
+              className="group absolute right-3 top-1/2 inline-flex size-11 shrink-0 -translate-y-1/2 items-center justify-center rounded-[10px] border border-on-primary/14 bg-black/18 text-on-primary/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm transition-all duration-state-change hover:border-on-primary/28 hover:bg-on-primary/14 hover:text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:static @[1200px]:size-9 @[1200px]:translate-y-0"
+            >
+              <Settings
+                aria-hidden="true"
+                className="size-[17px] transition-transform duration-300 ease-out group-hover:rotate-45"
+                strokeWidth={1.8}
+              />
+            </button>
+          )}
         </div>
       </div>
     </header>

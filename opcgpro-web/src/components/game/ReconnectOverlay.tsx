@@ -18,7 +18,8 @@ import { getWebSocketEndpoints } from "@/net/wsEndpoint";
  */
 export default function ReconnectOverlay() {
   const router = useRouter();
-  const { connState, reconnectCountdown } = useNetStore();
+  const connState = useNetStore((s) => s.connState);
+  const reconnectCountdown = useNetStore((s) => s.reconnectCountdown);
   const [remaining, setRemaining] = useState(0);
 
   // 收到新倒计时时启动本地秒级递减

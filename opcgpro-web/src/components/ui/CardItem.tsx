@@ -3,7 +3,7 @@
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { motion, AnimatePresence } from "framer-motion";
 import NextImage from "next/image";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { CardData } from "@/types/card";
 import { clsx } from "clsx";
@@ -69,7 +69,7 @@ const sizes = {
 
 const HOVER_DELAY = 180; // 悬停多少毫秒后显示详情（避免快速划过时闪烁）
 
-export default function CardItem({
+export default memo(function CardItem({
   card,
   isSelected = false,
   isTapped = false,
@@ -487,4 +487,4 @@ export default function CardItem({
       </GameOverlayPortal>
     </motion.div>
   );
-}
+});

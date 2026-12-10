@@ -40,6 +40,10 @@ export function useLayoutSettings(): LayoutSettingsContextValue {
   return value;
 }
 
+export function useOptionalLayoutSettings(): LayoutSettingsContextValue | null {
+  return useContext(LayoutSettingsContext);
+}
+
 export default function LayoutSettingsProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [mode, setMode] = useLayoutPreviewMode();
@@ -91,7 +95,7 @@ export default function LayoutSettingsProvider({ children }: { children: ReactNo
             right: "calc(0.625rem + var(--layout-safe-right, env(safe-area-inset-right)))",
             top: "calc(0.625rem + max(var(--layout-safe-top, env(safe-area-inset-top)), var(--global-announcement-height, 0px)))",
           }}
-            className="pointer-events-auto fixed z-[10000] flex h-12 w-12 items-center justify-center rounded-full border border-outline bg-surface/95 text-on-surface shadow-lg backdrop-blur-md transition-colors duration-state-change hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+            className="pointer-events-auto fixed z-[10000] flex h-10 w-10 items-center justify-center rounded-full border border-outline bg-surface/95 text-on-surface shadow-md backdrop-blur-md transition-colors duration-state-change hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
         >
           <svg
             viewBox="0 0 24 24"

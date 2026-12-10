@@ -44,8 +44,8 @@ test("卡面轻点或长按可查看详情，增减由独立按钮操作", async
   assert.match(source, /if \(e\.pointerType === "mouse"\) \{\s+onMouseEnter\(card/);
   assert.match(source, /suppressClickUntil\.current = Date\.now\(\) \+ TOUCH_CLICK_SUPPRESS_DURATION;\s+onPreview\(card\);/);
   assert.match(source, /onClick=\{handleClick\}/);
-  assert.match(source, /onAdd=\{\(\) => addCard\(card\)\}/);
-  assert.match(source, /onRemove=\{\(\) => removeCard\(card.number\)\}/);
+  assert.match(source, /onAdd=\{addCard\}[\s\S]*?onClick=\{\(\) => onAdd\(card\)\}/);
+  assert.match(source, /onRemove=\{removeCard\}[\s\S]*?onClick=\{\(\) => onRemove\(card.number\)\}/);
   assert.match(source, /<CardInfoPanel card=\{modal\} onClose=\{\(\) => setModal\(null\)\} compactMobile \/>/);
 });
 
@@ -55,5 +55,5 @@ test("领袖独立展示，主卡连续铺图，编号和张数位于卡图下�
   const artwork = await readSource("../src/components/deck-editor/DeckTools.tsx");
   assert.doesNotMatch(source + artwork, /DON!!|\/deck-builder\/don-/);
   assert.match(source, /<div data-deck-card-grid className=\{ui.deckGrid\}>\s*\{entries.map\([\s\S]*?<DeckCardGridItem\s/);
-  assert.match(source, /data-deck-card-grid-item[\s\S]*?<DeckArt [^>]+\/>\s*<\/button>[\s\S]*?>\{card.number\}<\/span>[\s\S]*?>×\{count\}<\/span>/);
+  assert.match(source, /data-deck-card-grid-item[\s\S]*?<CardArtImage [^>]+\/>\s*<\/button>[\s\S]*?>\{card.number\}<\/span>[\s\S]*?>×\{count\}<\/span>/);
 });

@@ -55,7 +55,8 @@
   color: var(--ink);
   background: var(--wash);
 }
-.workbench, .sitePanel { --nav-height: 54px; }
+/* 移动端底栏高度：与 SiteHeader 的 h-14 保持一致，供吸底/浮层按需让位。 */
+.workbench, .sitePanel { --nav-height: 56px; }
 .landing { scrollbar-color: #aaa2b2 var(--wash); }
 .content { display: grid; gap: clamp(1.25rem, 2.8cqw, 3rem); padding-bottom: 2.5rem; }
 .content > :not(.hero) { width: min(92%, 92rem); margin-inline: auto; }
@@ -66,11 +67,12 @@
   color: white;
   border-color: transparent;
 }
-.headerInner { padding-inline: clamp(.75rem, 2.6cqw, 3rem) max(4.75rem, var(--layout-safe-right, 0px)); }
-.headerInner nav > :is(button,a) { text-overflow: ellipsis; }
 .brand { font: bold clamp(1.3rem, 2.1cqw, 2.3rem)/1 Georgia, serif; letter-spacing: -.05em; }
 .brandMark { color: inherit; }
-.onlinePlayers { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 游客注册入口排在顶栏工具区末尾，窄屏不能被压缩掉。 */
+.desktopRegister { flex-shrink: 0; }
+/* 赛事 Tab 落在底栏的等宽格里，必须允许收缩才能让长文案截断。 */
+.desktopTournament { min-width: 0; }
 .header .control { border-color: transparent; background: transparent; color: inherit; }
 .header .control:is(:hover,[aria-current="page"]) { background: #ffffff18; }
 .header .muted { color: #e7def3; }
@@ -92,39 +94,6 @@
   color: white;
 }
 .primary:hover:not(:disabled) { background: var(--cover); }
-@container (min-width: 768px) {
-  .mobileEntry { display: none; }
-}
-@container (max-width: 767px) {
-  .siteHeaderLayout { padding-right: max(4.25rem, var(--layout-safe-right, 0px)); }
-  .headerInner { padding: 0 max(4.25rem, var(--layout-safe-right, 0px)) 0 .5rem; }
-  .headerTools { padding-right: 0; }
-  .headerTools > button { min-width: 44px; justify-content: center; }
-  .headerTools .desktopRegister, .siteNav .desktopTournament { display: none; }
-  .siteNav {
-    position: fixed;
-    inset-inline: var(--layout-safe-left, 0px) var(--layout-safe-right, 0px);
-    bottom: var(--layout-safe-bottom, env(safe-area-inset-bottom));
-    width: auto;
-    height: var(--nav-height);
-    grid-auto-flow: row;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    align-items: stretch;
-    padding: 4px;
-    border-top: 1px solid var(--rule);
-    background: var(--color-surface);
-    color: var(--color-on-surface);
-  }
-  :is(.header, [data-site-header]) + :is(div, main) { margin-bottom: var(--nav-height); }
-  .siteNav > :is(button, a) { color: var(--color-on-surface); background: transparent; }
-  .siteNav > :is(button, a)[aria-current="page"] { color: var(--color-primary); background: var(--color-primary-tint); }
-  .siteNav > :is(button, a)[aria-current="page"] .selectionMark { display: inline-block; }
-  .siteNav > :is(button, a):focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
-}
-@container (max-width: 420px) {
-  .headerInner:has(.onlinePlayers) .brand { min-width: 44px; justify-content: center; }
-  .headerInner:has(.onlinePlayers) .brand > span { display: none; }
-}
 .control:disabled { opacity: .55; cursor: not-allowed; }
 .focus:focus-visible, .control:focus-visible, :where(.theme) :where(button,a,select):focus-visible {
   outline: 2px solid var(--focus);
@@ -248,7 +217,6 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
     top: max(var(--layout-safe-top, 0px), var(--global-announcement-height, 0px));
     background: linear-gradient(var(--cover-deep), color-mix(in srgb, var(--cover-deep) 94%, transparent) 60%, color-mix(in srgb, var(--cover) 82%, transparent));
   }
-  .headerInner nav > .control { font-size: .91rem; }
   .landing { scroll-padding-top: 5rem; }
   .hero {
     min-height: clamp(20.5rem, calc(26.5cqw + 2rem), 32.5rem);
@@ -379,12 +347,12 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
   color: white;
   background: linear-gradient(100deg,var(--cover-deep),var(--cover) 70%,color-mix(in srgb, var(--cover) 85%, transparent)),url("/home-preview/campaign-chart.webp") right center / 18rem auto no-repeat;
   border-radius: calc(.75rem - 1px) calc(.75rem - 1px) 0 0;
-  padding: .75rem clamp(1rem,2cqw,1.75rem);
-  margin: 0 0 .65rem;
+  padding: .45rem clamp(.875rem,1.5cqw,1.25rem);
+  margin: 0 0 .45rem;
 }
 .catalogTitle h1 { color: white; letter-spacing: -.045em; }
 .catalogTitle p { color: #f4eefb; }
-.catalogFields { padding: 0 clamp(.75rem,1.6cqw,1.5rem) .75rem; }
+.catalogFields { padding: 0 clamp(.75rem,1.5cqw,1.25rem) .5rem; }
 /* 图鉴搜索框的内边距由 SearchField 组件自身控制，这里不再按元素选择器改 padding。 */
 .authAlert {
   border: 1px solid light-dark(#f3b4c0, #7d3345);

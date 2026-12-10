@@ -77,7 +77,7 @@ function ColorShortcuts({ onNavigate }: Pick<HomeLandingProps, "onNavigate">) {
         onClick={() => onNavigate({ view: "catalog", catalog: { color } })}
         className={
           COLOR_CHIP[color] +
-          " inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-outline px-3.5 py-1.5 " +
+          " inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] border border-outline px-3.5 py-1.5 " +
           "text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         }
       >
@@ -111,10 +111,20 @@ function SectionHeading({ id, eyebrow, title, meta, action }: {
 
 /** 实体卡瓦片：5:7 卡面 + 轻微旋转错落，hover 回正抬升并叠加反光。 */
 function MiniCard({ card, index, onClick }: { card: HomeCardPreview; index: number; onClick: () => void }) {
-  const tilt = ["-rotate-2", "rotate-1 -translate-y-1", "-rotate-1", "rotate-2 -translate-y-1", "-rotate-2", "rotate-1 -translate-y-1", "-rotate-1"][index % 7];
+  // 倾斜只在多列网格里成立：移动端是横向卡带，旋转会顶出滑轨并被裁切。
+  // 类名必须写字面量——Tailwind 扫的是源码文本，拼接出来的 @[480px]: 前缀不会被编译。
+  const tilt = [
+    "@[480px]:-rotate-2",
+    "@[480px]:rotate-1 @[480px]:-translate-y-1",
+    "@[480px]:-rotate-1",
+    "@[480px]:rotate-2 @[480px]:-translate-y-1",
+    "@[480px]:-rotate-2",
+    "@[480px]:rotate-1 @[480px]:-translate-y-1",
+    "@[480px]:-rotate-1",
+  ][index % 7];
   return (
     <button type="button" onClick={onClick} aria-label={card.name + " " + card.number + " 详情"}
-      className="group flex flex-col gap-2.5 text-left focus-visible:outline-none">
+      className="group flex w-[44%] shrink-0 snap-start flex-col gap-2.5 text-left focus-visible:outline-none @[480px]:w-auto @[480px]:shrink">
       <span
         className={
           "physical-card relative block aspect-[128/179] w-full overflow-hidden rounded-[12px] " +
@@ -178,9 +188,12 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
         {/* 插画上叠一层极淡的纸面渐变，只为压住多卷封面明暗差异，不做左右分割。 */}
         <div aria-hidden="true" className="hero-scrim pointer-events-none absolute inset-0" />
         {/* 内层容器整体不拦截指针：右半边露出的轮播链接仍可点击跳转官方卷书目。
-            左内边距在页边距基础上再右移 2.5% 视口宽，让文案避开插画左侧主体。 */}
-        <div className="pointer-events-none relative z-10 w-full py-10 pr-page-margin pl-[calc(var(--spacing-page-margin,32px)+2.5%)] lg:py-14 2xl:py-16">
-          <div className="hero-content pointer-events-auto flex max-w-xl flex-col gap-5">
+            桌面在页边距基础上再右移 2.5% 视口宽，让文案避开插画左侧主体；移动端没有那半幅插画，
+            百分比偏移只会把文案整体右推，所以只保留均等的 12px 内边距。 */}
+        {/* 容器查询在级联里排在视口断点之后，所以 lg:py-14 / 2xl:py-16 会被 @[768px]:py-10 盖掉，
+            桌面那两档必须用等值的容器查询重申一次，否则 1280 的 Hero 会比改动前矮 16px。 */}
+        <div className="pointer-events-none relative z-10 w-full px-3 py-6 @[768px]:py-10 @[1024px]:py-14 @[1536px]:py-16 @[768px]:pr-page-margin @[768px]:pl-[calc(var(--spacing-page-margin,32px)+2.5%)] lg:py-14 2xl:py-16">
+          <div className="hero-content pointer-events-auto flex max-w-xl flex-col gap-3 @[768px]:gap-5">
             <form role="search"
               className="flex items-center rounded-full border border-outline-strong bg-surface p-1.5 shadow-sm transition-colors focus-within:ring-2 focus-within:ring-primary"
               onSubmit={(event) => {
@@ -206,16 +219,17 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
               <h1 id="grandumi-home-title" className="hero-condensed font-display text-display-lg-mobile text-on-surface @[768px]:text-display-lg">
                 卡查，构筑，对战
               </h1>
-              <p className="text-label-lg text-on-surface-muted tabular-nums">
+              <p className="text-label-md text-on-surface-muted tabular-nums @[768px]:text-label-lg">
                 {homeCatalog.cardCount.toLocaleString("zh-CN")} 张卡牌 · {homeCatalog.setCount} 个卡集
               </p>
             </div>
 
-            <div aria-label="按颜色搜卡" className="flex flex-wrap items-center gap-2">
+            <div aria-label="按颜色搜卡" className="grid grid-cols-3 gap-2 @[768px]:flex @[768px]:flex-wrap @[768px]:items-center">
               <ColorShortcuts onNavigate={onNavigate} />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            {/* 移动端两列等宽，桌面回到自适应行。 */}
+            <div className="grid grid-cols-2 gap-2 pt-1 @[768px]:flex @[768px]:flex-wrap @[768px]:items-center @[768px]:gap-3">
               <Link href={builderHref()} className={PRIMARY_BUTTON}>构建卡组 ↗</Link>
               <Link
                 href={publicSiteActions.lobby}
@@ -232,20 +246,20 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
 
       <main className="flex flex-1 flex-col">
         {/* 2) 最近收录：分段批次 + 5:7 实体卡梳 */}
-        <section data-home-section="recent" aria-labelledby="home-recent-title" className="border-b border-outline bg-surface-background py-10">
-          <div className="stitch-container flex flex-col gap-6 px-page-margin">
+        <section data-home-section="recent" aria-labelledby="home-recent-title" className="border-b border-outline bg-surface-background py-5 @[768px]:py-10">
+          <div className="stitch-container flex flex-col gap-4 px-3 @[768px]:gap-6 @[768px]:px-page-margin">
             <div className="flex flex-wrap items-end justify-between gap-gutter-md">
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex min-w-0 flex-col gap-3 @[768px]:flex-row @[768px]:flex-wrap @[768px]:items-center @[768px]:gap-4">
                 <div className="flex flex-col gap-1">
                   <p className={EYEBROW}>New Arrivals</p>
                   <h2 id="home-recent-title" className={SECTION_TITLE}>最近收录</h2>
                 </div>
                 <div role="group" aria-label="切换收录批次"
-                  className="flex max-w-full flex-wrap items-center gap-1 rounded border border-outline bg-surface p-1 shadow-sm">
+                  className="-mx-3 flex max-w-[calc(100%+1.5rem)] items-center gap-1 overflow-x-auto overscroll-x-contain rounded border border-outline bg-surface p-1 shadow-sm [scrollbar-width:none] @[768px]:mx-0 @[768px]:max-w-full @[768px]:flex-wrap @[768px]:overflow-visible">
                   {homeCatalog.batches.map((option, index) => (
                     <button key={option.id} type="button" aria-pressed={batchIndex === index} onClick={() => setBatchIndex(index)}
                       className={
-                        "inline-flex min-h-11 items-center whitespace-nowrap rounded-[6px] px-3.5 text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
+                        "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[6px] px-3.5 text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
                         (batchIndex === index ? "bg-primary text-on-primary shadow-sm" : "text-on-surface-muted hover:text-on-surface")
                       }>
                       <span>{option.name}</span>
@@ -259,7 +273,8 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
               </button>
             </div>
 
-            <div className={`grid grid-cols-2 items-start gap-3.5 @[480px]:grid-cols-3 @[720px]:grid-cols-5 @[1920px]:gap-5 ${recent.cards.length > 7 ? "@[1100px]:grid-cols-8" : "@[1100px]:grid-cols-7"}`}>
+            {/* 移动端横向卡带（scrollW 由自身溢出滚动吸收）；480 起恢复多列网格，间距与倾斜也随之回来。 */}
+            <div className={`-mx-3 flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-2 [scrollbar-width:none] @[480px]:mx-0 @[480px]:grid @[480px]:grid-cols-3 @[480px]:gap-3.5 @[480px]:overflow-visible @[480px]:px-0 @[720px]:grid-cols-5 @[1920px]:gap-5 ${recent.cards.length > 7 ? "@[1100px]:grid-cols-8" : "@[1100px]:grid-cols-7"}`}>
               {recent.cards.map((card, index) => (
                 <MiniCard key={card.number} card={card} index={index} onClick={() => showCard(card.number)} />
               ))}
@@ -270,16 +285,16 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
         <HomeMarketPreview leaders={homeCatalog.leaders} onNavigate={onNavigate} />
 
         {/* 4) 最近更新：发丝分隔的版本行 */}
-        <section data-home-section="updates" aria-labelledby="grandumi-home-update" className="border-b border-outline bg-surface-background py-10">
-          <div className="stitch-container flex flex-col gap-6 px-page-margin">
+        <section data-home-section="updates" aria-labelledby="grandumi-home-update" className="border-b border-outline bg-surface-background py-5 @[768px]:py-10">
+          <div className="stitch-container flex flex-col gap-4 px-3 @[768px]:gap-6 @[768px]:px-page-margin">
             <SectionHeading id="grandumi-home-update" eyebrow="Changelog" title="最近更新"
               action={<button type="button" onClick={() => onOpenChangelog()} className={SECONDARY_BUTTON}>近 30 天更新日志 <span aria-hidden="true">↗</span></button>} />
             <div className="divide-y divide-outline overflow-hidden rounded-[12px] border border-outline bg-surface shadow-sm">
-              {updates.length === 0 && <p className="px-6 py-4 text-body-sm text-on-surface-muted">近 30 天暂无更新。</p>}
+              {updates.length === 0 && <p className="px-3 py-3 text-body-sm text-on-surface-muted @[768px]:px-6 @[768px]:py-4">近 30 天暂无更新。</p>}
               {updates.map((entry, index) => (
                 <button key={entry.id} data-home-update={entry.id} type="button" onClick={() => onOpenChangelog(entry.id)}
                   aria-label={index === 0 ? "查看版本详情" : "查看" + entry.title}
-                  className="group flex w-full items-center justify-between gap-gutter-md px-6 py-4 text-left transition-colors duration-state-change hover:bg-surface-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+                  className="group flex w-full items-center justify-between gap-2 px-3 py-3 text-left transition-colors duration-state-change hover:bg-surface-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary @[768px]:gap-gutter-md @[768px]:px-6 @[768px]:py-4">
                   <span className="flex min-w-0 flex-col gap-1.5">
                     <span className="flex flex-wrap items-center gap-2.5">
                       <span className={"rounded-[4px] border border-outline bg-surface-background px-2 py-0.5 font-mono text-mono-sm " + (index === 0 ? "text-primary" : "text-on-surface")} data-no-i18n>
@@ -300,7 +315,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
 
       {/* 5) 页脚：版权与免责左侧，反馈入口右侧 */}
       <footer className="border-t border-outline bg-surface">
-        <div className="flex w-full flex-col items-start justify-between gap-gutter-md px-page-margin py-6 sm:flex-row sm:items-center">
+        <div className="flex w-full flex-col items-start justify-between gap-3 px-3 py-5 @[768px]:flex-row @[768px]:items-center @[768px]:gap-gutter-md @[768px]:px-page-margin @[768px]:py-6">
           <div className="flex flex-col gap-1">
             <p className="text-body-sm text-on-surface-muted">© 2025 GrandUMI. All rights reserved.</p>
             <aside aria-label="项目免责声明" className="max-w-4xl text-body-sm text-on-surface-muted">
@@ -308,7 +323,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
             </aside>
           </div>
           <button type="button" onClick={onOpenFeedback}
-            className="shrink-0 text-label-md text-primary transition-colors duration-state-change hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            className="inline-flex min-h-11 shrink-0 items-center text-label-md text-primary transition-colors duration-state-change hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             反馈问题
           </button>
         </div>

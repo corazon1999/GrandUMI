@@ -224,8 +224,10 @@ test("历史面板接好重复选择、可访问反馈和桌面/手机 44px 操�
   assert.match(source, /serializeReplayDocument\(replay\)/);
   assert.match(source, /aria-live="polite"/);
   assert.match(source, /role=\{feedback\.type === "error" \? "alert" : "status"\}/);
-  assert.match(source, /flex flex-wrap items-start gap-3/);
-  assert.match(source, /className="flex min-h-11 min-w-0 flex-1/);
-  assert.match(source, /className="flex h-11 min-w-11 shrink-0/);
+  // 移动端优先布局：窄屏纵向堆叠，@[640px] 起恢复桌面横排（断言行为而非某一版固定类名）。
+  assert.match(source, /flex flex-col items-stretch gap-3 @\[640px\]:mb-4 @\[640px\]:flex-row @\[640px\]:flex-wrap @\[640px\]:items-start/);
+  // 桌面/手机都要保留 44px 操作区；移动端按钮额外占满整行宽度。
+  assert.match(source, /className="flex min-h-11 w-full min-w-0 items-center gap-3 text-left @\[640px\]:flex-1"/);
+  assert.match(source, /className="flex h-11 min-w-11 flex-1 shrink-0/);
   assert.match(source, /className="flex h-11 w-11 shrink-0/);
 });

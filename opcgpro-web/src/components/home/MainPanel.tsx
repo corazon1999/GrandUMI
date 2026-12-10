@@ -12,17 +12,13 @@ import { useState, useRef, useEffect } from "react";
 import NextImage from "next/image";
 import LobbyPanel from "./LobbyPanel";
 import collections from "./PlayerCollection.module.css";
-import DeckChoosePanel from "./DeckChoosePanel";
-import PlayerListPanel from "./PlayerListPanel";
-import FriendsPanel from "./FriendsPanel";
 import InviteNotifyOverlay from "./InviteNotifyOverlay";
-import FriendlyRoomPanel from "./FriendlyRoomPanel";
 import UiUpdateNotice from "./UiUpdateNotice";
 import TournamentView from "./TournamentView";
 import HomeLanding from "./HomeLanding";
 import styles from "./Campaign.module.css";
 import { useHomeLocation, type HomeView } from "./homeLocation";
-import { SiteHeader, type PrimaryActions, type PrimaryPage } from "./SiteNavigation";
+import { SiteBottomNav, SiteHeader, type PrimaryActions, type PrimaryPage } from "./SiteNavigation";
 import { useNetStore } from "@/store/netStore";
 import { HomeRequest } from "@/net/HomeProtocol";
 import { getAllCachedCards, loadCardSet } from "@/data/CardLoader";
@@ -33,7 +29,6 @@ import { PillTabList } from "@/components/ui/PillTabList";
 import { BTN_PRIMARY, BTN_SECONDARY, TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
 import { advanceImageFallback, thumbSrc } from "@/lib/sprite";
 import { useVirtualList } from "@/hooks/useVirtualList";
-import LayoutPreviewFrame from "./LayoutPreviewFrame";
 import { useLayoutSettings } from "./LayoutSettingsProvider";
 import { MaintenanceNotice } from "./MaintenanceControlPanel";
 
@@ -46,6 +41,11 @@ const DeckEditorWorkspace = dynamic(() => import("@/components/deck-editor/DeckE
 const CardCatalogPanel = dynamic(() => import("./CardCatalogPanel"));
 const LeaderLeaderboardPanel = dynamic(() => import("./LeaderLeaderboardPanel"));
 const ChangelogModal = dynamic(() => import("./ChangelogModal"));
+const DeckChoosePanel = dynamic(() => import("./DeckChoosePanel"));
+const PlayerListPanel = dynamic(() => import("./PlayerListPanel"));
+const FriendsPanel = dynamic(() => import("./FriendsPanel"));
+const FriendlyRoomPanel = dynamic(() => import("./FriendlyRoomPanel"));
+const LayoutPreviewFrame = dynamic(() => import("./LayoutPreviewFrame"));
 
 type AvatarVariant = "sidebar" | "header" | "profile";
 
@@ -339,6 +339,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
   const lastFriendlyRoomId = useRef<string | undefined>(undefined);
   const connState = useNetStore((s) => s.connState);
   const onlineCount = useNetStore((s) => s.onlineCount);
+  const avatar = useNetStore((s) => s.avatar);
   const incomingFriendCount = useNetStore((s) => s.incomingFriendRequests.length);
   const maintenance = useNetStore((s) => s.maintenance);
   const unread = useNetStore((s) => Object.values(s.friendChatUnreadByAccount).reduce((a,b) => a + b, 0));
@@ -376,7 +377,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
     lobby: () => setView("lobby"),
   };
   const profileActive = view === "profile" || view === "history" || view === "admin";
-  const toolClass = "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded px-2.5 text-label-md text-on-primary/90 transition-colors duration-state-change hover:bg-on-primary/10 hover:text-on-primary @[768px]:gap-2 @[768px]:px-3";
+  const unreadTotal = incomingFriendCount + unread;
 
   return (
     <LayoutPreviewFrame mode={layoutMode} fillMobileViewport>
@@ -390,33 +391,81 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
         }}
       >
         <SiteHeader active={activePrimaryPage} actions={navigation}>
-          <span aria-hidden="true" className="mx-1 hidden h-6 w-px shrink-0 bg-on-primary/20 @[768px]:block" />
-          <button
-            type="button"
-            aria-label={`查看 ${onlineCount} 名在线玩家`}
-            aria-haspopup="dialog"
-            title="查看在线玩家"
-            onClick={() => setShowPlayerList(true)}
-            className={`${toolClass} gap-1.5 rounded-full border border-on-primary/20 bg-on-primary/10 px-2.5 text-mono-sm tabular-nums`}
-          >
-            <span aria-hidden="true" className="online-dot size-2 shrink-0 rounded-full" />
-            {onlineCount}<span className="hidden @[900px]:inline">人在线</span>
-          </button>
-          <button type="button" aria-expanded={socialOpen} onClick={() => setSocialOpen(!socialOpen)} className={`${toolClass}${socialOpen ? " bg-on-primary/20 text-on-primary" : ""}`}>
-            <MessagesSquare aria-hidden="true" className="size-5 shrink-0 @[768px]:hidden" />
-            <span className="sr-only @[768px]:not-sr-only">好友与聊天</span>
-            {incomingFriendCount + unread > 0 && <span className="rounded-full bg-error px-1 text-xs text-on-primary">{incomingFriendCount + unread}</span>}
-          </button>
+          <span
+            aria-hidden="true"
+            className="mx-0.5 hidden h-4 w-px shrink-0 bg-gradient-to-b from-transparent via-on-primary/25 to-transparent @[1200px]:block"
+          />
+          <div className="inline-flex h-11 shrink-0 items-center rounded-[10px] border border-on-primary/14 bg-black/18 p-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm @[1200px]:h-9 @[1200px]:p-0.5">
+            <button
+              type="button"
+              aria-label={`查看 ${onlineCount} 名在线玩家`}
+              aria-haspopup="dialog"
+              title="查看在线玩家"
+              onClick={() => setShowPlayerList(true)}
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-mono-sm tabular-nums text-on-primary/90 transition-colors duration-state-change hover:bg-on-primary/12 hover:text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-8"
+            >
+              <span aria-hidden="true" className="relative flex size-2 shrink-0 items-center justify-center">
+                <span className="online-dot absolute inline-flex size-full animate-ping rounded-full opacity-50 motion-reduce:animate-none" />
+                <span className="online-dot relative inline-flex size-2 rounded-full shadow-[0_0_8px_rgba(34,197,94,0.85)]" />
+              </span>
+              <span className="font-semibold text-on-primary">{onlineCount}</span>
+              <span className="hidden font-body text-[12px] font-medium text-on-primary/65 @[900px]:inline">人在线</span>
+            </button>
+            <span aria-hidden="true" className="mx-0.5 h-3.5 w-px shrink-0 bg-on-primary/15" />
+            <button
+              type="button"
+              aria-expanded={socialOpen}
+              onClick={() => setSocialOpen(!socialOpen)}
+              className={
+                "relative inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-label-md transition-all duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-8 " +
+                (socialOpen
+                  ? "bg-on-primary/18 text-on-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                  : "text-on-primary/85 hover:bg-on-primary/12 hover:text-on-primary")
+              }
+            >
+              <MessagesSquare aria-hidden="true" className="size-4 shrink-0 opacity-85" strokeWidth={1.8} />
+              <span className="sr-only @[768px]:not-sr-only">好友与聊天</span>
+              {unreadTotal > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-error px-1 text-center text-[10px] font-bold leading-4 text-on-primary shadow-sm @[768px]:static @[768px]:ml-0.5 @[768px]:min-w-[18px] @[768px]:px-1.5">
+                  {unreadTotal}
+                </span>
+              )}
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setView("profile")}
+            aria-label="个人中心"
             aria-current={profileActive ? "page" : undefined}
             className={
-              "inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded px-3.5 py-1.5 text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary " +
-              (profileActive ? "bg-primary-tint text-primary shadow-sm" : "bg-on-primary text-on-surface shadow-sm hover:bg-surface-subtle")
+              "group inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border pl-1.5 pr-1.5 text-label-md transition-all duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[768px]:pr-3 @[1200px]:h-9 @[1200px]:min-w-0 " +
+              (profileActive
+                ? "border-transparent bg-on-primary text-primary shadow-sm"
+                : "border-on-primary/22 bg-on-primary/12 text-on-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_1px_2px_rgba(0,0,0,0.12)] hover:border-on-primary/35 hover:bg-on-primary/20")
             }
           >
-            <UserRound aria-hidden="true" className="size-5 shrink-0 @[768px]:hidden" />
+            <span
+              aria-hidden="true"
+              className={
+                "relative flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 transition-transform duration-state-change group-hover:scale-105 " +
+                (profileActive
+                  ? "bg-primary-tint text-primary ring-primary/20"
+                  : "bg-on-primary/15 text-on-primary ring-on-primary/30")
+              }
+            >
+              {avatar ? (
+                <NextImage
+                  src={thumbSrc(avatar)}
+                  alt=""
+                  fill
+                  sizes="24px"
+                  className="object-cover object-top"
+                  unoptimized
+                />
+              ) : (
+                <UserRound className="size-3.5" strokeWidth={2} />
+              )}
+            </span>
             <span className="sr-only @[768px]:not-sr-only">个人中心</span>
           </button>
         </SiteHeader>
@@ -498,6 +547,8 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
             </aside>
           )}
         </div>
+        {/* 底栏排在主区之后、shell 之内：作为 flex 子元素它不遮挡内容，也不需要 z-index。 */}
+        <SiteBottomNav active={activePrimaryPage} actions={navigation} guest={false} />
         <PlayerListPanel open={showPlayerList} onClose={() => setShowPlayerList(false)} />
         <InviteNotifyOverlay />
         {changelogId !== null && <ChangelogModal open entryId={changelogId ?? undefined} onClose={() => setChangelogId(null)} />}

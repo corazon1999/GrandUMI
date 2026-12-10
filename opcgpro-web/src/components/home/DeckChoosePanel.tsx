@@ -89,8 +89,9 @@ export default function DeckChoosePanel({ children, onDeckSelected, onOpenDraft 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-outline bg-surface">
-        <div className="mx-auto flex w-full max-w-[var(--app-stage-workspace,2320px)] items-center justify-between gap-4 px-page-margin py-2.5">
-          <PillTabList as="nav" aria-label="构建卡组">
+        <div className="mx-auto flex w-full max-w-[var(--app-stage-workspace,2320px)] items-center justify-between gap-4 px-3 py-2 @[768px]:px-page-margin @[768px]:py-2.5">
+          {/* 三标签在 390 宽下允许横向滚动，避免挤成两行或压掉字。 */}
+          <PillTabList as="nav" aria-label="构建卡组" className="min-w-0 flex-nowrap overflow-x-auto [scrollbar-width:none] @[768px]:flex-wrap @[768px]:overflow-visible">
             {([["editor", "编辑卡组"], ["mine", "我的卡组"], ["plaza", "卡组广场"]] as const).map(([id, label]) => {
               const active = tab === id;
               return (
@@ -99,7 +100,7 @@ export default function DeckChoosePanel({ children, onDeckSelected, onOpenDraft 
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => setTab(id)}
-                  className={TAB_BASE + " " + (active ? TAB_ACTIVE + " font-semibold" : TAB_IDLE)}
+                  className={TAB_BASE + " shrink-0 whitespace-nowrap " + (active ? TAB_ACTIVE + " font-semibold" : TAB_IDLE)}
                 >
                   {label}
                 </button>
@@ -253,9 +254,9 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
 
   return (
     <section aria-labelledby="deck-library-title" className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
-      <PageShell width="workbench" className="flex flex-col gap-5 py-6">
+      <PageShell width="workbench" className="flex flex-col gap-4 py-4">
         {/* 标题与操作 */}
-        <section aria-label="我的卡组标题与操作" className="relative isolate flex flex-col justify-between gap-gutter-md overflow-hidden rounded-[12px] border border-outline bg-surface p-6 shadow-sm md:flex-row md:items-end">
+        <section aria-label="我的卡组标题与操作" className="relative isolate flex flex-col justify-between gap-gutter-md overflow-hidden rounded-[12px] border border-outline bg-surface px-5 py-3.5 shadow-sm md:flex-row md:items-end">
           <VolumeCoverCarousel placement="deck" />
           <div className="flex flex-col gap-1.5">
             <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">Deck Library · Collection</p>
@@ -279,7 +280,7 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
         </section>
 
         {/* 筛选与排序 */}
-        <section aria-label="筛选与排序" className="flex flex-col justify-between gap-3 rounded-[12px] border border-outline bg-surface px-5 py-4 shadow-sm lg:flex-row lg:items-end">
+        <section aria-label="筛选与排序" className="flex flex-col justify-between gap-3 rounded-[12px] border border-outline bg-surface px-5 py-3 shadow-sm lg:flex-row lg:items-end">
           <div className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4 lg:flex-1 lg:grid-cols-[minmax(180px,1.8fr)_repeat(3,minmax(0,1fr))]">
             <div className="col-span-2 min-w-0 sm:col-span-4 lg:col-span-1">
               <label htmlFor="deck-search" className="sr-only">搜索卡组名称</label>

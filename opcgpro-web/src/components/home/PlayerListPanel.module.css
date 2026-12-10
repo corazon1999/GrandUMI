@@ -1,0 +1,282 @@
+/* 在线玩家弹窗：纸白紫调（data-paper-ui）统一视觉。
+   字号与几何统一乘 --app-font-scale（1440 1.02 / 1080P 1.08 / 2K 1.18），
+   不改根字号：牌桌 1280×720 固定画布依赖 html 恒 16px。 */
+/* 弹窗自身成为尺寸容器：列表的双列断点按弹窗宽度算，不是按视口。 */
+.dialog {
+  container-type: inline-size;
+  --fs: var(--app-font-scale, 1);
+  /* 弹窗宽度：取代 Tailwind 的 max-w-*，桌面定宽 44rem，手机自然退到 92vw。
+     Modal 自带的 w-[calc(100vw-2rem)] 与本条特异性相同（单类），
+     优先级由引入顺序决定不可靠，故加 !important 锁死。 */
+  width: min(92vw, 44rem) !important;
+  max-width: none !important;
+}
+
+.root {
+  display: grid;
+  gap: calc(.75rem * var(--fs));
+  min-width: 0;
+}
+
+/* ── 顶部工具条：搜索框 + 状态分段筛选 ─────────────────────────── */
+.toolbar {
+  display: grid;
+  gap: calc(.5rem * var(--fs));
+  min-width: 0;
+}
+@media (min-width: 640px) {
+  .toolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}
+
+.search {
+  width: 100%;
+  min-width: 0;
+  height: calc(2.75rem * var(--fs));
+  padding: 0 calc(.75rem * var(--fs));
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: calc(.9375rem * var(--fs));
+  line-height: 1.2;
+  outline: none;
+}
+.search::placeholder { color: color-mix(in srgb, var(--muted-ink) 70%, var(--paper)); }
+.search:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+
+.filters {
+  display: flex;
+  min-width: 0;
+  gap: calc(.125rem * var(--fs));
+  padding: calc(.1875rem * var(--fs));
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+}
+.filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(.25rem * var(--fs));
+  flex: 1 1 auto;
+  min-width: 0;
+  /* 44px 触控目标：分段器内衬 3px×fs 之外补足高度 */
+  min-height: calc(2.5rem * var(--fs));
+  padding: 0 calc(.5rem * var(--fs));
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted-ink);
+  font-size: calc(.8125rem * var(--fs));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.filter:hover { color: var(--ink); }
+.filter:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.filter[aria-pressed="true"] {
+  border-color: var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.filterCount {
+  min-width: calc(1.25rem * var(--fs));
+  padding: 0 calc(.3125rem * var(--fs));
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: inherit;
+  font-size: calc(.6875rem * var(--fs));
+  font-variant-numeric: tabular-nums;
+  line-height: calc(1.125rem * var(--fs));
+  text-align: center;
+}
+.filter[aria-pressed="true"] .filterCount {
+  background: color-mix(in srgb, var(--brand) 14%, var(--paper));
+  color: var(--brand);
+}
+
+/* ── 列表：手机 1 列，容器 ≥640px 两列 ─────────────────────────── */
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(.5rem * var(--fs));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: clamp(18rem, 52vh, 34rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+}
+@container (min-width: 640px) {
+  .list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  /* 2K/1080P：列数不变，行更高、留白更大，避免大屏上信息过密。 */
+  .list { gap: calc(.625rem * var(--fs)); }
+}
+
+.empty {
+  grid-column: 1 / -1;
+  padding: calc(2rem * var(--fs)) calc(1rem * var(--fs));
+  color: var(--muted-ink);
+  font-size: calc(.8125rem * var(--fs));
+  text-align: center;
+}
+
+.row {
+  display: flex;
+  min-width: 0;
+  min-height: calc(4rem * var(--fs));
+  padding: calc(.625rem * var(--fs)) calc(.75rem * var(--fs));
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  color: var(--ink);
+  transition: background-color .15s, border-color .15s;
+}
+.row:hover { background: var(--wash); }
+.row:focus-within { border-color: color-mix(in srgb, var(--brand) 45%, var(--rule)); }
+
+.identity { display: grid; min-width: 0; flex: 1 1 auto; align-content: center; gap: calc(.125rem * var(--fs)); }
+
+.nameLine {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(.25rem * var(--fs));
+  margin: 0;
+  color: var(--ink);
+  font-size: calc(.9375rem * var(--fs));
+  font-weight: 600;
+  line-height: calc(1.375rem * var(--fs));
+  /* 长昵称单行省略：换成第二行会把整行撑高到三行，双列网格随之参差 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nameLine > :first-child { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selfMark {
+  flex: none;
+  color: var(--muted-ink);
+  font-size: calc(.75rem * var(--fs));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badges { min-width: 0; max-width: 100%; }
+
+.account {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted-ink);
+  font-size: calc(.75rem * var(--fs));
+  line-height: calc(1rem * var(--fs));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 状态徽标：圆点 + 文字的小胶囊 ─────────────────────────────── */
+.status {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: calc(.3125rem * var(--fs));
+  padding: calc(.0625rem * var(--fs)) calc(.4375rem * var(--fs));
+  border-radius: var(--radius-pill);
+  font-size: calc(.6875rem * var(--fs));
+  font-weight: 700;
+  line-height: calc(1.125rem * var(--fs));
+  white-space: nowrap;
+}
+.statusDot {
+  width: calc(.4375rem * var(--fs));
+  height: calc(.4375rem * var(--fs));
+  border-radius: 50%;
+  background: currentColor;
+}
+.status[data-status="idle"] {
+  background: color-mix(in srgb, #12a05c 12%, var(--paper));
+  color: #0f9d6b;
+}
+.status[data-status="playing"] {
+  background: color-mix(in srgb, #ba1a1a 12%, var(--paper));
+  color: #ba1a1a;
+}
+.status[data-status="matching"] {
+  background: color-mix(in srgb, #b07607 14%, var(--paper));
+  color: #8d5f05;
+}
+.status[data-status="spectating"] {
+  background: color-mix(in srgb, var(--brand) 12%, var(--paper));
+  color: var(--brand);
+}
+
+/* ── 操作按钮组：每个 ≥44×44 ───────────────────────────────────── */
+.actions { display: flex; align-items: center; gap: calc(.25rem * var(--fs)); }
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(2.75rem * var(--fs));
+  min-width: 44px;
+  height: calc(2.75rem * var(--fs));
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.iconButton:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.iconButton svg { flex: none; }
+
+.iconBrand { background: var(--brand); color: #fff; }
+.iconBrand:hover:enabled { background: color-mix(in srgb, var(--brand) 86%, #000); }
+
+.iconQuiet {
+  border-color: var(--rule);
+  background: var(--paper);
+  color: var(--muted-ink);
+}
+.iconQuiet:hover:enabled { background: var(--wash); color: var(--ink); }
+
+/* 已是好友 / 申请已发送：状态标记而非可点按钮，保持 44 触控格。 */
+.iconState {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(2.75rem * var(--fs));
+  min-width: 44px;
+  height: calc(2.75rem * var(--fs));
+  min-height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--wash);
+}
+.iconStateFriend { color: #0f9d6b; }
+.iconStatePending { color: #8d5f05; }
+
+.iconDisabled {
+  background: var(--wash);
+  color: var(--muted-ink);
+  cursor: not-allowed;
+  opacity: .7;
+}
+
+.footnote {
+  margin: calc(.75rem * var(--fs)) 0 0;
+  color: var(--muted-ink);
+  font-size: calc(.8125rem * var(--fs));
+  line-height: calc(1.25rem * var(--fs));
+  text-align: center;
+}
+
+/* 触屏：筛选器同样保证 44px 级别的触控高度。 */
+@media (pointer: coarse) {
+  .filter { min-height: 44px; }
+}

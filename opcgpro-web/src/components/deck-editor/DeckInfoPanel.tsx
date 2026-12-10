@@ -1,7 +1,7 @@
 "use client";
 
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
-import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
+import { memo, useState, useEffect, useRef, useCallback, type ReactNode } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useDeckStore, UNLIMITED_COPY_CARDS, type DeckEntry } from "@/store/deckStore";
 import { useNetStore } from "@/store/netStore";
@@ -15,7 +15,9 @@ import { MOBILE_VIEWPORT_QUERY } from "@/lib/layoutSettings";
 import CardHoverPreview, { type HoverInfo } from "./CardHoverPreview";
 import SimulatePanel from "./SimulatePanel";
 import { ArrowLeftRight, BarChart3, Bookmark, BookOpen, CheckCircle2, Copy, Download, Eye, Images, List, Printer, Save, Share2, ShieldCheck, ArrowDownUp, X } from "lucide-react";
-import { ArtworkPicker, DeckArt, DeckBreakdown, ExportTabs, ProxySheets, type ExportTab } from "./DeckTools";
+import { ArtworkPicker, DeckBreakdown, ExportTabs, ProxySheets, type ExportTab } from "./DeckTools";
+import CardArtImage from "./CardArtImage";
+import { playDeckFlightAnimation } from "./deckFlight";
 import { formatIssues, shareDeckUrl, type CardLanguage } from "./builderRules";
 import ui from "./Builder.module.css";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
@@ -71,8 +73,17 @@ export default function DeckInfoPanel({
   const [leaderPickerOpen, setLeaderPickerOpen] = useState(false);
   const extended = useDeckStore(state => state.filterShowSub1);
   const loggedIn = useNetStore((s) => s.loggedIn);
-  const { leader, entries, totalCards, isValid, removeCard, addCard, clearDeck, setLeader, getMainSize, notice, clearNotice } =
-    useDeckStore();
+  const leader = useDeckStore((s) => s.leader);
+  const entries = useDeckStore((s) => s.entries);
+  const totalCards = useDeckStore((s) => s.totalCards);
+  const isValid = useDeckStore((s) => s.isValid);
+  const removeCard = useDeckStore((s) => s.removeCard);
+  const addCard = useDeckStore((s) => s.addCard);
+  const clearDeck = useDeckStore((s) => s.clearDeck);
+  const setLeader = useDeckStore((s) => s.setLeader);
+  const getMainSize = useDeckStore((s) => s.getMainSize);
+  const notice = useDeckStore((s) => s.notice);
+  const clearNotice = useDeckStore((s) => s.clearNotice);
   const [deckName, setDeckName]     = useState(initialName ?? "");
   const [saveState, setSaveState]   = useState<SaveState>("idle");
   const [showLoad, setShowLoad]     = useState(false);
@@ -103,73 +114,7 @@ export default function DeckInfoPanel({
   useEffect(() => {
     const onFly = (event: Event) => {
       const detail = (event as CustomEvent<{ number: string; src: string; fromRect: DOMRect; isLeader?: boolean }>).detail;
-      if (!detail?.fromRect || !detail.src) return;
-      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-
-      requestAnimationFrame(() => {
-        const targetEl = detail.isLeader
-          ? (document.querySelector<HTMLElement>("[data-deck-leader-slot]") ??
-            document.querySelector<HTMLElement>("[data-deck-editor-panel] section"))
-          : (document.querySelector<HTMLElement>(`[data-deck-card-number="${CSS.escape(detail.number)}"] [data-deck-card-art]`) ??
-            document.querySelector<HTMLElement>("[data-deck-card-grid]"));
-        if (!targetEl) return;
-
-        const toRect = targetEl.getBoundingClientRect();
-        if (toRect.width === 0 || toRect.height === 0) return;
-
-        const flyer = document.createElement("img");
-        flyer.src = detail.src;
-        flyer.alt = "";
-        flyer.setAttribute("aria-hidden", "true");
-        Object.assign(flyer.style, {
-          position: "fixed",
-          left: `${detail.fromRect.left}px`,
-          top: `${detail.fromRect.top}px`,
-          width: `${detail.fromRect.width}px`,
-          height: `${detail.fromRect.height}px`,
-          objectFit: "contain",
-          borderRadius: "8px",
-          pointerEvents: "none",
-          zIndex: "95",
-          boxShadow: "0 16px 36px -8px rgba(23, 19, 27, 0.42)",
-          transformOrigin: "top left",
-          willChange: "transform, opacity",
-        });
-        document.body.appendChild(flyer);
-
-        const dx = toRect.left - detail.fromRect.left;
-        const dy = toRect.top - detail.fromRect.top;
-        const sx = Math.max(0.25, toRect.width / Math.max(1, detail.fromRect.width));
-        const sy = Math.max(0.25, toRect.height / Math.max(1, detail.fromRect.height));
-
-        const anim = flyer.animate(
-          [
-            { transform: "translate3d(0, 0, 0) scale(1, 1)", opacity: 0.96 },
-            { transform: `translate3d(${dx * 0.55}px, ${dy * 0.55 - 18}px, 0) scale(${(1 + sx) / 2}, ${(1 + sy) / 2})`, opacity: 0.95, offset: 0.55 },
-            { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`, opacity: 0.25 },
-          ],
-          { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" },
-        );
-        anim.finished.catch(() => {}).finally(() => {
-          flyer.remove();
-          targetEl.animate(
-            [
-              { transform: detail.isLeader ? "scale(1.12)" : "scale(1.06)" },
-              { transform: "scale(1)" },
-            ],
-            { duration: 220, easing: "ease-out" },
-          );
-          if (detail.isLeader) {
-            document.querySelector<HTMLElement>("[data-deck-leader-slot]")?.animate(
-              [
-                { boxShadow: "0 0 0 2px rgba(255,255,255,0.85)" },
-                { boxShadow: "0 0 0 0 rgba(255,255,255,0)" },
-              ],
-              { duration: 320, easing: "ease-out" },
-            );
-          }
-        });
-      });
+      playDeckFlightAnimation(detail);
     };
     window.addEventListener("grandumi:deck-fly", onFly);
     return () => window.removeEventListener("grandumi:deck-fly", onFly);
@@ -351,9 +296,9 @@ export default function DeckInfoPanel({
     setTimeout(() => { setShowImport(false); setImportText(""); setImportMsg(null); }, 1800);
   };
 
-  const handleMouseEnter = useCallback((card: CardData, rect: DOMRect, currentSprite: string) => {
+  const handleMouseEnter = useCallback((card: CardData, rect: DOMRect, currentSprite: string, placeholderSrc?: string) => {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => setHover({ card, rect, currentSprite }), HOVER_DELAY);
+    hoverTimer.current = setTimeout(() => setHover({ card, rect, currentSprite, placeholderSrc }), HOVER_DELAY);
   }, []);
 
   const handleMouseLeave = useCallback(() => {
@@ -375,7 +320,7 @@ export default function DeckInfoPanel({
     setShowExport(false);
     setShowImport(false);
   };
-  const preview = (card: CardData) => { handleMouseLeave(); setModal(card); };
+  const preview = useCallback((card: CardData) => { handleMouseLeave(); setModal(card); }, [handleMouseLeave]);
   const openLeaderPicker = () => { handleMouseLeave(); setLeaderPickerOpen(true); };
   // 费用曲线（1..8+）与阵营/颜色统计，直接供左侧 Stitch 统计卡片实时展示
   const costBuckets = [1, 2, 3, 4, 5, 6, 7, 8] as const;
@@ -402,13 +347,13 @@ export default function DeckInfoPanel({
 
   return (
     <>
-      {/* 1) TOP DECK WORKSPACE BAR (col-span-12) */}
+      {/* 1) TOP DECK WORKSPACE BAR (col-span-12); hidden on mobile when viewing card pool */}
       <section
         aria-label="卡组状态与操作栏"
         data-deck-toolbar-actions
-        className="lg:col-span-12 rounded-[12px] border border-outline bg-surface p-5 shadow-sm"
+        className={`@[1024px]:col-span-12 rounded-[12px] border border-outline bg-surface p-3.5 @[768px]:p-5 shadow-sm ${mobileHidden ? "hidden @[1024px]:block" : ""}`}
       >
-        <div className="flex flex-col justify-between gap-gutter-md lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-gutter-md @[1024px]:flex-row @[1024px]:items-end">
           <div className="flex min-w-0 flex-col gap-1">
             <span className="font-label text-label-sm uppercase tracking-widest text-on-surface-muted">DECK BUILDER · EDITOR</span>
             <div className="flex flex-wrap items-baseline gap-3">
@@ -506,7 +451,7 @@ export default function DeckInfoPanel({
       <div
         data-deck-editor-panel
         aria-label="卡组"
-        className={`lg:col-span-5 flex-col gap-gutter-md ${mobileHidden ? "hidden lg:flex" : "flex"}`}
+        className={`@[1024px]:col-span-5 flex-col gap-gutter-md ${mobileHidden ? "hidden @[1024px]:flex" : "flex"}`}
       >
         {/* (1) PROMINENT LEADER CARD */}
         <section aria-label="已选定领袖" data-deck-leader-slot className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
@@ -514,6 +459,7 @@ export default function DeckInfoPanel({
             <div className="flex items-start gap-4">
               <button
                 type="button"
+                data-deck-leader-art
                 onClick={() => preview(leader)}
                 title={leader.name}
                 className="physical-card relative w-28 shrink-0 overflow-hidden rounded-[8px] border border-primary bg-surface p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -524,7 +470,7 @@ export default function DeckInfoPanel({
                   ))}
                 </div>
                 <div className="relative aspect-[5/7] overflow-hidden rounded-[4px] bg-surface-subtle">
-                  <DeckArt card={leader} language={language} />
+                  <CardArtImage card={leader} language={language} width={112} className="size-full object-cover" />
                   <div className="foil-sheen pointer-events-none absolute inset-0" />
                   <span className="absolute left-1 top-1 rounded-[4px] bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold text-on-primary">LEADER</span>
                 </div>
@@ -686,8 +632,8 @@ export default function DeckInfoPanel({
                 count={count}
                 language={language}
                 onPreview={preview}
-                onAdd={() => addCard(card)}
-                onRemove={() => removeCard(card.number)}
+                onAdd={addCard}
+                onRemove={removeCard}
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
               />
@@ -1092,7 +1038,7 @@ function CostCurve({ entries }: { entries: DeckEntry[] }) {
 
 // ── 卡组卡面网格项 ────────────────────────────────────────────────────────
 
-function DeckCardGridItem({
+const DeckCardGridItem = memo(function DeckCardGridItem({
   language, card, count,
   onPreview,
   onAdd,
@@ -1104,9 +1050,9 @@ function DeckCardGridItem({
   card: CardData;
   count: number;
   onPreview: (card: CardData) => void;
-  onAdd: () => void;
-  onRemove: () => void;
-  onMouseEnter: (card: CardData, rect: DOMRect, currentSprite: string) => void;
+  onAdd: (card: CardData) => void;
+  onRemove: (number: string) => void;
+  onMouseEnter: (card: CardData, rect: DOMRect, currentSprite: string, placeholderSrc?: string) => void;
   onMouseLeave: () => void;
 }) {
   const sprite = card.sprite ?? card.image ?? CARD_BACK_SRC;
@@ -1154,12 +1100,17 @@ function DeckCardGridItem({
     onPreview(card);
   };
 
+  const handleContextMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    onPreview(card);
+  };
+
   return (
     <div
       className={ui.deckTile}
       onPointerEnter={(e) => {
         if (e.pointerType === "mouse") {
-          onMouseEnter(card, e.currentTarget.getBoundingClientRect(), sprite);
+          onMouseEnter(card, e.currentTarget.getBoundingClientRect(), sprite, e.currentTarget.querySelector("img")?.currentSrc || undefined);
         }
       }}
       onPointerLeave={(e) => {
@@ -1174,6 +1125,7 @@ function DeckCardGridItem({
         data-deck-card-art
         className="relative block aspect-[5/7] w-full overflow-hidden rounded-[8px] border border-outline bg-surface-subtle shadow-sm outline-none transition-[transform,border-color,box-shadow] duration-card-lift hover:-translate-y-0.5 hover:border-primary hover:shadow-lg focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/60"
         onClick={handleClick}
+        onContextMenu={handleContextMenu}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={clearLongPressTimer}
@@ -1181,7 +1133,7 @@ function DeckCardGridItem({
         title={card.name}
         aria-label={`查看 ${card.name} ${card.number}，共 ${count} 张`}
       >
-        <DeckArt card={card} art={sprite} language={language} large />
+        <CardArtImage card={card} art={sprite} language={language} width={128} className="size-full object-contain" />
       </button>
 
       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-1 font-bold tabular-nums">
@@ -1189,9 +1141,9 @@ function DeckCardGridItem({
         <span className="rounded-md bg-blue-50 px-1.5 text-[12px] text-tcg-blue">×{count}</span>
       </div>
       <div className={ui.deckAdjustments}>
-        <button type="button" aria-label={`减少一张 ${card.name} ${card.number}`} onClick={onRemove} className={ui.adjust}>−</button>
-        <button type="button" aria-label={`增加一张 ${card.name} ${card.number}`} onClick={onAdd} disabled={full} className={ui.adjust}>+</button>
+        <button type="button" aria-label={`减少一张 ${card.name} ${card.number}`} onClick={() => onRemove(card.number)} className={ui.adjust}>−</button>
+        <button type="button" aria-label={`增加一张 ${card.name} ${card.number}`} onClick={() => onAdd(card)} disabled={full} className={ui.adjust}>+</button>
       </div>
     </div>
   );
-}
+});

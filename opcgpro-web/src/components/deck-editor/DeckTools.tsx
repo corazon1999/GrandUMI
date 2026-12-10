@@ -21,6 +21,7 @@ export function DeckArt({ card, language, art = card.sprite ?? CARD_BACK_SRC, la
   const local = large ? displaySrc(art) : thumbSrc(art);
   const source = localizedArt(card, language, art);
   return <img key={source} src={source === art ? local : source} alt={card.name} draggable={false}
+    loading={large ? undefined : "lazy"} decoding="async"
     onError={e => advanceImageFallback(e.currentTarget, [local, art, card.image])}/>;
 }
 

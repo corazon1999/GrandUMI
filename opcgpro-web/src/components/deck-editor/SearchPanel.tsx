@@ -50,9 +50,15 @@ interface Props {
 
 export default function SearchPanel({ filters, setFilters, options, leaderMode, count, onLeaderMode }: Props) {
   useCardArtVersion();
-  const { leader, searchQuery, setSearchQuery, filterShowSub1, setFilterShowSub1, filterHasTrigger, setFilterHasTrigger } = useDeckStore();
+  const leader = useDeckStore((s) => s.leader);
+  const searchQuery = useDeckStore((s) => s.searchQuery);
+  const setSearchQuery = useDeckStore((s) => s.setSearchQuery);
+  const filterShowSub1 = useDeckStore((s) => s.filterShowSub1);
+  const setFilterShowSub1 = useDeckStore((s) => s.setFilterShowSub1);
+  const filterHasTrigger = useDeckStore((s) => s.filterHasTrigger);
+  const setFilterHasTrigger = useDeckStore((s) => s.setFilterHasTrigger);
   const [open, setOpen] = useState<Facet | null>(null);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(() => typeof window === "undefined" ? true : window.innerWidth >= 768);
   const root = useRef<HTMLDivElement>(null);
   const [term, setTerm] = useState("");
   useEffect(() => {
@@ -106,7 +112,10 @@ export default function SearchPanel({ filters, setFilters, options, leaderMode, 
       <div className={styles.search}>
         <Search size={15} aria-hidden="true"/>
         <input type="search" aria-label="搜索构筑牌池" placeholder="按卡名、卡号或特征搜索…" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}/>
-        <button aria-label="展开或收起筛选" aria-expanded={expanded} aria-controls="deck-mobile-filters" onClick={() => { setExpanded(!expanded); setOpen(null); }}><SlidersHorizontal size={15}/></button>
+        <button aria-label="展开或收起筛选" aria-expanded={expanded} aria-controls="deck-mobile-filters" onClick={() => { setExpanded(!expanded); setOpen(null); }} className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-xs font-semibold">
+          <SlidersHorizontal size={15}/>
+          {activeCount > 0 && <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-on-primary">{activeCount}</span>}
+        </button>
       </div>
       {expanded && <div id="deck-mobile-filters" className={styles.chips}>
         {(Object.keys(facets) as Facet[]).map(key => {

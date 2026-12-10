@@ -142,7 +142,7 @@ function providerFixture(pathname, navigateTo = "/game", search = "") {
       prefetch() {}, push: path => navigation.push(path), replace() {},
     }) },
     "@/lib/uiRelease": { UI_BASE_PATH: "/ui/fixture" },
-    "@/hooks/useNet": { useNet() {} },
+    "@/hooks/useNet": { useNet() {}, useNetBootstrap() {} },
     "@/store/netStore": { useNetStore },
     "@/net/gameEntryRecovery": { startGameEntryRecovery() { recoveries++; return () => {}; } },
   };

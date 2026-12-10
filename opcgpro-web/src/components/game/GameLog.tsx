@@ -7,7 +7,7 @@
  * 新条目在底部，自动滚动到底。
  */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useGameStore } from "@/store/gameStore";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { localizeGameLogLine } from "@/i18n/gameLog.mjs";
@@ -55,10 +55,65 @@ function renderLogContent(
   return nodes;
 }
 
+const LogLineItem = memo(function LogLineItem({
+  text,
+  onOpenCard,
+}: {
+  text: string;
+  onOpenCard: (number: string) => void;
+}) {
+  const { locale, t } = useLanguage();
+  const { category, label, content, isTurnMark } = useMemo(
+    () => localizeGameLogLine(text, locale),
+    [text, locale],
+  );
+  const nodes = useMemo(
+    () => isTurnMark ? null : renderLogContent(content, t, onOpenCard),
+    [content, isTurnMark, t, onOpenCard],
+  );
+  const badgeClass = CATEGORY_COLORS[category] ?? "border-slate-600/70 bg-slate-800/70 text-slate-300";
+
+  return (
+    <div
+      className={
+        isTurnMark
+          ? "py-0.5 text-center text-[11px] font-bold text-amber-300/80"
+          : "flex items-start gap-1.5 rounded-md px-1 py-0.5 text-[11px] leading-snug text-slate-300 hover:bg-white/[0.03]"
+      }
+    >
+      {isTurnMark ? (
+        content
+      ) : (
+        <>
+          {category && (
+            <span className={`mt-px shrink-0 rounded border px-1 py-px text-[9px] font-bold leading-none ${badgeClass}`}>
+              {label}
+            </span>
+          )}
+          <span className="min-w-0 break-words">
+            {nodes}
+          </span>
+        </>
+      )}
+    </div>
+  );
+});
+
+function findScrollContainer(el: HTMLElement | null): HTMLElement | null {
+  let node = el?.parentElement ?? null;
+  while (node) {
+    const overflowY = getComputedStyle(node).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") return node;
+    node = node.parentElement;
+  }
+  return null;
+}
+
 export default function GameLog() {
   const logLines = useGameStore((s) => s.logLines);
-  const { locale, t } = useLanguage();
+  const { t } = useLanguage();
   const bottomRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
   const [zoomCardNumber, setZoomCardNumber] = useState<string | null>(null);
   const [zoomCard, setZoomCard] = useState<ReturnType<typeof getCard>>();
   useEffect(() => {
@@ -80,8 +135,23 @@ export default function GameLog() {
     return () => { cancelled = true; };
   }, [zoomCardNumber]);
 
+  // 记录用户是否停留在日志底部；往上翻看历史记录时不再强行拉回底部。
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
+    const container = findScrollContainer(bottomRef.current);
+    if (!container) return;
+    const onScroll = () => {
+      const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+      stickToBottomRef.current = distanceFromBottom <= 64;
+    };
+    onScroll();
+    container.addEventListener("scroll", onScroll, { passive: true });
+    return () => container.removeEventListener("scroll", onScroll);
+  }, [logLines.length > 0]);
+
+  useEffect(() => {
+    if (stickToBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ block: "end" });
+    }
   }, [logLines.length]);
 
   if (logLines.length === 0) {
@@ -91,35 +161,9 @@ export default function GameLog() {
   return (
     <>
       <div data-no-i18n className="mt-2 flex flex-col gap-1">
-        {logLines.map(({ id, text }) => {
-          const { category, label, content, isTurnMark } = localizeGameLogLine(text, locale);
-          const badgeClass = CATEGORY_COLORS[category] ?? "border-slate-600/70 bg-slate-800/70 text-slate-300";
-          return (
-            <div
-              key={id}
-              className={
-                isTurnMark
-                  ? "py-0.5 text-center text-[11px] font-bold text-amber-300/80"
-                  : "flex items-start gap-1.5 rounded-md px-1 py-0.5 text-[11px] leading-snug text-slate-300 hover:bg-white/[0.03]"
-              }
-            >
-              {isTurnMark ? (
-                content
-              ) : (
-                <>
-                  {category && (
-                    <span className={`mt-px shrink-0 rounded border px-1 py-px text-[9px] font-bold leading-none ${badgeClass}`}>
-                      {label}
-                    </span>
-                  )}
-                  <span className="min-w-0 break-words">
-                    {renderLogContent(content, t, setZoomCardNumber)}
-                  </span>
-                </>
-              )}
-            </div>
-          );
-        })}
+        {logLines.map(({ id, text }) => (
+          <LogLineItem key={id} text={text} onOpenCard={setZoomCardNumber} />
+        ))}
         <div ref={bottomRef} />
       </div>
       {zoomCard && (

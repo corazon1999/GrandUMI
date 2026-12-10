@@ -220,11 +220,11 @@ export default function MetaStatsWorkspace({
     >
       {/* 1) 页头：眉标 + 标题 + 同周期说明 */}
       <header className="shrink-0 border-b border-outline bg-surface">
-        <div className="stitch-container flex flex-wrap items-end justify-between gap-3 px-page-margin pb-4 pt-6">
-          <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="stitch-container flex flex-wrap items-end justify-between gap-2.5 px-page-margin pb-2.5 pt-3.5">
+          <div className="flex min-w-0 flex-col gap-1">
             <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">{EYEBROW[tab] ?? "Statistics"}</p>
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <h1 className="font-display text-display-lg-mobile leading-tight text-on-surface sm:text-display-lg">{TITLE[tab] ?? "数据统计"}</h1>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="font-display text-headline-lg leading-tight text-on-surface sm:text-display-lg">{TITLE[tab] ?? "数据统计"}</h1>
               {!viewingPlayers && <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">{scopeNote}</span>}
             </div>
           </div>
@@ -257,7 +257,7 @@ export default function MetaStatsWorkspace({
         {!viewingPlayers && (
           <div
             aria-label="公共筛选"
-            className="stitch-container grid grid-cols-2 items-end gap-x-4 gap-y-3 px-page-margin pb-4 sm:grid-cols-3 lg:flex lg:flex-wrap"
+            className="stitch-container grid grid-cols-2 items-end gap-x-3 gap-y-2 px-page-margin pb-2.5 sm:grid-cols-3 lg:flex lg:flex-wrap"
           >
             <Select label="环境" value={era} options={eraOptions} change={(v) => setFilter({ era: v })} />
             <Select
@@ -285,7 +285,7 @@ export default function MetaStatsWorkspace({
         )}
 
         {/* 2) 统计子导航：原型为底色容器 + 主色胶囊选中态 */}
-        <div className="stitch-container px-page-margin pb-5">
+        <div className="stitch-container px-page-margin pb-3">
           <PillTabList
             as="nav"
             aria-label="数据统计子导航"
@@ -300,7 +300,7 @@ export default function MetaStatsWorkspace({
       {viewingPlayers ? (
         <div className="min-h-0 flex-1">{playerRankings}</div>
       ) : (
-        <div className="stitch-container flex min-h-0 flex-col gap-6 px-page-margin py-6">
+        <div className="stitch-container flex min-h-0 flex-col gap-5 px-page-margin py-4">
           {raw.error ? (
               <p role="status" className="rounded-[12px] border border-error/40 bg-error/5 px-4 py-3 text-body-sm text-error">{raw.error}</p>
             ) : !board?.data ? (
@@ -328,17 +328,19 @@ export default function MetaStatsWorkspace({
                   ))}
                 {tab === "ranking" ? (
                   <>
-                    {/* 环境概览：原型双栏「领袖使用率 / 领袖胜率」 */}
-                    <div className="grid min-w-0 grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+                    {/* 环境概览：双栏全宽「领袖使用率 / 领袖胜率」卡图饼图 + 排行 */}
+                    <div className="grid min-w-0 grid-cols-1 gap-6">
                       <UsageRankCard
                         rows={sorted.map((x) => x.leader)}
                         totalGames={totalGames}
                         onOpenMatrix={() => go({ tab: "matrix", opponent: null, from: null })}
+                        onSelectLeader={(code) => go({ tab: "leader", leader: code })}
                       />
                       <WinRateRankCard
                         rows={sorted.map((x) => x.leader)}
                         totalGames={totalGames}
                         onOpenMatrix={() => go({ tab: "matrix", opponent: null, from: null })}
+                        onSelectLeader={(code) => go({ tab: "leader", leader: code })}
                       />
                     </div>
                     {/* 口径说明条 */}

@@ -585,29 +585,67 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
     <div data-paper-ui data-lobby-workspace className="h-full">
       <div className="h-full min-w-0 overflow-y-auto px-4 py-3 [scrollbar-gutter:stable_both-edges] @[640px]:p-6">
         <div className={styles.content}>
-          <header className={styles.hero}>
-            <VolumeCoverCarousel placement="lobby" paused={modeLocked} />
-            <div className={styles.heroIntro}>
-              <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">Battle · Lobby</p>
-              <h1>对战大厅</h1>
+          {/* 手机：大横幅占掉近四分之一首屏，改成把上阵卡组钉在顶部，先确认卡组再选玩法。
+              sticky 必须挂在 styles.content 的直接子元素上，套一层包装会失去粘性。 */}
+          <div className="sticky top-0 z-10 -mx-4 -mt-3 border-b border-outline bg-surface/95 px-4 pb-2 backdrop-blur @[768px]:hidden">
+            <div className="flex items-baseline gap-2 pt-2">
+              <p className="font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">Battle · Lobby</p>
+              <h1 className="ml-auto font-display text-headline-md text-on-surface">对战大厅</h1>
             </div>
-            <button type="button" onClick={onGoToDeck} className={styles.deck}>
+            <button
+              type="button"
+              onClick={onGoToDeck}
+              className="mt-2 flex min-h-11 w-full items-center gap-2.5 rounded-[8px] border border-outline bg-surface-background p-1.5 text-left"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={thumbSrc(selectedDeck?.leaderSprite || CARD_BACK_SRC)}
                 alt=""
-                width={42}
-                height={59}
+                width={34}
+                height={47}
+                className="h-12 w-[34px] shrink-0 rounded-[4px] object-cover"
                 onError={(event) => advanceImageFallback(event.currentTarget, [selectedDeck?.leaderSprite])}
               />
-              <span className={styles.deckInfo}>
-                <small>当前卡组</small>
-                <strong>{selectedDeck ? selectedDeck.name : "还没有选择卡组"}</strong>
-                {selectedDeck ? <span>领航：{selectedDeck.leaderName}</span> : <span>先准备一副完整的 50 张卡组</span>}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-label-sm text-on-surface-muted">当前卡组</span>
+                <strong className="truncate text-label-md text-on-surface">
+                  {selectedDeck ? selectedDeck.name : "还没有选择卡组"}
+                </strong>
+                <span className="truncate text-label-sm text-on-surface-muted">
+                  {selectedDeck ? `领航：${selectedDeck.leaderName}` : "先准备一副完整的 50 张卡组"}
+                </span>
               </span>
-              <span className={styles.deckAction}>{selectedDeck ? "更换 ›" : "去选择"}</span>
+              <span className="shrink-0 text-label-md font-bold text-primary">
+                {selectedDeck ? "更换 ›" : "去选择"}
+              </span>
             </button>
-          </header>
+          </div>
+
+          <div className="hidden @[768px]:block">
+            <header className={styles.hero}>
+              <VolumeCoverCarousel placement="lobby" paused={modeLocked} />
+              <div className={styles.heroIntro}>
+                <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">Battle · Lobby</p>
+                <h1>对战大厅</h1>
+              </div>
+              <button type="button" onClick={onGoToDeck} className={styles.deck}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={thumbSrc(selectedDeck?.leaderSprite || CARD_BACK_SRC)}
+                  alt=""
+                  width={42}
+                  height={59}
+                  onError={(event) => advanceImageFallback(event.currentTarget, [selectedDeck?.leaderSprite])}
+                />
+                <span className={styles.deckInfo}>
+                  <small>当前卡组</small>
+                  <strong>{selectedDeck ? selectedDeck.name : "还没有选择卡组"}</strong>
+                  {selectedDeck ? <span>领航：{selectedDeck.leaderName}</span> : <span>先准备一副完整的 50 张卡组</span>}
+                </span>
+                <span className={styles.deckAction}>{selectedDeck ? "更换 ›" : "去选择"}</span>
+              </button>
+            </header>
+          </div>
 
           {deckIncomplete && (
             <p role="alert" className="rounded-xl border border-error/40 bg-error/5 px-3 py-2.5 text-body-sm text-error">

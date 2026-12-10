@@ -1,0 +1,982 @@
+/*
+ * 赛事大厅视觉层：几何、字号、描边与状态配色对齐「数据统计 / 开始对战」工作台。
+ * 结构：深紫 Hero（.mast）+ 分段胶囊筛选（.tabs/.tab）+ 状态圆点图例（.guide）
+ * + 多列赛事卡片网格（.grid/.card，含报名进度条 .progress）。
+ * 紫色系一律走主题变量，文字/底/描边一律走 --ink / --muted-ink / --rule / --paper / --wash，
+ * 白/黑只出现在深紫 Hero 内的反白文字与主按钮上，light 与 night 两种外观共用同一套规则。
+ */
+
+section.panel {
+  /* 字号缩放别名：只在赛事面板内把基础层的系数收敛成一个短变量，
+     所有 font-size / line-height 用 calc(基准 * var(--fs)) 派生，
+     不改根字号（牌桌 1280×720 画布依赖 html 恒 16px）。 */
+  --fs: var(--app-font-scale, 1);
+  background: var(--wash);
+  color: var(--ink);
+  /* 原型为 Inter + Space Grotesk；本地无该字体文件，拉丁字符回退 Segoe UI（骨架最接近 Inter），中文保持 Noto Sans SC。 */
+  font-family: "Segoe UI", Inter, "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.5rem * var(--fs));
+  /* 工作台舞台：与统计 / 开始对战同宽（2K≈2208px、1080P≈1805px）。
+     原先的 showcase 宽度（2K≈1792）在宽屏下把卡片拉成细长条。 */
+  width: 100%;
+  max-width: var(--app-stage-workspace, 100%);
+  margin-inline: auto;
+  padding: calc(2rem * var(--fs)) clamp(1rem, 2.2vw, calc(2.5rem * var(--fs)));
+}
+
+/* ---------- 深紫 Hero 页头（对齐「数据统计 / 开始对战」） ---------- */
+
+.mast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(16px * var(--fs));
+  padding: calc(22px * var(--fs)) calc(24px * var(--fs));
+  border-radius: 14px;
+  background: linear-gradient(120deg, var(--cover-deep), var(--cover));
+  color: #fff;
+  box-shadow: 0 4px 18px rgb(27 16 37 / 12%), inset 0 1px 0 rgb(255 255 255 / 12%);
+}
+
+.mastIntro {
+  min-width: 0;
+  flex: 1 1 22rem;
+}
+
+.mastBadge {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: calc(2px * var(--fs)) calc(8px * var(--fs));
+  border-radius: 999px;
+  background: #ffffff24;
+  border: 1px solid #ffffff38;
+  color: #fff;
+  font-size: calc(11px * var(--fs));
+  line-height: calc(14px * var(--fs));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.mastTitle {
+  margin: calc(8px * var(--fs)) 0 0;
+  font-size: calc(clamp(28px, 2.4vw, 34px) * var(--fs));
+  line-height: 1.31;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.mastLede {
+  margin: calc(4px * var(--fs)) 0 0;
+  font-size: calc(13px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  color: rgba(235, 220, 255, 0.9);
+}
+
+.mastSide {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: calc(12px * var(--fs)) calc(20px * var(--fs));
+}
+
+.mastStats {
+  display: flex;
+  margin: 0;
+  gap: calc(20px * var(--fs));
+}
+
+.mastStat {
+  display: grid;
+  gap: 1px;
+  justify-items: end;
+  text-align: right;
+}
+
+.mastStat dt {
+  font-size: calc(11px * var(--fs));
+  line-height: calc(16px * var(--fs));
+  color: rgba(235, 220, 255, 0.8);
+}
+
+.mastValue {
+  display: flex;
+  align-items: baseline;
+  gap: calc(6px * var(--fs));
+  margin: 0;
+  font-size: calc(clamp(24px, 2.2vw, 30px) * var(--fs));
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.mastUnit {
+  font-size: calc(13px * var(--fs));
+  line-height: 1.15;
+  font-weight: 400;
+  color: #ebdcff;
+}
+
+.mastSolidBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: calc(34px * var(--fs));
+  padding: calc(6px * var(--fs)) calc(16px * var(--fs));
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms, border-color 140ms;
+}
+
+.mastSolidBtn:hover:not(:disabled) {
+  background: #ebdcff;
+}
+
+.mastSolidBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mastSolidBtn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---------- 筛选工具条：分段胶囊 + 状态图例 ---------- */
+
+.shell {
+  /* 原型页头与白容器同属一个 space-y-4 段落（16px），wrap 的 24px 是段落间距。 */
+  margin-top: calc(-0.5rem * var(--fs));
+  display: flex;
+  flex-direction: column;
+  gap: calc(12px * var(--fs));
+  padding: calc(16px * var(--fs));
+  border: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12px * var(--fs));
+}
+
+/* 分段胶囊：浅色底 + 999px 圆角，选中项在内部浮起 */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(2px * var(--fs));
+  min-width: 0;
+  padding: calc(3px * var(--fs));
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+  overflow: visible;
+}
+
+/* 44px 触控目标：6+16+6 内衬只有 28px，补足 min-height 后仍随字号缩放。 */
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6px * var(--fs));
+  flex: none;
+  min-height: calc(40px * var(--fs));
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  padding: calc(6px * var(--fs)) calc(14px * var(--fs));
+  background: transparent;
+  color: var(--muted-ink);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(16px * var(--fs));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms, color 140ms, border-color 140ms;
+}
+
+.tab:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+}
+
+.tab[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--rule) 80%, transparent);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgb(27 16 37 / 8%);
+}
+
+.tab:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(18px * var(--fs));
+  padding: 0 calc(5px * var(--fs));
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--muted-ink);
+  font-size: calc(11px * var(--fs));
+  line-height: calc(16px * var(--fs));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tab[aria-pressed="true"] .tabCount {
+  background: color-mix(in srgb, var(--brand) 16%, transparent);
+  color: var(--cover-deep);
+}
+
+/* label 保留可访问名称，视觉上退化为搜索框外框 */
+.search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: calc(6px * var(--fs));
+  width: clamp(16rem, 22vw, 24rem);
+  max-width: 100%;
+  min-height: calc(40px * var(--fs));
+  padding: calc(6px * var(--fs)) calc(10px * var(--fs));
+  border: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+  font-size: 0;
+  cursor: text;
+}
+
+.search:focus-within {
+  border-color: var(--brand);
+  outline: 2px solid color-mix(in srgb, var(--focus) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.searchField {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  padding: calc(2px * var(--fs));
+  background: transparent;
+  color: var(--ink);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  outline: none;
+}
+
+.searchField::placeholder {
+  color: var(--muted-ink);
+  opacity: 1;
+}
+
+.searchClear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(20px * var(--fs));
+  height: calc(20px * var(--fs));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--muted-ink);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.searchClear svg {
+  display: block;
+  width: calc(9px * var(--fs));
+  height: calc(9px * var(--fs));
+}
+
+.searchClear:hover {
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  color: var(--ink);
+}
+
+/* 状态图例：纯文字圆点，无边框/底色/hover，不可点击感 */
+.guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(6px * var(--fs)) calc(14px * var(--fs));
+  margin: 0;
+  padding-top: calc(12px * var(--fs));
+  border-top: 1px solid color-mix(in srgb, var(--rule) 60%, transparent);
+  list-style: none;
+}
+
+/* flex 的 <li> 在 list-style:none 下仍会生成 ::marker 盒，Safari/Firefox 上表现为行首多一个圆点 */
+.guide li {
+  display: contents;
+}
+
+.guide li::marker {
+  content: none;
+}
+
+/* ---------- 状态胶囊 ---------- */
+
+.badge[data-status] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: calc(5px * var(--fs));
+  max-width: 100%;
+  border: 0;
+  border-radius: 999px;
+  padding: calc(2px * var(--fs)) calc(8px * var(--fs));
+  background: color-mix(in srgb, var(--tp-status, var(--brand)) 12%, var(--paper));
+  color: color-mix(in srgb, var(--tp-status, var(--brand)) 78%, #100f13);
+  font-size: calc(11px * var(--fs));
+  line-height: calc(16px * var(--fs));
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.badge[data-status] .dot {
+  display: block;
+  width: calc(6px * var(--fs));
+  height: calc(6px * var(--fs));
+  flex: none;
+  border-radius: 999px;
+  background: var(--tp-status, var(--brand));
+  /* 圆点与文字垂直居中：行盒 16px，圆点 6px，差 10px 平分上下各 5px */
+  align-self: center;
+}
+
+/* 图例复用同一份状态色：文字柔和、无胶囊外观 */
+.badgeLegend[data-status] {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted-ink);
+  font-size: calc(11px * var(--fs));
+  line-height: calc(16px * var(--fs));
+  font-weight: 400;
+}
+
+/* ---------- 赛事卡片网格 ---------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(20px * var(--fs));
+}
+
+.card[data-tournament-status] {
+  position: relative;
+  isolation: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: calc(14px * var(--fs));
+  min-width: 0;
+  overflow: visible;
+  padding: calc(20px * var(--fs)) calc(22px * var(--fs));
+  border: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  color: var(--ink);
+  transition: box-shadow 160ms, transform 160ms;
+}
+
+/* 报名中的卡：3px 品牌色左沿代替旧的顶部 3px 状态线（只在左侧，不抢标题）。 */
+.card[data-tournament-status][data-tp-signup="true"]::after {
+  content: "";
+  position: absolute;
+  inset-block: calc(16px * var(--fs));
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 0 999px 999px 0;
+  background: var(--brand);
+}
+
+.card[data-tournament-status]:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgb(27 16 37 / 12%);
+}
+
+.card[data-tournament-status]::before {
+  content: none;
+}
+
+.card[data-tp-signup="true"] {
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--rule));
+}
+
+.card[data-tournament-status] .cardBody {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: calc(10px * var(--fs));
+  z-index: auto;
+  padding: 0;
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: calc(8px * var(--fs));
+}
+
+/* 标题有 line-clamp 时不会再作为 flex item 撑高；这里只保证长名与胶囊各自收缩。 */
+.cardTop .cardTitle {
+  flex: 1 1 auto;
+}
+
+.cardTop .badge[data-status] {
+  margin-top: calc(1px * var(--fs));
+}
+
+.cardTitle {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: calc(16px * var(--fs));
+  /* 无单位行高随字号等比放大，无需再乘系数 */
+  line-height: 1.375;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(6px * var(--fs)) calc(10px * var(--fs));
+  color: var(--muted-ink);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(18px * var(--fs));
+}
+
+.tag {
+  flex: none;
+  padding: 0 calc(8px * var(--fs));
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+  color: var(--muted-ink);
+  font-size: calc(11px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.owner {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 玩家名默认是 inline-flex 基线对齐，QQ 小字是 inline-block，会把行盒撑高。 */
+.cardMeta :global([data-tournament-player-name]) {
+  display: inline;
+}
+
+.cardMeta :global([data-tournament-qq]) {
+  display: inline;
+  vertical-align: baseline;
+  /* 原组件用 leading-normal，小字行盒会撑高整行；继承行高后回到 18px。 */
+  line-height: inherit;
+}
+
+.time {
+  flex: none;
+  color: var(--cover-deep);
+  font-size: calc(11px * var(--fs));
+  line-height: calc(16px * var(--fs));
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.time[data-tp-muted="true"] {
+  color: var(--muted-ink);
+}
+
+/* 报名进度：人数在上、轨道在下，人数行与元信息行同一套 18px 行盒 */
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5px * var(--fs));
+}
+
+.progressTrack {
+  width: 100%;
+  height: calc(6px * var(--fs));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+  overflow: hidden;
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+}
+
+.card:not([data-tp-signup="true"]) .progressFill {
+  background: var(--tp-status, var(--brand));
+}
+
+.progressText {
+  margin: 0;
+  color: var(--ink);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cardActionPrimary,
+.cardActionGhost {
+  width: 100%;
+  border-radius: 8px;
+  padding: calc(8px * var(--fs)) 0;
+  font-size: calc(13px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  cursor: pointer;
+  transition: background-color 140ms, border-color 140ms;
+}
+
+.cardActionPrimary {
+  border: 1px solid var(--brand);
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+
+.cardActionPrimary:hover {
+  background: var(--cover);
+  border-color: var(--cover);
+}
+
+.cardActionGhost {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.cardActionGhost:hover {
+  background: color-mix(in srgb, var(--brand) 8%, var(--paper));
+}
+
+.cardActionPrimary:focus-visible,
+.cardActionGhost:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- 提示与空态 ---------- */
+
+/* ---------- 赛事弹窗控件（纸白紫调）---------- */
+
+/* BUTTON / PRIMARY / INPUT 三个常量在 TSX 顶部拼接使用，详情态与所有弹窗共用同一套外观。 */
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6px * var(--fs));
+  min-height: calc(40px * var(--fs));
+  min-width: calc(40px * var(--fs));
+  padding: calc(8px * var(--fs)) calc(16px * var(--fs));
+  border-radius: var(--radius-control);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms, border-color 140ms, color 140ms;
+}
+
+.control:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.control:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.controlGhost {
+  border: 1px solid color-mix(in srgb, var(--rule) 92%, transparent);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.controlGhost:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--rule));
+  background: color-mix(in srgb, var(--brand) 6%, var(--paper));
+}
+
+.controlPrimary {
+  border: 1px solid var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+.controlPrimary:hover:not(:disabled) {
+  border-color: var(--cover);
+  background: var(--cover);
+}
+
+.input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(40px * var(--fs));
+  border: 1px solid color-mix(in srgb, var(--rule) 92%, transparent);
+  border-radius: var(--radius-control);
+  padding: calc(8px * var(--fs)) calc(12px * var(--fs));
+  background: var(--paper);
+  color: var(--ink);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  outline: none;
+  transition: border-color 140ms, box-shadow 140ms;
+}
+
+.input::placeholder {
+  color: var(--muted-ink);
+  opacity: 1;
+}
+
+.input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+}
+
+.input option {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* 表单内的分组小标题与提示卡 */
+.formLegend {
+  display: block;
+  margin: 0 0 calc(6px * var(--fs));
+  color: var(--muted-ink);
+  font-size: calc(11px * var(--fs));
+  line-height: calc(16px * var(--fs));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.formHint {
+  display: grid;
+  gap: calc(4px * var(--fs));
+  margin: 0;
+  padding: calc(10px * var(--fs)) calc(14px * var(--fs));
+  border-left: 3px solid var(--brand);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: color-mix(in srgb, var(--brand) 6%, var(--wash));
+  color: var(--muted-ink);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(18px * var(--fs));
+}
+
+.formHint strong {
+  color: var(--cover-deep);
+  font-weight: 700;
+}
+
+.feedback {
+  margin: 0;
+  border-radius: 8px;
+  border: 1px solid;
+  padding: calc(12px * var(--fs)) calc(16px * var(--fs));
+  font-size: calc(13px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+
+.feedbackError {
+  border-color: color-mix(in srgb, #9f1239 35%, var(--rule));
+  background: color-mix(in srgb, #9f1239 8%, var(--paper));
+  color: color-mix(in srgb, #9f1239 70%, var(--ink));
+}
+
+.feedbackOk {
+  border-color: color-mix(in srgb, #0a5c3f 35%, var(--rule));
+  background: color-mix(in srgb, #0a5c3f 8%, var(--paper));
+  color: color-mix(in srgb, #0a5c3f 70%, var(--ink));
+}
+
+.notice {
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+
+.empty {
+  margin: 0;
+  padding: calc(56px * var(--fs)) calc(16px * var(--fs));
+  border: 1px dashed color-mix(in srgb, var(--rule) 90%, transparent);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--muted-ink);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  text-align: center;
+}
+
+/* ---------- 详情态：把深色主题的文字/描边/底色统一到纸面配色 ---------- */
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: calc(1rem * var(--fs));
+}
+
+/* 详情态正文是 Tailwind 工具类（text-sm / leading-6 等），
+   在面板内按系数放大，避免逐行给 TSX 加类名。用绝对 px 基准而非 em，
+   保证嵌套时不会层层连乘；显式 leading-* 规则排在后面，可覆盖这里的行高。 */
+.detail :global(.text-xs) { font-size: calc(12px * var(--fs)); line-height: calc(16px * var(--fs)); }
+.detail :global(.text-sm) { font-size: calc(14px * var(--fs)); line-height: calc(20px * var(--fs)); }
+.detail :global(.text-base) { font-size: calc(16px * var(--fs)); line-height: calc(24px * var(--fs)); }
+.detail :global(.text-lg) { font-size: calc(18px * var(--fs)); line-height: calc(28px * var(--fs)); }
+.detail :global(.text-xl) { font-size: calc(20px * var(--fs)); line-height: calc(28px * var(--fs)); }
+.detail :global(.leading-5) { line-height: calc(20px * var(--fs)); }
+.detail :global(.leading-6) { line-height: calc(24px * var(--fs)); }
+.detail :global(.leading-7) { line-height: calc(28px * var(--fs)); }
+
+.detail :global(.text-slate-400),
+.detail :global(.text-slate-500) {
+  color: var(--muted-ink);
+}
+
+.detail :global(.text-slate-300) {
+  color: #4a424f;
+}
+
+.detail :global(.text-slate-200),
+.detail :global(.text-slate-100) {
+  color: var(--ink);
+}
+
+.detail :global(.text-amber-300) {
+  color: var(--cover-deep);
+}
+
+.detail :global(.text-amber-200),
+.detail :global(.text-amber-100) {
+  color: #6d4a10;
+}
+
+.detail :global(.text-red-200),
+.detail :global(.text-red-300) {
+  color: #8b1a1a;
+}
+
+.detail :global(.text-emerald-200),
+.detail :global(.text-emerald-300) {
+  color: #0a5c3f;
+}
+
+.detail :global(.border-slate-800),
+.detail :global(.border-slate-700) {
+  border-color: var(--rule);
+}
+
+.detail :global(.border-amber-800),
+.detail :global(.border-amber-600) {
+  border-color: #d6b98c;
+}
+
+.detail :global(.border-emerald-800) {
+  border-color: #a9c9b9;
+}
+
+.detail :global(.border-red-800),
+.detail :global(.border-red-700) {
+  border-color: #d3a3a3;
+}
+
+.detail :global(.bg-slate-900),
+.detail :global(.bg-slate-950) {
+  background-color: color-mix(in srgb, var(--brand) 5%, #fff);
+}
+
+.detail :global(.bg-amber-950\/15),
+.detail :global(.bg-amber-950\/30),
+.detail :global(.bg-amber-950\/40) {
+  background-color: #fdf7ea;
+}
+
+.detail :global(.bg-red-950),
+.detail :global(.bg-red-950\/40) {
+  background-color: #fdf2f2;
+}
+
+.detail :global(.bg-emerald-950\/30) {
+  background-color: #f1faf5;
+}
+
+/* ---------- 断点 ---------- */
+
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   列数：舞台取 --app-stage-workspace（2K 视口 94vw≈2406 被 138rem 钳在 2208px，
+   1080P 视口 94vw≈1805px；wrap 左右 padding 各 clamp(1rem,2.2vw,2.5rem)）。
+   单卡最小可读宽度约 260px，按此排档：
+     ≥1024px 三列   → 1080P 内容宽约 1729px，单卡约 545px
+     ≥1920px 三列   → 与 1080P 同档，1080P 实测单卡约 565px（不再比 2K 更挤）
+     ≥2240px 四列   → 2K 内容宽约 2128px，单卡约 511px
+   注意：容器是 94vw（≤2208px）而不是视口宽，2240px 视口下容器仅 2105px，
+   三列会落到 660px 以上偏宽，四列在此档才平衡。
+   不改根字号（牌桌固定 1280×720 画布依赖根字号恒为 16px）。
+   ========================================================================== */
+@media (min-width: 1024px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1440px) {
+  .grid {
+    gap: calc(24px * var(--fs));
+  }
+}
+
+@media (min-width: 1920px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: calc(24px * var(--fs));
+  }
+
+  .mast {
+    padding: calc(26px * var(--fs)) calc(28px * var(--fs));
+  }
+}
+
+@media (min-width: 2240px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* 竖屏手机：收紧留白，控件保持 44px 触控高度（此处 --fs 恒为 1，仍按系数写以便统一） */
+@media (max-width: 640px) {
+  .wrap {
+    gap: calc(1rem * var(--fs));
+    padding: calc(1rem * var(--fs));
+  }
+
+  .mast {
+    align-items: stretch;
+    padding: calc(16px * var(--fs));
+    border-radius: 12px;
+  }
+
+  .mastTitle {
+    font-size: calc(26px * var(--fs));
+    line-height: calc(34px * var(--fs));
+  }
+
+  .mastSide {
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .mastSolidBtn {
+    align-self: stretch;
+    min-height: calc(44px * var(--fs));
+    text-align: center;
+  }
+
+  .search {
+    width: 100%;
+    min-height: calc(44px * var(--fs));
+  }
+
+  /* 触控目标 ≥44px：分段器 3px 内衬 + 按钮 38px（12px 行高 + 上下 11px 内边距 + 2px 描边）≈44px */
+  .tab {
+    min-height: calc(38px * var(--fs));
+    padding: calc(11px * var(--fs)) calc(12px * var(--fs));
+  }
+
+  .searchClear {
+    width: calc(24px * var(--fs));
+    height: calc(24px * var(--fs));
+  }
+
+  .shell {
+    padding: calc(12px * var(--fs));
+  }
+
+  .card[data-tournament-status] {
+    padding: calc(16px * var(--fs));
+  }
+
+  .cardActionPrimary,
+  .cardActionGhost {
+    min-height: calc(44px * var(--fs));
+    padding: calc(11px * var(--fs)) 0;
+  }
+
+  .grid {
+    gap: calc(16px * var(--fs));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mastSolidBtn,
+  .tab,
+  .searchClear,
+  .card[data-tournament-status],
+  .cardActionPrimary,
+  .cardActionGhost {
+    transition: none;
+  }
+
+  .card[data-tournament-status]:hover {
+    transform: none;
+  }
+}
