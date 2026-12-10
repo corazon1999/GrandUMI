@@ -4,7 +4,9 @@ import path from "node:path";
 
 /** 使用真实游戏页面验证私密看牌、顶底选择和终局关闭成本框。 */
 export async function verifyFeedbackPrompts(page, baseUrl, viewport) {
-  const current = await page.context().newPage();
+  const mobile = viewport.width < 600;
+  const context = await page.context().browser().newContext({ viewport, isMobile: mobile, hasTouch: mobile, serviceWorkers: "block" });
+  const current = await context.newPage();
   const errors = [];
   current.on("pageerror", error => errors.push(error.message));
   const player = name => ({ name, cardBackId: "classic", spriteMap: {}, leaderId: name,
@@ -107,6 +109,6 @@ export async function verifyFeedbackPrompts(page, baseUrl, viewport) {
       await current.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `feedback-failure-${viewport.width}.png`) });
     throw new Error(`${error.message}\n页面错误：${errors.join("；")}\n页面状态：${(await current.locator("body").innerText()).slice(0, 800)}`);
   } finally {
-    await current.close();
+    await context.close();
   }
 }
