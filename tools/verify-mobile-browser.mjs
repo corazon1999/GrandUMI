@@ -185,21 +185,29 @@ async function verifyKnowledgePropertySearch(page, baseUrl, viewport) {
   await page.goto(`${baseUrl}/layout-verification/card-playability`, { waitUntil: "domcontentloaded" });
   const search = page.getByRole("searchbox", { name: "搜索卡名、卡号或关键词" });
   await search.fill("OP14-103");
-  const moreFilters = page.locator("summary").filter({ hasText: "更多筛选" });
-  if (await moreFilters.isVisible()) await moreFilters.click();
-  const property = page.getByRole("combobox", { name: "属性", exact: true });
+  const compact = viewport.width < 1024;
+  const dialog = page.getByRole("dialog", { name: "图鉴筛选面板" });
+  const openFilters = page.getByRole("button", { name: /^筛选(?:\s|$)/ });
+  if (compact) await openFilters.click();
+  const property = (compact ? dialog : page).getByRole("combobox", { name: "属性", exact: true });
   await property.waitFor({ state: "visible" });
   await property.click();
   assert.equal(await page.getByRole("option", { name: "智", exact: true }).count(), 0, "属性列表仍显示智。");
   await page.getByRole("option", { name: "知", exact: true }).click();
   assert.equal((await property.innerText()).trim(), "知");
-  await page.locator('button[aria-label*="OP14-103"]').first().waitFor({ state: "visible" });
   const box = await property.boundingBox();
   assert.ok(box && box.x >= -1 && box.x + box.width <= viewport.width + 1,
     `属性筛选器超出视口：${JSON.stringify(box)}`);
-  if (viewport.width < 1024) assert.ok(box.width >= 44 && box.height >= 44, "属性筛选触控区不足44×44。");
+  if (compact) {
+    assert.ok(box.width >= 44 && box.height >= 44, "属性筛选触控区不足44×44。");
+    await dialog.getByRole("button", { name: /^应用筛选/ }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+  await page.locator('button[aria-label*="OP14-103"]').first().waitFor({ state: "visible" });
+  if (compact) await openFilters.click();
   await property.click();
-  await page.getByRole("option", { name: "属性：全部", exact: true }).click();
+  await page.getByRole("option", { name: compact ? "全部属性 —" : "属性：全部", exact: true }).click();
+  if (compact) await dialog.getByRole("button", { name: /^应用筛选/ }).click();
 }
 
 async function verifyHunters(page, baseUrl, viewport) {
