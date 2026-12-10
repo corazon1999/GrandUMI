@@ -27,16 +27,15 @@ const LoginPanel = dynamic(() => import("./LoginPanel"));
 const InternationalAuthPanel = dynamic(() => import("./InternationalAuthPanel"));
 
 
-/* 访客态顶栏入口：登录为暗玻璃描边按钮，注册为微光白底主按钮，与登录后顶栏工具组统一高度与圆角。
-   手机竖屏按钮撑到 44px 触控高度；≥1200px 的桌面顶栏才收回 36px 紧凑高度。 */
+/* 访客态登录和注册入口均保留 44px 的可点击高度。 */
 const PORT_BUTTON =
   "inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-[10px] border border-on-primary/16 bg-black/18 px-3.5 text-label-md " +
   "text-on-primary/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm transition-all duration-state-change hover:border-on-primary/28 hover:bg-on-primary/14 hover:text-on-primary " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-9 @[1200px]:min-w-9";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary";
 const PORT_BUTTON_PRIMARY =
-  "inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-[10px] border border-on-primary/30 bg-on-primary px-4 text-label-md " +
+  "hidden h-11 min-w-11 items-center justify-center gap-2 rounded-[10px] border border-on-primary/30 bg-on-primary px-4 text-label-md @[768px]:inline-flex " +
   "text-primary shadow-sm transition-all duration-state-change hover:bg-primary-tint " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-9 @[1200px]:min-w-9";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary";
 
 const AUTH_TITLE: Record<"signIn" | InternationalAuthView, string> = {
   signIn: "登录 GrandUMI",
@@ -186,7 +185,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
                 <span className="sr-only @[768px]:hidden">登录或注册</span>
                 <span className="hidden @[768px]:inline">登录</span>
               </Link>
-              <button type="button" onClick={() => setLoginMode("email")} className={PORT_BUTTON_PRIMARY + " " + styles.desktopRegister}>注册</button>
+              <button type="button" onClick={() => setLoginMode("email")} className={PORT_BUTTON_PRIMARY}>注册</button>
             </>
           )}
         </SiteHeader>

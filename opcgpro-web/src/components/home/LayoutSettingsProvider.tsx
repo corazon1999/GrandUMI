@@ -51,7 +51,8 @@ export default function LayoutSettingsProvider({ children }: { children: ReactNo
   const [settingsTriggerSuppressionCount, setSettingsTriggerSuppressionCount] = useState(0);
   const [gameOverlayHost, setGameOverlayHostState] = useState<HTMLDivElement | null>(null);
   const [gameOverlayQuarterTurn, setGameOverlayQuarterTurn] = useState(false);
-  const settingsTriggerVisible = !settingsOpen && pathname !== "/game" && settingsTriggerSuppressionCount === 0;
+  const settingsTriggerVisible = !settingsOpen && pathname !== "/game"
+    && pathname !== "/home" && settingsTriggerSuppressionCount === 0;
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const suppressSettingsTrigger = useCallback(() => {
     let active = true;
@@ -90,7 +91,7 @@ export default function LayoutSettingsProvider({ children }: { children: ReactNo
           onClick={openSettings}
           aria-label="打开设置"
           title="设置"
-          data-layout-settings-trigger
+          data-layout-settings-trigger="floating"
           style={{
             right: "calc(0.625rem + var(--layout-safe-right, env(safe-area-inset-right)))",
             top: "calc(0.625rem + max(var(--layout-safe-top, env(safe-area-inset-top)), var(--global-announcement-height, 0px)))",

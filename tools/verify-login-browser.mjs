@@ -23,6 +23,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
   for (const javaScriptEnabled of [false, true]) {
     const context = await browser.newContext({
       viewport, javaScriptEnabled, isMobile: viewport.width < 1024, hasTouch: viewport.width < 1024,
+      serviceWorkers: "block",
     });
     try {
       const metaCalls=await installMetaStatsFixture(context, true);
@@ -208,7 +209,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       const accountSignIn = authTabs.getByRole("tab", { name: "账号登录", exact: true });
       const emailSignUp = authTabs.getByRole("tab", { name: "邮箱注册", exact: true });
       const guestNav = guest.getByRole("navigation", { name: "访客导航" });
-      assert.equal(await guestNav.getAttribute("data-site-navigation"), "header");
+      assert.equal(await guestNav.getAttribute("data-site-navigation"), bottomNav ? "bottom" : "header");
       assert.deepEqual(await guestNav.locator(":scope > :visible").allTextContents(),
         [...(bottomNav ? ["主页"] : []), "卡牌图鉴", "构建卡组", "数据统计", "对战"]);
       const hero = guest.locator('[data-home-section="hero"]');
@@ -753,6 +754,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         }
       }
     } finally {
+      await context.unrouteAll({ behavior: "wait" });
       await context.close();
     }
   }

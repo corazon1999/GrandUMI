@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Settings, ShipWheel, Trophy } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useOptionalLayoutSettings } from "./LayoutSettingsProvider";
 import styles from "./Campaign.module.css";
 
@@ -36,8 +36,9 @@ type NavEntry = { readonly id: PrimaryPage; readonly label: string; readonly pat
 /* 桌面顶栏入口：对齐 Stitch 参考稿的 px-3 py-1.5、gap-1.5、rounded(8px)、label-md 13px。
    桌面端导航收成紧凑高度，横向触控高度由底部 Tab 栏承担。 */
 const NAV_BASE =
-  "inline-flex min-h-0 min-w-0 items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 " +
-  "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary";
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[8px] px-2 py-1.5 " +
+  "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary " +
+  "@[1200px]:min-h-0 @[1200px]:px-3";
 const NAV_IDLE =
   NAV_BASE + " text-on-primary/90 hover:bg-on-primary/10 hover:text-on-primary";
 const NAV_CURRENT =
@@ -100,7 +101,7 @@ export function SiteBottomNav({ active, actions, guest }: {
       aria-label={guest ? "访客导航" : "主要导航"}
       data-site-navigation="bottom"
       style={{ gridTemplateColumns: `repeat(${entries.length}, minmax(0,1fr))` }}
-      className="grid shrink-0 gap-0.5 border-t border-outline bg-surface px-1 py-1.5 @[1200px]:hidden"
+      className="grid shrink-0 gap-0.5 border-t border-outline bg-surface px-1 py-1.5 @[768px]:hidden"
     >
       <NavItems entries={entries} actions={actions} active={active} variant="bottom" />
     </nav>
@@ -113,12 +114,9 @@ export function SiteHeader({ active, actions, guest = false, children }: {
   guest?: boolean;
   children?: ReactNode;
 }) {
-  const layoutSettings = useOptionalLayoutSettings();
-  const suppressSettingsTrigger = layoutSettings?.suppressSettingsTrigger;
-  const openSettings = layoutSettings?.openSettings;
-  useEffect(() => suppressSettingsTrigger?.(), [suppressSettingsTrigger]);
+  const openSettings = useOptionalLayoutSettings()?.openSettings;
 
-  const entries = actions.tournaments ? playerEntries : publicEntries;
+  const entries = (actions.tournaments ? playerEntries : publicEntries).filter(({ id }) => id !== "home");
   const brand = (
     <>
       <ShipWheel aria-hidden="true" className={styles.brandMark + " size-8 shrink-0 @[1200px]:size-9"} strokeWidth={1.7} />
@@ -140,20 +138,18 @@ export function SiteHeader({ active, actions, guest = false, children }: {
       data-cover={active === "home"}
       className="header-gradient sticky top-0 z-40 shrink-0 border-b border-primary-dark text-on-primary shadow-sm"
     >
-      {/* pr-16 是顶栏右侧给设置入口预留的窄带；齿轮在手机端绝对定位落进这条带里，
-          桌面端回到内联，右侧内边距归零，保持桌面顶栏原样。 */}
-      <div className="relative flex h-14 min-w-0 items-center gap-2 px-3 @[1200px]:h-16 @[1200px]:gap-6 @[1200px]:px-page-margin">
+      <div className="relative flex h-14 min-w-0 items-center gap-2 px-3 @[768px]:grid @[768px]:h-auto @[768px]:grid-cols-[minmax(0,1fr)_auto] @[768px]:py-1 @[1200px]:flex @[1200px]:h-16 @[1200px]:gap-6 @[1200px]:px-page-margin @[1200px]:py-0">
         {typeof actions.home === "string"
           ? <Link href={actions.home} aria-label="返回首页" aria-current={homeCurrent} className={brandClass}>{brand}</Link>
           : <button type="button" onClick={actions.home} aria-label="返回首页" aria-current={homeCurrent} className={brandClass}>{brand}</button>}
         <nav
           aria-label={guest ? "访客导航" : "主要导航"}
           data-site-navigation="header"
-          className="hidden min-w-0 items-center gap-1 @[1200px]:flex"
+          className="col-span-2 row-start-2 hidden min-w-0 items-center gap-1 @[768px]:flex"
         >
           <NavItems entries={entries} actions={actions} active={active} variant="header" />
         </nav>
-        <div className="ml-auto flex min-w-0 shrink items-center gap-2 pr-16 @[1200px]:pr-0">
+        <div className="col-start-2 row-start-1 ml-auto flex shrink-0 items-center gap-2">
           {actions.tournaments && (
             <button
               type="button"
@@ -161,7 +157,7 @@ export function SiteHeader({ active, actions, guest = false, children }: {
               title="赛事"
               aria-current={active === "tournaments" ? "page" : undefined}
               onClick={actions.tournaments}
-              className={"size-11 shrink-0 @[1200px]:hidden " + (active === "tournaments" ? NAV_CURRENT : NAV_IDLE)}
+              className={"size-11 shrink-0 @[768px]:hidden " + (active === "tournaments" ? NAV_CURRENT : NAV_IDLE)}
             >
               <Trophy size={18} aria-hidden="true" />
             </button>
@@ -173,7 +169,8 @@ export function SiteHeader({ active, actions, guest = false, children }: {
               onClick={openSettings}
               aria-label="打开设置"
               title="设置"
-              className="group absolute right-3 top-1/2 inline-flex size-11 shrink-0 -translate-y-1/2 items-center justify-center rounded-[10px] border border-on-primary/14 bg-black/18 text-on-primary/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm transition-all duration-state-change hover:border-on-primary/28 hover:bg-on-primary/14 hover:text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:static @[1200px]:size-9 @[1200px]:translate-y-0"
+              data-layout-settings-trigger="header"
+              className="group inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-on-primary/14 bg-black/18 text-on-primary/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm transition-all duration-state-change hover:border-on-primary/28 hover:bg-on-primary/14 hover:text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:size-9"
             >
               <Settings
                 aria-hidden="true"

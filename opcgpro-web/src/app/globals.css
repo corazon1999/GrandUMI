@@ -105,7 +105,7 @@ body[data-modal-open-count] [data-game-fullscreen-trigger] {
 }
 
 /* 页面已渲染 SiteHeader（内置顶栏设置按钮）时，首帧即隐藏全局浮动齿轮，避免水合前闪现叠加。 */
-html:has([data-site-header]) [data-layout-settings-trigger] {
+html:has([data-site-header]) [data-layout-settings-trigger="floating"] {
   display: none;
 }
 

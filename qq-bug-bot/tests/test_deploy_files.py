@@ -561,12 +561,16 @@ class DeployFileTests(unittest.TestCase):
             BOT_DIR / "configure-github-token.ps1",
             BOT_DIR / "export-live-qq-whitelist.ps1",
             BOT_DIR / "agent-worker.example.json",
-            BOT_DIR / "一键导出QQ白名单.md",
         ]
         for path in files:
             content = path.read_text(encoding="utf-8-sig")
             self.assertIn(expected, content, path.name)
             self.assertNotIn(legacy, content, path.name)
+
+        guide = (BOT_DIR / "一键导出QQ白名单.md").read_text(encoding="utf-8-sig")
+        self.assertIn("-SshTarget 'root@已核对的机器人主机'", guide)
+        self.assertNotIn(expected, guide)
+        self.assertNotIn(legacy, guide)
 
     def test_Bug工作器隐藏常驻且停止旧实例(self):
         installer = (BOT_DIR / "install-agent-worker.ps1").read_text(

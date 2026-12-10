@@ -322,13 +322,13 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
 /* 弹窗统一为参考稿的细描边纸面卡片，不再用 4px 品牌色顶边。 */
 .theme :global([data-modal-dialog]) { border: 1px solid var(--rule); box-shadow: 0 14px 48px #19132142; }
 /* 设置齿轮跟随浅色纸面：白底细描边，hover 转主色。原先是写死的深紫底 + 白字。 */
-.theme :global([data-layout-settings-trigger]) {
+.theme :global([data-layout-settings-trigger="floating"]) {
   background: color-mix(in srgb, var(--paper) 95%, transparent);
   border: 1px solid var(--rule);
   border-radius: 50%;
   color: var(--ink);
 }
-.theme :global([data-layout-settings-trigger]):hover {
+.theme :global([data-layout-settings-trigger="floating"]):hover {
   border-color: var(--brand);
   color: var(--brand);
 }
