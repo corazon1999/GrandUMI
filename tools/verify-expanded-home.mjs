@@ -11,7 +11,7 @@ const eb06Count = eb06.filter(card => !isSubscriptOneHiddenByDefault(card)).leng
 /** 在发布构建中验证真实路由、页面密度和匿名组卡。 */
 export async function verifyExpandedHome(browser, baseUrl, viewport) {
   const mobile = viewport.width < 640;
-  const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile });
+  const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, serviceWorkers: "block" });
   try {
     await context.route("**/backend/auth/status", route => route.fulfill({ json: {} }));
     const statsCalls = await installMetaStatsFixture(context);
@@ -47,6 +47,10 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       }));
     }));
     // 首屏图片可能先于 React 接管就返回 404，必须仍能显示同一张卡的高清 WebP。
+    // 卡图资源在仓库外部署。用仓库内的 WebP 模拟成功响应，保留回退 URL 和解码断言。
+    const fallbackImage = await readFile(new URL("../opcgpro-web/public/sprites-thumb/CardBack.webp", import.meta.url));
+    await page.route("**/cards-webp/**", route =>
+      route.fulfill({ contentType: "image/webp", body: fallbackImage }));
     await page.route("**/cards-thumb/catalog-v1/**/EB06-001.avif*", route => route.fulfill({ status: 404 }));
     await page.goto(baseUrl + "/home", { waitUntil: "load" });
     const landing = page.locator("[data-home-landing]");
@@ -292,6 +296,8 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
         const catalog = new URL(route.request().url()).searchParams.get("catalog");
         return route.fulfill({ json: catalog ? [addition] : { contentRelease, artManifest: "builtin" } });
       });
+      // 模拟切回前台，确认热更新可以即时检查，无需等待大厅的轮询周期。
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await eb06Tab.click();
       await eb06Tab.getByText("· " + (eb06Count + 1), { exact: true }).waitFor();
       await recent.getByRole("button", { name: /在线收录验证 EB06-999 详情/ }).click();
@@ -304,16 +310,18 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
     // 旧模板分享链接仍可直接载入完整卡组。
     await page.goto(baseUrl + "/home?view=builder&new=1&template=green-mihawk");
     await page.waitForURL(url => url.pathname === "/home" && url.searchParams.get("view") === "builder" && url.searchParams.get("template") === "green-mihawk");
-    await page.getByText("50/50", { exact: true }).waitFor();
-    assert.equal(await page.getByRole("textbox", { name: "卡组名称" }).inputValue(), "绿色米霍克");
     const builder = page.locator("[data-deck-workspace]");
+    if (mobile) await page.locator("[data-deck-mobile-nav]").getByRole("tab", { name: /^卡组/ }).click();
+    const deckStatus = builder.locator('[aria-label="卡组状态与操作栏"]');
+    await deckStatus.getByText("50/50", { exact: true }).waitFor();
+    assert.equal(await deckStatus.getByRole("textbox", { name: "卡组名称" }).inputValue(), "绿色米霍克");
     const minus = builder.getByRole("button", { name: /^减少一张/ }).first();
     const plusLabel = (await minus.getAttribute("aria-label")).replace("减少一张", "增加一张");
     if (!mobile) await builder.locator("[data-deck-card-grid-item]").first().hover();
     await minus.click();
-    await builder.getByText("49/50", { exact: true }).waitFor();
+    await deckStatus.getByText("49/50", { exact: true }).waitFor();
     await builder.getByRole("button", { name: plusLabel, exact: true }).click();
-    await builder.getByText("50/50", { exact: true }).waitFor();
+    await deckStatus.getByText("50/50", { exact: true }).waitFor();
     assert.equal(new URL(page.url()).pathname, "/home");
     await builder.getByText(/OP14-020.*仅限私人对战/).waitFor();
     assert.ok(await builder.getByRole("button", { name: "保存卡组", exact: true }).isDisabled());
@@ -331,18 +339,26 @@ export async function verifyExpandedHome(browser, baseUrl, viewport) {
       await login.getByLabel("密码", { exact: true }).fill("test-preview-password");
       await login.getByRole("button", { name: "登录", exact: true }).click();
       await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
-      const banner = page.locator("[data-lobby-workspace] header").filter({ has: page.getByRole("heading", { name: "对战大厅", exact: true }) });
-      const illustration = banner.locator("section img");
-      await illustration.evaluate(img => img.decode());
-      assert.ok(await illustration.evaluate(img => {
-        const gallery = img.closest("section");
-        const frame = img.closest("[data-running]");
-        return img.currentSrc.includes("/volume-art-hd/") && getComputedStyle(gallery).pointerEvents === "none"
-          && getComputedStyle(gallery).maskImage.includes("linear-gradient")
-          && getComputedStyle(frame).maskImage.includes("linear-gradient");
-      }), "大厅高清插画应在水平与垂直边缘渐隐");
-      assert.equal(await banner.locator("section :is(a, button)").count(), 0);
-      await banner.getByRole("button", { name: /当前卡组/ }).click({ trial: true });
+      const lobby = page.locator("[data-lobby-workspace]");
+      if (mobile) {
+        const deck = lobby.getByRole("button", { name: /当前卡组/ });
+        await deck.click({ trial: true });
+        assert.ok(await deck.evaluate(button => getComputedStyle(button.parentElement).position === "sticky"),
+          "手机大厅应保持当前卡组操作置顶");
+      } else {
+        const banner = lobby.locator("header");
+        const illustration = banner.locator("section img");
+        await illustration.evaluate(img => img.decode());
+        assert.ok(await illustration.evaluate(img => {
+          const gallery = img.closest("section");
+          const frame = img.closest("[data-running]");
+          return img.currentSrc.includes("/volume-art-hd/") && getComputedStyle(gallery).pointerEvents === "none"
+            && getComputedStyle(gallery).maskImage.includes("linear-gradient")
+            && getComputedStyle(frame).maskImage.includes("linear-gradient");
+        }), "大厅高清插画应在水平与垂直边缘渐隐");
+        assert.equal(await banner.locator("section :is(a, button)").count(), 0);
+        await banner.getByRole("button", { name: /当前卡组/ }).click({ trial: true });
+      }
     }
     assert.deepEqual(errors, []);
     console.log("首页四个区块、固定顶栏、批次直达、统计与更新详情、模板链接和对战入口通过 " + viewport.width + "×" + viewport.height);

@@ -75,6 +75,9 @@ function NavItems({ entries, actions, active, variant }: {
               ? "w-full truncate text-center text-[10px] font-semibold leading-[14px]"
               : "whitespace-nowrap text-label-md leading-[18px]"}
             >{label}</span>
+            {variant === "bottom" && current && (
+              <span aria-hidden="true" className="h-0.5 w-3 rounded-full bg-current" />
+            )}
           </>
         );
         const className = current
