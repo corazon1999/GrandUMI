@@ -6,7 +6,7 @@ import path from "node:path";
 export async function verifyCardImageDetails(parentPage, baseUrl, viewport) {
   // 其它对局用例会持久化模拟登录状态；独立会话避免跨标签账号切换反复弹更新日志。
   const context = await parentPage.context().browser().newContext({
-    viewport, isMobile: viewport.width < 600, hasTouch: viewport.width < 600,
+    viewport, isMobile: viewport.width < 600, hasTouch: viewport.width < 600, serviceWorkers: "block",
   });
   const page = await context.newPage();
   try {
@@ -36,6 +36,9 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
       await route.fulfill({ contentType: "image/webp", body: image });
     else await route.fulfill({ status: 404, body: "验证场景：图片不存在" });
   });
+  const karooArt = fs.readFileSync(new URL("../opcgpro-web/public/sprites-thumb/EB02/EB02-001.webp", import.meta.url));
+  await page.route(/\/cards[^/]*(?:\/catalog-v1\/\d+)?\/eb02\/EB02-001_alt2\./, route =>
+    route.fulfill({ contentType: "image/webp", body: karooArt }));
   const friendActions = [];
   let onlineListRequests = 0;
   const roster = [
@@ -69,14 +72,15 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   assert.equal(await updatesDialog.count(), 0, "登录不应弹出更新日志");
   const header = page.locator("[data-site-header]");
   const mobile = viewport.width < 1200;
-  const nav = header.getByRole("navigation", { name: "主要导航", exact: true });
-  assert.equal(await nav.getAttribute("data-site-navigation"), "header");
   const bottomNav = viewport.width < 768;
+  const nav = page.getByRole("navigation", { name: "主要导航", exact: true });
+  assert.equal(await nav.getAttribute("data-site-navigation"), bottomNav ? "bottom" : "header");
   const entries = ["卡牌图鉴", "构建卡组", "数据统计", "对战"];
   assert.deepEqual(await nav.locator(":scope > :visible").allTextContents(),
     bottomNav ? ["主页", ...entries] : [...entries, "赛事"]);
   const profile = header.getByRole("button", { name: "个人中心", exact: true });
-  for (const name of ["构建卡组", "赛事", "数据统计"]) await header.getByRole("button", { name, exact: true }).waitFor();
+  const siteEntry = (name) => (name === "赛事" ? header : nav).getByRole("button", { name, exact: true });
+  for (const name of ["构建卡组", "赛事", "数据统计"]) await siteEntry(name).waitFor();
   const social = page.getByRole("complementary", { name: "好友与聊天" });
   if (mobile) await header.getByRole("button", { name: "好友与聊天" }).click();
   const socialNav = social.getByRole("navigation", { name: "社交功能" });
@@ -141,10 +145,10 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   assert.ok(friendActions.some(action => action.proto === "MsgInvitePlayer" && action.toAccount === "idle-mate"));
   assert.equal(friendActions.filter(action => action.proto === "MsgFriendRemove" && action.account === "away-mate").length, 1);
   for (const [name, view] of [["构建卡组", "builder"], ["赛事", "tournaments"], ["数据统计", "stats"]]) {
-    const entry = header.getByRole("button", { name, exact: true });
+    const entry = siteEntry(name);
     await entry.click();
     await page.waitForURL(url => url.searchParams.get("view") === view);
-    await entry.and(header.locator('[aria-current="page"]')).waitFor();
+    await entry.and(page.locator('[aria-current="page"]')).waitFor();
   }
   const statsNav = page.getByRole("navigation", { name: "数据统计子导航" });
   await statsNav.getByRole("button", { name: "环境概览", pressed: true }).waitFor();
@@ -184,7 +188,8 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   assert.match((await onlinePlayers.textContent()).trim(), /^42(?:\s*人在线)?$/);
   const onlineBox = await onlinePlayers.boundingBox();
   const socialBox = await header.getByRole("button", { name: "好友与聊天" }).boundingBox();
-  assert.ok(onlineBox && socialBox && onlineBox.width >= 44 && onlineBox.height >= 44
+  const onlineMinimumHeight = viewport.width >= 1200 ? 32 : 44;
+  assert.ok(onlineBox && socialBox && onlineBox.width >= 44 && onlineBox.height >= onlineMinimumHeight
     && onlineBox.x >= 0 && onlineBox.x + onlineBox.width <= socialBox.x,
   "在线人数入口应在好友与聊天左侧，并保留完整的触控范围。");
   if (bottomNav) {

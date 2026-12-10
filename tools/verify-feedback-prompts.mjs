@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 /** 使用真实游戏页面验证私密看牌、顶底选择和终局关闭成本框。 */
@@ -21,6 +22,10 @@ export async function verifyFeedbackPrompts(page, baseUrl, viewport) {
       extra: { sourceNumber: "ST20-003", choiceCards: [{ id: "private-life", number: "OP15-004" }] } } };
   const actions = [];
   let socket;
+  // 使用仓库内的同一卡图，避免浏览器验证依赖独立部署的派生图目录。
+  const privateLifeArt = await readFile(new URL("../opcgpro-web/public/sprites-thumb/OP15/OP15-004.webp", import.meta.url));
+  await current.route(/\/cards-thumb\/op15\/OP15-004\.webp(?:\?|$)/, route =>
+    route.fulfill({ contentType: "image/webp", body: privateLifeArt }));
   // 只替换游戏连接，开发服务器的热更新连接继续正常工作。
   await current.routeWebSocket("**/ws", connection => {
     socket = connection;
