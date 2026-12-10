@@ -36,9 +36,13 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
       let revokedSession = null;
       // 登录夹具只依赖站内资源，禁用脚本时也不会等待第三方卡图 CDN。
       const fixtureOrigin = new URL(baseUrl).origin;
-      await context.route("**/*", (route) => {
-        const url = new URL(route.request().url());
-        return url.origin === fixtureOrigin ? route.fallback() : route.abort();
+      await context.route(url => url.origin !== fixtureOrigin, async route => {
+        try {
+          await route.abort();
+        } catch (error) {
+          // 页面切换可能已经取消同一个图片请求。
+          if (!error.message.includes("Route is already handled!")) throw error;
+        }
       });
       await context.route("**/backend/auth/**", async (route) => {
         const endpoint = new URL(route.request().url()).pathname;

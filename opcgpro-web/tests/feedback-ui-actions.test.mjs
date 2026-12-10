@@ -78,7 +78,7 @@ test("低频对局工具统一收进左下更多菜单并移除右侧独立入�
   assert.match(menu, /举报对手/);
   assert.match(menu, /<PlayerSafetyActions[\s\S]*?currentOpponent[\s\S]*?renderActions=/);
   assert.match(safety, /renderActions\?: \(controller: PlayerSafetyActionController\)/);
-  assert.match(settingsProvider, /pathname !== "\/game" && settingsTriggerSuppressionCount === 0/);
+  assert.match(settingsProvider, /pathname !== "\/game"\s*&& pathname !== "\/home"\s*&& settingsTriggerSuppressionCount === 0/);
   assert.match(settingsProvider, /setSettingsTriggerSuppressionCount\(\(count\) => count \+ 1\)/);
   assert.match(settingsProvider, /setSettingsTriggerSuppressionCount\(\(count\) => Math\.max\(0, count - 1\)\)/);
   assert.match(menu, /useEffect\(\(\) => suppressSettingsTrigger\(\), \[suppressSettingsTrigger\]\)/);

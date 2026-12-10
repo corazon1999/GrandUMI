@@ -4,15 +4,17 @@ import test from "node:test";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("全站顶栏预留设置空间，构筑工作区继承公告偏移", async () => {
-  const [header, guest, main, info] = await Promise.all([
+test("全站顶栏内置设置入口，构筑工作区继承公告偏移", async () => {
+  const [header, styles, guest, main, info] = await Promise.all([
     readSource("../src/components/home/SiteNavigation.tsx"),
+    readSource("../src/app/globals.css"),
     readSource("../src/components/home/GuestHome.tsx"),
     readSource("../src/components/home/MainPanel.tsx"),
     readSource("../src/components/deck-editor/DeckInfoPanel.tsx"),
   ]);
   assert.match(header, /data-site-header/);
-  assert.match(header, /pr-16/);
+  assert.match(header, /onClick=\{openSettings\}[\s\S]*?data-layout-settings-trigger="header"/);
+  assert.match(styles, /html:has\(\[data-site-header\]\) \[data-layout-settings-trigger="floating"\]\s*\{\s*display: none;/);
   assert.match(guest, /--global-announcement-height/);
   assert.match(main, /--global-announcement-height/);
   assert.match(info, /data-deck-toolbar-actions/);
