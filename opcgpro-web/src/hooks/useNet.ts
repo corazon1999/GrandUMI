@@ -2,14 +2,30 @@
 
 import { useEffect } from "react";
 import { NetManager } from "@/net/NetManager";
-import { registerHomeProtocols } from "@/net/HomeProtocol";
+import { getSavedLoginAccount, registerHomeProtocols } from "@/net/HomeProtocol";
 import { registerGameProtocols } from "@/net/GameProtocol";
 import { eventBus } from "@/net/eventBus";
 import type { ConnectionState } from "@/net/eventBus";
 import { useNetStore } from "@/store/netStore";
+import { useGameStore } from "@/store/gameStore";
 import { getWebSocketEndpoints, refreshWebSocketEndpoints } from "@/net/wsEndpoint";
 
 let protocolsRegistered = false;
+
+/** 只在可重领的真人对局中等待对手时允许因持续卡顿换线。 */
+function canSwitchForLatency() {
+  const net = useNetStore.getState();
+  const game = useGameStore.getState();
+  return net.loggedIn && net.spectateState === "idle" && net.roomOperation === "idle"
+    && net.matchState !== "submitting" && net.matchState !== "matching"
+    && game.snapshotConnectionEpoch === net.connectionEpoch && game.mode === "Player"
+    && game.viewerKind === "player" && !!game.roomId && !game.practice && game.matchKind !== "Bot"
+    && game.openingStage === "Playing" && !game.currentTurn && !game.isGameOver
+    && !game.pendingPrompt && !game.battle && !game.isPending && !game.inactivityWarningActive
+    && !game.drawRequestPendingFromOpponent && !game.drawRequestPendingFromMe
+    && game.operationClockActive !== "my" && game.inactivityActive !== "my"
+    && getSavedLoginAccount() === net.account;
+}
 
 /** 仅初始化协议、网络事件监听与首次连接，不订阅 netStore 状态，避免根组件频繁重渲染。 */
 export function useNetBootstrap() {
@@ -29,15 +45,16 @@ export function useNetBootstrap() {
       useNetStore.getState().setReconnectCountdown(seconds);
     };
     const onBrowserOnline = () => {
-      if (!NetManager.isConnected) NetManager.retryNow(getWebSocketEndpoints());
+      NetManager.handleForegroundResume(getWebSocketEndpoints());
     };
     const onForegroundResume = () => {
       if (document.visibilityState === "visible") {
         NetManager.handleForegroundResume(getWebSocketEndpoints());
-      }
+      } else NetManager.handleBackground();
     };
     const onPageShow = () => NetManager.handleForegroundResume(getWebSocketEndpoints());
 
+    NetManager.setLatencySwitchGuard(canSwitchForLatency);
     eventBus.on("stateChange", onStateChange);
     eventBus.on("reconnectCountdown", onReconnectCountdown);
     window.addEventListener("online", onBrowserOnline);
@@ -52,6 +69,7 @@ export function useNetBootstrap() {
 
     return () => {
       disposed = true;
+      NetManager.setLatencySwitchGuard(null);
       eventBus.off("stateChange", onStateChange);
       eventBus.off("reconnectCountdown", onReconnectCountdown);
       window.removeEventListener("online", onBrowserOnline);

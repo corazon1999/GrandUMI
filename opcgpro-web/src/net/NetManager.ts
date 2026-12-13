@@ -1,6 +1,6 @@
 import { eventBus, type ConnectionState } from "./eventBus";
 import { EndpointPreferences } from "./endpointPreference";
-import type { MsgBase, MsgGameState, MsgGameStateDelta, MsgPing, MsgRequestState } from "@/types/net";
+import type { MsgBase, MsgGameState, MsgGameStateDelta, MsgPing, MsgRequestState, MsgSecret } from "@/types/net";
 import {
   DEFAULT_SESSION_REPLACED_NOTICE,
   SESSION_REPLACED_CLOSE_CODE,
@@ -11,6 +11,20 @@ export const CLIENT_VERSION = "0.999";
 
 // WebSocket 服务器地址，通过环境变量配置
 const DEFAULT_WS_URL = "ws://localhost:8080/ws";
+const handshake: MsgSecret = {
+  proto: "MsgSecret",
+  vesion: CLIENT_VERSION,
+  supportsStateDelta: true,
+  supportsOpeningPreparation: true,
+};
+
+interface StandbyConnection {
+  socket: WebSocket;
+  url: string;
+  startedAt: number;
+  purpose: "silence" | "latency";
+  handshake?: { reply: MsgSecret; elapsedMs: number };
+}
 
 export interface NetworkDiagnostics {
   endpointHost: string;
@@ -41,6 +55,13 @@ interface EndpointHealth {
 class NetManagerClass {
   private ws: WebSocket | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private heartbeatDeadline: ReturnType<typeof setTimeout> | null = null;
+  private warmupTimer: ReturnType<typeof setTimeout> | null = null;
+  private standby: StandbyConnection | null = null;
+  private probeTimeout: ReturnType<typeof setTimeout> | null = null;
+  private nextProbeAt = 0;
+  private nextWarmupAt = 0;
+  private canSwitchForLatency: (() => boolean) | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectCountdownTimer: ReturnType<typeof setInterval> | null = null;
   private connectionTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
@@ -67,6 +88,9 @@ class NetManagerClass {
   private readonly LOGIN_RECOVERY_TIMEOUT_MS = 10_000;
   private readonly HEARTBEAT_INTERVAL_MS = 5_000;
   private readonly HEARTBEAT_TIMEOUT_MS = 8_000;
+  private readonly STANDBY_LEAD_MS = 2_500;
+  private readonly SLOW_RTT_MS = 1_500;
+  private readonly FAST_RTT_MS = 500;
   private readonly CIRCUIT_FAILURE_THRESHOLD = 2;
   private readonly CIRCUIT_OPEN_MS = 45_000;
   /// 标记重连：握手完成后会自动触发 reconnected 事件，由 NetProvider 决定是否重新登录 + 请求状态
@@ -74,7 +98,7 @@ class NetManagerClass {
   private manualClose = false;
   private socketGeneration = 0;
   private lossNotified = false;
-  private lastPongAt = 0;
+  private lastHeartbeatAt = -Infinity;
   private pingSequence = 0;
   private pendingPings = new Map<string, number>();
   private rttSamples: number[] = [];
@@ -101,6 +125,11 @@ class NetManagerClass {
 
   get isHandshaking(): boolean {
     return this._state === "handshaking";
+  }
+
+  /** 由对局层判断是否正处在可恢复的空闲阶段。默认禁止仅因高延迟主动切换。 */
+  setLatencySwitchGuard(guard: (() => boolean) | null) {
+    this.canSwitchForLatency = guard;
   }
 
   getDiagnostics(): NetworkDiagnostics {
@@ -204,12 +233,13 @@ class NetManagerClass {
     this.setState(isReconnectAttempt ? "reconnecting" : "connecting");
 
     const generation = ++this.socketGeneration;
-    this.connectionStartedAt = now();
+    const standby = this.takeStandby(url);
+    this.connectionStartedAt = standby?.startedAt ?? now();
     this.resetConnectionMeasurements();
     let socket: WebSocket;
 
     try {
-      socket = new WebSocket(url);
+      socket = standby?.socket ?? new WebSocket(url);
       this.ws = socket;
     } catch {
       this.onConnectionFailed();
@@ -222,12 +252,7 @@ class NetManagerClass {
       if (!this.isCurrentSocket(socket, generation)) return;
       if (!isReconnectAttempt) this.setState("handshaking");
       // 连接后立即发送握手消息（对应 C# ConnectCallback 中的 SecretRequest）
-      this.sendOn(socket, {
-        proto: "MsgSecret",
-        vesion: CLIENT_VERSION,
-        supportsStateDelta: true,
-        supportsOpeningPreparation: true,
-      } as MsgBase);
+      this.sendOn(socket, handshake);
     };
 
     socket.onclose = (event) => {
@@ -282,9 +307,12 @@ class NetManagerClass {
         console.warn("[NetManager] 消息解析失败:", e.data.slice(0, 200));
       }
     };
+
+    // 预连接只缓存握手回包。接管后才允许正常分发，沿用原有登录和房间恢复流程。
+    if (standby?.handshake) this.onMessage(standby.handshake.reply, standby.handshake.elapsedMs);
   }
 
-  private onMessage(msg: MsgBase) {
+  private onMessage(msg: MsgBase, handshakeMs?: number) {
     if (msg.proto === "MsgSessionReplaced") {
       this.stopForSessionReplacement(
         (msg as { reason?: string; logStr?: string }).reason
@@ -295,26 +323,7 @@ class NetManagerClass {
 
     // 心跳回包：直接处理，不入队
     if (msg.proto === "MsgPing") {
-      this.lastPongAt = Date.now();
-      const ping = msg as MsgPing;
-      if (ping.id) {
-        const startedAt = this.pendingPings.get(ping.id);
-        this.pendingPings.delete(ping.id);
-        if (startedAt !== undefined) {
-          const rtt = now() - startedAt;
-          pushBounded(this.rttSamples, rtt);
-          if (typeof document === "undefined" || document.visibilityState === "visible") {
-            pushBounded(this.endpointRttSamples, rtt);
-            this.endpointPreferences.recordRtt(this.url, percentile(this.endpointRttSamples.slice(-5), 0.5) ?? rtt);
-          }
-          if (this.rttReportedGeneration !== this.socketGeneration
-            || (this.unsentActionSamples.length > 0 && now() - this.lastDiagnosticsAt >= 60_000)) {
-            this.rttReportedGeneration = this.socketGeneration;
-            this.reportNetworkDiagnostics();
-          }
-          if (rtt >= 80) console.info(`[延迟] WebSocket RTT ${rtt.toFixed(1)}ms`);
-        }
-      }
+      this.receiveHeartbeat(msg as MsgPing);
       return;
     }
 
@@ -324,15 +333,14 @@ class NetManagerClass {
         this.clearConnectionTimeout();
         this.endpointFailuresInCycle = 0;
         const isReconnect = this.wasConnectedBefore;
-        this.handshakeMs = Math.max(0, now() - this.connectionStartedAt);
+        this.handshakeMs = handshakeMs ?? Math.max(0, now() - this.connectionStartedAt);
         this.markEndpointSuccess(this.url);
         if (isReconnect) this.reconnectCount++;
         this.reconnectAttempts = 0;
         this.wasConnectedBefore = true;
         this.lossNotified = false;
-        this.lastPongAt = Date.now();
         this.stateDeltaEnabled = Boolean((msg as { stateDeltaEnabled?: boolean }).stateDeltaEnabled);
-        this.startHeartbeat();
+        if (!this.startHeartbeat()) return;
         this.setState(isReconnect ? "recovering" : "connected");
         eventBus.emit("connectSucc");
         if (isReconnect) eventBus.emit("reconnected");
@@ -400,20 +408,33 @@ class NetManagerClass {
     this.setState("connected");
   }
 
-  /** 浏览器从后台或休眠恢复时立即验证当前连接，坏连接不再等待下一轮定时心跳。 */
+  /** 后台定时器可能被冻结，跨越后台的心跳不能用于判定失联或评估线路。 */
+  handleBackground() {
+    this.clearHeartbeatDeadline();
+    this.discardStandby();
+    this.pendingPings.clear();
+    this.endpointRttSamples = [];
+    this.lastHeartbeatAt = -Infinity;
+  }
+
+  /** 恢复时用新心跳验证旧连接，合并连续的联网、可见性和页面显示事件。 */
   handleForegroundResume(url?: string | readonly string[]) {
+    if (this.manualClose || this._state === "disconnected") return;
     if (url !== undefined) {
       this.endpoints = this.rankEndpoints(normalizeEndpoints(url));
       this.endpointIndex = this.endpoints.indexOf(this.url);
+      if (this.standby && !this.endpoints.includes(this.standby.url)) this.discardStandby();
     }
     const socket = this.ws;
-    if (socket?.readyState === WebSocket.OPEN && this._state === "recovering") return;
-    if (socket?.readyState === WebSocket.OPEN && this.isConnected) {
-      if (Date.now() - this.lastPongAt > 20_000) {
-        this.abandonTimedOutSocket(socket, 4003, "页面恢复时心跳已过期");
-      } else {
-        this.sendHeartbeat(socket);
-      }
+    if (socket && socket.readyState <= WebSocket.OPEN) {
+      if (this.isConnected && socket.readyState === WebSocket.OPEN) this.sendHeartbeat(socket);
+      return;
+    }
+    if (this.reconnectTimer !== null) {
+      this.clearReconnectTimers();
+      if (this.endpointIndex < 0) this.endpointIndex = 0;
+      this.url = this.endpoints[this.endpointIndex];
+      this.openSocket(this.url);
       return;
     }
     this.retryNow(this.endpoints);
@@ -466,6 +487,7 @@ class NetManagerClass {
     this.endpointFailuresInCycle = 0;
     this.endpointIndex = this.findNextEndpointIndex();
     this.url = this.endpoints[this.endpointIndex];
+    this.discardStandby();
     this.scheduleReconnect();
   }
 
@@ -483,11 +505,12 @@ class NetManagerClass {
     const reason = waitingForLogin ? "恢复登录超时" : "连接握手超时";
     this.connectionTimeoutTimer = setTimeout(() => {
       if (!this.isCurrentSocket(socket, generation)) return;
-      this.abandonTimedOutSocket(socket, waitingForLogin ? 4004 : 4001, reason);
+      this.failOver(socket, waitingForLogin ? 4004 : 4001, reason);
     }, timeoutMs);
   }
 
-  private abandonTimedOutSocket(socket: WebSocket, code: number, reason: string) {
+  private failOver(socket: WebSocket, code: number, reason: string) {
+    if (this.ws !== socket) return;
     console.warn(`[NetManager] ${reason}，准备切换线路：${this.url}`);
     // 先脱离旧连接，网络中断时浏览器可能迟迟收不到关闭回执。
     this.ws = null;
@@ -499,11 +522,11 @@ class NetManagerClass {
     this.lastDisconnectReason = reason;
     this.notifyConnectionLoss();
     try {
-      socket.close(code, reason);
-    } catch {
-      // 浏览器可能已经回收异常连接，仍继续恢复。
+      // 已经握手的备用线路可以立即发送原账号恢复请求，尽量缩短服务端感知的离线时间。
+      this.onConnectionFailed();
+    } finally {
+      try { socket.close(code, reason); } catch { /* 浏览器可能已经回收异常连接。 */ }
     }
-    this.onConnectionFailed();
   }
 
   private scheduleReconnect() {
@@ -535,30 +558,150 @@ class NetManagerClass {
   private startHeartbeat() {
     this.stopHeartbeat();
     const socket = this.ws;
-    if (!socket) return;
+    if (!socket) return false;
+    this.pingTimer = setInterval(() => this.sendHeartbeat(socket), this.HEARTBEAT_INTERVAL_MS);
     this.sendHeartbeat(socket);
-    this.pingTimer = setInterval(() => {
-      if (this.ws !== socket || socket.readyState !== WebSocket.OPEN) return;
-      const oldestPingAt = this.pendingPings.values().next().value;
-      const replyStillPending = oldestPingAt !== undefined && now() - oldestPingAt < this.HEARTBEAT_TIMEOUT_MS;
-      if (Date.now() - this.lastPongAt > this.HEARTBEAT_TIMEOUT_MS && !replyStillPending) {
-        this.abandonTimedOutSocket(socket, 4000, "心跳超时");
-        return;
-      }
-      this.sendHeartbeat(socket);
-    }, this.HEARTBEAT_INTERVAL_MS);
+    return this.ws === socket;
   }
 
   private sendHeartbeat(socket: WebSocket) {
     if (this.ws !== socket || socket.readyState !== WebSocket.OPEN) return;
-    const id = `${this.socketGeneration}-${++this.pingSequence}`;
     const sentAt = now();
-    if (this.sendOn(socket, { proto: "MsgPing", id } as MsgPing)) {
-      this.pendingPings.set(id, sentAt);
-      for (const [pendingId, pendingAt] of this.pendingPings) {
-        if (sentAt - pendingAt > 30_000) this.pendingPings.delete(pendingId);
-      }
+    if (sentAt - this.lastHeartbeatAt < 2_000) return;
+    const id = `${this.socketGeneration}-${++this.pingSequence}`;
+    if (!this.sendOn(socket, { proto: "MsgPing", id } as MsgPing)) {
+      this.failOver(socket, 4000, "心跳发送失败");
+      return;
     }
+    // 后台仍保活，但不把浏览器节流时间计入线路延迟。
+    if (!isForeground()) return;
+    this.lastHeartbeatAt = sentAt;
+    this.pendingPings.set(id, sentAt);
+    if (this.pendingPings.size === 1) this.scheduleHeartbeatDeadline(socket);
+  }
+
+  private receiveHeartbeat({ id }: MsgPing) {
+    const socket = this.ws;
+    if (!socket || !id) return;
+    const startedAt = this.pendingPings.get(id);
+    if (startedAt === undefined) return;
+    // 新心跳已经往返，之前漏回的心跳也不再代表失联。
+    for (const pendingId of this.pendingPings.keys()) {
+      this.pendingPings.delete(pendingId);
+      if (pendingId === id) break;
+    }
+    if (this.standby?.purpose === "silence") this.discardStandby();
+    this.scheduleHeartbeatDeadline(socket);
+    if (!isForeground()) return;
+    const rtt = now() - startedAt;
+    pushBounded(this.rttSamples, rtt);
+    pushBounded(this.endpointRttSamples, rtt, 5);
+    this.endpointPreferences.recordRtt(this.url, percentile(this.endpointRttSamples, 0.5) ?? rtt);
+    const hasNewSamples = this.unsentActionSamples.length > 0 || rtt >= this.SLOW_RTT_MS;
+    if (this.rttReportedGeneration !== this.socketGeneration
+      || (hasNewSamples && now() - this.lastDiagnosticsAt >= 60_000)) {
+      this.rttReportedGeneration = this.socketGeneration;
+      this.reportNetworkDiagnostics();
+    }
+    if (rtt >= 80) console.info(`[延迟] WebSocket RTT ${rtt.toFixed(1)}ms`);
+    if (now() >= this.nextProbeAt && this.shouldProbeLatency()) this.prepareStandby("latency");
+  }
+
+  private scheduleHeartbeatDeadline(socket: WebSocket) {
+    this.clearHeartbeatDeadline();
+    const oldest = this.pendingPings.values().next().value;
+    if (oldest === undefined || !isForeground()) return;
+    const remaining = this.HEARTBEAT_TIMEOUT_MS - (now() - oldest);
+    if (this.endpoints.length > 1 && remaining > 0) {
+      this.warmupTimer = setTimeout(() => {
+        if (this.ws === socket && isForeground() && now() >= this.nextWarmupAt) this.prepareStandby("silence");
+      }, Math.max(0, remaining - this.STANDBY_LEAD_MS));
+    }
+    this.heartbeatDeadline = setTimeout(() => {
+      if (this.ws !== socket || !isForeground()) return;
+      this.failOver(socket, 4000, "心跳超时");
+    }, Math.max(0, remaining));
+  }
+
+  private clearHeartbeatDeadline() {
+    if (this.heartbeatDeadline !== null) clearTimeout(this.heartbeatDeadline);
+    if (this.warmupTimer !== null) clearTimeout(this.warmupTimer);
+    this.heartbeatDeadline = this.warmupTimer = null;
+  }
+
+  private shouldProbeLatency(): boolean {
+    return this.endpoints.length > 1 && this.isConnected && isForeground() && !this.deltaResyncRequested
+      && this.endpointRttSamples.length >= 3
+      && this.endpointRttSamples.slice(-3).every(rtt => rtt >= this.SLOW_RTT_MS)
+      && this.canSwitchForLatency?.() === true;
+  }
+
+  private prepareStandby(purpose: StandbyConnection["purpose"]) {
+    if (this.standby || this.endpoints.length < 2) return;
+    const url = this.endpoints[this.findNextEndpointIndex()];
+    if (url === this.url || this.getEndpointHealth(url).circuitOpenUntil > Date.now()) return;
+    const startedAt = now();
+    // 连续慢回包时，限制探测次数，避免重复建连进一步占用弱网带宽。
+    if (purpose === "latency") this.nextProbeAt = startedAt + 60_000;
+    else this.nextWarmupAt = startedAt + 30_000;
+    let socket: WebSocket;
+    try { socket = new WebSocket(url); } catch { return; }
+    const standby: StandbyConnection = { socket, url, startedAt, purpose };
+    this.standby = standby;
+    const cancel = () => {
+      if (this.standby === standby) this.discardStandby();
+    };
+    socket.onclose = socket.onerror = cancel;
+    socket.onopen = () => {
+      if (this.standby === standby && !this.sendOn(socket, handshake)) cancel();
+    };
+
+    // 探测阶段不分发业务消息，不发送凭据。无回包时的预连接由原心跳截止时间管理。
+    if (purpose === "latency") this.probeTimeout = setTimeout(cancel, 4_000);
+    let count = 0;
+    let pingAt = 0;
+    socket.onmessage = event => {
+      if (this.standby !== standby) return;
+      let msg: MsgSecret | MsgPing;
+      try { msg = JSON.parse(event.data); } catch { cancel(); return; }
+      if (msg?.proto === "MsgSecret" && !standby.handshake) {
+        if (msg.result !== true) return cancel();
+        standby.handshake = { reply: msg, elapsedMs: now() - startedAt };
+        if (purpose === "silence") return;
+      } else if (purpose === "latency" && standby.handshake && msg?.proto === "MsgPing" && msg.id === `probe-${count}`) {
+        if (now() - pingAt > this.FAST_RTT_MS || !this.shouldProbeLatency()) return cancel();
+        if (++count === 3) {
+          // 三次往返均明显更快才接管。若清单顺序在探测中改变，不能切到未测量的线路。
+          const primary = this.ws;
+          if (!primary || primary.readyState !== WebSocket.OPEN || socket.readyState !== WebSocket.OPEN
+            || this.endpoints[this.findNextEndpointIndex()] !== url) return cancel();
+          this.failOver(primary, 4005, "网络持续高延迟");
+          return;
+        }
+      } else return;
+      pingAt = now();
+      if (!this.sendOn(socket, { proto: "MsgPing", id: `probe-${count}` } as MsgPing)) cancel();
+    };
+  }
+
+  private takeStandby(url: string): StandbyConnection | null {
+    const standby = this.standby;
+    if (!standby || standby.url !== url || standby.socket.readyState > WebSocket.OPEN) {
+      this.discardStandby();
+      return null;
+    }
+    this.standby = null;
+    if (this.probeTimeout !== null) clearTimeout(this.probeTimeout);
+    this.probeTimeout = null;
+    return standby;
+  }
+
+  private discardStandby() {
+    const standby = this.standby;
+    this.standby = null;
+    if (this.probeTimeout !== null) clearTimeout(this.probeTimeout);
+    this.probeTimeout = null;
+    try { standby?.socket.close(1000, "备用线路探测结束"); } catch { /* 连接可能已关闭。 */ }
   }
 
   private getEndpointHealth(url: string): EndpointHealth {
@@ -633,6 +776,8 @@ class NetManagerClass {
   }
 
   private stopHeartbeat() {
+    this.clearHeartbeatDeadline();
+    this.lastHeartbeatAt = -Infinity;
     if (this.pingTimer) {
       clearInterval(this.pingTimer);
       this.pingTimer = null;
@@ -642,6 +787,7 @@ class NetManagerClass {
   private clearTimers() {
     this.clearConnectionTimeout();
     this.stopHeartbeat();
+    this.discardStandby();
     this.clearReconnectTimers();
   }
 
@@ -702,6 +848,10 @@ class NetManagerClass {
     this.stateDeltaEnabled = false;
     this.pendingPings.clear();
     this.pingSequence = 0;
+    this.nextWarmupAt = 0;
+    this.handshakeMs = null;
+    this.rttSamples = [];
+    this.actionLatencySamples = [];
     this.endpointRttSamples = [];
     this.unsentActionSamples = [];
     this.lastDiagnosticsAt = 0;
@@ -709,6 +859,10 @@ class NetManagerClass {
 }
 
 export const NetManager = new NetManagerClass();
+
+function isForeground() {
+  return typeof document === "undefined" || document.visibilityState === "visible";
+}
 
 function normalizeEndpoints(url: string | readonly string[]): string[] {
   const endpoints = (typeof url === "string" ? [url] : url).filter(Boolean);

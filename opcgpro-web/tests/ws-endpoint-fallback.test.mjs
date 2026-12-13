@@ -64,6 +64,7 @@ async function createConnectionFixture(t) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"] });
   const globals = {
     WebSocket: Socket, Date, URL, setTimeout, clearTimeout, setInterval, clearInterval,
+    document: { visibilityState: "visible" },
     console: { ...console, info() {}, log() {}, warn() {} },
   };
   const modules = new Map([["mitt", mitt]]);
@@ -76,7 +77,7 @@ async function createConnectionFixture(t) {
     return modules.get(name);
   }
 
-  return { ...load("./NetManager"), ...load("./eventBus"), sockets };
+  return { ...load("./NetManager"), ...load("./eventBus"), sockets, document: globals.document };
 }
 
 test("新正式主域、直连域和切换前旧域均优先香港直连，新主域作为兜底", async () => {
@@ -187,6 +188,233 @@ test("已建立的连接给慢心跳完整的回包时间", async (t) => {
   t.mock.timers.tick(2_800);
   assert.equal(NetManager.state, "connected");
   assert.equal(NetManager.getDiagnostics().rttMs, 7_800);
+});
+
+test("前台心跳失联按实际八秒截止，提前握手的备用线路只在接管后恢复一次账号", async (t) => {
+  const { NetManager, sockets, eventBus } = await createConnectionFixture(t);
+  const messages = [];
+  eventBus.on("message", ({ proto }) => {
+    messages.push(proto);
+    if (proto === "MsgSecret") NetManager.send({ proto: "MsgLogin", resume: true });
+  });
+  NetManager.connect(endpoints);
+  const primary = sockets[0];
+  primary.open();
+  primary.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(50);
+  primary.pongDelay = null;
+  t.mock.timers.tick(4_950);
+  t.mock.timers.tick(5_500);
+  const standby = sockets[1];
+  assert.equal(standby?.url, endpoints[1]);
+  standby.open();
+  standby.receive({ proto: "MsgSecret", result: true });
+  standby.receive({ proto: "MsgGameState", tick: 99 });
+  t.mock.timers.tick(2_499);
+  assert.deepEqual(messages, ["MsgSecret"]);
+  assert.deepEqual(standby.sent.map(m => m.proto), ["MsgSecret"]);
+  assert.equal(primary.closeCode, undefined);
+  t.mock.timers.tick(1);
+  assert.equal(primary.closeCode, 4000);
+  assert.equal(sockets.length, 2);
+  assert.equal(standby.sent.filter(m => m.proto === "MsgSecret").length, 1);
+  assert.equal(standby.sent.filter(m => m.proto === "MsgLogin" && m.resume).length, 1);
+  assert.equal(NetManager.getDiagnostics().rttMs, null);
+  assert.equal(NetManager.getDiagnostics().reconnectCount, 1);
+  primary.receive({ proto: "MsgSessionReplaced" });
+  assert.equal(NetManager.state, "recovering");
+});
+
+test("慢回包赶在截止前返回会撤销预连接，旧心跳和重复回包不影响新探测", async (t) => {
+  const { NetManager, sockets } = await createConnectionFixture(t);
+  NetManager.connect(endpoints);
+  const primary = sockets[0];
+  primary.pongDelay = null;
+  primary.open();
+  primary.receive({ proto: "MsgSecret", result: true });
+  const firstPing = primary.sent.find(m => m.proto === "MsgPing");
+  t.mock.timers.tick(5_500);
+  const standby = sockets[1];
+  standby.open();
+  standby.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(2_300);
+  primary.receive(primary.sent.filter(m => m.proto === "MsgPing").at(-1));
+  assert.equal(standby.readyState, 3);
+  t.mock.timers.tick(2_200);
+  assert.equal(NetManager.state, "connected");
+  t.mock.timers.tick(7_900);
+  primary.receive(firstPing);
+  t.mock.timers.tick(100);
+  assert.equal(primary.closeCode, 4000);
+});
+
+test("页面切回前台先验证原连接，重复唤醒不会中断握手或重复发送心跳", async (t) => {
+  const { NetManager, sockets, document } = await createConnectionFixture(t);
+  NetManager.connect(endpoints);
+  const primary = sockets[0];
+  primary.open();
+  NetManager.handleForegroundResume(endpoints);
+  assert.equal(sockets.length, 1);
+  primary.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(50);
+  document.visibilityState = "hidden";
+  NetManager.handleBackground();
+  primary.pongDelay = null;
+  t.mock.timers.tick(30_000);
+  const before = primary.sent.length;
+  document.visibilityState = "visible";
+  primary.pongDelay = 100;
+  NetManager.handleForegroundResume(endpoints);
+  NetManager.handleForegroundResume(endpoints);
+  assert.equal(primary.sent.length, before + 1);
+  t.mock.timers.tick(100);
+  assert.equal(sockets.length, 1);
+  assert.equal(NetManager.getDiagnostics().rttMs, 100);
+  assert.equal(NetManager.state, "connected");
+});
+
+async function slowGame(t) {
+  const fixture = await createConnectionFixture(t);
+  const { NetManager, sockets } = fixture;
+  const game = {
+    mode: "Player", viewerKind: "player", roomId: "网络验证", openingStage: "Playing",
+    currentTurn: false, snapshotConnectionEpoch: 3,
+  };
+  const net = { loggedIn: true, account: "验证账号", spectateState: "idle", roomOperation: "idle", matchState: "matched", connectionEpoch: 3 };
+  const hook = ts.transpileModule(await readSource("../src/hooks/useNet.ts"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const deps = {
+    "@/net/HomeProtocol": { getSavedLoginAccount: () => "验证账号" },
+    "@/store/netStore": { useNetStore: { getState: () => net } },
+    "@/store/gameStore": { useGameStore: { getState: () => game } },
+  };
+  const guard = runInNewContext(hook + "\ncanSwitchForLatency", {
+    exports: {}, require: name => deps[name] ?? {},
+  });
+  NetManager.setLatencySwitchGuard(guard);
+  NetManager.connect(endpoints);
+  const primary = sockets[0];
+  primary.pongDelay = 1_600;
+  primary.open();
+  primary.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(1_600);
+  t.mock.timers.tick(3_400);
+  t.mock.timers.tick(1_600);
+  assert.equal(sockets.length, 1, "一两次卡顿不应触发探测");
+  t.mock.timers.tick(3_400);
+  t.mock.timers.tick(1_600);
+  return { ...fixture, primary, game, net, guard };
+}
+
+test("持续高延迟且正在等待对手，备用线路实测三次明显更快才接管", async (t) => {
+  const { NetManager, eventBus, sockets, primary } = await slowGame(t);
+  let losses = 0;
+  eventBus.on("close", () => losses++);
+  eventBus.on("reconnected", () => NetManager.send({ proto: "MsgLogin", resume: true }));
+  const standby = sockets[1];
+  standby.open();
+  standby.receive({ proto: "MsgSecret", result: true });
+  for (let i = 0; i < 3; i++) {
+    assert.equal(primary.closeCode, undefined);
+    assert.ok(!standby.sent.some(m => m.proto === "MsgLogin"));
+    t.mock.timers.tick(50);
+  }
+  assert.equal(primary.closeCode, 4005);
+  assert.equal(losses, 1);
+  assert.equal(NetManager.getDiagnostics().endpointHost, "grand-umi.com");
+  assert.equal(standby.sent.filter(m => m.proto === "MsgLogin").length, 1);
+  NetManager.finishRecovery();
+  t.mock.timers.tick(50);
+  assert.equal(NetManager.getDiagnostics().rttP95Ms, 50);
+  assert.equal(sockets.length, 2);
+});
+
+test("备用线路也慢时保留原连接，短时间内不反复测速", async (t) => {
+  const { NetManager, sockets, primary } = await slowGame(t);
+  const standby = sockets[1];
+  standby.pongDelay = 750;
+  standby.open();
+  standby.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(750);
+  assert.equal(standby.readyState, 3);
+  t.mock.timers.tick(2_650);
+  t.mock.timers.tick(1_600);
+  assert.equal(sockets.length, 2);
+  assert.equal(primary.closeCode, undefined);
+  assert.equal(NetManager.state, "connected");
+});
+
+test("探测无响应时关闭备用连接，不影响原线路心跳和登录状态", async (t) => {
+  const { NetManager, sockets, primary } = await slowGame(t);
+  const standby = sockets[1];
+  standby.open();
+  t.mock.timers.tick(4_000);
+  assert.equal(standby.readyState, 3);
+  standby.receive({ proto: "MsgSecret", result: true });
+  assert.equal(primary.closeCode, undefined);
+  assert.equal(NetManager.state, "connected");
+  assert.equal(NetManager.getDiagnostics().reconnectCount, 0);
+});
+
+test("单线路失联仍按退避重试，网络恢复只打断等待一次", async (t) => {
+  const { NetManager, sockets } = await createConnectionFixture(t);
+  NetManager.connect(endpoints[0]);
+  const primary = sockets[0];
+  primary.pongDelay = null;
+  primary.open();
+  primary.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(8_000);
+  assert.equal(primary.closeCode, 4000);
+  assert.equal(sockets.length, 1);
+  NetManager.handleForegroundResume(endpoints[0]);
+  NetManager.handleForegroundResume(endpoints[0]);
+  t.mock.timers.tick(2_000);
+  assert.equal(sockets.length, 2);
+  assert.equal(sockets[1].url, endpoints[0]);
+  assert.equal(sockets[1].closeCode, undefined);
+});
+
+test("测速期间轮到自己、需要响应或观战等情形均不允许主动换线", async (t) => {
+  const { NetManager, sockets, primary, net, game, guard } = await slowGame(t);
+  for (const key of ["battle", "isPending", "pendingPrompt", "practice", "isGameOver", "currentTurn"]) {
+    game[key] = true;
+    assert.equal(guard(), false, key);
+    game[key] = false;
+  }
+  net.connectionEpoch++;
+  assert.equal(guard(), false);
+  net.connectionEpoch--;
+  net.spectateState = "watching";
+  assert.equal(guard(), false);
+  net.spectateState = "idle";
+  net.account = "其他账号";
+  assert.equal(guard(), false);
+  net.account = "验证账号";
+  const standby = sockets[1];
+  standby.open();
+  standby.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(50);
+  t.mock.timers.tick(50);
+  game.currentTurn = true;
+  t.mock.timers.tick(50);
+  assert.equal(standby.readyState, 3);
+  assert.equal(primary.closeCode, undefined);
+  assert.equal(NetManager.state, "connected");
+});
+
+test("异地登录会同时销毁预连接，迟到的握手和唤醒事件不会夺回会话", async (t) => {
+  const { NetManager, sockets, primary } = await slowGame(t);
+  const standby = sockets[1];
+  standby.open();
+  primary.receive({ proto: "MsgSessionReplaced" });
+  standby.receive({ proto: "MsgSecret", result: true });
+  NetManager.handleForegroundResume(endpoints);
+  t.mock.timers.tick(15_000);
+  assert.equal(NetManager.state, "disconnected");
+  assert.equal(standby.readyState, 3);
+  assert.equal(sockets.length, 2);
+  assert.deepEqual(standby.sent.map(m => m.proto), ["MsgSecret"]);
 });
 
 test("心跳正常但登录回包丢失时自动换线，迟到回包和旧计时器不影响新会话", async (t) => {
