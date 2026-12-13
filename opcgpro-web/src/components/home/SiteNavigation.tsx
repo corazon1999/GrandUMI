@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Settings, ShipWheel, Trophy } from "lucide-react";
 import type { ReactNode } from "react";
 import { useOptionalLayoutSettings } from "./LayoutSettingsProvider";
+import { HeaderFullscreenButton } from "./MobileDisplay";
 import styles from "./Campaign.module.css";
 
 type PublicPage = "home" | "catalog" | "deck" | "stats" | "lobby";
@@ -118,19 +119,20 @@ export function SiteHeader({ active, actions, guest = false, children }: {
   children?: ReactNode;
 }) {
   const openSettings = useOptionalLayoutSettings()?.openSettings;
+  const compactPlayer = Boolean(actions.tournaments);
 
   const entries = (actions.tournaments ? playerEntries : publicEntries).filter(({ id }) => id !== "home");
   const brand = (
     <>
       <ShipWheel aria-hidden="true" className={styles.brandMark + " size-8 shrink-0 @[1200px]:size-9"} strokeWidth={1.7} />
-      <span className="min-w-0 text-left">
+      <span className={"min-w-0 text-left" + (compactPlayer ? " hidden @[496px]:block" : "")}>
         <span className="block truncate font-display text-headline-md tracking-tight">GrandUMI</span>
         <span className="block truncate text-[9px] font-medium leading-tight text-on-primary/75 @[1200px]:hidden">TCG博弈智能AI研究项目</span>
       </span>
     </>
   );
   const brandClass =
-    "flex min-h-11 w-fit min-w-0 max-w-full shrink items-center gap-2.5 rounded-md px-1 font-body " +
+    "flex min-h-11 w-fit min-w-11 max-w-full shrink items-center justify-center gap-2.5 rounded-md px-1 font-body " +
     "transition-colors duration-state-change aria-[current=page]:bg-[#ffffff18] " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary";
   const homeCurrent = active === "home" ? "page" : undefined;
@@ -141,7 +143,8 @@ export function SiteHeader({ active, actions, guest = false, children }: {
       data-cover={active === "home"}
       className="header-gradient sticky top-0 z-40 shrink-0 border-b border-primary-dark text-on-primary shadow-sm"
     >
-      <div className="relative flex h-14 min-w-0 items-center gap-2 px-3 @[768px]:grid @[768px]:h-auto @[768px]:grid-cols-[minmax(0,1fr)_auto] @[768px]:py-1 @[1200px]:flex @[1200px]:h-16 @[1200px]:gap-6 @[1200px]:px-page-margin @[1200px]:py-0">
+      <div className={"relative flex h-14 min-w-0 items-center @[768px]:grid @[768px]:h-auto @[768px]:grid-cols-[minmax(0,1fr)_auto] @[768px]:py-1 @[1200px]:flex @[1200px]:h-16 @[1200px]:gap-6 @[1200px]:px-page-margin @[1200px]:py-0 " +
+        (compactPlayer ? "gap-0 px-1 @[360px]:gap-1 @[496px]:gap-2 @[496px]:px-3" : "gap-2 px-3")}>
         {typeof actions.home === "string"
           ? <Link href={actions.home} aria-label="返回首页" aria-current={homeCurrent} className={brandClass}>{brand}</Link>
           : <button type="button" onClick={actions.home} aria-label="返回首页" aria-current={homeCurrent} className={brandClass}>{brand}</button>}
@@ -152,7 +155,8 @@ export function SiteHeader({ active, actions, guest = false, children }: {
         >
           <NavItems entries={entries} actions={actions} active={active} variant="header" />
         </nav>
-        <div className="col-start-2 row-start-1 ml-auto flex shrink-0 items-center gap-2">
+        <div className={"col-start-2 row-start-1 ml-auto flex shrink-0 items-center " +
+          (compactPlayer ? "gap-0 @[360px]:gap-1 @[496px]:gap-2" : "gap-2")}>
           {actions.tournaments && (
             <button
               type="button"
@@ -166,6 +170,7 @@ export function SiteHeader({ active, actions, guest = false, children }: {
             </button>
           )}
           {children}
+          <HeaderFullscreenButton />
           {openSettings && (
             <button
               type="button"

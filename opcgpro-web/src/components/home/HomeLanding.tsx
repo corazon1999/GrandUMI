@@ -14,6 +14,7 @@ import VolumeCoverCarousel from "./VolumeCoverCarousel";
 import HomeMarketPreview from "./HomeMarketPreview";
 import { builderHref, HOME_COLORS, type HomeLocation } from "./homeLocation";
 import { publicSiteActions } from "./SiteNavigation";
+import { InstallHint } from "./MobileDisplay";
 
 const TwinRocks = createLucideIcon("TwinRocks", [
   ["path", { d: "M15.7 10.5 14 4.8H6.2C5.6 8.3 4 11.4 2 13.5l.4 4.8h8.2", key: "back" }],
@@ -57,6 +58,7 @@ const EYEBROW = "font-mono text-mono-sm uppercase tracking-widest text-on-surfac
 const SECTION_TITLE = "font-display text-headline-lg text-on-surface";
 
 interface HomeLandingProps {
+  restoring?: boolean;
   updates: HomeUpdates;
   playLabel: string;
   onNavigate: (next: HomeLocation) => void;
@@ -148,7 +150,7 @@ function MiniCard({ card, index, onClick }: { card: HomeCardPreview; index: numb
   );
 }
 
-export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChangelog, onOpenFeedback }: HomeLandingProps) {
+export default function HomeLanding({ restoring, updates, playLabel, onNavigate, onOpenChangelog, onOpenFeedback }: HomeLandingProps) {
   const [batchIndex, setBatchIndex] = useState(0);
   const batch = homeCatalog.batches[batchIndex];
   const contentVersion = useContentVersion();
@@ -181,6 +183,7 @@ export default function HomeLanding({ updates, playLabel, onNavigate, onOpenChan
 
   return (
     <div data-home-landing className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain">
+      {!restoring && <InstallHint />}
       {/* 1) HERO：全宽主视觉，插画整幅铺满，文字直接压在画面上 */}
       <section id="top" data-home-section="hero" aria-labelledby="grandumi-home-title"
         className="relative overflow-hidden border-b border-outline bg-surface">

@@ -5,6 +5,7 @@ import LayoutSettingsProvider from "@/components/home/LayoutSettingsProvider";
 import AppearanceSync from "@/components/AppearanceSync";
 import { appearanceBootstrap } from "@/store/appearance";
 import LanguageProvider from "@/i18n/LanguageProvider";
+import { MobileDisplayProvider } from "@/components/home/MobileDisplay";
 import VisualEffectsProvider from "@/components/VisualEffectsProvider";
 import CardArtCacheProvider from "@/components/CardArtCacheProvider";
 import "./globals.css";
@@ -14,6 +15,9 @@ import styles from "@/components/home/Campaign.module.css";
 export const metadata: Metadata = {
   title: "GrandUMI",
   description: "One Piece Card Game Online",
+  icons: {
+    apple: [{ url: (process.env.NEXT_PUBLIC_UI_BASE_PATH ?? "") + "/grandumi-180.png", sizes: "180x180", type: "image/png" }],
+  },
   appleWebApp: {
     capable: true,
     title: "GrandUMI",
@@ -53,9 +57,11 @@ export default function RootLayout({
         <LanguageProvider>
           <VisualEffectsProvider>
             <AudioProvider>
-              <LayoutSettingsProvider>
-                <NetProvider>{children}</NetProvider>
-              </LayoutSettingsProvider>
+              <MobileDisplayProvider>
+                <LayoutSettingsProvider>
+                  <NetProvider>{children}</NetProvider>
+                </LayoutSettingsProvider>
+              </MobileDisplayProvider>
             </AudioProvider>
           </VisualEffectsProvider>
         </LanguageProvider>

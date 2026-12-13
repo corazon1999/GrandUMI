@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import styles from "./Campaign.module.css";
 import AppearanceSettings from "./AppearanceSettings";
+import { MobileDisplaySettings } from "./MobileDisplay";
 import Modal from "@/components/ui/Modal";
 import { PillTabList } from "@/components/ui/PillTabList";
 import { TAB_ACTIVE, TAB_BASE, TAB_IDLE } from "@/components/ui/SiteChrome";
@@ -161,6 +162,7 @@ export default function SettingsModal({
           hidden={!compactLandscape && settingsTab !== "general"}
           bodyClassName={categoryBodyClass}
         >
+          <MobileDisplaySettings onClose={onClose} />
           <AppearanceSettings className={compactLandscape ? compactSectionClass + " col-span-2" : ""} />
           <section
             className={compactSectionClass}

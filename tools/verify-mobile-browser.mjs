@@ -21,6 +21,7 @@ import { verifyAudioIdle } from "./verify-audio-idle.mjs";
 import { verifyTournamentEntry, verifyTournamentSpectateReturn, verifyTournaments } from "./verify-tournaments.mjs";
 import { verifyDonDeckVisibility } from "./verify-don-deck-visibility.mjs";
 import { verifyExpandedHome } from "./verify-expanded-home.mjs";
+import { verifyMobileDisplay } from "./verify-mobile-display.mjs";
 import { verifyLoginBrowser } from "./verify-login-browser.mjs";
 import { verifyCardSortActions } from "./verify-card-sort-actions.mjs";
 import { verifyStandardRanked } from "./verify-standard-ranked.mjs";
@@ -475,6 +476,7 @@ try {
     await verifyDonDeckVisibility(await context.newPage(), baseUrl, viewport);
     await context.close();
   }
+  await verifyMobileDisplay(browser, baseUrl);
   await verifyAppearance(browser, baseUrl);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await verifyAdminSpectating(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });

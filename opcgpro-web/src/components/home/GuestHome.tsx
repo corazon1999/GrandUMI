@@ -198,6 +198,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
           )}
           {view === "home" && (
             <HomeLanding
+              restoring={restoring}
               updates={updates}
               playLabel={restoring ? "开始对战" : "登录开始对战"}
               onNavigate={openDestination}

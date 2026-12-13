@@ -402,7 +402,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
               aria-haspopup="dialog"
               title="查看在线玩家"
               onClick={() => setShowPlayerList(true)}
-              className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-mono-sm tabular-nums text-on-primary/90 transition-colors duration-state-change hover:bg-on-primary/12 hover:text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-8"
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] min-w-11 px-1 @[496px]:px-2.5 text-mono-sm tabular-nums text-on-primary/90 transition-colors duration-state-change hover:bg-on-primary/12 hover:text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-8"
             >
               <span aria-hidden="true" className="relative flex size-2 shrink-0 items-center justify-center">
                 <span className="online-dot absolute inline-flex size-full animate-ping rounded-full opacity-50 motion-reduce:animate-none" />
@@ -417,7 +417,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
               aria-expanded={socialOpen}
               onClick={() => setSocialOpen(!socialOpen)}
               className={
-                "relative inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-label-md transition-all duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-8 " +
+                "relative inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] min-w-11 px-1 @[496px]:px-2.5 text-label-md transition-all duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-8 " +
                 (socialOpen
                   ? "bg-on-primary/18 text-on-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
                   : "text-on-primary/85 hover:bg-on-primary/12 hover:text-on-primary")
