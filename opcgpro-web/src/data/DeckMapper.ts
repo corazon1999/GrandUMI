@@ -2,6 +2,7 @@ import { UNLIMITED_COPY_CARDS } from "@/lib/deckCopyLimit";
 import type { CardData } from "@/types/card";
 import type { SavedDeck } from "@/types/deck";
 import { getGameCard } from "./CardLoader";
+import { sameSavedDeck } from "./deckDraft";
 
 export type { SavedDeck } from "@/types/deck";
 
@@ -42,11 +43,31 @@ export function setDeckStorageAccount(account: string): void {
   activeAccount = account.trim();
 }
 
+// 只有账号数据回包包含刚提交的版本才算云端保存成功，不能用本地列表刷新代替。
+const syncListeners = new Set<(decks: SavedDeck[]) => void>();
+
+export function waitForDeckSave(sent: SavedDeck): Promise<boolean> {
+  const account = activeAccount;
+  return new Promise(resolve => {
+    const finish = (ok: boolean) => {
+      clearTimeout(timer);
+      syncListeners.delete(check);
+      resolve(ok);
+    };
+    const check = (decks: SavedDeck[]) => {
+      if (activeAccount === account && decks.some(deck => sameSavedDeck(sent, deck))) finish(true);
+    };
+    const timer = window.setTimeout(() => finish(false), 12000);
+    syncListeners.add(check);
+  });
+}
+
 export function replaceAllDecks(decks: SavedDeck[]): void {
   if (typeof window === "undefined") return;
   const mapped = Object.fromEntries(decks.map((deck) => [deck.name, deck]));
   localStorage.setItem(storageKey(), JSON.stringify(mapped));
   notifyDecksUpdated();
+  for (const listener of syncListeners) listener(decks);
 }
 
 export function loadLegacyDecksForMigration(account: string): SavedDeck[] {
@@ -82,7 +103,8 @@ export function setSelectedDeckName(name: string | null): void {
 export function saveDeck(
   name: string,
   leader: CardData,
-  cards: CardData[]
+  cards: CardData[],
+  local = true,
 ): SavedDeck {
   const decks = loadAllDecks();
   // 收集所有卡牌的异画选择（只记录非默认第一个版本的）
@@ -106,6 +128,7 @@ export function saveDeck(
     spriteMap,
     updatedAt: Date.now(),
   };
+  if (!local) return saved;
   decks[name] = saved;
   localStorage.setItem(storageKey(), JSON.stringify(decks));
   notifyDecksUpdated();

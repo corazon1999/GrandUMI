@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { Settings, ShipWheel, Trophy } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { draftKey, readDraft, onlyInMemory } from "@/data/deckDraft";
+import { useNetStore } from "@/store/netStore";
 import { useOptionalLayoutSettings } from "./LayoutSettingsProvider";
 import { HeaderFullscreenButton } from "./MobileDisplay";
 import styles from "./Campaign.module.css";
@@ -92,6 +94,23 @@ function NavItems({ entries, actions, active, variant }: {
   );
 }
 
+function ResumeDraft({ open }: { open: () => void }) {
+  const scope = useNetStore(s => draftKey(s.loggedIn ? s.account : ""));
+  const [summary, setSummary] = useState("");
+  useEffect(() => {
+    const draft = readDraft(scope);
+    setSummary(draft ? (draft.name || "未命名卡组") + " · " + draft.entries.reduce((n,e) => n + e.count, 0) + "/50" : "");
+  }, [scope]);
+  if (!summary) return null;
+  return (
+    <button type="button" onClick={open} data-resume-deck
+      className="flex min-h-11 w-full shrink-0 items-center justify-between gap-3 border-t border-outline bg-primary-tint px-4 text-label-sm text-primary @[768px]:hidden">
+      <span className="min-w-0 truncate">{onlyInMemory(scope) ? "临时草稿" : "本机草稿"} · {summary}</span>
+      <span className="shrink-0 font-bold">继续组卡 →</span>
+    </button>
+  );
+}
+
 /* 底部 Tab 栏：作为 shell 的 flex 子元素排在内容之后，天生不遮挡主区，也不需要 z-index。
    安全区已由 shell 的外层内边距承担，这里不再叠加，否则 iOS 会多出一条空白。 */
 export function SiteBottomNav({ active, actions, guest }: {
@@ -101,6 +120,8 @@ export function SiteBottomNav({ active, actions, guest }: {
 }) {
   const entries = publicEntries;
   return (
+    <>
+    {(active === "home" || active === "catalog") && typeof actions.deck === "function" && <ResumeDraft open={actions.deck} />}
     <nav
       aria-label={guest ? "访客导航" : "主要导航"}
       data-site-navigation="bottom"
@@ -109,6 +130,7 @@ export function SiteBottomNav({ active, actions, guest }: {
     >
       <NavItems entries={entries} actions={actions} active={active} variant="bottom" />
     </nav>
+    </>
   );
 }
 

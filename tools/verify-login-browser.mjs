@@ -18,6 +18,75 @@ export function assertSafari16Syntax(source, filename = "前端脚本") {
   visit(tree);
 }
 
+/** 从牌池深处加卡，验证切换视图、误触导航、刷新和放弃草稿。 */
+async function verifyBuilderRecovery(page) {
+  const pool = page.locator("[data-pool-scroll]");
+  const nav = page.locator("[data-deck-mobile-nav]");
+  const search = page.getByRole("searchbox", { name: "搜索构筑牌池" });
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem("grandumi_builder_v1_guest")));
+  const at = y => page.waitForFunction(top => document.querySelector("[data-pool-scroll]")?.scrollTop === top, y);
+  await page.getByRole("button", { name: "超限", exact: true }).tap();
+  await search.fill("OP01-001");
+  await pool.getByRole("button", { name: /选择领航 .*OP01-001/ }).tap();
+  await pool.getByRole("button", { name: /^加入卡组/ }).first().waitFor();
+  const start = await nav.boundingBox();
+  assert.ok(await pool.evaluate(el => {
+    const outer = el.closest("[data-deck-editor-page]");
+    return outer.scrollHeight === outer.clientHeight && el.scrollHeight > el.clientHeight;
+  }), "手机牌池只允许列表滚动");
+  await pool.evaluate(el => { el.scrollTop = 780; });
+  await nav.getByRole("tab", { name: /^卡组/ }).waitFor();
+  await page.getByRole("button", { name: "回到顶部" }).waitFor();
+  const picked = await pool.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const card = [...el.querySelectorAll("[data-pool-card-art]")].find(c => {
+      const r = c.getBoundingClientRect();
+      return r.top >= rect.top && r.bottom < rect.bottom;
+    });
+    return card?.getAttribute("aria-label");
+  });
+  assert.ok(picked);
+  await pool.getByRole("button", { name: picked, exact: true }).tap();
+  await nav.getByText("1/50", { exact: true }).waitFor();
+  const saved = await read();
+  assert.equal(saved.poolTop, 780);
+  assert.equal(saved.recent, saved.entries[0].number);
+  assert.equal((await nav.boundingBox()).y, start.y);
+  await nav.getByRole("tab", { name: /^卡组/ }).tap();
+  await page.locator("[data-deck-card-grid-item][data-recent]").getByText("刚加入").waitFor();
+  await page.getByRole("textbox", { name: "卡组名称" }).fill("竖屏续编");
+  await nav.getByRole("tab", { name: /牌池/ }).tap();
+  await at(780);
+  await page.locator("[data-site-navigation=bottom]").getByText("卡牌图鉴").tap();
+  await page.locator("[data-resume-deck]").tap();
+  await at(780);
+  await page.reload();
+  await at(780);
+  assert.equal((await read()).name, "竖屏续编");
+  await page.getByRole("button", { name: "回到顶部" }).tap();
+  await at(0);
+  await search.fill("OP01");
+  await page.getByRole("button", { name: "展开或收起筛选" }).tap();
+  await page.getByRole("button", { name: "费用", exact: true }).tap();
+  await page.getByRole("group", { name: "费用筛选" }).getByRole("checkbox", { name: "2", exact: true }).check();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-site-navigation=bottom]").getByText("主页", { exact: true }).tap();
+  await page.locator("[data-resume-deck]").waitFor();
+  await page.goBack();
+  await search.waitFor();
+  assert.equal(await search.inputValue(), "OP01");
+  assert.deepEqual((await read()).filters.费用, ["2"]);
+  await nav.getByRole("tab", { name: /^卡组/ }).tap();
+  await page.getByRole("button", { name: "导入/导出", exact: true }).tap();
+  page.once("dialog", dialog => dialog.dismiss());
+  await page.getByRole("button", { name: "新建卡组", exact: true }).tap();
+  assert.equal((await read()).name, "竖屏续编");
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "丢弃草稿" }).tap();
+  await pool.getByRole("button", { name: /^选择领航/ }).first().waitFor();
+  assert.equal(await read(), null);
+}
+
 /** 通过隔离连接验证访客首页、登录和注册，不使用真实账号。 */
 export async function verifyLoginBrowser(browser, baseUrl, viewport) {
   for (const javaScriptEnabled of [false, true]) {
@@ -113,6 +182,10 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
               return;
             }
             if (message.proto === "MsgPing") reply = message;
+            if (message.proto === "MsgSaveDeck") {
+              reply = { proto: "MsgPlayerData", result: true, account: "safari16-fixture",
+                displayName: "兼容性验证玩家", decks: [message.deck] };
+            }
             if (message.proto === "MsgAckSeasonTitleNotice") {
               if (message.id === "title-grant") {
                 reply = { proto: "MsgSeasonTitleNotices", notices: [
@@ -341,6 +414,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         const pool = page.locator("[data-pool-scroll]");
         const filters = page.locator("[data-deck-search-panel]");
         await pool.getByRole("button", { name: /^选择领航/ }).first().waitFor();
+        if (viewport.width < 768) await verifyBuilderRecovery(page);
         await pool.evaluate(el => { el.scrollTop = el.scrollHeight; });
         await page.waitForFunction(() => {
           const scroll = document.querySelector("[data-pool-scroll]");
@@ -495,6 +569,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await assertVisibleTouchTarget(save, viewport.width < 768 ? 44 : 36);
         await save.click();
         await editor.getByRole("button", { name: "已保存", exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_builder_v1_guest")), null);
         const sent = await page.evaluate(() => window.guestFixtureRequests);
         for (const section of ["board","overview","pairs","pair","matrix"]) assert.ok(metaCalls.includes(section));
         for (const proto of ["MsgLogin", "MsgRankSnapshot", "MsgSaveDeck"]) assert.ok(!sent.includes(proto));
@@ -666,7 +741,13 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         await page.route(draftUrl, holdDraftNavigation);
         try {
           for (const firstOpen of [true, false]) {
+            let warning;
+            page.once("dialog", async dialog => {
+              warning = dialog.message();
+              await dialog.accept();
+            });
             await editAccountDeck.click();
+            assert.match(warning, /丢弃.*本机草稿/);
             await page.waitForURL(url => url.searchParams.get("edit") === "账号构筑 & 1" && !url.searchParams.has("tab"), { timeout: 5_000 });
             await page.getByRole("button", { name: "超限", exact: true }).click();
             if (mobileDeckEditor) await page.locator("[data-deck-mobile-nav]").getByRole("tab", { name: /^卡组/ }).click();
@@ -683,6 +764,7 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         }
         await save.click();
         await editor.getByRole("button", { name: "已保存", exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => localStorage.getItem("grandumi_builder_v1_account:safari16-fixture")), null);
         const deckRequests = await page.evaluate(() => window.guestFixtureRequests);
         assert.ok(deckRequests.includes("MsgSaveDeck") && !deckRequests.includes("MsgSelectDeck"));
 

@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowUpToLine, Layers, LayoutGrid } from "lucide-react";
+import { confirmDiscard, draftKey, readDraft } from "@/data/deckDraft";
+import { useDeckRecovery } from "./useDeckRecovery";
+import { cleanFilters } from "./SearchPanel";
 import styles from "@/components/home/Campaign.module.css";
 import { SelectField } from "@/components/ui/FormControls";
 import { PillTabList } from "@/components/ui/PillTabList";
@@ -21,19 +25,19 @@ import SearchResultPanel from "@/components/deck-editor/SearchResultPanel";
 import DeckInfoPanel from "@/components/deck-editor/DeckInfoPanel";
 
 type LoadState = "loading" | "done" | "error";
-type MobilePanel = "cards" | "deck";
 
 export default function DeckEditorWorkspace({ draft = {} }: { draft?: DeckDraft }) {
-  const deckScope = useNetStore((s) => s.loggedIn ? `account:${s.account}` : "guest");
-  const edit = deckScope === "guest" ? undefined : draft.edit;
-  return <DeckEditor key={JSON.stringify([deckScope, draft])} draft={{ ...draft, edit }} />;
+  const account = useNetStore(s => s.loggedIn ? s.account : "");
+  const [revision, setRevision] = useState(0);
+  const scope = draftKey(account);
+  return <DeckEditor key={JSON.stringify([scope, draft, revision])} scope={scope}
+    draft={{ ...draft, edit: account ? draft.edit : undefined }} reload={() => setRevision(n => n + 1)} />;
 }
 
-function DeckEditor({ draft }: { draft: DeckDraft }) {
+function DeckEditor({ draft, scope, reload }: { draft: DeckDraft; scope: string; reload: () => void }) {
   const { edit, fresh, leader: requestedLeader, template: templateId, shared, title, extended } = draft;
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loaded, setLoaded] = useState(0);
-  const [mobilePanel, setMobilePanel] = useState<MobilePanel>("cards");
   const [language, setLanguage] = useState<CardLanguage>("zh");
   const [draftName, setDraftName] = useState("");
   const [draftError, setDraftError] = useState("");
@@ -41,21 +45,47 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
   const leaderNumber = useDeckStore(state => state.leader?.number);
   const [poolRevision, setPoolRevision] = useState(0);
   const leader = useDeckStore((state) => state.leader);
-  const entries = useDeckStore((state) => state.entries);
   const mainSize = useDeckStore((state) => state.getMainSize());
-  const valid = useDeckStore((state) => state.isValid());
   const cardCount = useDeckStore((state) => state.totalCards());
-  const charCount = entries.filter((e) => e.card.type === "Character").reduce((n, e) => n + e.count, 0);
-  const eventCount = entries.filter((e) => e.card.type === "Event").reduce((n, e) => n + e.count, 0);
-  const stageCount = entries.filter((e) => e.card.type === "Stage").reduce((n, e) => n + e.count, 0);
-  const costBuckets = [1, 2, 3, 4, 5, 6, 7, 8].map((cost) =>
-    entries.reduce((sum, e) => {
-      const c = e.card.cost ?? 0;
-      return (cost === 8 ? c >= 8 : c === cost || (cost === 1 && c === 0)) ? sum + e.count : sum;
-    }, 0),
-  );
-  const peakCost = Math.max(1, ...costBuckets);
   const contentVersion = useContentVersion();
+  const source = JSON.stringify([edit, fresh, requestedLeader, templateId, shared]);
+  const recovery = useDeckRecovery(scope, source, loadState === "done", draftName);
+  const { panel: mobilePanel, setPanel: setMobilePanel, restore, setRecent, positions, remember, status } = recovery;
+  const pageRef = useRef<HTMLDivElement>(null);
+  const poolRef = useRef<HTMLDivElement | null>(null);
+  const lastLeader = useRef<string | undefined>(undefined);
+  const [canReturn, setCanReturn] = useState(false);
+  const added = useCallback((number: string) => {
+    setRecent(number);
+    remember("deck", 0);
+  }, [setRecent, remember]);
+  const onPoolScroll = useCallback((top: number) => {
+    remember("cards", top);
+    setCanReturn(top > 120);
+  }, [remember]);
+
+  const { setFilters } = recovery;
+  useLayoutEffect(() => {
+    if (loadState !== "done") return;
+    if (lastLeader.current && lastLeader.current !== leaderNumber) {
+      setFilters({});
+      remember("cards", 0);
+      setRecent("");
+    }
+    lastLeader.current = leaderNumber;
+  }, [loadState, leaderNumber, remember, setFilters, setRecent]);
+
+  useLayoutEffect(() => {
+    const page = pageRef.current;
+    if (!page || loadState !== "done") return;
+    if (mobilePanel === "deck") {
+      page.scrollTop = positions.current.deckTop;
+      setCanReturn(page.scrollTop > 120);
+    } else {
+      page.scrollTop = 0;
+      setCanReturn(positions.current.poolTop > 120);
+    }
+  }, [loadState, mobilePanel, positions]);
 
   useEffect(() => {
     if (loadState !== "done" || !contentVersion) return;
@@ -73,9 +103,10 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
     let cancelled = false;
     const previousFormat = useDeckStore.getState().format;
     let temporaryFormat = false;
-    const savedLanguage = localStorage.getItem("deckEditor_cardLanguage");
-    if (savedLanguage === "ja" || savedLanguage === "en") setLanguage(savedLanguage);
-
+    try {
+      const savedLanguage = localStorage.getItem("deckEditor_cardLanguage");
+      if (savedLanguage === "ja" || savedLanguage === "en") setLanguage(savedLanguage);
+    } catch { /* 隐私模式仍允许使用默认语言组卡。 */ }
 
     async function load() {
       try {
@@ -96,6 +127,27 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
           await Promise.all(remaining.map((s) => loadCardSet(s).catch(() => {})));
         }
         if (cancelled) return;
+        const saved = readDraft(scope);
+        const explicit = edit || fresh || requestedLeader || templateId || shared !== undefined;
+        if (saved && (!explicit || saved.source === source || !confirmDiscard(scope, "切换卡组"))) {
+          const resolve = ({ number, sprite }: { number: string; sprite?: string }) => {
+            const card = getCard(number);
+            if (!card) throw new Error("草稿卡牌尚未加载");
+            return sprite ? { ...card, sprite } : card;
+          };
+          const leader = saved.leader && resolve(saved.leader);
+          const entries = saved.entries.map(c => ({card: resolve(c), count: c.count}));
+          // 一次性恢复，避免载入中间态或未满编的草稿被清空。
+          useDeckStore.setState({
+            leader, entries, notice: null, filterColors: [], searchQuery: saved.query,
+            filterType: saved.pickingLeader ? "Leader" : "", filterShowSub1: saved.extended,
+            filterHasTrigger: saved.trigger,
+          });
+          restore({ ...saved, filters: cleanFilters(saved.filters) });
+          setDraftName(saved.name);
+          setLoadState("done");
+          return;
+        }
         let template: {title:string;leader:string;entries:[string,number][]}|undefined=HOME_DECK_TEMPLATES.find(({ id }) => id === templateId);
         if(requestedLeader && templateId && /^published-[a-f0-9]{64}$/.test(templateId)) {
           const [published]=await publishedMetaDecks(requestedLeader,templateId.slice(10));
@@ -104,7 +156,11 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
         }
         const requestedDraft = templateId !== undefined || requestedLeader !== undefined;
         const isNew = requestedDraft || fresh || shared !== undefined;
-        const selectedDeck = isNew ? null : edit ?? getSelectedDeckName();
+        let selectedDeck = isNew ? null : edit;
+        if (!isNew && !edit) {
+          try { selectedDeck = getSelectedDeckName(); } catch { selectedDeck = null; }
+        }
+        if (fresh) setDraftName(nextDeckName());
         const deck = selectedDeck && deckExists(selectedDeck) ? loadDeck(selectedDeck) : null;
         const store = useDeckStore.getState();
         store.clearDeck();
@@ -151,7 +207,7 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
       cancelled = true;
       if (temporaryFormat && useDeckStore.getState().format === "Unrestricted") useDeckStore.setState({ format: previousFormat });
     };
-  }, [edit, fresh, requestedLeader, templateId, shared, title, extended]);
+  }, [edit, fresh, requestedLeader, templateId, shared, title, extended, source, scope, restore]);
 
   if (loadState === "loading") {
     const pct = Math.round((loaded / total) * 100);
@@ -165,7 +221,15 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
   }
 
   if (loadState === "error") {
-    return <p role="alert" className="grid h-full place-items-center px-4 text-center text-error">卡牌数据加载失败，请刷新页面重试</p>;
+    return (
+      <div role="alert" className="flex h-full flex-col items-center justify-center gap-4 px-4 text-center">
+        <p className="text-error">卡牌数据加载失败，请稍后重试。</p>
+        <button type="button" className={TAB_BASE} onClick={reload}>重新加载</button>
+        {readDraft(scope) && <button type="button" className={TAB_BASE} onClick={() => {
+          if (confirmDiscard(scope, "重新开始")) reload();
+        }}>丢弃草稿并重新开始</button>}
+      </div>
+    );
   }
 
   const languagePicker = (
@@ -177,7 +241,7 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
         onChange={e => {
           const value = e.target.value as CardLanguage;
           setLanguage(value);
-          localStorage.setItem("deckEditor_cardLanguage", value);
+          try { localStorage.setItem("deckEditor_cardLanguage", value); } catch { /* 仅本次生效 */ }
         }}
         className="min-h-11 w-auto px-0 py-1 text-xs pointer-fine:min-h-9"
         wrapperClassName="w-auto min-w-[7rem]"
@@ -188,62 +252,15 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
   );
 
   return (
-    <div data-paper-ui data-deck-editor-page className={ui.page}>
+    <div data-paper-ui data-deck-editor-page className={ui.page} ref={pageRef} data-panel={mobilePanel}
+      onScroll={e => {
+        if (mobilePanel !== "deck") return;
+        remember("deck", e.currentTarget.scrollTop);
+        setCanReturn(e.currentTarget.scrollTop > 120);
+      }}>
       <div className="stitch-workbench mx-auto flex flex-col gap-3 px-3 py-3 @[768px]:gap-gutter-lg @[768px]:px-page-margin @[768px]:py-6">
-        {draftError && <p role="alert" className="rounded-[8px] border border-error/30 bg-error/10 px-4 py-2 text-body-sm text-error">{draftError}</p>}
-
-        {/* 移动端紧凑卡组摘要条：对齐 Stitch 手机端-编辑卡组，不占满半屏 */}
-        <section
-          aria-label="卡组概览"
-          data-deck-mobile-summary
-          className="flex flex-col gap-2.5 rounded-[12px] border border-outline bg-surface p-3 shadow-sm @[1024px]:hidden"
-        >
-          <div className="flex items-center justify-between gap-2.5">
-            <button
-              type="button"
-              onClick={() => { setMobilePanel("cards"); setPoolRevision(n => n + 1); useDeckStore.setState({ filterType: "Leader", searchQuery: "", filterHasTrigger: false }); }}
-              className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-left transition-colors hover:bg-surface-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              title="点击更换领袖"
-            >
-              {leader ? (
-                <img src={leader.sprite} alt="" className="h-10 w-7 shrink-0 rounded-[4px] border border-primary/40 object-cover" />
-              ) : (
-                <span className="flex h-10 w-7 shrink-0 items-center justify-center rounded-[4px] border border-dashed border-outline-strong bg-surface-subtle text-[10px] text-on-surface-muted">领</span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-label-md font-bold text-on-surface">
-                  {draftName || leader?.name || "新卡组"}
-                </span>
-                <span className="block truncate text-[11px] text-on-surface-muted tabular-nums">
-                  {leader ? `${leader.name} · 角色 ${charCount} / 事件 ${eventCount} / 舞台 ${stageCount}` : "请先选择一位领袖"}
-                </span>
-              </span>
-            </button>
-            <span
-              className={
-                "shrink-0 rounded-[6px] border px-2.5 py-1 font-mono text-label-md font-bold tabular-nums " +
-                (valid ? "border-success/40 bg-success/10 text-success" : "border-outline bg-surface-background text-primary")
-              }
-            >
-              {cardCount}/{mainSize}
-            </span>
-          </div>
-          <div className="grid grid-cols-8 items-end gap-1 border-t border-outline/60 pt-2" aria-hidden="true">
-            {costBuckets.map((count, idx) => (
-              <div key={idx} className="flex flex-col items-center gap-0.5">
-                <div className="flex h-5 w-full items-end rounded-[2px] bg-surface-subtle/70">
-                  <div
-                    className="w-full rounded-[2px] bg-primary/80 transition-[height]"
-                    style={{ height: `${count > 0 ? Math.max(18, Math.round((count / peakCost) * 100)) : 0}%` }}
-                  />
-                </div>
-                <span className="font-mono text-[9px] leading-none text-on-surface-muted">{idx === 7 ? "8+" : idx + 1}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <PillTabList data-deck-mobile-nav className="grid w-full grid-cols-2 @[1024px]:hidden" role="tablist" aria-label="卡组编辑视图">
+        <div className={ui.switchBar}>
+        <PillTabList data-deck-mobile-nav className="grid min-w-0 flex-1 grid-cols-2" role="tablist" aria-label="卡组编辑视图">
           <button
             type="button"
             role="tab"
@@ -251,7 +268,7 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
             aria-selected={mobilePanel === "cards"}
             className={TAB_BASE + " " + (mobilePanel === "cards" ? TAB_ACTIVE : TAB_IDLE)}
           >
-            牌池
+            <LayoutGrid size={15} aria-hidden="true" /> 牌池
           </button>
           <button
             type="button"
@@ -260,24 +277,39 @@ function DeckEditor({ draft }: { draft: DeckDraft }) {
             aria-selected={mobilePanel === "deck"}
             className={TAB_BASE + " " + (mobilePanel === "deck" ? TAB_ACTIVE : TAB_IDLE)}
           >
-            卡组 · {cardCount}
+            <Layers size={16} aria-hidden="true" /> 卡组 <span aria-live="polite" className="tabular-nums">{cardCount}/{mainSize}</span>
           </button>
         </PillTabList>
+        {canReturn && <button type="button" className={ui.returnTop} aria-label="回到顶部"
+          onClick={() => (mobilePanel === "cards" ? poolRef : pageRef).current?.scrollTo(0, 0)}>
+          <ArrowUpToLine size={19} aria-hidden="true" />
+        </button>}
+        </div>
+        {draftError && <p role="alert" className="rounded-[8px] border border-error/30 bg-error/10 px-4 py-2 text-body-sm text-error">{draftError}</p>}
+        {status === "volatile" && <p role="alert" className="text-center text-label-sm text-error">本机暂存失败，仅当前页面可恢复。请勿刷新或关闭。</p>}
         <div data-deck-workspace className="grid grid-cols-1 items-start gap-4 @[1024px]:grid-cols-12 @[1024px]:gap-gutter-lg">
           <DeckInfoPanel
             data-deck-editor-panel
-            initialName={draftName || undefined}
+            deckName={draftName}
+            setDeckName={setDraftName}
+            recent={recovery.recent}
+            draftStatus={status}
+            replaceDraft={recovery.replace}
+            onDiscard={reload}
+            onSaved={recovery.saved}
             language={language}
             languageSlot={languagePicker}
             mobileHidden={mobilePanel !== "deck"}
-            onPickLeader={() => { setMobilePanel("cards"); setPoolRevision(n => n + 1); useDeckStore.setState({ filterType: "Leader", searchQuery: "", filterHasTrigger: false }); }}
+            onPickLeader={() => { setMobilePanel("cards"); recovery.setFilters({}); remember("cards", 0); setPoolRevision(n => n + 1); useDeckStore.setState({ filterType: "Leader", searchQuery: "", filterHasTrigger: false }); }}
           />
           <section
             data-deck-card-pool
             aria-label="卡牌池"
             className={`@[1024px]:col-span-7 @[1024px]:sticky @[1024px]:top-4 @[1024px]:max-h-[calc(100dvh-2rem)] flex-col gap-3 @[768px]:gap-4 rounded-[12px] border border-outline bg-surface p-3 @[768px]:p-4 shadow-sm ${mobilePanel === "cards" ? "flex" : "hidden @[1024px]:flex"}`}
           >
-            <SearchResultPanel key={JSON.stringify([leaderNumber, poolRevision])} language={language} />
+            <SearchResultPanel key={JSON.stringify([leaderNumber, poolRevision])} language={language}
+              filters={recovery.filters} setFilters={recovery.setFilters} onAdded={added}
+              draftStatus={status} poolRef={poolRef} positions={positions} onPoolScroll={onPoolScroll} />
           </section>
         </div>
       </div>

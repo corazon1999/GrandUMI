@@ -15,6 +15,7 @@ import {
   type SavedDeck,
 } from "@/data/DeckMapper";
 import { getCard } from "@/data/CardLoader";
+import { confirmDiscard, draftKey } from "@/data/deckDraft";
 import { COLOR_DISPLAY_NAMES, COLOR_STYLES, parseCardColors } from "@/lib/colorMap";
 import { useNetStore } from "@/store/netStore";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -79,6 +80,7 @@ export default function DeckChoosePanel({ children, onDeckSelected, onOpenDraft 
   };
 
   const openDraft = (draft: DeckDraft) => {
+    if (!confirmDiscard(draftKey(useNetStore.getState().account), draft.fresh ? "新建卡组" : "重新读取已保存的卡组")) return;
     startTransition(() => {
       onOpenDraft(draft);
       // 从列表再次编辑同一副卡组时，也要从已保存内容重新载入。

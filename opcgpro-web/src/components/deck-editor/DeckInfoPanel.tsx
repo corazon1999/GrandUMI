@@ -5,7 +5,7 @@ import { memo, useState, useEffect, useRef, useCallback, type ReactNode } from "
 import { AnimatePresence } from "framer-motion";
 import { useDeckStore, UNLIMITED_COPY_CARDS, type DeckEntry } from "@/store/deckStore";
 import { useNetStore } from "@/store/netStore";
-import { saveDeck, loadAllDecks, loadDeck, deleteDeck, nextDeckName, exportDeckString, importDeckString, getSelectedDeckName, setSelectedDeckName, subscribeDecksUpdated, type SavedDeck } from "@/data/DeckMapper";
+import { saveDeck, waitForDeckSave, loadAllDecks, loadDeck, deleteDeck, nextDeckName, exportDeckString, importDeckString, getSelectedDeckName, setSelectedDeckName, subscribeDecksUpdated, type SavedDeck } from "@/data/DeckMapper";
 import { HomeRequest } from "@/net/HomeProtocol";
 import type { CardData } from "@/types/card";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
@@ -31,7 +31,7 @@ const TOUCH_MOVE_TOLERANCE = 10;
 const TOUCH_CLICK_SUPPRESS_DURATION = 1000;
 const PORTRAIT_PREVIEW_FIT_ROWS = 5;
 
-type SaveState = "idle" | "saved" | "error";
+type SaveState = "idle" | "saving" | "saved" | "error";
 type ImageExportState = "idle" | "exporting" | "error";
 
 interface DeckImagePreview {
@@ -54,13 +54,19 @@ const EXPORT_TAB_META: Record<ExportTab, { size: "w740" | "w820" | "w880"; eyebr
 };
 
 export default function DeckInfoPanel({
-  initialName,
+  deckName, setDeckName, recent, draftStatus, replaceDraft, onDiscard, onSaved,
   language,
   languageSlot,
   mobileHidden = false,
   onPickLeader,
 }: {
-  initialName?: string;
+  deckName: string;
+  setDeckName: (name: string) => void;
+  recent: string;
+  draftStatus: string;
+  replaceDraft: (action: string, imported?: boolean) => boolean;
+  onDiscard: () => void;
+  onSaved: (name: string) => boolean;
   language: CardLanguage;
   languageSlot?: ReactNode;
   mobileHidden?: boolean;
@@ -84,7 +90,6 @@ export default function DeckInfoPanel({
   const getMainSize = useDeckStore((s) => s.getMainSize);
   const notice = useDeckStore((s) => s.notice);
   const clearNotice = useDeckStore((s) => s.clearNotice);
-  const [deckName, setDeckName]     = useState(initialName ?? "");
   const [saveState, setSaveState]   = useState<SaveState>("idle");
   const [showLoad, setShowLoad]     = useState(false);
   const [savedDecks, setSavedDecks] = useState<Record<string, SavedDeck>>({});
@@ -135,17 +140,9 @@ export default function DeckInfoPanel({
     return subscribeDecksUpdated(refresh);
   }, []);
 
-  // 首页草稿使用预先查重的名称，普通新建和已保存卡组沿用各自的命名方式。
   useEffect(() => {
-    if (initialName) return;
-    const isNew = new URLSearchParams(window.location.search).get("new") === "1";
-    if (isNew) {
-      setDeckName(nextDeckName());
-    } else {
-      const sel = getSelectedDeckName();
-      if (sel) setDeckName(sel);
-    }
-  }, [initialName]);
+    setSaveState(s => s === "saved" || s === "error" ? "idle" : s);
+  }, [entries, leader, extended]);
 
   // 卡组条目变化时，若悬停的卡牌已不在卡组中则清除预览
   useEffect(() => {
@@ -169,27 +166,28 @@ export default function DeckInfoPanel({
   }, [imagePreview]);
 
   const handleNew = () => {
+    if (!replaceDraft("新建卡组")) return;
     clearDeck();
     clearNotice();
     setDeckName(nextDeckName());
     setShowLoad(false);
+    setTool(null);
   };
 
-  const doSave = (name: string) => {
+  const doSave = async (name: string) => {
     try {
       const cards = entries.flatMap((e) => Array(e.count).fill(e.card) as CardData[]);
-      const saved = saveDeck(name, leader!, cards);
+      const saved = saveDeck(name, leader!, cards, !loggedIn);
       if (loggedIn) {
-        if (!HomeRequest.saveDeck(saved)) throw new Error("云端同步请求发送失败");
+        setSaveState("saving");
+        if (!HomeRequest.saveDeck(saved) || !await waitForDeckSave(saved)) throw new Error("未收到账号卡组保存确认");
       } else {
         setSelectedDeckName(name);
       }
       setSavedDecks(loadAllDecks());
-      setSaveState("saved");
-      setTimeout(() => setSaveState("idle"), 2000);
+      setSaveState(onSaved(name) ? "saved" : "idle");
     } catch {
       setSaveState("error");
-      setTimeout(() => setSaveState("idle"), 2000);
     }
   };
 
@@ -202,7 +200,7 @@ export default function DeckInfoPanel({
 
   const handleLoad = (name: string) => {
     const result = loadDeck(name);
-    if (!result) return;
+    if (!result || !replaceDraft("读取其他卡组")) return;
     clearDeck();
     setLeader(result.leader);
     // 把卡组里的卡片逐张加入 store
@@ -286,6 +284,7 @@ export default function DeckInfoPanel({
       setImportMsg("请检查卡组码中的领袖卡。");
       return;
     }
+    if (!replaceDraft("导入卡组", true)) return;
     clearDeck();
     if (lead) setLeader(lead);
     const { addCard: add } = useDeckStore.getState();
@@ -365,17 +364,20 @@ export default function DeckInfoPanel({
                   aria-label="卡组名称"
                   placeholder="未命名卡组"
                   value={deckName}
-                  onChange={(e) => setDeckName(e.target.value)}
+                  onChange={(e) => {
+                    setDeckName(e.target.value);
+                    setSaveState(s => s === "saving" ? s : "idle");
+                  }}
                   className="w-full min-w-0 max-w-full border-0 border-b border-transparent bg-transparent p-0 font-display text-headline-lg font-extrabold tracking-tight text-on-surface outline-none transition-colors focus:border-primary"
                 />
               </label>
-              <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
+              <span className="hidden font-mono text-mono-sm text-on-surface-muted tabular-nums @[1024px]:inline">
                 {leader ? `赛制 · ${extended ? "超限" : "标准"} · ${leader.number}` : `赛制 · ${extended ? "超限" : "标准"}`}
               </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5">
+          <div data-deck-actions className="flex flex-wrap items-center justify-end gap-2.5">
             {languageSlot}
             <div className="inline-flex items-center gap-2.5 rounded-[6px] border border-outline bg-surface-background px-3.5 py-1.5">
               <b aria-live="polite" className="font-mono text-headline-md font-bold text-primary tabular-nums">
@@ -396,7 +398,8 @@ export default function DeckInfoPanel({
             <button type="button" onClick={() => toggle("stats")} aria-pressed={tool === "stats"} className={BTN_SECONDARY}>
               <BarChart3 size={16} aria-hidden="true" className="text-on-surface-muted" />
               构筑统计
-            </button>            <button type="button" onClick={() => toggle("art")} aria-pressed={tool === "art"} className={BTN_SECONDARY}>
+            </button>
+            <button type="button" onClick={() => toggle("art")} aria-pressed={tool === "art"} className={BTN_SECONDARY}>
               <Images size={16} aria-hidden="true" className="text-on-surface-muted" />
               卡面异画
             </button>
@@ -425,16 +428,18 @@ export default function DeckInfoPanel({
             </button>
             <button
               type="button"
-              onClick={handleSave} disabled={!valid}
+              aria-busy={saveState === "saving"}
+              onClick={handleSave} disabled={!valid || saveState === "saving"}
               className={BTN_PRIMARY + " gap-1.5 px-5 " + ui.save}
               title={loggedIn ? "保存到账号" : "保存到此浏览器"}
             >
               <Save size={16} aria-hidden="true" />
-              {saveState === "saved" ? "已保存" : saveState === "error" ? "保存失败" : "保存卡组"}
+              {saveState === "saving" ? "保存中…" : saveState === "saved" ? "已保存" : saveState === "error" ? "重试保存" : "保存卡组"}
             </button>
           </div>
         </div>
 
+        {saveState === "error" && <p role="alert" className="mt-2 text-label-sm text-error">暂未确认保存成功，草稿仍保留，请稍后重试。</p>}
         {issues.length > 0 && (
           <div role="status" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-[8px] border border-error/25 bg-error/5 px-3 py-2 text-label-sm text-error">
             {issues.map((issue) => <span key={issue}>{issue}</span>)}
@@ -477,7 +482,7 @@ export default function DeckInfoPanel({
               </button>
 
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="hidden flex-wrap items-center gap-2 @[1024px]:flex">
                   <span className="inline-flex items-center gap-1 rounded-[4px] border border-outline bg-surface-background px-2 py-0.5 font-label text-label-sm text-primary">
                     <ShieldCheck size={14} aria-hidden="true" />
                     领袖已选定
@@ -492,7 +497,7 @@ export default function DeckInfoPanel({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="hidden flex-wrap items-center gap-1.5 @[1024px]:flex">
                   {leaderColors.map((c) => (
                     <span key={c} className="inline-flex items-center gap-1 rounded-full border border-outline bg-surface-background px-2 py-0.5 font-label text-label-sm text-on-surface">
                       <span className={`size-2 rounded-full ${(COLOR_STYLES[c] ?? COLOR_STYLES["紫"]).bg}`} />
@@ -537,7 +542,7 @@ export default function DeckInfoPanel({
         </section>
 
         {/* (2) COST CURVE + TYPE & COLOR BREAKDOWN */}
-        <section aria-label="构筑统计" className="flex flex-col gap-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
+        <section data-deck-statistics aria-label="构筑统计" className="flex flex-col gap-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-1.5 font-headline text-title-md text-on-surface">
               <BarChart3 size={18} className="text-on-surface-muted" aria-hidden="true" />
@@ -620,6 +625,9 @@ export default function DeckInfoPanel({
             <h2 className="flex items-center gap-1.5 font-headline text-title-md text-on-surface">
               <List size={18} className="text-on-surface-muted" aria-hidden="true" />
               卡组列表
+              {(draftStatus === "saved" || draftStatus === "restored") && (
+                <span className="text-label-sm font-normal text-on-surface-muted">{draftStatus === "restored" ? "已恢复草稿" : "本机已暂存"}</span>
+              )}
             </h2>
             <span className="font-mono text-mono-sm font-bold text-primary tabular-nums">{total} / {mainSize}</span>
           </div>
@@ -628,6 +636,7 @@ export default function DeckInfoPanel({
             {entries.map(({ card, count }) => (
               <DeckCardGridItem
                 key={card.number}
+                recent={recent === card.number}
                 card={card}
                 count={count}
                 language={language}
@@ -640,7 +649,7 @@ export default function DeckInfoPanel({
             ))}
             {!entries.length && (
               <p className="col-span-full rounded-[8px] border border-dashed border-outline bg-surface-background/50 px-4 py-8 text-center text-body-sm text-on-surface-muted">
-                暂无卡牌。点击右侧牌池中的「加入」即可添加。
+                暂无卡牌，点击牌池中的卡牌即可添加。
               </p>
             )}
           </div>
@@ -764,12 +773,19 @@ export default function DeckInfoPanel({
       >
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => { handleNew(); setTool(null); }} className={BTN_SECONDARY}>新建卡组</button>
+            <button type="button" onClick={handleNew} className={BTN_SECONDARY}>新建卡组</button>
             <button type="button" onClick={() => setShowLoad(!showLoad)} aria-pressed={showLoad} className={BTN_SECONDARY}>读取已保存</button>
-            <button type="button" onClick={() => { clearDeck(); setTool(null); }} className={BTN_SECONDARY}>清空当前</button>
+            <button type="button" onClick={() => {
+              if (!replaceDraft("清空当前卡组")) return;
+              clearDeck();
+              setTool(null);
+            }} className={BTN_SECONDARY}>清空当前</button>
+            {draftStatus !== "clean" && <button type="button" onClick={() => {
+              if (replaceDraft("重新载入")) onDiscard();
+            }} className={BTN_SECONDARY}>丢弃草稿</button>}
             <button type="button" onClick={handleExport} className={BTN_SECONDARY}>导出卡组码</button>
             <button type="button" onClick={() => { setTool(null); setShowImport(true); }} className={BTN_SECONDARY}>导入卡组</button>
-            {!valid && isValid() && <button type="button" onClick={handleSave} className={BTN_PRIMARY}>保存私人对战卡组</button>}
+            {!valid && isValid() && <button type="button" onClick={handleSave} disabled={saveState === "saving"} className={BTN_PRIMARY}>保存私人对战卡组</button>}
           </div>
 
           {/* 参考稿 35/36/39：导出按「文本代码 / 图片 / 打印」三标签切换 */}
@@ -1039,7 +1055,7 @@ function CostCurve({ entries }: { entries: DeckEntry[] }) {
 // ── 卡组卡面网格项 ────────────────────────────────────────────────────────
 
 const DeckCardGridItem = memo(function DeckCardGridItem({
-  language, card, count,
+  language, card, count, recent,
   onPreview,
   onAdd,
   onRemove,
@@ -1049,6 +1065,7 @@ const DeckCardGridItem = memo(function DeckCardGridItem({
   language: CardLanguage;
   card: CardData;
   count: number;
+  recent: boolean;
   onPreview: (card: CardData) => void;
   onAdd: (card: CardData) => void;
   onRemove: (number: string) => void;
@@ -1117,6 +1134,7 @@ const DeckCardGridItem = memo(function DeckCardGridItem({
         if (e.pointerType === "mouse") onMouseLeave();
         else clearLongPressTimer();
       }}
+      data-recent={recent || undefined}
       data-deck-card-grid-item
       data-deck-card-number={card.number}
     >
@@ -1133,10 +1151,12 @@ const DeckCardGridItem = memo(function DeckCardGridItem({
         title={card.name}
         aria-label={`查看 ${card.name} ${card.number}，共 ${count} 张`}
       >
+        {recent && <span className={ui.recent}>刚加入</span>}
         <CardArtImage card={card} art={sprite} language={language} width={128} className="size-full object-contain" />
       </button>
 
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-1 font-bold tabular-nums">
+      <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-1 font-bold tabular-nums">
+        <span className="w-full truncate text-left text-body-sm text-on-surface @[768px]:hidden" title={card.name}>{card.name}</span>
         <span className="text-[14px] text-on-surface">{card.number}</span>
         <span className="rounded-md bg-blue-50 px-1.5 text-[12px] text-tcg-blue">×{count}</span>
       </div>

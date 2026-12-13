@@ -258,3 +258,83 @@
   .leaderLink strong { font-size: 0.9375rem; }
   .filters { padding: 0.375rem 0.5rem; }
 }
+
+.switchBar, .recent { display: none; }
+/* 窄屏保留站内顶栏和底栏，牌池与卡组各自只有一个纵向滚动区域。 */
+@container (width < 1024px) {
+  .page { scroll-padding-top: 64px; }
+  .page > :global(.stitch-workbench) { gap: 6px; padding: 0 8px 8px; }
+  .switchBar {
+    display: flex; position: sticky; top: 0; z-index: 6; flex: none;
+    align-items: center; gap: 6px; padding: 6px 0 2px; background: var(--wash);
+  }
+  .switchBar [role=tab] { min-height: 44px; padding: 0 6px; white-space: nowrap; }
+  .returnTop {
+    display: grid; place-items: center; flex: none; width: 44px; height: 44px;
+    color: var(--brand); border-radius: 50%; background: var(--paper); border: 1px solid var(--line);
+  }
+  .page[data-panel=cards] { overflow: hidden; }
+  .page[data-panel=cards] > :global(.stitch-workbench) { height: 100%; min-height: 0; }
+  .page[data-panel=cards] [data-deck-workspace] { display: block; flex: 1; min-height: 0; }
+  .page [data-deck-card-pool] { height: 100%; min-height: 0; padding: 0 8px 4px; }
+  .page [data-deck-card-pool] > div { gap: 6px; }
+  .page [data-pool-heading], .page [data-deck-statistics] { display: none; }
+  .page [data-pool-controls] { gap: 0; flex: none; }
+  .page [data-pool-scroll] { flex: 1; min-height: 0; max-height: none; padding-inline: 2px; overflow-y: auto; }
+  .page .poolBar { padding: 3px 0; }
+  .page .leaderLink { padding: 0; min-height: 44px; }
+  .page .leaderLink img { width: 29px; height: 41px; }
+  .page .leaderLink strong { font-size: 14px; }
+  .page .segment { padding: 2px; }
+  .page .filters { padding: 4px 0; }
+  .page .search { padding-left: 12px; border: 0; border-radius: 24px; background: var(--pale); }
+  .page .search input { font-size: 16px; }
+  .page .search input::placeholder { font-size: 14px; }
+  .page .chips { position: relative; gap: 4px; }
+  .page .chipWrap { position: static; }
+  .page .chip { padding: 2px 9px; }
+  .page .chips .popover { inset: 100% 0 auto; width: 100%; max-width: none; max-height: min(34dvh, 16rem); }
+  .page .popover label { min-height: 44px; }
+  .page [data-deck-workspace] { gap: 8px; }
+  .page [data-deck-toolbar-actions], .page [data-deck-card-list], .page [data-deck-leader-slot] { padding: 10px; }
+  .page [data-deck-toolbar-actions] > div, .page [data-deck-editor-panel] { gap: 7px; }
+  .page [data-deck-toolbar-actions] > div:first-child > div:first-child > span { display: none; }
+  .page [data-deck-toolbar-actions] input { font-size: 18px; }
+  .page [data-deck-actions] { gap: 5px; justify-content: flex-start; }
+  .page [data-deck-actions] > button { min-height: 44px; padding-inline: 9px; }
+  .page [data-deck-actions] > div { padding: 3px 6px; gap: 6px; }
+  .page [data-deck-leader-slot] [data-deck-leader-art] { width: 60px; }
+  .page [data-deck-leader-art] > div:first-child,
+  .page [data-deck-leader-art] span { display: none; }
+  .page [data-deck-leader-slot] [data-deck-leader-art] + div { gap: 0; }
+  .page [data-deck-leader-slot] button { min-height: 44px; }
+  .page [data-deck-card-list] { gap: 8px; }
+  .deckGrid { gap: 10px 6px; }
+  .deckTile[data-recent] { order: -1; }
+  .deckTile[data-recent] [data-deck-card-art] { outline: 2px solid var(--brand); }
+  .recent {
+    display: block; position: absolute; z-index: 1; right: 0; bottom: 0; padding: 3px 7px;
+    border-radius: 8px 0 0; background: var(--brand-fill); color: white; font-size: 12px;
+  }
+  .deckAdjustments { position: static; margin: 4px 0 0; opacity: 1; pointer-events: auto; }
+  .adjust { min-height: 44px; }
+}
+@container (width < 768px) {
+  .deckGrid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .deckTile {
+    display: grid; grid-template-columns: 48px minmax(0,1fr) 94px;
+    align-items: center; gap: 10px; padding: 6px; border-radius: 8px;
+  }
+  .deckTile[data-recent] { background: var(--brand-tint); }
+  .deckTile > div:first-of-type { justify-content: flex-start; gap: 4px 8px; margin: 0; }
+  .deckTile > div:first-of-type > span:nth-child(2) { font-size: 12px; color: var(--muted); }
+  .deckTile .recent { padding: 1px 0; width: 100%; font-size: 11px; border-radius: 0; }
+  .deckAdjustments { margin: 0; }
+  .page [data-deck-leader-slot] [data-deck-leader-art] + div {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; align-items: center;
+  }
+  .page [data-deck-leader-slot] h2 { font-size: 15px; }
+  .page [data-deck-leader-slot] p { font-size: 12px; }
+  .page [data-deck-leader-slot] [data-deck-leader-art] { width: 45px; }
+  .page [data-deck-leader-slot] > div { gap: 8px; }
+}

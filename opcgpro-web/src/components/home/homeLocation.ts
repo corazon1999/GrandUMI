@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
+import { draftKey, onlyInMemory } from "@/data/deckDraft";
+import { useNetStore } from "@/store/netStore";
 
 export const HOME_COLORS = ["红", "绿", "蓝", "紫", "黑", "黄"] as const;
 export type HomeColor = typeof HOME_COLORS[number];
@@ -76,6 +78,11 @@ export function useHomeLocation(defaultView: "home" | "lobby") {
 
   const open = useCallback((next: HomeLocation, replace = false) => {
     const url = new URL(window.location.href);
+    if (url.searchParams.get("view") === "builder" && next.view !== "builder" && !replace) {
+      const { loggedIn, account } = useNetStore.getState();
+      if (onlyInMemory(draftKey(loggedIn ? account : "")) &&
+          !window.confirm("本机暂存失败，刷新或关闭页面后草稿将丢失。仍要离开组卡吗？")) return;
+    }
     for (const key of QUERY_KEYS) url.searchParams.delete(key);
     if (next.view !== "home" || defaultView !== "home") url.searchParams.set("view", next.view);
     if (next.view === "catalog") {

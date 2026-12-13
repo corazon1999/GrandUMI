@@ -27,6 +27,9 @@ const facets = {
 };
 export type Facet = keyof typeof facets;
 export type Filters = Partial<Record<Facet, string[]>>;
+export function cleanFilters(value: Filters): Filters {
+  return Object.fromEntries(Object.entries(value).filter(([key]) => Object.hasOwn(facets, key)));
+}
 export function matchesFacets(card: CardData, filters: Filters) {
   return (Object.keys(filters) as Facet[]).every(key =>
     !filters[key]?.length || facets[key](card).some(value => filters[key]?.includes(value)));
@@ -40,6 +43,7 @@ export function facetOptions(cards: CardData[]) {
 }
 
 interface Props {
+  draftStatus: string;
   filters: Filters;
   setFilters: (value: Filters) => void;
   options: Record<Facet, string[]>;
@@ -48,7 +52,7 @@ interface Props {
   onLeaderMode: (pick: boolean) => void;
 }
 
-export default function SearchPanel({ filters, setFilters, options, leaderMode, count, onLeaderMode }: Props) {
+export default function SearchPanel({ draftStatus, filters, setFilters, options, leaderMode, count, onLeaderMode }: Props) {
   useCardArtVersion();
   const leader = useDeckStore((s) => s.leader);
   const searchQuery = useDeckStore((s) => s.searchQuery);
@@ -101,7 +105,7 @@ export default function SearchPanel({ filters, setFilters, options, leaderMode, 
   return <>
     <div className={styles.poolBar}>
       {leader ? <button className={styles.leaderLink} onClick={() => onLeaderMode(!leaderMode)} aria-pressed={leaderMode} title={leaderMode ? "返回主卡牌池" : "更换领袖"}>
-        <img src={thumbSrc(leader.sprite)} alt=""/><span><small>领袖</small><strong title={leader.name}>{leader.name}</strong></span><ChevronDown size={15}/>
+        <img src={thumbSrc(leader.sprite)} alt=""/><span><small>{draftStatus === "saved" ? "草稿已暂存" : draftStatus === "restored" ? "已恢复草稿" : "领袖"}</small><strong title={leader.name}>{leader.name}</strong></span><ChevronDown size={15}/>
       </button> : <span>选择一位领袖开始构建卡组。</span>}
       <PillTabList bare className={styles.segment} aria-label="构筑赛制">
         <button aria-pressed={!filterShowSub1} onClick={() => setFilterShowSub1(false)}>标准</button>

@@ -26,5 +26,5 @@ test("卡组名、计数、校验和常用操作位于同一工具栏", async ()
   for (const label of ["卡组名称", "{total}/{mainSize}", "无效卡组", "卡面异画", "构筑统计", "导入/导出", "分享", "打印", "保存卡组"]) {
     assert.ok(toolbar.includes(label), label);
   }
-  assert.match(toolbar, /onClick=\{handleSave\} disabled=\{!valid\}/);
+  assert.match(toolbar, /onClick=\{handleSave\} disabled=\{!valid \|\| saveState === "saving"\}/);
 });

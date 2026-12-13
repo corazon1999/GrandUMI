@@ -2,7 +2,7 @@
 
 import { useCardArtVersion, useContentVersion } from "@/hooks/useCardArtVersion";
 import { withContentArtwork } from "@/lib/sprite";
-import { memo, useDeferredValue, useMemo, useState, useRef, useCallback, useEffect } from "react";
+import { memo, useDeferredValue, useMemo, useState, useRef, useCallback, useEffect, useLayoutEffect, type RefObject } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getAllCachedCards } from "@/data/CardLoader";
 import { useDeckStore, FORMAT_RULES, UNLIMITED_COPY_CARDS, isCardAllowedByLeaderRule } from "@/store/deckStore";
@@ -46,7 +46,18 @@ function preloadSprite(src: string) {
 }
 
 // ── 主组件 ────────────────────────────────────────────────────────────────
-export default function SearchResultPanel({ language }: { language: CardLanguage }) {
+export default function SearchResultPanel({
+  language, filters, setFilters, onAdded, poolRef, positions, onPoolScroll, draftStatus,
+}: {
+  language: CardLanguage;
+  filters: Filters;
+  setFilters: (next: Filters) => void;
+  onAdded: (number: string) => void;
+  poolRef: RefObject<HTMLDivElement | null>;
+  positions: RefObject<{ poolTop: number }>;
+  onPoolScroll: (top: number) => void;
+  draftStatus: string;
+}) {
   const format = useDeckStore((s) => s.format);
   const leader = useDeckStore((s) => s.leader);
   const searchQuery = useDeckStore((s) => s.searchQuery);
@@ -60,7 +71,6 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
   const setFilterType = useDeckStore((s) => s.setFilterType);
   const notice = useDeckStore((s) => s.notice);
   const clearNotice = useDeckStore((s) => s.clearNotice);
-  const [filters, setFilters] = useState<Filters>({});
   const contentVersion = useContentVersion();
   const cards = useMemo(getAllCachedCards, [contentVersion]);
   const options = useMemo(() => facetOptions(cards), [cards]);
@@ -95,12 +105,24 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
     });
   }, [cards, deferredFilters, format, leader, deferredSearchQuery, filterShowSub1, filterHasTrigger, isLeaderMode]);
 
-  const filtersRef = useRef<HTMLDivElement>(null);
   const { containerRef: scrollRef, totalHeight, visibleItems, itemWidth, itemHeight, measured, isFastScrolling } = useVirtualList({
     itemCount: results.length, itemHeight: 140, rowWidth: 100, columns: 4, gap: GAP, getGridMetrics: gridMetrics,
-    leadingContentRef: filtersRef,
   });
-  useEffect(() => { scrollRef.current?.scrollTo(0, 0); }, [results, scrollRef]);
+  const criteria = JSON.stringify([deferredSearchQuery, deferredFilters, isLeaderMode, filterShowSub1, filterHasTrigger]);
+  const previous = useRef(criteria);
+  useLayoutEffect(() => {
+    poolRef.current = scrollRef.current;
+    return () => { poolRef.current = null; };
+  }, [poolRef, scrollRef]);
+  useLayoutEffect(() => {
+    // 筛选栏在滚动区外。等虚拟列表测完实际列宽才恢复，隐藏时不能写入零高度。
+    const el = scrollRef.current;
+    if (previous.current !== criteria) {
+      previous.current = criteria;
+      onPoolScroll(0);
+    }
+    if (measured && el?.clientHeight) el.scrollTop = positions.current.poolTop;
+  }, [criteria, measured, scrollRef, positions, onPoolScroll]);
   function selectMode(pick: boolean) {
     setFilters({});
     setSearchQuery("");
@@ -130,20 +152,24 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
     if (card.type !== "Leader") {
       addCard(card);
       // 只有真正加入成功才起飞，满编或不合规时由提示条说明原因。
-      if (sourceEl && useDeckStore.getState().getCount(card.number) > (before ?? 0)) flyFrom(card, sourceEl);
+      if (useDeckStore.getState().getCount(card.number) > (before ?? 0)) {
+        onAdded(card.number);
+        if (sourceEl) flyFrom(card, sourceEl);
+      }
       return;
     }
     if (sourceEl) flyFrom(card, sourceEl);
 
     setLeader(card);
     if (useDeckStore.getState().leader?.number === card.number) {
+      onPoolScroll(0);
       setSearchQuery("");
       setFilterType("");
       setFilters({});
       setFilterHasTrigger(false);
       handleMouseLeave();
     }
-  }, [addCard, flyFrom, handleMouseLeave, setFilterHasTrigger, setFilterType, setLeader, setSearchQuery]);
+  }, [addCard, flyFrom, handleMouseLeave, onAdded, onPoolScroll, setFilters, setFilterHasTrigger, setFilterType, setLeader, setSearchQuery]);
 
   const handleOpenModal = useCallback((card: CardData) => {
     handleMouseLeave();
@@ -163,7 +189,7 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline pb-3">
+      <div data-pool-heading className="flex flex-wrap items-center justify-between gap-2 border-b border-outline pb-3">
         <div className="flex items-center gap-2">
           <h2 className="font-headline text-headline-md text-on-surface">卡牌池</h2>
           <span className="rounded-[6px] border border-outline bg-surface-background px-2 py-0.5 font-mono text-mono-sm text-on-surface-muted tabular-nums">
@@ -175,8 +201,8 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
         </span>
       </div>
 
-      <div ref={filtersRef} className="flex flex-col gap-2">
-        <SearchPanel filters={filters} setFilters={setFilters} options={options} count={results.length} leaderMode={isLeaderMode} onLeaderMode={selectMode}/>
+      <div data-pool-controls className="flex flex-col gap-2">
+        <SearchPanel draftStatus={draftStatus} filters={filters} setFilters={setFilters} options={options} count={results.length} leaderMode={isLeaderMode} onLeaderMode={selectMode}/>
         <AnimatePresence>
           {notice?.type === "error" && (
             <motion.div
@@ -192,7 +218,10 @@ export default function SearchResultPanel({ language }: { language: CardLanguage
         </AnimatePresence>
       </div>
 
-      <div ref={scrollRef} className="max-h-[75rem] min-h-[28rem] overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:min-h-0 lg:flex-1" data-pool-scroll onScroll={handleMouseLeave}>
+      <div ref={scrollRef} className="max-h-[75rem] min-h-[28rem] overflow-y-auto overscroll-contain pr-1 lg:max-h-none lg:min-h-0 lg:flex-1" data-pool-scroll onScroll={event => {
+        handleMouseLeave();
+        if (event.currentTarget.clientHeight) onPoolScroll(event.currentTarget.scrollTop);
+      }}>
         {results.length === 0 ? (
           <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-[8px] border border-dashed border-outline bg-surface-background/50">
             <p className="text-body-sm text-on-surface-muted">没有找到匹配的卡牌</p>
