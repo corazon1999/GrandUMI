@@ -789,7 +789,8 @@ internal static class OP17Effects
     {
         if (c.Trigger == EffectTrigger.EventMain)
         {
-            await SearchTop(c, 5, x => x.Info.HasKeywordContaining("红发海盗团"), "公开最多1张《红发海盗团》卡牌加入手牌");
+            await SearchTop(c, 5, x => x.Info.HasKeywordContaining("红发海盗团"), "公开最多1张《红发海盗团》卡牌加入手牌",
+                reorderRemainder: true);
             return;
         }
         if (c.Trigger != EffectTrigger.EventCounter || AtomicOps.RestableCount(c.State, Me(c)) < 1) return;
@@ -1888,7 +1889,13 @@ public sealed class OP17_036_Effect : OP17CardEffect { protected override string
 public sealed class OP17_037_Effect : OP17CardEffect { protected override string Number => "OP17-037"; }
 public sealed class OP17_038_Effect : OP17CardEffect { protected override string Number => "OP17-038"; }
 public sealed class OP17_039_Effect : OP17CardEffect { protected override string Number => "OP17-039"; }
-public sealed class OP17_040_Effect : OP17CardEffect { protected override string Number => "OP17-040"; }
+public sealed class OP17_040_Effect : OP17CardEffect, ITriggeredEffectAvailability
+{
+    protected override string Number => "OP17-040";
+    public bool IsTriggerAvailable(GameState state, int owner, CardInstance source, EffectTrigger trigger,
+        IReadOnlyDictionary<string, object?>? payload) =>
+        trigger != EffectTrigger.OnLeaderBattle || state.Players[owner].Leader.Info.HasKeywordContaining("洛克斯海盗团");
+}
 public sealed class OP17_041_Effect : OP17CardEffect { protected override string Number => "OP17-041"; }
 public sealed class OP17_042_Effect : OP17CardEffect { protected override string Number => "OP17-042"; }
 public sealed class OP17_043_Effect : OP17CardEffect { protected override string Number => "OP17-043"; }

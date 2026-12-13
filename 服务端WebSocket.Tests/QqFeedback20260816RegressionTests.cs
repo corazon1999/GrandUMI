@@ -194,6 +194,15 @@ public class QqFeedback20260816RegressionTests
         })));
         await engine.WaitSettledAsync();
 
+        var prompt = Assert.IsType<PendingPrompt>(state.PendingPrompt);
+        Assert.Equal(0, prompt.PlayerIndex);
+        Assert.Equal(0, luffy.PowerModThisTurn);
+        Assert.True(engine.HandleAction(0, "PromptResponse", JsonSerializer.SerializeToElement(new
+        {
+            promptId = prompt.PromptId,
+            chosen = new[] { prompt.ValidChoices[0] },
+        })));
+        await engine.WaitSettledAsync(resolvingPromptId: prompt.PromptId);
         Assert.Equal(7000, luffy.PowerModThisTurn);
     }
 

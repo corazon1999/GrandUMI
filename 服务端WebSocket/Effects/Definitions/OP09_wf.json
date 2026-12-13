@@ -675,6 +675,7 @@
             "min": 0,
             "as": "$tgt",
             "filter": {
+              "kind": "Leader",
               "nameEquals": "妮古·罗宾"
             }
           },

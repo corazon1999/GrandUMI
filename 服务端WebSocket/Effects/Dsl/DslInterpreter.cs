@@ -934,10 +934,11 @@ public static class DslInterpreter
                     if (me.Trash.Count(c => c.Info.Kind == CardKind.Event) < p.Value.GetInt32()) return false;
                     break;
                 case "donAttachedGte":
-                    if (me.AttachedDonCount(ctx.Source.Id) < p.Value.GetInt32()) return false;
-                    break;
                 case "selfDonAttachedGte":
-                    if (me.AttachedDonCount(ctx.Source.Id) < p.Value.GetInt32()) return false;
+                    // KO 结算时附咚已被收回，按该次离场前的数量判断。
+                    int attached = ctx.Trigger == EffectTrigger.OnKO && ctx.Vars.GetValueOrDefault("attachedDonCount") is int atKo
+                        ? atKo : me.AttachedDonCount(ctx.Source.Id);
+                    if (attached < p.Value.GetInt32()) return false;
                     break;
                 case "ownCharCountGte":
                     if (me.Characters.Count < p.Value.GetInt32()) return false;

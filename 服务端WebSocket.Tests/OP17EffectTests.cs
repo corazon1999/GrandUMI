@@ -651,7 +651,17 @@ public class OP17EffectTests
             Assert.Equal(checkedCount, choiceCards.RootElement.GetArrayLength());
 
         engine.Prompts.Resolve(prompt.PromptId, new[] { selected.Id.ToString() });
-        await resolveTask;
+        if (sourceNumber == "OP17-037")
+        {
+            for (int i = 0; i < 100 && engine.State.PendingPrompt?.Kind != "ReorderToDeckBottom"; i++)
+                await Task.Delay(10);
+            var order = Assert.IsType<PendingPrompt>(engine.State.PendingPrompt);
+            Assert.Equal("ReorderToDeckBottom", order.Kind);
+            var rest = checkedCards.Skip(1).Reverse().ToArray();
+            engine.Prompts.Resolve(order.PromptId, rest.Select(card => card.Id.ToString()).ToArray());
+        }
+        await resolveTask.WaitAsync(TimeSpan.FromSeconds(2));
+        if (sourceNumber == "OP17-037") Assert.Equal(checkedCards.Skip(1).Reverse(), player.Deck);
 
         Assert.Contains(selected, player.Hand);
         var revealMessages = messages

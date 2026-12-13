@@ -12,13 +12,14 @@ namespace GrandUMI.Effects.Scripted;
 ///   - 用 ContinuousEffect.GrantKeyword 注册（OnEnterField 注册，离场自动清理），
 ///     谓词同时要求本卡被赋予的咚!! ≥1 且我方场上咚!!总数 ≥8。
 /// </summary>
-public class OP05_070_Franky : IScriptedEffect
+public class OP05_070_Franky : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP05-070";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
 
-    public Task Resolve(EffectContext ctx)
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

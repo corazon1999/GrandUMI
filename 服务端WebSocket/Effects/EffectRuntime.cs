@@ -73,6 +73,7 @@ public static class EffectRuntime
             ["cardKind"] = card.Info.Kind.ToString(),
             ["cardKeywords"] = card.Info.Keywords.ToArray(),
             ["originalPower"] = state.OriginalPowerOf(owner, card),
+            ["attachedDonCount"] = state.Players[owner].AttachedDonCount(card.Id),
             ["effectsNullified"] = card.IsEffectsNullified || state.IsContinuouslyNullified(card),
             ["reason"] = reason,
             ["attackerId"] = reason == "battle" ? state.CurrentBattle?.AttackerCardId.ToString() : null,

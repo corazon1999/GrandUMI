@@ -5,7 +5,7 @@
     "sha256": "1b6c7137784cd78d92d7cbe83b3b5954be92e92b878282aeeb75c841c7f97212"
   },
   "totalCards": 3070,
-  "contentSha256": "c0839e15332b9bda4244882d2f2428810902d04566d7f5851cb8d3588b6f55d3",
+  "contentSha256": "795f15242b1aafb894dacc006da047944204a55775bca612e9d137335678ac5e",
   "files": [
     {
       "path": "EB01.json",
@@ -59,7 +59,7 @@
     },
     {
       "path": "OP05.json",
-      "sha256": "a9f30ed08f87239d92261d2451144abf6e4bb46069c14d29e547bc0efc6d6145",
+      "sha256": "f14c6d8ac6a7edb1cd4b671f28c1cd119184aa51fffc0ae741d3dee2f0e160de",
       "cardCount": 119
     },
     {
@@ -109,7 +109,7 @@
     },
     {
       "path": "OP15.json",
-      "sha256": "c17606f851343788f536836f326625746b780a3bae837913d39b59d6abf308c8",
+      "sha256": "17a04ba889418f3b3f8cb42e8273114eb7d2c50d51a8a582a519ba3dbde09ddf",
       "cardCount": 119
     },
     {

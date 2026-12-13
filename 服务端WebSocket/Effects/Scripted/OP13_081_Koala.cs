@@ -9,16 +9,31 @@ namespace GrandUMI.Effects.Scripted;
 ///   赋予我方1张领袖或角色最多1张休息状态的咚!!。
 ///
 /// 实现说明 / 简化点：
-///   - 卡面另含静态费用修正"我方领袖拥有《革命军》特征时此角色费用+3"，属非力量的持续修正，
-///     引擎无持续通道，本脚本不实现该部分。
+///   - 我方领袖拥有《革命军》特征时，场上的此角色费用+3。
 ///   - 【启动主要】成本为"将废弃区 1 张卡放回卡组最下方"，用 AtomicOps.ReturnTrashToDeckBottom 支付。
 ///   - "可以"=可选，先 ConfirmOptional。
 /// </summary>
-public class OP13_081_Koala : IScriptedEffect
+public class OP13_081_Koala : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP13-081";
 
     public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.ActivatedMain;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
+    {
+        var id = ctx.Source.Id;
+        int owner = ctx.OwnerIndex;
+        ctx.State.ContinuousEffects.RemoveAll(e => e.SourceCardId == id.ToString());
+        ctx.State.ContinuousEffects.Add(new ContinuousEffect
+        {
+            SourceCardId = id.ToString(),
+            Scope = new ContinuousScope { Side = 0, IncludeLeader = false, IncludeCharacters = true },
+            CostDelta = 3,
+            Predicate = (state, side, card) => side == owner && card.Id == id
+                && state.Players[owner].Leader.Info.HasKeyword("革命军"),
+        });
+        return Task.CompletedTask;
+    }
 
     public async Task Resolve(EffectContext ctx)
     {

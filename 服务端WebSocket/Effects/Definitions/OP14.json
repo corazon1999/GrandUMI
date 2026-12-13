@@ -628,6 +628,9 @@
     "triggers": [
       {
         "on": "OnKO",
+        "if": {
+          "donAttachedGte": 2
+        },
         "then": [
           {
             "op": "Draw",

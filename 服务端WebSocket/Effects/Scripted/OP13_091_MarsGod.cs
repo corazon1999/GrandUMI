@@ -18,13 +18,13 @@ namespace GrandUMI.Effects.Scripted;
 ///   "废弃区≥7 时此角色获得【阻挡者】，且不会因效果离场" 由 GrantKeyword="阻挡者"+LeaveGuard="effect"
 ///   实现（引擎粒度为"任意效果"，略宽于卡面"对方的效果"），按废弃区张数动态评估。
 /// </summary>
-public class OP13_091_MarsGod : IScriptedEffect
+public class OP13_091_MarsGod : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP13-091";
 
     public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
 
-    public async Task Resolve(EffectContext ctx)
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var s = ctx.State;
         int owner = ctx.OwnerIndex;
@@ -41,6 +41,13 @@ public class OP13_091_MarsGod : IScriptedEffect
             Predicate = (st, side, card) => card.Id == selfId0 && st.Players[owner].Trash.Count >= 7,
         });
 
+        return Task.CompletedTask;
+    }
+
+    public async Task Resolve(EffectContext ctx)
+    {
+        var s = ctx.State;
+        int owner = ctx.OwnerIndex;
         var me = s.Players[owner];
         int oppIdx = 1 - owner;
         var opp = s.Players[oppIdx];

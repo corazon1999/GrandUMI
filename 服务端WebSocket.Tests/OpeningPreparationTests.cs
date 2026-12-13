@@ -232,8 +232,41 @@ public sealed class OpeningPreparationTests
         }
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task 人机伊姆完成场地选择后进入调度(bool humanFirst, bool playStage)
+    {
+        // 单人测试双方使用同一套牌，先后手由玩家在进房前指定。
+        var room = CreateRoom(1, broadcast: false, vsBot: true, imuOwner: 0, botMatchFirst: humanFirst);
+        try
+        {
+            var state = room.Engine.State;
+            GameRoomManager.BroadcastInitialState(room);
+            GameRoomManager.HandleClientPrepared(room.PlayerSessionIds[0], room.RoomId);
+            await WaitUntil(() => state.PendingPrompt?.PlayerIndex == 0);
+            var prompt = state.PendingPrompt!;
+            GameRoomManager.HandleAction(room.PlayerSessionIds[0], "PromptResponse",
+                JsonSerializer.SerializeToElement(new
+                {
+                    promptId = prompt.PromptId,
+                    chosen = playStage ? new[] { prompt.ValidChoices[0] } : Array.Empty<string>(),
+                }));
+            await WaitUntil(() => state.MulliganDeadlineUtc is not null);
+            Assert.Null(state.PendingPrompt);
+            Assert.Equal(playStage ? "OP13-099" : null, state.Players[0].StageCard?.Info.Number);
+            Assert.All(state.Players, player => Assert.Equal(5, player.Hand.Count));
+            GameRoomManager.HandleAction(room.PlayerSessionIds[0], "Mulligan",
+                JsonSerializer.SerializeToElement(new { redraw = false }));
+            await WaitUntil(() => state.MulliganBothDone);
+        }
+        finally { GameRoomManager.CleanupRoom(room.RoomId); }
+    }
+
     private static GameRoomManager.RoomEntry CreateRoom(int mask, bool broadcast = true, bool vsBot = false,
-        int? imuOwner = null)
+        int? imuOwner = null, bool? botMatchFirst = null)
     {
         TestScene.New();
         var suffix = Guid.NewGuid().ToString("N");
@@ -250,8 +283,8 @@ public sealed class OpeningPreparationTests
             .Concat(Enumerable.Range(0, 46).Select(index => imuCards[index / 4].Number)));
         return GameRoomManager.CreateRoom(
             $"prepared-s0-{suffix}", $"prepared-a0-{suffix}", imuOwner == 0 ? imuDeck : deck,
-            $"prepared-s1-{suffix}", $"prepared-a1-{suffix}", imuOwner == 1 ? imuDeck : deck,
-            p0First: imuOwner is null ? true : null, openingReadinessMask: mask,
+            $"prepared-s1-{suffix}", $"prepared-a1-{suffix}", imuOwner == 1 || (vsBot && imuOwner == 0) ? imuDeck : deck,
+            p0First: botMatchFirst ?? (imuOwner is null ? true : null), openingReadinessMask: mask,
             broadcastInitialState: broadcast, vsBot: vsBot);
     }
 

@@ -13,13 +13,14 @@ namespace GrandUMI.Effects.Scripted;
 ///   ・废弃区 ≥30 张：此角色的力量 +1000
 /// 三条共用同一 SourceCardId，离场时引擎一并清理。
 /// </summary>
-public class OP15_092_MonkeyDLuffy : IScriptedEffect
+public class OP15_092_MonkeyDLuffy : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP15-092";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
 
-    public Task Resolve(EffectContext ctx)
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

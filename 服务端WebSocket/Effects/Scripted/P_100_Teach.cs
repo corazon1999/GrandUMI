@@ -8,9 +8,7 @@ namespace GrandUMI.Effects.Scripted;
 /// 【攻击时】本回合中，对方所有的领袖和角色效果无效。
 ///
 /// 实现说明：
-///   - 群体效果无效用 ContinuousEffect.NullifyEffect=true（Side=1 对方，含领袖与角色）。
-///   - 「本回合中」用 Predicate 限定到注册时的回合数（TurnCount==baseTurn），回合结束后自动失效。
-///   - 来源卡离场由引擎清理；同一卡多次攻击先去重。
+///   - 结算时记住对方席位，来源离场不影响已生效的本回合无效。
 /// </summary>
 public class P_100_Teach : IScriptedEffect
 {
@@ -22,15 +20,19 @@ public class P_100_Teach : IScriptedEffect
     {
         var self = ctx.Source;
         var selfId = self.Id;
-        int baseTurn = ctx.State.TurnCount;
+        int opponent = 1 - ctx.OwnerIndex;
 
         ctx.State.ContinuousEffects.RemoveAll(e => e.SourceCardId == selfId.ToString());
         ctx.State.ContinuousEffects.Add(new ContinuousEffect
         {
             SourceCardId = selfId.ToString(),
-            Scope = new ContinuousScope { Side = 1, IncludeLeader = true, IncludeCharacters = true },
+            SourceCardNumber = self.Info.Number,
+            PersistsAfterSourceLeaves = true,
+            ExpiresAfterTurnCount = ctx.State.TurnCount,
+            ExpiresAtEndOfTurnForSide = ctx.State.CurrentTurnPlayer,
+            Scope = new ContinuousScope { Side = -1, IncludeLeader = true, IncludeCharacters = true },
             NullifyEffect = true,
-            Predicate = (s, sideIdx, card) => s.TurnCount == baseTurn,
+            Predicate = (_, sideIdx, _) => sideIdx == opponent,
         });
 
         return Task.CompletedTask;

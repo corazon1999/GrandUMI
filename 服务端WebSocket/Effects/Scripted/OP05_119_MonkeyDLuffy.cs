@@ -12,7 +12,7 @@ namespace GrandUMI.Effects.Scripted;
 /// 实现说明 / 简化点：
 ///  - 【登场时】要求支付咚!!-10（将 10 张咚放回咚卡组）。这是发动成本，仅当合计咚≥10 时可发动。
 ///    用 ConfirmOptional 询问是否发动（"咚!!-10"成本较大，按可选处理）。
-///  - "自选顺序放回卡组最下方"实现为逐张放底（保持移除顺序），对实战影响极小。
+///  - 支付成功后按玩家指定的顺序沉底，先选的牌在较上方。
 ///  - 追加回合用 ctx.State.ExtraTurnPending = true（本回合结束后同一玩家再来一回合）。
 ///  - 【启动主要】①成本在本脚本内原子支付：先将 1 张活跃咚转为休息，再从咚卡组追加
 ///    最多 1 张活跃咚。每回合 1 次只在成本支付成功后登记。
@@ -43,6 +43,12 @@ public class OP05_119_MonkeyDLuffy : IScriptedEffect
 
             // 将此角色以外的我方所有角色放回卡组最下方
             var others = me.Characters.Where(c => c.Id != self.Id).ToList();
+            if (others.Count > 1)
+            {
+                var ordered = await October9CardHelpers.Pick(ctx, ctx.OwnerIndex, "OrderOwnCharacters",
+                    "选择放回卡组底的顺序（先选的牌在较上方）", others, others.Count, others.Count, ordered: true);
+                if (ordered.Count == others.Count) others = ordered;
+            }
             foreach (var c in others)
                 AtomicOps.ReturnFieldToDeckBottom(ctx.State, ctx.OwnerIndex, c);
 

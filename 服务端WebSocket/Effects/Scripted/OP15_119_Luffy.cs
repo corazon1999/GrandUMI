@@ -22,7 +22,6 @@ public class OP15_119_Luffy : IScriptedEffect, IFieldStaticEffect, ITriggeredEff
     public string CardNumber => "OP15-119";
 
     public bool HandlesTrigger(EffectTrigger t) =>
-        t == EffectTrigger.OnEnterField ||
         t == EffectTrigger.OnOppEventPlayed ||
         t == EffectTrigger.OnOppBlocker;
 
@@ -59,32 +58,12 @@ public class OP15_119_Luffy : IScriptedEffect, IFieldStaticEffect, ITriggeredEff
         return Task.CompletedTask;
     }
 
-    public Task Resolve(EffectContext ctx)
+    public async Task Resolve(EffectContext ctx)
     {
-        var me = ctx.State.Players[ctx.OwnerIndex];
-        var self = ctx.Source;
         int owner = ctx.OwnerIndex;
-
-        // ── 1) 登场时注册持续【速攻】（6 张以上咚条件）──
-        if (ctx.Trigger == EffectTrigger.OnEnterField)
-        {
-            RegisterFieldStatic(ctx);
-            return Task.CompletedTask;
-        }
-
-        // ── 2) 对方发动事件 / 阻挡者时：公开生命顶 1 张，每费用 +1000（本回合）──
-        if (ctx.Trigger == EffectTrigger.OnOppEventPlayed)
-        {
-            var owId = ctx.Vars.TryGetValue("owner", out var v) ? v : null;
-            if (owId is not int evOwner || evOwner == owner) return Task.CompletedTask; // 缺少归属或自己出牌不触发
-        }
-        else if (ctx.Trigger == EffectTrigger.OnOppBlocker)
-        {
-            var bwId = ctx.Vars.TryGetValue("blockerOwner", out var v) ? v : null;
-            if (bwId is not int bOwner || bOwner == owner) return Task.CompletedTask; // 缺少归属或自己阻挡不触发
-        }
-
-        if (me.LifeArea.Count == 0) return Task.CompletedTask;
+        var me = ctx.State.Players[owner];
+        if (me.LifeArea.Count == 0 || !await ctx.Prompts.ConfirmOptional(owner,
+            "路飞：公开生命区最上方的1张卡牌，每有1点费用，本回合此角色力量+1000？")) return;
 
         var topLife = me.LifeArea[0];
         // 向对手公开该生命牌牌面（仍留在生命区）
@@ -93,9 +72,7 @@ public class OP15_119_Luffy : IScriptedEffect, IFieldStaticEffect, ITriggeredEff
         int cost = topLife.Info.Cost;
         if (cost > 0)
         {
-            AtomicOps.AddPowerThisTurn(self, cost * 1000);
+            AtomicOps.AddPowerThisTurn(ctx.Source, cost * 1000);
         }
-
-        return Task.CompletedTask;
     }
 }

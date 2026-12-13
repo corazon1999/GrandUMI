@@ -2051,9 +2051,7 @@
     "cost": "7",
     "keyWords": "草帽一伙",
     "counter": "反击+1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "R",
@@ -2656,7 +2654,6 @@
     "counter": "",
     "effectTags": [
       "OnOppEventPlayed",
-      "OnEnterField",
       "OnOppBlocker"
     ],
     "abilities": [],

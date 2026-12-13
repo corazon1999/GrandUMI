@@ -247,7 +247,7 @@ public sealed class OP18_065_Gunko : IScriptedEffect
     }
 }
 
-/// <summary>OP18-078 迷你梅利2号：登场抽1并追加休息咚；休息舞台后给最多4张领袖/角色各赋予1咚。</summary>
+/// <summary>OP18-078 迷你梅利2号：登场抽1后可追加休息咚，休息舞台后给最多4张领袖/角色各赋予1咚。</summary>
 public sealed class OP18_078_MiniMerryII : IScriptedEffect
 {
     public string CardNumber => "OP18-078";
@@ -258,8 +258,7 @@ public sealed class OP18_078_MiniMerryII : IScriptedEffect
         var me = ctx.State.Players[ctx.OwnerIndex];
         if (ctx.Trigger == EffectTrigger.OnEnterField)
         {
-            await AtomicOps.DrawAsync(ctx.State, ctx.OwnerIndex, 1);
-            AtomicOps.RefreshDonFromDeck(me, 1, DonState.Rest);
+            await October20CardHelpers.StageOnPlay(ctx);
             return;
         }
 
