@@ -80,7 +80,8 @@ export async function verifyDonAttack(page, baseUrl, viewport) {
     socket.send(JSON.stringify({ proto: "MsgGameStart", MainDeck: "OP01-001" }));
     send("GameStart");
     await page.waitForURL(`${baseUrl}/game`);
-    if (viewport.width < 600) await page.locator('[data-layout-preview][data-layout-rotated="true"]').waitFor();
+    if (viewport.width < 600) await page.locator('[data-layout-preview="mobile-portrait"][data-layout-rotated="false"]').waitFor();
+    if (viewport.width < 600) await verifyPortraitBoard(page, viewport, state, character, send, checkButton);
     for (const target of ["don-leader", "don-character"]) {
       actions.length = 0;
       state.my = { ...player("don-leader"), fieldCards: [{ ...character }] };
@@ -89,7 +90,13 @@ export async function verifyDonAttack(page, baseUrl, viewport) {
       await page.locator(`[data-battle-card-id="${target}"]`).click();
       const attack = page.getByRole("button", { name: "攻击", exact: true });
       await attack.waitFor();
-      const attach = page.locator('[data-game-context-actions] button[title="赋予 1 张咚!!"]');
+      if (viewport.width < 600) {
+        const picker = page.getByRole("button", { name: "贴咚", exact: true });
+        await checkButton(picker);
+        await picker.click();
+      }
+      const attach = page.locator('button[title="赋予 1 张咚!!"]');
+      if (viewport.width < 600) await checkButton(attach);
       await attach.click();
       const undo = page.getByRole("button", { name: "撤回贴咚", exact: true });
       await undo.waitFor();
@@ -174,4 +181,86 @@ export async function verifyDonAttack(page, baseUrl, viewport) {
   } finally {
     await page.close();
   }
+}
+
+/** 真实路由同时摆满双方角色，验证牌桌几何位置和常驻控件的实际命中。 */
+async function verifyPortraitBoard(page, viewport, state, character, send, checkButton) {
+  const board = page.locator("[data-portrait-board]");
+  const original = { my: state.my, opponent: state.opponent };
+  for (const side of ["my", "opponent"]) {
+    const hand = side === "my" ? Array(12).fill("OP01-016") : [];
+    state[side] = {
+      ...original[side], handCount: side === "my" ? 12 : 7, handCardNumbers: hand,
+      handCardIds: hand.map((_, i) => `portrait-hand-${i}`), handCardCanPlay: hand.map(() => true),
+      fieldCards: Array.from({ length: 5 }, (_, i) => ({
+        ...character, id: `${side}-field-${i}`, isTapped: i % 2 === 1, canActivateEffect: true,
+      })),
+    };
+  }
+  send("RequestState");
+  const frame = page.locator("[data-layout-preview]");
+  await frame.evaluate(element => {
+    element.style.setProperty("--layout-safe-top", "32px");
+    element.style.setProperty("--layout-safe-bottom", "20px");
+  });
+  const lastCard = board.locator('[data-battle-card-id="my-field-4"]');
+  await lastCard.waitFor();
+  await page.waitForFunction(() => {
+    const hand = document.querySelector('[data-zone="hand"][data-zone-side="my"]');
+    return hand && hand.scrollWidth > hand.clientWidth;
+  });
+  await page.waitForTimeout(700);
+  const layout = await board.evaluate(root => {
+    const box = element => element.getBoundingClientRect();
+    const rows = [...root.querySelectorAll("[data-portrait-player]")].map(player =>
+      [...player.querySelectorAll('[data-zone="field"][data-zone-card-id] [data-card-item]')].map(box));
+    return {
+      rows,
+      hand: box(root.querySelector('[data-zone="hand"][data-zone-side="my"]')),
+      actions: box(root.querySelector("[data-game-actions-panel]")),
+      dock: box(document.querySelector("[data-game-control-dock]")),
+      phase: box(root.querySelector("[data-turn]")),
+      opponent: box(root.querySelector('[data-zone="hand"][data-zone-side="opponent"]')),
+    };
+  });
+  assert.ok(layout.opponent.top >= 31 && layout.dock.bottom <= viewport.height - 19, "顶部或底部未避开安全区");
+  assert.ok(layout.hand.bottom <= layout.actions.top + 1 && layout.actions.bottom <= layout.dock.top + 1,
+    "手牌、出牌区或常驻按钮互相遮挡");
+  for (const [side, cards] of layout.rows.entries()) {
+    assert.equal(cards.length, 5);
+    for (const [i, card] of cards.entries()) {
+      assert.ok(card.left >= 0 && card.right <= viewport.width && (!i || cards[i - 1].right < card.left),
+        "满场时横置角色越界或与相邻卡重叠");
+      assert.ok(side ? card.top >= layout.phase.bottom : card.bottom <= layout.phase.top,
+        "角色区不应覆盖阶段条");
+    }
+  }
+  await lastCard.tap();
+  for (const name of ["攻击", "启动效果", "贴咚", "结束回合"]) {
+    await checkButton(page.getByRole("button", { name, exact: true }));
+  }
+  await page.getByRole("button", { name: "结束回合", exact: true }).tap();
+  await checkButton(page.getByRole("button", { name: "确认结束", exact: true }));
+  await page.getByRole("button", { name: "取消", exact: true }).tap();
+  await page.getByRole("button", { name: "对战日志", exact: true }).tap();
+  await page.getByRole("dialog", { name: "对战日志" }).waitFor();
+  await page.getByRole("button", { name: "关闭弹窗" }).tap();
+  await page.getByRole("dialog", { name: "对战日志" }).waitFor({ state: "hidden" });
+  const hand = board.locator('[data-zone="hand"][data-zone-side="my"]').first();
+  await hand.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  await board.locator('[data-hand-order-id="portrait-hand-11"]').tap();
+  await checkButton(page.getByRole("button", { name: "出牌", exact: true }));
+  await page.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `portrait-full-${viewport.width}.png`) });
+  await frame.evaluate(element => {
+    element.style.removeProperty("--layout-safe-top");
+    element.style.removeProperty("--layout-safe-bottom");
+  });
+  await page.setViewportSize({ width: viewport.height, height: viewport.width });
+  await page.locator("[data-desktop-player-mat]").first().waitFor();
+  await page.setViewportSize(viewport);
+  await lastCard.waitFor();
+  await board.locator('[data-hand-order-id="portrait-hand-11"] [data-selected]').waitFor();
+  Object.assign(state, original);
+  send("RequestState");
+  await lastCard.waitFor({ state: "detached" });
 }

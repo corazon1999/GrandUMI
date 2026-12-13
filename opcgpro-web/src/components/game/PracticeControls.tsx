@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useGamePortrait } from "@/components/ui/ResponsiveScope";
 import { GameRequest } from "@/net/GameRequest";
 import type { PracticeSnapshot } from "@/types/net";
 
@@ -11,10 +12,19 @@ export default function PracticeControls({ practice, disabled, onExit }: {
   disabled: boolean;
   onExit: () => void;
 }) {
+  const portrait = useGamePortrait();
+  const [expanded, setExpanded] = useState(false);
   const [stepInput, setStepInput] = useState("");
   const selectedStep = Number(stepInput);
   const canRewind = stepInput !== "" && Number.isInteger(selectedStep) &&
     selectedStep >= 0 && selectedStep < practice.step;
+
+  if (portrait && !expanded) {
+    return (
+      <button type="button" data-solo-tools className={button + " fixed z-[120] bg-slate-900"}
+        aria-expanded={false} onClick={() => setExpanded(true)}>练习</button>
+    );
+  }
 
   return (
     <aside
@@ -26,6 +36,7 @@ export default function PracticeControls({ practice, disabled, onExit }: {
         maxWidth: "calc(100% - 1rem - var(--layout-safe-left, 0px) - var(--layout-safe-right, 0px))",
       }}
     >
+      {portrait && <button type="button" className={button} onClick={() => setExpanded(false)}>收起</button>}
       {([0, 1] as const).map((seat) => (
         <button
           key={seat}

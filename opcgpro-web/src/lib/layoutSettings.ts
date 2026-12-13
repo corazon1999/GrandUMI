@@ -4,7 +4,7 @@ export type SelectableLayoutPreviewMode = Exclude<LayoutPreviewMode, "mobile-lan
 export const LAYOUT_PREVIEW_STORAGE_KEY = "grandumi_home_layout_preview";
 export const MOBILE_VIEWPORT_QUERY = "(max-width: 767px), (max-width: 1024px) and (pointer: coarse)";
 
-// 手机横屏仅作为对局/回放自动旋转后的内部画布，不再暴露为玩家设置。
+// 保留横屏画布供独立布局验证使用。
 export const LAYOUT_CANVAS_SIZES: Record<
   LayoutPreviewMode,
   { width?: number; height?: number }
@@ -29,7 +29,7 @@ export const LAYOUT_PREVIEW_OPTIONS: Array<{
   {
     value: "mobile-portrait",
     label: "手机竖屏",
-    description: "大厅竖屏；对局自动旋转横屏",
+    description: "大厅、对局与回放竖屏显示",
     ...LAYOUT_CANVAS_SIZES["mobile-portrait"],
   },
 ];

@@ -161,7 +161,7 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
       await current.locator(".layout-preview-route").waitFor({ state: "visible", timeout: 15_000 });
       await current.locator('[data-player-name-text]:visible').filter({ hasText: "入场验证对手" })
         .first().waitFor({ state: "visible", timeout: 15_000 });
-      if (viewport.width < 600) await current.locator('[data-layout-preview][data-layout-rotated="true"]').waitFor();
+      if (viewport.width < 600) await current.locator('[data-layout-preview="mobile-portrait"][data-layout-rotated="false"]').waitFor();
       const layout = await current.locator(".layout-preview-route").evaluate(element => {
         const box = element.getBoundingClientRect();
         return { x: box.x, y: box.y, right: box.right, bottom: box.bottom };

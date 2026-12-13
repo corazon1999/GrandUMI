@@ -9,7 +9,8 @@ import { getCard } from "@/data/CardLoader";
 import CounterEventConfirmModal, {
   type PendingCounterEvent,
 } from "@/components/game/CounterEventConfirmModal";
-import { useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
+import Modal from "@/components/ui/Modal";
+import { useGamePortrait, useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
 
 /**
  * 上下文操作按钮区：根据当前阶段/选中状态展示可用动作。
@@ -19,6 +20,8 @@ export default function GameActions() {
   const [isEndTurnConfirming, setIsEndTurnConfirming] = useState(false);
   const [pendingMainEvent, setPendingMainEvent] = useState<PendingCounterEvent | null>(null);
   const rotateQuarterTurn = useLayoutQuarterTurn();
+  const portrait = useGamePortrait();
+  const [donOpen, setDonOpen] = useState(false);
   const currentTurn = useGameStore((s) => s.currentTurn);
   const canUndoAttachDon = useGameStore((s) => s.canUndoAttachDon);
   const undoAttachDonOperationId = useGameStore((s) => s.undoAttachDonOperationId);
@@ -113,14 +116,14 @@ export default function GameActions() {
 
   useEffect(() => {
     setIsEndTurnConfirming(false);
+    setDonOpen(false);
   }, [currentTurn, phase, turnCount, selectedHandIndex, selectedFieldId, isSelectingTarget]);
 
   useEffect(() => {
     if (!currentTurn || phase !== "Main" || battle || isPending) setPendingMainEvent(null);
   }, [battle, currentTurn, isPending, phase]);
 
-  // 竖屏设备会把 1280×720 牌桌缩放后再旋转；92px 在 360×780 的最小组合缩放下仍有 46px，
-  // 保证本区所有整行主要操作（含屠宰场）保留至少 44px 的实际触控短边。
+  // 旧横屏验证画布保留缩放补偿，原生竖屏使用实际触控尺寸。
   const btn = `${rotateQuarterTurn ? "min-h-[5.75rem]" : "min-h-12"} w-full rounded-md px-3 py-2 text-sm font-bold text-white shadow transition-colors disabled:cursor-not-allowed disabled:bg-gray-600`;
 
   const hasAny = canUndoAttachDon || canAttack || isSelectingTarget || canPlay || canActivate || canDetachAllDon || canPassCounter || currentTurn;
@@ -154,6 +157,7 @@ export default function GameActions() {
 
   const attachDon = (count: number) => {
     if (!attachTargetId) return;
+    setDonOpen(false);
     GameRequest.attachDon(attachTargetId, count);
   };
 
@@ -171,6 +175,39 @@ export default function GameActions() {
     setIsEndTurnConfirming(false);
     endTurn();
   };
+
+  const donPicker = canAttachDon && (
+    <div className="rounded-md border border-amber-300/25 bg-amber-950/25 p-2 shadow-inner shadow-black/20">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-black">
+        <span className="text-amber-100">贴咚</span>
+        <span className="text-amber-300/80">可用 {my?.costActive ?? 0}</span>
+      </div>
+      <div className="grid grid-cols-5 gap-1">
+        {attachDonCounts.map((count) => (
+          <button
+            key={count}
+            type="button"
+            onClick={() => attachDon(count)}
+            disabled={isPending}
+            title={`赋予 ${count} 张咚!!`}
+            className="min-h-11 rounded bg-amber-500/85 text-xs font-black text-black shadow transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:bg-gray-600 disabled:text-gray-300"
+          >
+            {count}
+          </button>
+        ))}
+      </div>
+      {attachDonCounts.length > 1 && (
+        <button
+          type="button"
+          onClick={() => attachDon(attachDonCounts.length)}
+          disabled={isPending}
+          className="mt-1.5 min-h-11 w-full rounded bg-amber-700/80 text-[11px] font-black text-amber-50 shadow transition-colors hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-gray-600"
+        >
+          全部（{attachDonCounts.length}）
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div className="flex min-h-0 flex-col gap-2">
@@ -248,38 +285,15 @@ export default function GameActions() {
         </button>
       )}
 
-      {canAttachDon && (
-        <div className="rounded-md border border-amber-300/25 bg-amber-950/25 p-2 shadow-inner shadow-black/20">
-          <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-black">
-            <span className="text-amber-100">贴咚</span>
-            <span className="text-amber-300/80">可用 {my?.costActive ?? 0}</span>
-          </div>
-          <div className="grid grid-cols-5 gap-1">
-            {attachDonCounts.map((count) => (
-              <button
-                key={count}
-                type="button"
-                onClick={() => attachDon(count)}
-                disabled={isPending}
-                title={`赋予 ${count} 张咚!!`}
-                className="min-h-11 rounded bg-amber-500/85 text-xs font-black text-black shadow transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:bg-gray-600 disabled:text-gray-300"
-              >
-                {count}
-              </button>
-            ))}
-          </div>
-          {attachDonCounts.length > 1 && (
-            <button
-              type="button"
-              onClick={() => attachDon(attachDonCounts.length)}
-              disabled={isPending}
-              className="mt-1.5 min-h-11 w-full rounded bg-amber-700/80 text-[11px] font-black text-amber-50 shadow transition-colors hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-gray-600"
-            >
-              全部（{attachDonCounts.length}）
-            </button>
-          )}
-        </div>
-      )}
+      {portrait && canAttachDon ? (
+        <>
+          <button type="button" onClick={() => setDonOpen(true)} disabled={isPending}
+            className={btn + " bg-amber-500 !text-slate-950"}>贴咚</button>
+          <Modal open={donOpen} onClose={() => setDonOpen(false)} title="贴咚">
+            <div className="rounded-md bg-slate-950">{donPicker}</div>
+          </Modal>
+        </>
+      ) : donPicker}
 
       {canPassCounter && (
         <button

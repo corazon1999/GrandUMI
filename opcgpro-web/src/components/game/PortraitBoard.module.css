@@ -1,0 +1,375 @@
+/* 所有尺寸都以实际牌桌容器为准，电脑上的竖屏预览也走同一路径。 */
+.route {
+  --tools-height: 50px;
+  --hand-height: clamp(74px, 14cqh, 122px);
+  --action-height: 52px;
+  --top: var(--layout-safe-top, 0px);
+  --bottom: var(--layout-safe-bottom, 0px);
+  --left: var(--layout-safe-left, 0px);
+  --right: var(--layout-safe-right, 0px);
+}
+
+.table {
+  position: absolute;
+  inset: var(--top) var(--right) calc(var(--bottom) + var(--tools-height)) var(--left);
+  display: grid;
+  grid-template: 50px minmax(0, 1fr) 32px minmax(0, 1fr) var(--hand-height) auto / minmax(0, 1fr);
+  padding-inline: 6px;
+  isolation: isolate;
+}
+
+.header {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-right: 48px;
+}
+
+.header[data-header-extra] { padding-left: 68px; }
+.logButton {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  color: #ece9ff;
+  border: 1px solid #c8bcff42;
+  background: #191827cc;
+  border-radius: 12px;
+}
+
+.route [data-game-fullscreen-trigger], .route [data-layout-settings-trigger] {
+  width: 44px;
+  height: 44px;
+  top: calc(3px + var(--top)) !important;
+  right: calc(6px + var(--right)) !important;
+}
+
+.opponentHand, .hand { min-width: 0; height: 100%; position: relative; }
+.opponentHand { flex: 1; }
+.hand { z-index: 2; }
+.table [data-zone="hand"]:not([data-zone-index]) { scrollbar-width: none; }
+.table [data-zone="hand"]:not([data-zone-index])::-webkit-scrollbar { display: none; }
+.table [data-zone="hand"] [data-card-item] {
+  width: var(--hand-card-width);
+  height: auto;
+  aspect-ratio: 5 / 7;
+}
+.opponentHand [data-card-item] { border-width: 1px; }
+.opponentHand [data-card-item] > span { display: none; }
+.table [data-hand-count] {
+  top: 50%;
+  left: 1px;
+  bottom: auto;
+  translate: 0 -50%;
+  color: #f7f6ff;
+  text-align: center;
+  width: 25px;
+  padding-inline: 0;
+  background: #261f3e;
+}
+.table [data-zone="hand"] > span:not([data-hand-count]) { color: #b3adc1; }
+.player [data-card-keywords] { bottom: 22%; flex-direction: row; flex-wrap: wrap; gap: 1px; }
+.player [data-card-keywords] > span { width: 12px; height: 12px; margin: 0; }
+.player [data-tapped] [data-card-keywords] { bottom: 3px; }
+.player [data-card-power] { z-index: 32; pointer-events: none; }
+.player [data-zone="trash"] [data-card-item] > :not(img) { display: none; }
+.player [data-zone="trash"] > div:first-child > span { display: none; }
+.table [data-zone="hand"] [data-card-counter] { white-space: nowrap; padding-inline: 2px; }
+.identity [data-player-name-text]:has([data-tournament-qq]) { font-size: 11px; }
+.identity [data-tournament-qq] { display: block; margin: 0; line-height: 12px; }
+
+.player {
+  --accent: #ffada9;
+  --tint: #55263485;
+  min-height: 0;
+  display: grid;
+  grid-template: 44px repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
+  margin-block: 2px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, var(--tint), #12112240);
+}
+.player[data-side="my"] {
+  --accent: #96ddff;
+  --tint: #14466699;
+  grid-template-rows: repeat(2, minmax(0, 1fr)) 44px;
+  background: linear-gradient(0deg, var(--tint), #12112240);
+}
+.player[data-side="my"] .resources { order: 2; }
+.player[data-side="my"] .backRow { order: 1; }
+.resources {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  border-radius: 8px;
+  background: #100f1b99;
+  padding-left: 8px;
+  box-shadow: inset 3px 0 var(--accent);
+}
+.identity {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 13px;
+}
+.identity [data-operation-clock] {
+  padding: 0 2px;
+  margin: 0;
+  display: flex;
+  width: fit-content;
+  border: 0;
+  gap: 5px;
+}
+.identity [data-operation-clock] > span { font-size: 10px; line-height: 15px; }
+.identity [data-operation-clock] > span:first-child,
+.identity [data-operation-clock] > span:nth-child(4) { display: none; }
+
+/* 咚卡组、活跃、休息各占一格，保留原有点选和依附手势。 */
+.resources > :last-child { gap: 4px; }
+.resources :is([data-don-deck], [data-don-state]) {
+  width: clamp(55px, 17cqw, 88px);
+  height: 44px;
+  background: #29283e;
+  color: #e3e1fa;
+  border-radius: 7px;
+  border: 1px solid #c8c2fa30;
+}
+.resources [data-don-state="active"] { background: #473416; border-color: #c99041; }
+.resources [data-don-state][aria-pressed="true"] { box-shadow: inset 0 0 0 2px #ffce53; }
+.resources [data-don-deck] > :last-child,
+.resources [data-don-state] > div:not(:last-child) { display: none; }
+.resources [data-don-deck] > :first-child {
+  inset: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+}
+.resources [data-don-deck-count],
+.resources [data-don-state] > div:last-child > span {
+  font-size: 16px;
+  line-height: 18px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.resources [data-don-state] > span:first-child { inset: 2px 0 auto; text-align: center; }
+.resources [data-don-state] > span:not(:first-child) { top: -10px; right: 0; font-size: 9px; white-space: nowrap; }
+
+.backRow, .player > [data-zone="field"] {
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  container-type: size;
+  gap: 1.6cqw;
+}
+.player > [data-zone="field"] {
+  gap: 0;
+  border: 1px dashed #c6bade45;
+  background: #100e1c59;
+  box-shadow: none;
+}
+.player > [data-zone="field"] > span { color: #c4bfd4; letter-spacing: .16em; }
+.player > [data-zone="field"] > div { justify-content: center; width: 20%; max-width: 132px; }
+.player [data-card-item], .backRow [data-zone], .leader > div:first-child {
+  border-style: none;
+  width: min(17.4cqw, 65cqh);
+  height: auto;
+  aspect-ratio: 5 / 7;
+  border-width: 1px;
+}
+.player [data-card-item] { border-style: solid; }
+.backRow [data-zone="stage"] { border-style: dashed; }
+.player [data-card-item][data-tapped] { width: min(13cqw, 63cqh); }
+.backRow [data-card-item][data-tapped] { width: min(12.5cqw, 46cqh); }
+.player [data-card-item][data-tapped] [data-card-power] {
+  white-space: nowrap;
+  left: auto;
+  right: 1px;
+  bottom: 50%;
+  translate: 0 50%;
+  rotate: -90deg;
+  transform-origin: center;
+}
+.player [data-card-power] { font-size: clamp(10px, 12cqh, 12px); white-space: nowrap; padding-inline: 3px; text-shadow: 0 1px 2px #000; }
+.player [data-battle-card-id] > span { white-space: nowrap; }
+.player [data-card-cost] { padding-inline: 3px; }
+.player [data-attached-don] { top: 2px; right: 2px; font-size: 0; padding: 1px 3px; }
+.player [data-attached-don]::after { content: "+" attr(data-attached-don); font-size: 10px; }
+.player [data-zone="field"] [data-card-item][data-selected] { box-shadow: 0 0 0 2px #ffd853; }
+.leader { position: relative; }
+.leader > div:first-child { display: grid; place-items: center; }
+.leader [data-card-item] { border: 2px solid var(--accent); }
+.backRow [data-zone="stage"] > span { font-size: 10px; color: #bab8ce; }
+.backRow [data-stage-slot-group] { gap: 3px; }
+.backRow:has([data-stage-index="1"]) :is([data-zone], [data-card-item], .leader > div:first-child) {
+  max-width: 14.6cqw;
+}
+.backRow [data-zone="stage"]:has([data-tapped]), .leader > div:has([data-tapped]) { display: grid; place-items: center; }
+.backRow > div:has(> [data-pile-label]) {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.backRow [data-pile-label], .backRow [data-zone="life"] > span {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 31;
+  text-align: center;
+  border-radius: 0 0 5px 5px;
+  color: white;
+  background: #080716e0;
+  font-size: 10px;
+  line-height: 16px;
+  pointer-events: none;
+}
+.backRow [data-zone="deck"] > div { translate: 0; }
+.backRow [data-life-index] { transform: none !important; }
+.backRow :is([data-zone="deck"],[data-zone="trash"],[data-zone="life"]) > div:last-child {
+  inset: 50% auto auto 50% !important;
+  transform: translate(-50%, -58%) !important;
+  height: 24px;
+  min-width: 26px;
+  line-height: 1;
+  border-radius: 6px;
+}
+.backRow [data-zone="life"] > div:last-child { background: #9f2645; pointer-events: none; }
+
+.table [data-turn] { gap: 6px; white-space: nowrap; }
+.table [data-turn] > span { padding: 3px 6px; }
+.table [data-turn] > div { gap: 3px; }
+.table [data-turn] > div > div { padding: 3px 5px; }
+.actions, .actions > div, .actions [data-game-context-actions] {
+  display: flex;
+  flex-direction: row;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+}
+.actions {
+  height: var(--action-height);
+  padding: 2px 0;
+  background: #151420bd;
+}
+.actions > div { flex: 1; }
+.actions [data-game-context-actions] { overflow: auto hidden; flex: 1; scrollbar-width: none; }
+.actions [data-game-context-actions] > * { flex: 1 0 auto; width: auto; }
+.actions button { min-height: 44px; min-width: 50px; padding: 4px 9px; font-size: 13px; white-space: nowrap; }
+.actions [data-game-turn-controls] {
+  margin: 0;
+  padding: 0 0 0 5px;
+  border: 0;
+  border-left: 1px solid #ffadb74d;
+}
+.actions [data-game-turn-controls] > button { padding-inline: 14px; background: #762938; }
+.actions [data-game-context-actions] > [role="status"],
+.actions [data-game-turn-controls] > [role="group"] { padding: 0; border: none; }
+.actions [data-game-turn-controls] p, .actions [role="status"] p { display: none; }
+.actions:has([data-game-context-actions] > *) .turn,
+.actions:has([role="group"]) :is(.turn,[data-game-context-actions]) { display: none; }
+.actions:has([role="group"]) [data-game-turn-controls] { flex: 1; border: none; padding: 0; }
+.actions p, .turn { font-size: 12px; color: #d4cbe4; font-weight: 700; padding-inline: 10px; }
+
+/* 底部控制栏有独立空间，展开的窗口仍使用画布的安全区。 */
+.route [data-game-chat-root] {
+  inset: auto var(--right) var(--bottom) var(--left) !important;
+  background: #10101ad9;
+  border-top: 1px solid #aea1e140;
+}
+.route [data-game-control-dock] { justify-content: space-evenly; gap: 2px; }
+.route [data-game-chat-popovers] { left: 6px; right: 6px; }
+.route [data-game-chat-dialog] {
+  width: min(100%, 360px);
+  max-height: calc(100cqh - var(--top) - var(--bottom) - 64px);
+}
+.route [data-spectator-arena] { display: none; }
+.route [data-game-control-dock] > div:has([data-mobile-spectator-trigger]) { display: block; position: static; }
+.route [data-game-control-dock] > div:has([data-mobile-spectator-trigger]) > div { left: 50%; translate: -50%; }
+.route:has([data-battle-summary]) .header { margin-bottom: 32px; }
+.route:has([data-battle-summary]) .table { grid-template-rows: 82px minmax(0, 1fr) 32px minmax(0, 1fr) var(--hand-height) auto; }
+.route [data-battle-summary] {
+  top: calc(50px + var(--top));
+  width: min(96%, 480px);
+  gap: 4px;
+  padding: 4px 8px;
+  justify-content: center;
+  white-space: nowrap;
+}
+@container (max-width: 365px) {
+  .table [data-turn] > div > div { padding-inline: 3px; }
+  .actions button { padding-inline: 7px; }
+}
+
+/* 有比赛计时、练习和观战控件时，给它们预留顶部空间。 */
+.header [data-tournament-clock] { padding: 3px 6px; font-size: 10px; gap: 0; line-height: 16px; }
+.identity [data-player-name-text] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.identity [data-player-nameplate] { flex-direction: row; align-items: center; line-height: 1; }
+.identity [data-equipped-season-title] { max-height: 20px; }
+.route:has([data-layout-settings-trigger]) .header { padding-right: 96px; }
+.route [data-layout-settings-trigger] { right: calc(54px + var(--right)) !important; }
+.route :is([data-observer-controls], [data-solo-tools], [data-replay-exit]) {
+  left: calc(6px + var(--left)) !important;
+  top: calc(3px + var(--top)) !important;
+  height: 44px;
+  font-size: 12px;
+  padding: 0;
+  justify-content: center;
+  width: 64px;
+  min-height: 44px;
+}
+.route [data-observer-controls] > div, .route [data-replay-label] { display: none; }
+.route [data-observer-controls] > button { font-size: 12px; padding: 0 6px; min-height: 44px; white-space: nowrap; }
+.route:has([data-solo-tools]) .header { padding-left: 68px; }
+
+
+/* 竖屏回放保留双方手牌，速度和步进并列。 */
+.table[data-playback] { bottom: calc(84px + var(--bottom)); }
+.route [data-replay-controls] { width: 100%; bottom: var(--bottom) !important; }
+.route [data-replay-controls] > button { display: none; }
+.route [data-replay-feedback] {
+  right: calc(5px + var(--right)) !important;
+  bottom: calc(4px + var(--bottom)) !important;
+  width: 72px;
+  height: 44px;
+  padding: 0;
+}
+.route [data-replay-panel] {
+  display: grid;
+  grid-template-columns: minmax(132px, 1fr) minmax(54px, 22%);
+  min-width: 0;
+  gap: 3px;
+  padding: 4px;
+}
+.route [data-replay-panel] > :nth-child(-n+2) { grid-column: span 2; }
+.route [data-replay-panel] > div { gap: 2px; }
+.route [data-replay-panel] { padding-inline: calc(4px + var(--left)) calc(82px + var(--right)); }
+.route [data-replay-panel] button { min-width: 44px; width: 100%; height: 44px; padding-inline: 1px; }
+
+/* 开场及阻挡时的选择区域。 */
+.route [data-roll-preview] > div { flex-direction: column; }
+.route [data-roll-preview] > div:last-child { flex-direction: column-reverse; }
+.route [data-mulligan-hand] { flex-wrap: wrap; justify-content: center; }
+.route [data-mulligan-hand] [data-card-item] { width: min(26cqw, 14cqh); height: auto; aspect-ratio: 5/7; }
+.route [data-block-restore], .route [data-block-panel] {
+  bottom: calc(var(--bottom) + var(--tools-height));
+  min-height: 44px;
+  z-index: 65;
+}
+.route [data-block-panel] {
+  padding: 8px;
+  gap: 5px;
+  max-height: calc(100cqh - var(--bottom) - var(--top) - 110px);
+  overflow-y: auto;
+}
+.route [data-block-panel] > div:first-of-type { padding-right: 66px; gap: 4px; }
+.route [data-block-panel] > div:first-of-type span:first-child { white-space: nowrap; }
+.route [data-block-panel] > div:nth-of-type(2) { font-size: 12px; gap: 6px; }
+.route [data-block-panel] button { min-height: 44px; }
+.route [data-block-panel] > button { top: 3px; right: 4px; }
+.route [data-block-panel] [data-card-item] { width: min(16cqw, 12cqh); height: auto; aspect-ratio: 5/7; }

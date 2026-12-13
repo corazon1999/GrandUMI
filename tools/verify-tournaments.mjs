@@ -290,9 +290,9 @@ export async function verifyTournaments(page, baseUrl, viewport) {
   assert.match(await page.locator('[data-player-nameplate="赛事选手乙"]').first().innerText(), /QQ 1000000001/);
   assert.match(await clock.innerText(), /瑞士轮第1轮 · 第4桌/);
   assert.match(await clock.innerText(), /本桌 \d{2}:\d{2}/);
-  assert.equal(await page.locator("[data-layout-rotated]").first().getAttribute("data-layout-rotated"), String(viewport.width < 600), "赛事对局未按手机竖屏自动旋转。");
+  assert.equal(await page.locator("[data-layout-rotated]").first().getAttribute("data-layout-rotated"), "false", "赛事对局不应自动旋转。");
   const box = await clock.boundingBox();
-  assert.ok(box && box.x >= -1 && box.y >= -1 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1, "旋转后赛事时钟超出视口。");
+  assert.ok(box && box.x >= -1 && box.y >= -1 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1, "赛事时钟超出视口。");
   const actions = await page.locator("[data-game-actions-panel]").boundingBox();
   assert.ok(actions && (box.x + box.width <= actions.x + 1 || actions.x + actions.width <= box.x + 1 || box.y + box.height <= actions.y + 1 || actions.y + actions.height <= box.y + 1), "赛事时钟与主要操作区重叠。");
   if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `tournaments-game-${viewport.width}.png`) });

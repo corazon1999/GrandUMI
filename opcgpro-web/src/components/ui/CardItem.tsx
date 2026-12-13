@@ -284,6 +284,9 @@ export default memo(function CardItem({
         scale: isSelected ? (liftOnSelect ? 1.05 : 1.03) : 1,
       }}
       transition={{ type: "spring", stiffness: 300, damping: 25 }}
+      data-card-item
+      data-tapped={isTapped || undefined}
+      data-selected={isSelected || undefined}
       style={{ WebkitTouchCallout: "none" }}
       data-game-board-interactive={onClick ? "true" : undefined}
       draggable={false}
@@ -383,14 +386,14 @@ export default memo(function CardItem({
 
           {/* 贴咚数量 → 右上角 */}
           {attachedDonCount > 0 && (
-            <span className="absolute right-1 top-1 z-10 rounded bg-yellow-300 px-1 text-[10px] font-black leading-tight text-black ring-1 ring-black/10">
+            <span data-attached-don={attachedDonCount} className="absolute right-1 top-1 z-10 rounded bg-yellow-300 px-1 text-[10px] font-black leading-tight text-black ring-1 ring-black/10">
               DONx{attachedDonCount}
             </span>
           )}
 
           {/* 反击值 → 底部右侧（避开左下角阻挡者盾牌）；仅手牌防御时显示 */}
           {displayCounter > 0 && !hideCounter && (
-            <span className={clsx("absolute bottom-1 z-10 rounded bg-amber-500/90 px-1 text-[10px] font-black leading-tight text-black shadow ring-1 ring-black/20", counterOnLeft ? "left-1" : "right-1")}>
+            <span data-card-counter className={clsx("absolute bottom-1 z-10 rounded bg-amber-500/90 px-1 text-[10px] font-black leading-tight text-black shadow ring-1 ring-black/20", counterOnLeft ? "left-1" : "right-1")}>
               反{displayCounter}
             </span>
           )}
@@ -399,6 +402,7 @@ export default memo(function CardItem({
               按卡类型判断而非 power>0：基础0力量角色(如OP16-034路飞)、被效果改成负数力量的角色也须显示当前力量。 */}
           {!hidePower && (card!.type === "Character" || card!.type === "Leader") && (
             <span
+              data-card-power
               className={clsx(
                 "absolute bottom-1 left-1/2 z-10 -translate-x-1/2 rounded bg-black/85 px-1.5 text-[11px] font-bold leading-tight ring-1 ring-white/15",
                 powerBuff + attachedDonCount * 1000 > 0

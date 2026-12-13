@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 
-/** 验证真实对局页面中的奈美同端放置、选牌顺序及旋转画布触控区。 */
+/** 验证真实对局页面中的奈美同端放置、选牌顺序及竖屏画布触控区。 */
 export async function verifyNamiPlacement(page, baseUrl, viewport) {
   const current = page;
   const player = name => ({ name, cardBackId: "classic", spriteMap: {}, leaderId: name,
@@ -74,7 +74,7 @@ export async function verifyNamiPlacement(page, baseUrl, viewport) {
     socket.send(JSON.stringify(state));
     await current.waitForURL(`${baseUrl}/game`);
     if (viewport.width < 600)
-      await current.locator('[data-layout-preview][data-layout-rotated="true"]').waitFor();
+      await current.locator('[data-layout-preview="mobile-portrait"][data-layout-rotated="false"]').waitFor();
     for (const direction of ["0", "1"]) {
       actions.length = 0;
       state.my.handCardIds = choices.map(c => c.id);

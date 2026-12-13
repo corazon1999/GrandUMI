@@ -76,6 +76,7 @@ export default function BattleDefenseOverlay() {
     <AnimatePresence mode="wait">
       {isMinimized ? (
         <motion.button
+          data-block-restore
           key="restore-block-panel"
           type="button"
           onClick={() => setIsMinimized(false)}
@@ -88,6 +89,7 @@ export default function BattleDefenseOverlay() {
         </motion.button>
       ) : (
         <motion.div
+          data-block-panel
           key="block-panel"
           className="fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-3 border-t border-sky-200/20 bg-slate-950/95 px-6 py-4 shadow-2xl shadow-black/60"
           initial={{ y: "100%" }}

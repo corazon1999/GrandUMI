@@ -61,7 +61,7 @@ export async function verifyFeedbackPrompts(page, baseUrl, viewport) {
     socket.send(JSON.stringify(state));
     await current.waitForURL(`${baseUrl}/game`);
     if (viewport.width < 600)
-      await current.locator('[data-layout-preview][data-layout-rotated="true"]').waitFor();
+      await current.locator('[data-layout-preview="mobile-portrait"][data-layout-rotated="false"]').waitFor();
     const lookText = current.getByText("确认所选生命区最上方的卡牌", { exact: true });
     await lookText.waitFor();
     const confirm = current.getByRole("button", { name: "确认（已选 0 / 0）", exact: true });

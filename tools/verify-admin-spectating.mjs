@@ -24,10 +24,10 @@ export async function verifyAdminSpectating(page, baseUrl, viewport) {
 
   await page.goto(`${baseUrl}/layout-verification/spectating?view=game`, { waitUntil: "domcontentloaded" });
   if (viewport.width < 500) {
-    const canvas = page.locator('[data-layout-preview="mobile-landscape"][data-layout-rotated="true"]');
+    const canvas = page.locator('[data-layout-preview="mobile-portrait"][data-layout-rotated="false"]');
     await canvas.waitFor({ state: "visible" });
   }
-  // 电脑检查观战席，手机检查实际旋转画布上的观战列表。
+  // 电脑检查观战席，手机检查原生竖屏画布上的观战列表。
   if (viewport.width >= 500) {
     const admin = page.getByRole("button", { name: "观战者 管理员观众", exact: true });
     await admin.waitFor({ state: "visible" });
@@ -47,7 +47,7 @@ export async function verifyAdminSpectating(page, baseUrl, viewport) {
     await kick.waitFor({ state: "visible" });
     const box = await kick.boundingBox();
     assert.ok(box && Math.min(box.width, box.height) >= 44 && box.x >= -1 && box.y >= -1
-      && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1, `旋转观战列表操作越界或触控区不足：${JSON.stringify(box)}`);
+      && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1, `竖屏观战列表操作越界或触控区不足：${JSON.stringify(box)}`);
   }
   console.log(`管理员观战浏览器验证通过：${viewport.width}×${viewport.height}。`);
   await page.close();

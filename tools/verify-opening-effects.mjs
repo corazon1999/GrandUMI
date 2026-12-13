@@ -90,7 +90,7 @@ export async function verifyOpeningEffects(page, baseUrl, viewport) {
         const overlay = current.locator("[data-first-player-overlay]");
         await overlay.waitFor({ state: "visible" });
         if (viewport.width < 600)
-          await current.locator('[data-layout-preview][data-layout-rotated="true"]').waitFor();
+          await current.locator('[data-layout-preview="mobile-portrait"][data-layout-rotated="false"]').waitFor();
         // 每步给真实 WebSocket 回包留出事件循环，避免快进时间误触发网络心跳超时。
         const advance = async duration => {
           for (let elapsed = 0; elapsed < duration; elapsed += 1000) {
@@ -111,7 +111,7 @@ export async function verifyOpeningEffects(page, baseUrl, viewport) {
           const bounds = await button.boundingBox();
           assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44 && bounds.x >= -1 && bounds.y >= -1
             && bounds.x + bounds.width <= viewport.width + 1 && bounds.y + bounds.height <= viewport.height + 1,
-          `旋转后的恢复按钮不可见或触控区不足：${JSON.stringify(bounds)}`);
+          `竖屏下的恢复按钮不可见或触控区不足：${JSON.stringify(bounds)}`);
           if (process.env.GRANDUMI_TEST_TEMP_ROOT) await current.screenshot({
             path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `opening-recovery-${viewport.width}.png`),
           });

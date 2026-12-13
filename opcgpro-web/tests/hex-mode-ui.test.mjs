@@ -164,7 +164,8 @@ test("双方玩家信息卡保留三个海克斯槽位并为溢出项提供可�
     readSource("../src/components/game/PromptOverlay.tsx"),
   ]);
 
-  assert.equal(board.match(/<HexOwnedSlots /g)?.length, 2);
+  assert.equal(board.match(/<HexOwnedSlots /g)?.length, 3, "电脑双方信息栏与竖屏日志都应保留海克斯详情");
+  assert.match(board, /<HexOwnedSlots side=\{side\} label=\{label\} items=\{index \? hex.myOwned : hex.opponentOwned\}/);
   assert.match(board, /data-player-info-card="opponent"/);
   assert.match(board, /data-player-info-card="my"/);
   assert.equal(board.match(/grid min-h-11 grid-cols-\[minmax\(0,1fr\)_auto\] items-start gap-1/g)?.length, 2);

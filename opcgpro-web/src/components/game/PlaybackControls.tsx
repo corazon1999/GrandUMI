@@ -3,6 +3,7 @@
 import styles from "@/components/home/Campaign.module.css";
 
 import { motion, AnimatePresence } from "framer-motion";
+import { useGamePortrait } from "@/components/ui/ResponsiveScope";
 import { useState } from "react";
 import type { PlaybackSpeed } from "@/types/playback";
 
@@ -38,10 +39,12 @@ export default function PlaybackControls({
   onStepBackward,
   onSpeedChange,
 }: Props) {
+  const portrait = useGamePortrait();
   const [collapsed, setCollapsed] = useState(false);
 
   return (
     <motion.div
+      data-replay-controls
       className="fixed left-1/2 z-50 -translate-x-1/2"
       style={{ bottom: "calc(1rem + var(--layout-safe-bottom, 0px))" }}
       initial={{ opacity: 0, y: 30 }}
@@ -59,8 +62,9 @@ export default function PlaybackControls({
       </button>
 
       <AnimatePresence>
-        {!collapsed && (
+        {(portrait || !collapsed) && (
           <motion.div
+            data-replay-panel
             className={styles.replayPanel + " px-4 py-3 flex flex-col gap-2 min-w-[320px]"}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
@@ -70,7 +74,7 @@ export default function PlaybackControls({
             {/* 进度信息 */}
             <div className="flex items-center justify-between text-xs text-gray-400">
               <span>
-                回合 {currentTurn + 1}/{totalTurns}
+                回合 {currentTurn}/{totalTurns}
               </span>
               <span>
                 步骤 {currentStep}/{totalSteps}
@@ -140,23 +144,30 @@ export default function PlaybackControls({
               </button>
             </div>
 
-            {/* 速度选择 */}
-            <div className="flex items-center justify-center gap-1">
-              {SPEEDS.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => onSpeedChange(s)}
-                  aria-pressed={speed === s}
-                  className={`flex h-12 min-w-12 items-center justify-center rounded px-2 text-xs font-medium transition-colors ${
-                    speed === s
-                      ? "bg-green-600 text-white"
-                      : "bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white"
-                  }`}
-                >
-                  {SPEED_LABELS[s]}
-                </button>
-              ))}
-            </div>
+            {/* 竖屏使用原生选择器，为回放反馈按钮保留空间。 */}
+            {portrait ? (
+              <select aria-label="回放速度" value={speed} onChange={(e) => onSpeedChange(Number(e.target.value) as PlaybackSpeed)}
+                className="h-11 rounded-md bg-gray-800 text-center text-sm font-bold text-white">
+                {SPEEDS.map((s) => <option value={s} key={s}>{SPEED_LABELS[s]}</option>)}
+              </select>
+            ) : (
+              <div className="flex items-center justify-center gap-1">
+                {SPEEDS.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => onSpeedChange(s)}
+                    aria-pressed={speed === s}
+                    className={`flex h-12 min-w-12 items-center justify-center rounded px-2 text-xs font-medium transition-colors ${
+                      speed === s
+                        ? "bg-green-600 text-white"
+                        : "bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white"
+                    }`}
+                  >
+                    {SPEED_LABELS[s]}
+                  </button>
+                ))}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

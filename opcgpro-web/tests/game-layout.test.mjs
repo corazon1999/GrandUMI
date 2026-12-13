@@ -21,20 +21,26 @@ test("旧手机横屏设置自动迁移为电脑布局", () => {
   assert.equal(normalizeStoredLayoutPreviewMode("desktop"), "desktop");
 });
 
-test("真实手机竖屏会使用铺满屏幕的旋转横屏画布", () => {
+test("真实手机竖屏直接铺满可用视口", () => {
   assert.deepEqual(resolveGameLayout("desktop", true), {
-    mode: "mobile-landscape",
-    rotateQuarterTurn: true,
+    mode: "mobile-portrait",
+    rotateQuarterTurn: false,
     edgeToEdge: true,
   });
 });
 
-test("手动手机竖屏只在对局路由转换为旋转横屏预览", () => {
+test("电脑上的手动竖屏预览保留正向画布", () => {
   assert.deepEqual(resolveGameLayout("mobile-portrait", false), {
-    mode: "mobile-landscape",
-    rotateQuarterTurn: true,
+    mode: "mobile-portrait",
+    rotateQuarterTurn: false,
     edgeToEdge: false,
   });
+});
+
+test("手机转横后退出竖屏预览，电脑默认使用原牌桌", () => {
+  assert.equal(resolveGameLayout("mobile-portrait", false, true).mode, "desktop");
+  assert.equal(resolveGameLayout("desktop", false).mode, "desktop");
+  assert.equal(resolveGameLayout("mobile-portrait", true).edgeToEdge, true);
 });
 
 test("旋转后按交换宽高的视觉占位计算缩放", () => {

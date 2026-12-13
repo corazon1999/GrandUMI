@@ -245,7 +245,7 @@ export default function FirstPlayerOverlay() {
         </div>
 
         {currentRoll && (
-          <div className="grid w-full max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-[clamp(10px,3vw,48px)]">
+          <div data-roll-preview className="grid w-full max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-[clamp(10px,3vw,48px)]">
             <div className="flex min-w-0 items-center justify-end gap-[clamp(8px,2vw,24px)]">
               <LeaderPreview leaderNumber={my.leaderNumber} side="my" />
               <Die value={currentRoll.my} rolling={!settled} label={my.name || "我方"} />

@@ -283,6 +283,7 @@ export default function CardKeywordEffects({ keywords }: Props) {
       {effects}
       <div
         className={`pointer-events-none absolute bottom-0.5 left-0.5 z-30 flex ${keywords.length > 1 ? "flex-col -space-y-0.5" : "-space-x-0.5"}`}
+        data-card-keywords
         aria-label={`卡牌词条：${keywords.join("、")}`}
       >
         {keywords.map((keyword, index) => {

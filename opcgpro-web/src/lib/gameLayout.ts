@@ -9,24 +9,17 @@ export interface GameLayoutResolution {
   edgeToEdge: boolean;
 }
 
-/**
- * 真实手机竖屏或手动选择手机竖屏时，对局使用横屏画布并顺时针旋转 90°。
- * 大厅仍保留原始布局设置，只有对局/回放路由使用该解析结果。
- */
+/** 真机按可用视口排版，电脑端可以用同一套组件预览竖屏。 */
 export function resolveGameLayout(
   mode: SelectableLayoutPreviewMode,
   isPhonePortrait: boolean,
+  isPhoneLandscape = false,
 ): GameLayoutResolution {
-  const rotateQuarterTurn = isPhonePortrait || mode === "mobile-portrait";
-  if (rotateQuarterTurn) {
-    return {
-      mode: "mobile-landscape",
-      rotateQuarterTurn: true,
-      edgeToEdge: isPhonePortrait,
-    };
-  }
-
-  return { mode, rotateQuarterTurn: false, edgeToEdge: false };
+  return {
+    mode: isPhonePortrait ? "mobile-portrait" : isPhoneLandscape ? "desktop" : mode,
+    rotateQuarterTurn: false,
+    edgeToEdge: isPhonePortrait,
+  };
 }
 
 export function calculateLayoutScale({

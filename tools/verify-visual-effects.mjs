@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 
-/** 验证真实设置、旋转牌桌、动态开关和持久化，不依赖截图识别或线上账号。 */
+/** 验证真实设置、竖屏牌桌、动态开关和持久化，不依赖截图识别或线上账号。 */
 export async function selectBattleSettings(dialog) {
   const layout = await dialog.locator("[data-settings-layout]").getAttribute("data-settings-layout");
   if (layout === "landscape-compact") {
@@ -123,8 +123,8 @@ export async function verifyVisualEffects(page, baseUrl, viewport) {
   assert.match(await turnBanner.innerText(), /主视角玩家的回合/);
   assert.doesNotMatch(await turnBanner.innerText(), /该你了/);
   await page.waitForFunction(() => document.documentElement.dataset.visualEffects === "on" && document.querySelectorAll("animateMotion").length > 0);
-  const rotation = page.locator('[data-layout-preview="mobile-landscape"]');
-  if (viewport.width < 768) assert.equal(await rotation.getAttribute("data-layout-rotated"), "true");
+  const rotation = page.locator('[data-layout-preview="mobile-portrait"]');
+  if (viewport.width < 768) assert.equal(await rotation.getAttribute("data-layout-rotated"), "false");
   if (process.env.GRANDUMI_TEST_TEMP_ROOT) await page.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `effects-observer-${viewport.width}.png`) });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForFunction(() => document.documentElement.dataset.visualEffects === "on" && document.querySelectorAll("animateMotion").length > 0);

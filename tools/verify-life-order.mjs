@@ -42,7 +42,7 @@ export async function verifyLifeOrder(page, baseUrl, viewport) {
     socket.send(JSON.stringify({ proto: "MsgGameStart", MainDeck: "OP18-079" }));
     send();
     await page.waitForURL(`${baseUrl}/game`);
-    if (viewport.width < 600) await page.locator('[data-layout-preview][data-layout-rotated="true"]').waitFor();
+    if (viewport.width < 600) await page.locator('[data-layout-preview="mobile-portrait"][data-layout-rotated="false"]').waitFor();
     for (const side of ["my", "opponent"]) {
       const zone = page.locator(`[data-zone="life"][data-zone-side="${side}"]`);
       await zone.locator('[data-life-index="0"]').waitFor();

@@ -1,5 +1,8 @@
 "use client";
 
+import { ScrollText } from "lucide-react";
+import Modal from "@/components/ui/Modal";
+import mobile from "./PortraitBoard.module.css";
 import styles from "@/components/home/Campaign.module.css";
 import TournamentClockBanner from "./TournamentClockBanner";
 import TournamentGameContacts from "./TournamentGameContacts";
@@ -36,7 +39,7 @@ import { PHASE_LABELS } from "@/game/battle/BattlePhase";
 import { LeaderChampionBadge } from "@/components/ui/LeaderChampionBadge";
 import type { PlayerRankIdentitySnapshot, RankFaction } from "@/types/net";
 import { GameRequest } from "@/net/GameRequest";
-import { useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
+import { useGamePortrait, useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
 import TurnExtensionIcon from "@/components/game/TurnExtensionIcon";
 import HexOwnedSlots from "@/components/game/HexOwnedPanel";
 import { LeaderCinematicAnchor } from "@/components/game/GameCinematicLayer";
@@ -436,7 +439,7 @@ function OperationClock({
   const turnRemaining = Math.min(totalRemaining, Math.max(0, turnBase - elapsed));
   const urgent = Math.min(totalRemaining, turnRemaining) <= 60_000;
   return (
-    <div className={`mt-1.5 grid grid-cols-[auto_1fr] items-center gap-x-2 rounded border px-2 py-1 font-mono font-black tabular-nums ${
+    <div data-operation-clock={side} className={`mt-1.5 grid grid-cols-[auto_1fr] items-center gap-x-2 rounded border px-2 py-1 font-mono font-black tabular-nums ${
       active === side && !paused
         ? urgent ? "border-red-400/70 bg-red-500/20 text-red-200" : "border-sky-400/60 bg-sky-500/15 text-sky-100"
         : "border-white/10 bg-black/20 text-slate-400"
@@ -474,10 +477,112 @@ function OperationClock({
   );
 }
 
+function PortraitPlayer({ side }: { side: "my" | "opponent" }) {
+  const self = side === "my";
+  const name = useGameStore((s) => self ? s.myName : s.opponentName);
+  const title = useGameStore((s) => snapshotSeasonTitle(self ? s.my : s.opponent));
+  return (
+    <section data-portrait-player={side} data-side={side} className={mobile.player}>
+      <div className={mobile.resources}>
+        <div className={mobile.identity}>
+          <PlayerName name={name || (self ? "我" : "对手")} seasonTitle={title} />
+          <OperationClock side={side} allowExtension={false} />
+        </div>
+        <DonDeckPile side={side} />
+        <DonArea side={side} />
+      </div>
+      <div className={mobile.backRow}>
+        <LifeArea side={side} />
+        <StageSlot side={side} />
+        <div className={mobile.leader}>
+          <LeaderCard side={side} />
+          <LeaderCinematicAnchor side={self ? "self" : "opponent"} />
+        </div>
+        <DeckPile side={side} />
+        <TrashPile side={side} />
+      </div>
+      <FieldArea side={side} />
+    </section>
+  );
+}
+
+function PortraitLog() {
+  const [open, setOpen] = useState(false);
+  const hex = useGameStore((s) => s.hexState);
+  const my = useGameStore((s) => s.my);
+  const opponent = useGameStore((s) => s.opponent);
+  return (
+    <>
+      <button type="button" className={mobile.logButton} aria-label="对战日志" onClick={() => setOpen(true)}>
+        <ScrollText size={19} aria-hidden />
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="对战日志">
+        <div className="rounded-lg bg-slate-950 p-3 text-white">
+          {([opponent, my] as const).map((player, index) => {
+            const side = index ? "my" : "opponent";
+            const label = index ? "我方" : "对方";
+            return (
+              <div key={side} className="flex items-center justify-between gap-2">
+                <div className="min-w-0 text-xs">
+                  {label}
+                  <PlayerRankIdentity rank={player?.rankIdentity} />
+                  <LeaderChampionBadge leaderNumber={player?.championLeaderNumber} />
+                </div>
+                {hex?.enabled && <HexOwnedSlots side={side} label={label} items={index ? hex.myOwned : hex.opponentOwned} />}
+              </div>
+            );
+          })}
+          <div className="max-h-[50cqh] overflow-y-auto overscroll-contain">
+            <GameLog />
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+function PortraitBoard({ isObserver, isPlayback, handSortRequest }: {
+  isObserver: boolean;
+  isPlayback: boolean;
+  handSortRequest: number;
+}) {
+  const isGameOver = useGameStore((s) => s.isGameOver);
+  const spectatorHandVisible = useGameStore((s) => s.spectatorHandVisible);
+  const currentTurn = useGameStore((s) => s.currentTurn);
+  const phase = useGameStore((s) => s.phase);
+  const matchKind = useGameStore((s) => s.matchKind);
+  const practice = useGameStore((s) => s.practice);
+  const turn = useGameStore((s) => s.turnCount);
+  const hidden = isObserver && !isGameOver && !spectatorHandVisible;
+  return (
+    <main className={mobile.table} data-portrait-board data-playback={isPlayback || undefined}>
+      <header className={mobile.header} data-header-extra={isObserver || practice || isPlayback ? "" : undefined}>
+        <PortraitLog />
+        <div className={mobile.opponentHand}>
+          <HandArea side="opponent" hidden={!isPlayback && !isGameOver} portrait />
+        </div>
+        {!isPlayback && matchKind === "Tournament" && <TournamentClockBanner />}
+      </header>
+      <PortraitPlayer side="opponent" />
+      <PhaseTrack currentTurn={currentTurn} phase={phase} />
+      <PortraitPlayer side="my" />
+      <div className={mobile.hand}>
+        <HandArea side="my" hidden={hidden} sortRequest={handSortRequest} portrait />
+      </div>
+      {!isPlayback && !isObserver && !isGameOver && (
+        <section className={mobile.actions} data-game-actions-panel>
+          <span className={mobile.turn}>第 {turn} 回合</span>
+          <GameActions />
+        </section>
+      )}
+    </main>
+  );
+}
+
 /**
  * GameBoard — 牌桌渲染（对战页与回放页共用）
  *
- * 纯展示层：从 gameStore 读取镜像状态并按固定 1280×720 画布 scale-to-fit 渲染。
+ * 纯展示层：从 gameStore 读取镜像状态并按当前方向选择自适应竖屏或等比缩放的横屏画布。
  * 不含玩家专属浮层（轮抽/Prompt/菜单等）与结算弹窗——那些由各页面自行叠加。
  * 回放页传 isPlayback 即可复用同一套牌桌。
  */
@@ -508,9 +613,10 @@ export default function GameBoard({
   const [handSortRequest, setHandSortRequest] = useState(0);
 
   const rotateQuarterTurn = useLayoutQuarterTurn();
+  const portrait = useGamePortrait();
   const preferredCardSize = useSettingsStore((state) => state.cardSize);
   // 回放和结算后仍可查看已经公开的双方手牌。
-  const desktop = !rotateQuarterTurn && !isPlayback && !isGameOver;
+  const desktop = !rotateQuarterTurn && !isPlayback && !isGameOver && !portrait;
   const { width: stageWidth, height: stageHeight } = desktop
     ? DESKTOP_STAGE_SIZES[preferredCardSize]
     : { width: STAGE_W, height: STAGE_H };
@@ -537,7 +643,7 @@ export default function GameBoard({
       <AnimationLayer />
       <RevealOverlay />
 
-      {/* 固定设计画布 + 整体等比缩放居中（scale-to-fit），保证任何宽高比下比例恒定、不裁切 */}
+      {/* 竖屏按实际可用空间排版，保持动画图层与卡牌共用坐标系。 */}
       <div
         ref={viewportRef}
         className={`absolute inset-0 z-10 flex items-center justify-center ${desktop ? "[container-type:size]" : ""}`}
@@ -547,7 +653,7 @@ export default function GameBoard({
           <div
             ref={stageRef}
             className="relative shrink-0"
-            style={{
+            style={portrait ? { width: "100%", height: "100%" } : {
               width: stageWidth,
               height: stageHeight,
               transform: `scale(${stageScale})`,
@@ -561,48 +667,48 @@ export default function GameBoard({
               <BattleRelationLayer />
               <EffectActivationLayer />
               <CardZoneTransitionLayer />
-              <div className="absolute inset-3 flex gap-3">
-                <LeftRail />
+              {portrait ? (
+                <PortraitBoard isObserver={isObserver} isPlayback={isPlayback} handSortRequest={handSortRequest} />
+              ) : (
+                <div className="absolute inset-3 flex gap-3">
+                  <LeftRail />
 
-                <main className={`relative z-0 flex min-w-0 flex-1 flex-col gap-2 ${desktop ? "pt-9" : ""}`}>
-                  {desktop && <DesktopOpponentHand stageHeight={stageHeight} stageScale={stageScale} />}
-                  <PlayerMat
-                    side="opponent"
-                    desktop={desktop}
+                  <main className={`relative z-0 flex min-w-0 flex-1 flex-col gap-2 ${desktop ? "pt-9" : ""}`}>
+                    {desktop && <DesktopOpponentHand stageHeight={stageHeight} stageScale={stageScale} />}
+                    <PlayerMat
+                      side="opponent"
+                      desktop={desktop} isObserver={isObserver} isPlayback={isPlayback}
+                      revealHands={isGameOver}
+                    />
+
+                    <PhaseTrack
+                      currentTurn={currentTurn}
+                      phase={phase}
+                    />
+
+                    <PlayerMat
+                      side="my"
+                      desktop={desktop} isObserver={isObserver} isPlayback={isPlayback}
+                      revealHands={isGameOver}
+                      revealObserverHand={isObserver && spectatorHandVisible}
+                      handSortRequest={handSortRequest}
+                    />
+                  </main>
+
+                  <RightRail
+                    myName={myName}
+                    opponentName={opponentName}
+                    mySeasonTitle={mySeasonTitle}
+                    opponentSeasonTitle={opponentSeasonTitle}
+                    myRankIdentity={myRankIdentity}
+                    opponentRankIdentity={opponentRankIdentity}
+                    myChampionLeaderNumber={myChampionLeaderNumber}
+                    opponentChampionLeaderNumber={opponentChampionLeaderNumber}
                     isObserver={isObserver}
                     isPlayback={isPlayback}
-                    revealHands={isGameOver}
                   />
-
-                  <PhaseTrack
-                    currentTurn={currentTurn}
-                    phase={phase}
-                  />
-
-                  <PlayerMat
-                    side="my"
-                    desktop={desktop}
-                    isObserver={isObserver}
-                    isPlayback={isPlayback}
-                    revealHands={isGameOver}
-                    revealObserverHand={isObserver && spectatorHandVisible}
-                    handSortRequest={handSortRequest}
-                  />
-                </main>
-
-                <RightRail
-                  myName={myName}
-                  opponentName={opponentName}
-                  mySeasonTitle={mySeasonTitle}
-                  opponentSeasonTitle={opponentSeasonTitle}
-                  myRankIdentity={myRankIdentity}
-                  opponentRankIdentity={opponentRankIdentity}
-                  myChampionLeaderNumber={myChampionLeaderNumber}
-                  opponentChampionLeaderNumber={opponentChampionLeaderNumber}
-                  isObserver={isObserver}
-                  isPlayback={isPlayback}
-                />
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </CardSizeOverride.Provider>

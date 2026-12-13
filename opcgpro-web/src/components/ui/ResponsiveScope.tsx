@@ -3,6 +3,11 @@
 import { createContext, useContext } from "react";
 
 const ContainerResponsiveContext = createContext(false);
+export const GamePortraitContext = createContext(false);
+export function useGamePortrait() {
+  return useContext(GamePortraitContext);
+}
+
 const LayoutQuarterTurnContext = createContext(false);
 
 export function ContainerResponsiveProvider({ children }: { children: React.ReactNode }) {

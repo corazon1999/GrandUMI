@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-/** 检查密集手牌及中大牌尺寸不会遮住咚卡组数量，使用真实牌桌和竖屏旋转。 */
+/** 检查密集手牌及中大牌尺寸不会遮住咚卡组数量，使用真实牌桌和竖屏布局。 */
 export async function verifyDonDeckVisibility(page, baseUrl, viewport) {
   await page.route("**/*", route => route.request().resourceType() === "image"
     ? route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="140"><rect width="100" height="140" fill="#172b45"/></svg>' })
@@ -15,7 +15,8 @@ export async function verifyDonDeckVisibility(page, baseUrl, viewport) {
       await page.reload({ waitUntil: "domcontentloaded" });
       const hand = page.locator('[data-hand-order-id="layout-hand-3"]');
       await hand.waitFor({ state: "visible" });
-      await hand.hover();
+      // 重叠手牌以露出的左侧费用区作为命中点。
+      await hand.hover({ position: { x: 10, y: 12 } });
       await page.waitForTimeout(400);
       const result = await page.locator('[data-don-deck="my"] [data-don-deck-count]').evaluate(badge => {
         const bounds = badge.getBoundingClientRect();
@@ -35,7 +36,7 @@ export async function verifyDonDeckVisibility(page, baseUrl, viewport) {
       assert.equal(result.handCount, 12, "密集手牌夹具没有正确加载。");
       assert.equal(result.visible && result.inViewport, true,
         `${viewport.width}×${viewport.height}/${cardSize}的咚数量被遮挡或越界：${JSON.stringify(result)}`);
-      if (viewport.width < 500) assert.equal(result.rotated, "true", "手机竖屏未验证实际旋转画布。");
+      if (viewport.width < 500) assert.equal(result.rotated, "false", "手机竖屏不应旋转牌桌。");
     }
     console.log(`密集手牌咚数量通过：${viewport.width}×${viewport.height}，自动/中/大三档。`);
   } finally {

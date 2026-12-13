@@ -44,6 +44,8 @@ function DonCountSlot({
   return (
     <button
       type="button"
+      data-don-state={state}
+      aria-pressed={canInteract ? !!selected : undefined}
       onClick={count > 0 && canInteract ? onClick : undefined}
       disabled={count <= 0 || !canInteract}
       aria-label={`${label}咚!! ${count} 张${nextResetInactiveCount ? `，其中 ${nextResetInactiveCount} 张下次重置不活跃` : ""}`}

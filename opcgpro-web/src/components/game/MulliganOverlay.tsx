@@ -125,7 +125,7 @@ export default function MulliganOverlay() {
           </motion.div>
         )}
 
-        <div className="flex w-full max-w-full items-center justify-start gap-2 overflow-x-auto px-1 pb-2 sm:justify-center sm:px-4">
+        <div data-mulligan-hand className="flex w-full max-w-full items-center justify-start gap-2 overflow-x-auto px-1 pb-2 sm:justify-center sm:px-4">
           {handCards.map((card, i) => (
             <motion.div
               key={`mulligan-${card?.number ?? i}-${i}`}

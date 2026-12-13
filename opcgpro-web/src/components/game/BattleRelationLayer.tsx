@@ -206,6 +206,7 @@ export default function BattleRelationLayer() {
             key={`${battle.attackerCardId}:${originalTargetId ?? "leader"}`}
             role="status"
             aria-live="polite"
+            data-battle-summary
             className="absolute left-1/2 top-[322px] z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-orange-200/40 bg-slate-950/95 px-4 py-2 text-xs font-black text-white shadow-2xl shadow-black/70 backdrop-blur"
             initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -252,7 +253,7 @@ export default function BattleRelationLayer() {
         )}
       </AnimatePresence>
 
-      <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 1280 720">
+      <svg className="absolute inset-0 h-full w-full overflow-visible" data-battle-path>
         <AnimatePresence mode="popLayout">
           {points && path && (
             <motion.g key={routeKey}>

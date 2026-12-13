@@ -50,15 +50,12 @@ export default function PromptOverlay() {
   const promptActionHeightClass = rotateQuarterTurn ? "min-h-16" : "min-h-12";
   const promptDecisionHeightClass = rotateQuarterTurn ? "h-16" : "h-12";
   const promptToggleSizeClass = rotateQuarterTurn ? "h-16 w-16" : "h-12 w-12";
-  // 手机竖屏的对局画布会顺时针旋转 90°，这里必须使用布局层映射后的安全区变量，
-  // 选择面板开关固定在左下控制坞上方，避开聊天、好友、观战与“更多”入口。
+  // 选择面板开关避开布局安全区与常驻控制栏。
   const promptToggleStyle = {
     left: "calc(0.75rem + var(--layout-safe-left, 0px))",
     bottom: "calc(4.5rem + var(--layout-safe-bottom, 0px))",
   } as const;
-  // 竖屏设备中的对局实际运行在 844×390 的旋转容器内。效果确认框必须使用容器单位，
-  // 否则 100vw/max-sm 会继续按物理竖屏宽度计算，把横向内容误排成遮满牌桌的纵向弹窗。
-  // 同时为底部常驻控制坞保留 4.5rem，避免确认框遮住聊天、观战、设置与“更多”入口。
+  // 按牌桌实际容器计算宽高，兼容真机、桌面预览与旧横屏验证画布。
   const effectPromptStyle = {
     bottom: "calc(4.5rem + var(--layout-safe-bottom, 0px))",
     width:

@@ -192,7 +192,7 @@ export default function SettingsModal({
             aria-labelledby="layout-preview-title"
           >
             <h3 id="layout-preview-title" className="text-sm font-bold text-on-surface">界面布局</h3>
-            <p className="mt-1 text-sm leading-5 text-on-surface-muted">手机竖屏模式下大厅保持竖屏，对局与回放会自动旋转为横屏，无需切换系统方向。</p>
+            <p className="mt-1 text-sm leading-5 text-on-surface-muted">手机竖屏时，对局与回放会自动切换为竖向牌桌。电脑上可选择手机竖屏预览。</p>
 
             <div className="mt-4 grid grid-cols-1 gap-3 @[640px]:grid-cols-2">
               {LAYOUT_PREVIEW_OPTIONS.map((option) => {

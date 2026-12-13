@@ -163,6 +163,7 @@ export default function FeedbackOverlay({ context, openRequest, showTrigger = tr
               right: "calc(6.75rem + var(--layout-safe-right, env(safe-area-inset-right)))",
               bottom: "calc(0.75rem + var(--layout-safe-bottom, env(safe-area-inset-bottom)))",
             }}
+            data-replay-feedback
             aria-label="打开 Bug 和建议反馈（快捷键 F）"
           >
             F · 反馈

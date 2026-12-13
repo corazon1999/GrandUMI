@@ -630,12 +630,12 @@ try {
     await closeButton.click();
 
     await page.goto(`${baseUrl}/replay/layout-verification`, { waitUntil: "domcontentloaded" });
-    const canvas = page.locator('[data-layout-preview="mobile-landscape"]');
+    const canvas = page.locator('[data-layout-preview="mobile-portrait"]');
     await canvas.waitFor({ state: "visible" });
-    assert.equal(await canvas.getAttribute("data-layout-rotated"), "true");
+    assert.equal(await canvas.getAttribute("data-layout-rotated"), "false");
 
     const box = await canvas.boundingBox();
-    assert.ok(box, "移动端旋转画布没有可见包围盒。");
+    assert.ok(box, "移动端竖屏画布没有可见包围盒。");
     assert.ok(Math.abs(box.x) <= 1.5 && Math.abs(box.y) <= 1.5, `画布左上角越界：${JSON.stringify(box)}`);
     assert.ok(Math.abs(box.width - viewport.width) <= 2, `画布宽度未贴合视口：${JSON.stringify(box)}`);
     assert.ok(Math.abs(box.height - viewport.height) <= 2, `画布高度未贴合视口：${JSON.stringify(box)}`);

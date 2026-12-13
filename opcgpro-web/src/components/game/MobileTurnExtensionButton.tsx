@@ -2,19 +2,20 @@
 
 import { GameRequest } from "@/net/GameRequest";
 import { useGameStore } from "@/store/gameStore";
-import { useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
+import { useGamePortrait, useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
 import TurnExtensionIcon from "@/components/game/TurnExtensionIcon";
 
-/** 手机竖屏自动旋转后的控制坞入口；由父级 flex 统一安排位置。 */
+/** 手机控制栏加时入口；由父级 flex 统一安排位置。 */
 export default function MobileTurnExtensionButton() {
   const rotateQuarterTurn = useLayoutQuarterTurn();
+  const portrait = useGamePortrait();
   const enabled = useGameStore((s) => s.operationClockEnabled);
   const active = useGameStore((s) => s.operationClockActive);
   const paused = useGameStore((s) => s.operationClockPaused);
   const used = useGameStore((s) => s.myTurnExtensionUsed);
   const isGameOver = useGameStore((s) => s.isGameOver);
 
-  if (!rotateQuarterTurn || !enabled || active !== "my" || paused || used || isGameOver) return null;
+  if ((!rotateQuarterTurn && !portrait) || !enabled || active !== "my" || paused || used || isGameOver) return null;
   return (
     <button
       type="button"

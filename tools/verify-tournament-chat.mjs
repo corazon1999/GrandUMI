@@ -8,11 +8,11 @@ export async function verifyTournamentChatChannels(page, baseUrl, viewport) {
     await page.locator("[data-layout-preview]").evaluate(frame => {
       for (const side of ["top", "right", "bottom", "left"]) frame.style.setProperty(`--layout-safe-${side}`, "12px");
     });
-    // 参赛者、普通观众和管理观战均应看到本桌计时，手机需检查旋转后的实际位置。
+    // 参赛者、普通观众和管理观战均应看到本桌计时，手机需检查竖屏下的实际位置。
     const clock = page.locator("[data-tournament-clock]");
     await clock.waitFor({ state: "visible" });
     assert.match(await clock.innerText(), /瑞士轮第1轮 · 第4桌[\s\S]*本桌 \d{2}:\d{2}/);
-    assert.equal(await page.locator("[data-layout-rotated]").first().getAttribute("data-layout-rotated"), String(viewport.width < viewport.height), "赛事计时应随手机竖屏画布自动旋转。");
+    assert.equal(await page.locator("[data-layout-rotated]").first().getAttribute("data-layout-rotated"), "false", "赛事计时应保持正向。");
     const clockBox = await clock.boundingBox();
     assert.ok(clockBox && clockBox.x >= -1 && clockBox.y >= -1
       && clockBox.x + clockBox.width <= viewport.width + 1 && clockBox.y + clockBox.height <= viewport.height + 1, "赛事计时必须完整处于可视区内。");
@@ -33,7 +33,7 @@ export async function verifyTournamentChatChannels(page, baseUrl, viewport) {
     assert.ok(rect && rect.x >= -1 && rect.y >= -1 && rect.x + rect.width <= viewport.width + 1 && rect.y + rect.height <= viewport.height + 1, "赛事聊天弹层应完整处于可视区内。");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, "双频道布局导致横向溢出。");
     const rotated = await page.locator("[data-game-chat-root]").getAttribute("data-layout-rotated");
-    assert.equal(rotated, viewport.width < viewport.height ? "true" : "false", "聊天布局应使用实际竖屏旋转结果。");
+    assert.equal(rotated, "false", "聊天布局应保持正向。");
     if (role === "manager") {
       assert.match(await list.innerText(), /对战频道[\s\S]*对战频道验证消息[\s\S]*观战频道[\s\S]*观战频道验证消息/);
       for (const channel of ["观战频道", "对战频道"]) {

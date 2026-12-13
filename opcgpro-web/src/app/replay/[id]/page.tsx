@@ -134,12 +134,13 @@ export default function ReplayPage() {
     <div className={styles.boardRoot + " relative h-full w-full overflow-hidden text-white select-none"}>
       {/* 顶部返回与标识 */}
       <button
+        data-replay-exit
         onClick={() => router.push("/home")}
         className="absolute left-[max(1rem,var(--layout-safe-left,env(safe-area-inset-left)))] top-[max(1rem,var(--layout-safe-top,env(safe-area-inset-top)))] z-30 inline-flex min-h-11 items-center rounded-full bg-gray-800/80 px-4 text-sm text-white backdrop-blur-sm transition-colors hover:bg-gray-700"
       >
         ← 返回大厅
       </button>
-      <div className="absolute left-1/2 top-[max(1rem,var(--layout-safe-top,env(safe-area-inset-top)))] z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-violet-800/95 px-3 py-1 text-xs text-white">
+      <div data-replay-label className="absolute left-1/2 top-[max(1rem,var(--layout-safe-top,env(safe-area-inset-top)))] z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-violet-800/95 px-3 py-1 text-xs text-white">
         回放模式
       </div>
 

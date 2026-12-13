@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { GameRequest } from "@/net/GameRequest";
 import { useGameStore } from "@/store/gameStore";
-import { useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
+import { useGamePortrait, useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
 
 interface OP17CoverageCardResult {
   number: string;
@@ -46,6 +46,7 @@ export default function GMPanel() {
   const lastAction = useGameStore((s) => s.lastAction);
   const lastActionPayload = useGameStore((s) => s.lastActionPayloadObj);
   const rotateQuarterTurn = useLayoutQuarterTurn();
+  const portrait = useGamePortrait();
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -148,7 +149,7 @@ export default function GMPanel() {
   return (
     <>
       {/* 单人测试专用：左上角浮动 GM 按钮（移动端无 T 键时唤出面板） */}
-      {rotateQuarterTurn && !open && (
+      {(rotateQuarterTurn || portrait) && !open && (
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -157,6 +158,7 @@ export default function GMPanel() {
             top: "calc(1rem + var(--layout-safe-top, env(safe-area-inset-top)))",
           }}
           className="fixed z-50 flex min-h-12 min-w-12 items-center justify-center rounded-md border border-amber-400/50 bg-amber-500/90 px-3 py-2 text-xs font-black text-slate-950 shadow-lg transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-amber-200"
+          data-solo-tools
           aria-label="打开 GM 调试面板"
         >
           GM

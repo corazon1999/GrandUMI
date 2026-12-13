@@ -138,6 +138,7 @@ export default function GamePage() {
 
       {isObserver && (
         <div
+          data-observer-controls
           className="absolute z-[90] flex items-center gap-2"
           style={{
             left: "calc(1rem + var(--layout-safe-left, env(safe-area-inset-left)))",
