@@ -20,6 +20,22 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-14-portrait-rested-cards",
+    version: "2026.12.14.2",
+    date: "2026-12-14",
+    title: "手机竖屏横置卡牌更易辨认",
+    sections: [
+      {
+        category: "修复",
+        items: ["手机竖屏下，横置角色的费用和贴咚数量保持正向，角色和领袖的力量移到卡框下方。"],
+      },
+      {
+        category: "优化",
+        items: ["横置卡图保留更多颜色，攻防标签贴近卡框上沿，方便辨认攻击方和目标。"],
+      },
+    ],
+  },
+  {
     id: "2026-12-14-portrait-practice-tournaments",
     version: "2026.12.14.1",
     date: "2026-12-14",

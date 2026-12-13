@@ -71,7 +71,6 @@
 .table [data-zone="hand"] > span:not([data-hand-count]) { color: #b3adc1; }
 .player [data-card-keywords] { bottom: 22%; flex-direction: row; flex-wrap: wrap; gap: 1px; }
 .player [data-card-keywords] > span { width: 12px; height: 12px; margin: 0; }
-.player [data-tapped] [data-card-keywords] { bottom: 3px; }
 .player [data-card-power] { z-index: 32; pointer-events: none; }
 .player [data-zone="trash"] [data-card-item] > :not(img) { display: none; }
 .player [data-zone="trash"] > div:first-child > span { display: none; }
@@ -194,17 +193,7 @@
 }
 .player [data-card-item] { border-style: solid; }
 .backRow [data-zone="stage"] { border-style: dashed; }
-.player [data-card-item][data-tapped] { width: min(13cqw, 63cqh); }
 .backRow [data-card-item][data-tapped] { width: min(12.5cqw, 46cqh); }
-.player [data-card-item][data-tapped] [data-card-power] {
-  white-space: nowrap;
-  left: auto;
-  right: 1px;
-  bottom: 50%;
-  translate: 0 50%;
-  rotate: -90deg;
-  transform-origin: center;
-}
 .player [data-card-power] { font-size: clamp(12px, 3.55cqw, 14px); line-height: 1.2; white-space: nowrap; padding-inline: 3px; text-shadow: 0 1px 2px #000; }
 .player [data-battle-card-id] > span { white-space: nowrap; }
 .player [data-card-cost] { padding-inline: 3px; }
@@ -220,6 +209,143 @@
   max-width: 14.6cqw;
 }
 .backRow [data-zone="stage"]:has([data-tapped]), .leader > div:has([data-tapped]) { display: grid; place-items: center; }
+
+/* 横置后，卡牌的宽度成为屏幕上的高度。保留五个牌位，给上沿战斗标记和下沿力量留出空间。 */
+.player [data-battle-card-id]:has(> [data-tapped]) {
+  --rest-limit: min(12.8cqw, 63cqh);
+  --rest-height: min(var(--rest-limit), 100cqh - 31px);
+  --badge-inset: -1px;
+  translate: 0 -4px;
+}
+.leader [data-battle-card-id]:has(> [data-tapped]) {
+  --rest-limit: min(12.5cqw, 46cqh);
+}
+.backRow:has([data-stage-index="1"]) .leader [data-battle-card-id]:has(> [data-tapped]) {
+  --rest-limit: min(10cqw, 46cqh);
+}
+.player [data-battle-card-id] > [data-tapped] {
+  width: var(--rest-height);
+  overflow: visible;
+}
+.player [data-battle-card-id] > [data-tapped] > :is(img, :global(.leader-breath-fx--tapped)) {
+  border-radius: inherit;
+  filter: saturate(.72) brightness(.89);
+}
+/* 放开卡框裁剪后，隐藏会扫出牌位的装饰光线，保留词条图标。 */
+.player [data-battle-card-id] > [data-tapped] > span:empty { display: none; }
+
+/* 局部坐标系已顺时针转过 90°，右边即视觉下沿，左下角即视觉左上角。 */
+.player [data-battle-card-id] [data-tapped] > [data-card-power] {
+  inset: 50% auto auto calc(100% + 12px);
+  translate: -50% -50%;
+  rotate: -90deg;
+  min-width: 32px;
+  text-align: center;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  background: #090e19f5;
+  box-shadow: 0 0 0 1px #91abc55c;
+  border-radius: 5px;
+}
+.player [data-battle-card-id] [data-tapped] > :is([data-card-cost], [data-attached-don]) {
+  inset: 100% auto auto var(--badge-inset);
+  transform-origin: top left;
+  rotate: -90deg;
+  min-width: 16px;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+.player [data-battle-card-id] [data-tapped] > [data-card-cost] {
+  background: #0c1422;
+  font-size: 12px;
+  box-shadow: 0 0 0 1px #b8c9daab;
+}
+.player [data-battle-card-id] [data-tapped] > [data-attached-don] {
+  top: 0;
+  transform: translateX(-100%);
+  padding: 0 2px;
+  height: 16px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.player [data-battle-card-id] [data-tapped] > :is([data-card-keywords], [data-once-per-turn-ready]) {
+  translate: none;
+  transform-origin: bottom left;
+}
+.player [data-battle-card-id] [data-tapped] > [data-card-keywords] {
+  inset: auto auto 0 100%;
+  width: max-content;
+  rotate: -90deg;
+}
+.player [data-battle-card-id] [data-tapped] > [data-once-per-turn-ready] {
+  inset: auto auto 100% 100%;
+  transform: rotate(-90deg) translateX(-100%);
+  padding: 0 2px;
+  height: 12px;
+}
+
+/* 攻防标记属于未旋转的牌位。标记出现时下移角标，避免两位数费用和贴咚互相挤压。 */
+.player [data-battle-card-id]:has(> :is(:global(.battle-attack-label), [data-battle-target-marker])) > [data-tapped] {
+  --badge-inset: 5px;
+  box-shadow: 0 0 0 2px var(--tw-ring-color);
+}
+.player [data-battle-card-id]:has(> [data-tapped]) > :is(:global(.battle-attack-label), [data-battle-target-marker]) {
+  top: calc(50% - var(--rest-height) / 2 - 10px);
+  padding: 0 4px;
+  line-height: 14px;
+  box-shadow: 0 0 0 1px #101522;
+}
+.player [data-battle-card-id]:has(> [data-tapped]) > [data-battle-target-marker="under-attack"] {
+  background: #ffcf57;
+  color: #291b03;
+}
+/* 浏览器工具栏或安全区压缩牌行时，用牌位左右的空隙容纳角标。 */
+@container (max-height: 69px) {
+  .player [data-battle-card-id]:has(> [data-tapped]) {
+    --rest-height: min(12.5cqw, max(29px, 100cqh - 17px));
+    --rest-edge: min(9.4cqw, 50% + 10px);
+    translate: 0 -7px;
+  }
+  .leader:has([data-tapped]) {
+    display: grid;
+    place-items: center;
+    min-width: min(14.6cqw, 95cqh);
+  }
+  .leader [data-battle-card-id]:has(> [data-tapped]) {
+    --rest-height: min(10cqw, 65cqh, 100cqh - 17px);
+    --rest-edge: calc(50% + 2px);
+  }
+  .player [data-battle-card-id] [data-tapped] > [data-card-power] {
+    left: calc(100% + 10px);
+    font-size: 11px;
+    line-height: 13px;
+  }
+  .player [data-battle-card-id] [data-tapped] > :is([data-card-cost], [data-attached-don]) {
+    left: -1px;
+    min-width: 13px;
+    height: 13px;
+    line-height: 13px;
+    padding-inline: 1px;
+    font-size: 10px;
+  }
+  .player [data-battle-card-id] [data-tapped] > [data-card-cost] { top: calc(50% + var(--rest-edge)); }
+  .player [data-battle-card-id] [data-tapped] > [data-attached-don] {
+    top: calc(50% - var(--rest-edge));
+    font-size: 0;
+  }
+  .player [data-battle-card-id] [data-tapped] > [data-card-keywords] { bottom: calc(50% - var(--rest-edge)); }
+  .player [data-battle-card-id] [data-tapped] > [data-once-per-turn-ready] { bottom: calc(50% + var(--rest-edge)); }
+  .player [data-battle-card-id]:has(> [data-tapped]) > :is(:global(.battle-attack-label), [data-battle-target-marker]) {
+    top: calc(50% - var(--rest-height) / 2 - 1px);
+    padding: 0 1px;
+    font-size: 9px;
+    line-height: 12px;
+  }
+  .leader [data-battle-card-id]:has(> [data-tapped] [data-attached-don]) > :is(:global(.battle-attack-label), [data-battle-target-marker]) {
+    margin-left: -6px;
+  }
+}
 .backRow > div:has(> [data-pile-label]) {
   position: relative;
   padding: 0;

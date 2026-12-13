@@ -105,7 +105,7 @@ export default function FieldArea({ side }: Props) {
             >
               <LogCardHighlight id={fc.id} number={fc.number} tapped={fc.isTapped} />
               {isAttacker && (
-                <span className="pointer-events-none absolute -top-3 left-1/2 z-30 -translate-x-1/2 rounded bg-red-600 px-1.5 text-[10px] font-black text-white shadow">
+                <span className="battle-attack-label pointer-events-none absolute -top-3 left-1/2 z-30 -translate-x-1/2 rounded bg-red-600 px-1.5 text-[10px] font-black text-white shadow">
                   攻击
                 </span>
               )}
