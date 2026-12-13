@@ -87,6 +87,65 @@ async function verifyBuilderRecovery(page) {
   assert.equal(await read(), null);
 }
 
+/** 密码选择器只使用模拟数据，不能触发真实密码管理器或自动提交。 */
+async function verifyMobilePasswordPicker(page, panel, viewport) {
+  const pick = panel.getByRole("button", { name: "使用已存密码" });
+  const account = panel.locator("#login-account");
+  const password = panel.locator("#login-password");
+  const remember = panel.getByRole("checkbox", { name: "浏览器记住密码" });
+  await pick.waitFor();
+  await account.fill("manual-fixture");
+  await password.fill("manual-password");
+  if (!await page.evaluate(() => "PasswordCredential" in window)) {
+    await pick.tap();
+    assert.ok(await password.evaluate(el => document.activeElement === el));
+    assert.equal(await remember.count(), 0);
+    return false;
+  }
+  assert.ok(await remember.isChecked());
+  assert.deepEqual(await page.evaluate(() => window.fixturePickerCalls), []);
+  const logins = () => page.evaluate(() => window.guestFixtureRequests.filter(p => p === "MsgLogin").length);
+  const before = await logins();
+  for (const mode of ["none", "cancel"]) {
+    await page.evaluate(value => { window.fixturePickerMode = value; }, mode);
+    await pick.tap();
+    await panel.getByRole("status").filter({ hasText: "轻点密码框" }).waitFor();
+    assert.equal(await account.inputValue(), "manual-fixture");
+    assert.equal(await password.inputValue(), "manual-password");
+  }
+  await page.evaluate(() => { window.fixturePickerMode = "delay"; });
+  await pick.tap();
+  await page.waitForFunction(() => !!window.finishFixturePicker);
+  await account.fill("edited-fixture");
+  await page.evaluate(() => window.finishFixturePicker());
+  assert.equal(await account.inputValue(), "edited-fixture", "迟到的密码选择不能覆盖手动输入");
+  assert.equal(await password.inputValue(), "manual-password");
+  await panel.getByRole("button", { name: "显示密码" }).tap();
+  await page.evaluate(() => {
+    window.fixturePickerMode = "select";
+    sessionStorage.setItem("grandumi_session_replaced_notice", "账号已在其他地方登录，请重新登录。");
+  });
+  await pick.tap();
+  await page.waitForFunction(() => document.querySelector("#login-account")?.value === "unbound-fixture");
+  assert.equal(await password.inputValue(), "safari16-fixture-password");
+  assert.equal(await password.getAttribute("type"), "password");
+  await panel.getByRole("alert").filter({ hasText: "账号已在其他地方登录" }).waitFor();
+  assert.equal(await logins(), before);
+  const calls = await page.evaluate(() => window.fixturePickerCalls);
+  assert.deepEqual(calls, Array(4).fill([true, "required"]));
+  if (viewport.width === 360) {
+    await account.fill("another-fixture");
+    assert.equal(await password.inputValue(), "", "切换账号应清除已选中的密码");
+    // 模拟只能通过系统键盘进行自动填充的浏览器。
+    await page.evaluate(() => { navigator.credentials.get = undefined; });
+    await pick.tap();
+    assert.ok(await password.evaluate(el => document.activeElement === el));
+    await remember.uncheck();
+    return false;
+  }
+  return true;
+}
+
 /** 通过隔离连接验证访客首页、登录和注册，不使用真实账号。 */
 export async function verifyLoginBrowser(browser, baseUrl, viewport) {
   for (const javaScriptEnabled of [false, true]) {
@@ -143,7 +202,21 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         }
       });
       await context.addInitScript(() => {
+        if (sessionStorage.getItem("fixture-keyboard-only")) {
+          sessionStorage.removeItem("fixture-keyboard-only");
+          delete window.PasswordCredential;
+        }
         if ("PasswordCredential" in window) {
+          window.fixturePickerCalls = [];
+          navigator.credentials.get = async options => {
+            window.fixturePickerCalls.push([options.password, options.mediation]);
+            if (window.fixturePickerMode === "cancel") throw new DOMException("取消选择", "NotAllowedError");
+            const saved = { type: "password", id: "unbound-fixture", password: "safari16-fixture-password" };
+            if (window.fixturePickerMode === "delay") {
+              return new Promise(resolve => { window.finishFixturePicker = () => resolve(saved); });
+            }
+            return window.fixturePickerMode === "select" ? saved : null;
+          };
           window.fixtureSavedAccounts = [];
           navigator.credentials.store = async credential => {
             window.fixtureSavedAccounts.push(credential.id);
@@ -660,18 +733,34 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
           await page.setViewportSize(viewport);
         }
         const password = panel.getByLabel("密码", { exact: true });
-        await panel.getByLabel("邮箱", { exact: true }).fill("unbound-fixture");
-        await password.fill("safari16-fixture-password");
+        const picked = mobilePortrait && await verifyMobilePasswordPicker(page, panel, viewport);
+        if (!mobilePortrait) assert.equal(await panel.getByRole("button", { name: "使用已存密码" }).count(), 0);
+        if (!picked) {
+          await panel.getByLabel("邮箱", { exact: true }).fill("unbound-fixture");
+          await password.fill("safari16-fixture-password");
+        }
         await panel.getByRole("button", { name: "登录", exact: true }).click();
         await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
         if (mobilePortrait) {
+          assert.deepEqual(await page.evaluate(() => window.fixtureSavedAccounts ?? []), []);
+          assert.ok(await page.evaluate(() => ![localStorage, sessionStorage].some(storage =>
+            Object.values(storage).some(value => value.includes("safari16-fixture-password")))));
           await assertPortraitFillsViewport();
           await assertVisibleTouchTarget(settingsTrigger);
         }
         assert.equal(await page.getByLabel("绑定 QQ", { exact: true }).count(), 0);
+        if (mobilePortrait) {
+          await page.evaluate(() => sessionStorage.setItem("fixture-keyboard-only", "1"));
+        }
         await openFreshSignIn();
         const dialog = page.getByRole("dialog", { name: "登录 GrandUMI" });
         await dialog.waitFor();
+        if (mobilePortrait) {
+          assert.equal(await panel.getByRole("checkbox", { name: "浏览器记住密码" }).count(), 0);
+          await panel.getByRole("button", { name: "使用已存密码" }).tap();
+          assert.ok(await password.evaluate(el => document.activeElement === el));
+          await panel.getByRole("status").filter({ hasText: "轻点密码框" }).waitFor();
+        }
         const signInAccount = panel.getByLabel("邮箱", { exact: true });
         for (const control of [signInAccount, password, panel.getByRole("button", { name: "登录", exact: true })]) {
           await assertVisibleTouchTarget(control, authMinimumHeight);

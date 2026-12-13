@@ -10,8 +10,16 @@ test("登录交给浏览器密码管理器并移除旧版保存的明文密码",
 
   assert.match(source, /autoComplete="username"/);
   assert.match(source, /autoComplete=\{confirmNewPassword \? "new-password" : "current-password"\}/);
-  assert.doesNotMatch(source, /localStorage\.setItem\(/);
+  assert.doesNotMatch(source, /(?:localStorage|sessionStorage)\.setItem\(|indexedDB\./);
   assert.match(home, /key\.startsWith\("grandumi_password:"\)\) localStorage\.removeItem\(key\)/);
+});
+
+test("选择密码必须经过玩家确认，仅在登录成功后请求浏览器保存", async () => {
+  const source = await readSource("../src/components/home/LoginPanel.tsx");
+  assert.match(source, /password: true, mediation: "required", signal: request\.signal/);
+  assert.match(source, /if \(login\.result\) \{\s*void offerToSavePassword\(submitted\)/);
+  assert.match(source, /autoComplete="on"/);
+  assert.match(source, /new FormData\(event\.currentTarget\)/);
 });
 
 test("密码框提供可访问的显示隐藏按钮", async () => {

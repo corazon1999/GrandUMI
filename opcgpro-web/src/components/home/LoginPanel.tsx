@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { KeyRound } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { authText, authErrorText, type AuthMessageKey } from "@/i18n/authMessages";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -17,10 +18,10 @@ import {
 } from "@/net/sessionReplacement";
 
 type AuthStep = "signIn" | "setUpPassword";
-type SubmittedLogin = { id: string; password: string };
+type SubmittedLogin = { id: string; password?: string };
 
 async function offerToSavePassword(login: SubmittedLogin) {
-  if (!("PasswordCredential" in window) || !navigator.credentials?.store) return;
+  if (!login.password || !("PasswordCredential" in window) || !navigator.credentials?.store) return;
   try {
     const options: CredentialCreationOptions & { password: SubmittedLogin } = { password: login };
     const credential = await navigator.credentials.create(options);
@@ -51,6 +52,11 @@ export default function LoginPanel({
   const [authStep, setAuthStep] = useState<AuthStep>("signIn");
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
+  const [offerSave, setOfferSave] = useState(true);
+  const [canOfferSave, setCanOfferSave] = useState(false);
+  const [picker, setPicker] = useState<"idle" | "opening" | "hint">("idle");
+  const currentPicker = useRef<AbortController | null>(null);
+  const filledByPicker = useRef(false);
   const submittedLogin = useRef<SubmittedLogin | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const accountInput = useRef<HTMLInputElement>(null);
@@ -65,6 +71,7 @@ export default function LoginPanel({
   const confirmNewPassword = authStep === "setUpPassword";
 
   useEffect(() => {
+    setCanOfferSave("PasswordCredential" in window && !!navigator.credentials?.create && !!navigator.credentials?.store);
     const focus = requestAnimationFrame(() => panel.current?.closest<HTMLElement>("[data-modal-dialog]")?.focus());
     try {
       if (accountInput.current && !accountInput.current.value) {
@@ -75,7 +82,11 @@ export default function LoginPanel({
     }
     const sessionReplacedNotice = getSessionReplacedNotice();
     useNetStore.getState().setError(sessionReplacedNotice);
-    return () => cancelAnimationFrame(focus);
+    return () => {
+      cancelAnimationFrame(focus);
+      currentPicker.current?.abort();
+      submittedLogin.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -112,8 +123,54 @@ export default function LoginPanel({
     };
   }, []);
 
+  const cancelPicker = () => {
+    currentPicker.current?.abort();
+    currentPicker.current = null;
+    setPicker("idle");
+  };
+
+  const fillSavedPassword = async () => {
+    if (confirmNewPassword || submittedLogin.current || currentPicker.current) return;
+    setShowPassword(false);
+    // 系统键盘的自动填充需要在本次触摸手势中聚焦密码框。
+    if (!("PasswordCredential" in window) || !navigator.credentials?.get) {
+      passwordInput.current?.focus();
+      setPicker("hint");
+      return;
+    }
+    const request = new AbortController();
+    currentPicker.current = request;
+    setPicker("opening");
+    try {
+      const options: CredentialRequestOptions & { password: true } = {
+        password: true, mediation: "required", signal: request.signal,
+      };
+      const selected = await navigator.credentials.get(options);
+      if (request.signal.aborted) return;
+      if (selected?.type !== "password" || !selected.id || !("password" in selected)
+          || typeof selected.password !== "string" || !selected.password) {
+        setPicker("hint");
+        return;
+      }
+      const user = accountInput.current;
+      const secret = passwordInput.current;
+      if (!user || !secret) return;
+      setShowPassword(false);
+      user.value = selected.id;
+      secret.value = selected.password;
+      filledByPicker.current = true;
+      setPicker("idle");
+      useNetStore.getState().setError(getSessionReplacedNotice());
+    } catch {
+      if (!request.signal.aborted) setPicker("hint");
+    } finally {
+      if (currentPicker.current === request) currentPicker.current = null;
+    }
+  };
+
   const handleLogin = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    cancelPicker();
     // 密码管理器可能直接填入表单而不触发输入事件，提交时读取浏览器中的实际值。
     const fields = new FormData(event.currentTarget);
     const normalizedAccount = String(fields.get("username") ?? "").trim();
@@ -129,7 +186,9 @@ export default function LoginPanel({
 
     const sent = HomeRequest.login(normalizedAccount, password, false, undefined, authStep);
     if (sent) {
-      submittedLogin.current = { id: normalizedAccount, password };
+      // 仅在需要请求浏览器保存时保留待确认的密码，服务器拒绝登录时直接丢弃。
+      const shouldOffer = canOfferSave && offerSave && (confirmNewPassword || !filledByPicker.current);
+      submittedLogin.current = shouldOffer ? { id: normalizedAccount, password } : { id: normalizedAccount };
       setPending(true);
     }
   };
@@ -148,8 +207,18 @@ export default function LoginPanel({
 
   return (
     <div ref={panel} data-login-panel className="pb-1">
-      <p className="mb-1 font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">ACCOUNT · SIGN IN</p>
-      <form key={authStep} id="grandumi-login" method="post" data-no-i18n onSubmit={handleLogin} className="space-y-4" aria-busy={pending}>
+      <p className="mb-1 hidden font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted md:block">ACCOUNT · SIGN IN</p>
+      <form key={authStep} id="grandumi-login" method="post" autoComplete="on" data-no-i18n onSubmit={handleLogin}
+        onInput={event => {
+          if (event.target === accountInput.current || event.target === passwordInput.current) {
+            cancelPicker();
+            // 手动切换账号时，不能把上一个账号选出的密码一起提交。
+            if (event.target === accountInput.current && filledByPicker.current && passwordInput.current) {
+              passwordInput.current.value = "";
+            }
+            filledByPicker.current = false;
+          }
+        }} className="space-y-4" aria-busy={pending}>
         <div className="space-y-1.5">
           <label htmlFor="login-account" className="block text-sm font-semibold text-[var(--ink)]">
             {label(authStep === "signIn" ? "email" : "account")}
@@ -163,6 +232,8 @@ export default function LoginPanel({
             placeholder={authStep === "signIn" ? "请输入玩家账号或绑定邮箱" : undefined}
             autoComplete="username"
             autoCapitalize="none"
+            autoCorrect="off"
+            enterKeyHint="next"
             spellCheck={false}
             maxLength={authStep === "signIn" ? 254 : 32}
             readOnly={authStep === "setUpPassword"}
@@ -187,6 +258,7 @@ export default function LoginPanel({
               placeholder={confirmNewPassword ? "请设置 8–128 位密码" : "请输入密码"}
               className="min-h-11 pr-12"
               autoComplete={confirmNewPassword ? "new-password" : "current-password"}
+              enterKeyHint={confirmNewPassword ? "next" : "go"}
               minLength={confirmNewPassword ? 8 : undefined}
               maxLength={128}
               required
@@ -206,6 +278,27 @@ export default function LoginPanel({
             </button>
           </div>
         </div>
+        {!confirmNewPassword && (
+          <div className="text-xs md:hidden">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+              {canOfferSave && (
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-[var(--ink)]">
+                  <input type="checkbox" checked={offerSave} disabled={pending}
+                    onChange={event => setOfferSave(event.target.checked)} className="size-4 accent-[var(--brand)]" />
+                  {label("rememberPassword")}
+                </label>
+              )}
+              <button type="button" onClick={fillSavedPassword} disabled={pending || picker === "opening"}
+                className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-[var(--brand)] disabled:opacity-60">
+                <KeyRound size={16} aria-hidden="true" />
+                {label(picker === "opening" ? "choosingPassword" : "useSavedPassword")}
+              </button>
+            </div>
+            {(picker === "hint" || !canOfferSave) && (
+              <p className="leading-5 text-[var(--muted-ink)]" role="status">{label("passwordAutofillHint")}</p>
+            )}
+          </div>
+        )}
         {confirmNewPassword && (
           <div className="space-y-1.5">
             <label htmlFor="login-password-confirm" className="block text-sm font-semibold text-[var(--ink)]">{label("confirmPassword")}</label>
