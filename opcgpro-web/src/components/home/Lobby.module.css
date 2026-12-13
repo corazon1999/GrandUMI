@@ -3,7 +3,8 @@
   margin-inline: auto;
   display: grid;
   align-content: start;
-  gap: 1.15rem;
+  gap: clamp(.65rem, 1.7vw, 1.15rem);
+  grid-template-columns: minmax(0, 1fr);
   container: lobby / inline-size;
 }
 .hero {
@@ -53,7 +54,20 @@
 .deckInfo small, .deckInfo > span { color: #d9cbe5; font-size: .75rem; }
 .deckInfo strong { font-size: 1rem; margin-block: .05rem; }
 .deckAction { display: inline-flex; align-items: center; gap: .1rem; font-size: .8rem; font-weight: bold; }
+.mobileHeader {
+  position: sticky;
+  top: -2.25rem;
+  z-index: 3;
+  background: var(--paper);
+  border-radius: .6rem;
+  padding-inline: .5rem;
+  border-bottom: 1px solid var(--rule);
+}
+.mobileHeader h1 { margin-bottom: .35rem; font-size: 1.25rem; font-weight: 800; }
 .playPanel {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
   min-width: 0;
   border: 1px solid var(--rule);
   border-radius: .75rem;
@@ -61,65 +75,40 @@
 }
 .modeBar {
   display: grid;
-  gap: .55rem;
-  padding: .85rem;
+  grid-row: span 2;
+  gap: .5rem;
+  padding: .75rem;
+  align-content: start;
+  border-right: 1px solid var(--rule);
 }
 .modeOption {
-  --slant: clamp(1.4rem, 4cqi, 2.75rem);
-  --shape: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
   position: relative;
-  isolation: isolate;
   display: flex;
-  min-height: 4rem;
-  width: 100%;
   align-items: center;
-  gap: .8rem;
-  padding: .55rem calc(var(--slant) + .85rem) .55rem .9rem;
-  clip-path: var(--shape);
-  background: var(--mode-ink);
-  color: #faf7f3;
-  text-align: left;
+  gap: .65rem;
+  min-height: 3rem;
+  padding: .6rem .8rem;
+  border-radius: .55rem;
+  border: 1px solid transparent;
+  color: var(--muted-ink);
+  font-size: .95rem;
+  font-weight: 650;
 }
-.modeOption::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  content: "";
-  background:
-    radial-gradient(circle, #fff2 .65px, transparent .95px) right center / 6px 6px,
-    linear-gradient(104deg, color-mix(in srgb, var(--mode-ink), white 11%), var(--mode-ink));
+.modeOption:hover:enabled { background: var(--wash); color: var(--ink); }
+.modeOption[aria-expanded="true"] {
+  color: var(--brand);
+  background: var(--brand-tint);
+  border-color: var(--brand);
+  font-weight: 800;
 }
-.modeOption[aria-expanded="true"] { background: #ece6ed; }
-.modeOption[aria-expanded="true"]::before {
-  inset: 2px 4px 2px 2px;
-  clip-path: var(--shape);
-}
-.modeOption:hover:enabled::before { filter: brightness(1.13); }
-.modeOption:focus-visible::before { filter: brightness(1.25); }
-.modeOption:focus-visible .modeName { text-decoration: underline; text-underline-offset: .2em; }
 .modeOption:disabled { opacity: .55; }
-.modeOption[data-mode="ranked"] { --mode-ink: #6c314b; }
-.modeOption[data-mode="casual"] { --mode-ink: #294969; }
-.modeOption[data-mode="friend"] { --mode-ink: #24564d; }
-.modeOption[data-mode="expansion"] { --mode-ink: #785221; }
-.modeOption[data-mode="practice"] { --mode-ink: #3d4250; }
-.modeOption[data-mode="hex"] { --mode-ink: #503273; }
-.modeIcon {
-  display: grid;
-  flex: 0 0 2.8rem;
-  place-items: center;
-  padding-right: .65rem;
-  border-right: 1px solid #fbf5eb70;
-}
-.modeContent { display: grid; min-width: 0; flex: 1; gap: .16rem; }
-.modeName { font-size: clamp(1.1rem, 2.4cqi, 1.45rem); font-weight: 850; }
-.modeStatus { flex: none; }
+.modeStatus { margin-left: auto; }
 .activity {
   display: flex;
   flex-wrap: wrap;
-  column-gap: .95rem;
+  column-gap: .65rem;
   row-gap: .15rem;
-  color: #fbf5eb;
+  color: var(--muted-ink);
   font-size: .79rem;
   line-height: 1.35;
 }
@@ -128,13 +117,44 @@
 .roomRules { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; font-size: .9rem; }
 .choices button[aria-pressed="true"]:not(:focus-visible), .permission[aria-pressed="true"]:not(:focus-visible) { outline: none; }
 .playBody {
-  padding: clamp(1rem, 2.1cqi, 1.65rem);
-  border: 1px solid var(--rule);
-  border-top: 0;
-  border-radius: 0 0 .5rem .5rem;
+  min-width: 0;
+  padding: clamp(.75rem, 2.1cqi, 1.5rem);
 }
-.playBody h2 { color: var(--ink); font-weight: 850; letter-spacing: -.035em; }
-.playBody h2 { font-size: 1.5rem; }
+.playPanel :is(button, select, summary, input) { scroll-margin-block: 5.5rem 4rem; }
+.playBody h2 { color: var(--ink); font-size: 1.1rem; font-weight: 800; }
+.practice { display: flex; flex-direction: column; gap: .55rem; }
+.learn { order: 1; }
+.learn > button { min-height: 44px; padding: .45rem .25rem; border-color: transparent; font-size: .875rem; }
+.practiceOptions { border-top: 1px solid var(--rule); }
+.practiceOptions summary {
+  display: flex;
+  min-height: 44px;
+  gap: .45rem;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+  font-size: .875rem;
+}
+.practiceOptions summary::-webkit-details-marker { display: none; }
+.practiceOptions summary span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-ink);
+  text-align: right;
+  font-size: .8125rem;
+}
+.practiceOptions[open] summary svg { transform: rotate(90deg); }
+.practiceOptions select { width: 100%; min-width: 0; }
+.action {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--paper);
+  padding-block: .25rem;
+}
 .choices {
   gap: .3rem;
   padding: .25rem;
@@ -145,11 +165,11 @@
 .choices button { display: inline-flex; justify-content: center; align-items: center; gap: .4rem; border-radius: .3rem; color: var(--muted-ink); }
 .choices button:hover:enabled { background: var(--brand-tint); color: var(--ink); }
 .choices button[aria-pressed="true"] {
-  background: var(--brand-fill);
-  color: white;
-  box-shadow: none;
+  background: var(--paper);
+  color: var(--brand);
+  box-shadow: 0 1px 4px #20172c21;
 }
-.choices button[aria-pressed="true"]:hover:enabled { background: var(--cover, var(--brand)); color: white; }
+.choices button[aria-pressed="true"]::before { content: "✓"; }
 .primary, .secondary {
   display: inline-flex;
   align-items: center;
@@ -257,4 +277,28 @@
 @container lobby (max-width: 38rem) {
   .hero { gap: .9rem; min-height: 12rem; }
   .heroIntro, .deck { width: min(80%, 20rem); }
+}
+
+@container lobby (max-width: 40rem) {
+  .playPanel { display: block; }
+  .modeBar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: .5rem;
+    gap: .35rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .modeOption {
+    flex-direction: column;
+    justify-content: center;
+    padding: .4rem .1rem;
+    min-height: 3.45rem;
+    gap: .125rem;
+    font-size: .875rem;
+    background: var(--wash);
+  }
+  .modeStatus { position: absolute; top: .35rem; right: .35rem; }
+  .playBody { padding: .4rem .75rem .7rem; }
+  .activity { padding-top: .4rem; justify-content: space-between; }
+  .practice { gap: .35rem; }
 }

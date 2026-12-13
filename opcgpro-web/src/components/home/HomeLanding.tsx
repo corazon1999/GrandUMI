@@ -27,20 +27,15 @@ const Starlight = createLucideIcon("Starlight", [
 ]);
 const COLOR_MARKS = { 红: Flame, 绿: Leaf, 蓝: Waves, 紫: Moon, 黑: TwinRocks, 黄: Starlight } as const;
 
-/** TCG 六色实心块：与参考稿 chip 一一对应（黄底用深字保证对比度）。 */
-const COLOR_CHIP: Record<string, string> = {
-  红: "bg-tcg-red text-on-primary",
-  绿: "bg-tcg-green text-on-primary",
-  蓝: "bg-tcg-blue text-on-primary",
-  紫: "bg-tcg-purple text-on-primary",
-  黑: "bg-tcg-black text-on-primary",
-  黄: "bg-tcg-yellow text-on-surface",
-};
-
 /** 卡牌颜色 → 缩略色点（参考稿用 10px 圆点表达卡色）。 */
 const COLOR_DOT: Record<string, string> = {
   红: "bg-tcg-red", 绿: "bg-tcg-green", 蓝: "bg-tcg-blue",
   紫: "bg-tcg-purple", 黑: "bg-tcg-black", 黄: "bg-tcg-yellow",
+};
+
+const COLOR_ICON: Record<string, string> = {
+  红: "text-tcg-red", 绿: "text-tcg-green", 蓝: "text-tcg-blue",
+  紫: "text-tcg-purple", 黑: "text-tcg-black", 黄: "text-tcg-yellow",
 };
 
 const SECONDARY_BUTTON =
@@ -79,12 +74,11 @@ function ColorShortcuts({ onNavigate }: Pick<HomeLandingProps, "onNavigate">) {
         aria-label={label}
         onClick={() => onNavigate({ view: "catalog", catalog: { color } })}
         className={
-          COLOR_CHIP[color] +
-          " inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] border border-outline px-3.5 py-1.5 " +
+          "inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-outline bg-surface px-1 py-1.5 text-on-surface hover:border-primary @[768px]:gap-1.5 @[768px]:px-3.5 " +
           "text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         }
       >
-        <Icon size={14} strokeWidth={color === "紫" ? 1.6 : 2.2} fill={color === "紫" ? "currentColor" : "none"} aria-hidden="true" />
+        <Icon className={COLOR_ICON[color]} size={14} strokeWidth={color === "紫" ? 1.6 : 2.2} fill={color === "紫" ? "currentColor" : "none"} aria-hidden="true" />
         {color}
       </button>
     );
@@ -198,10 +192,10 @@ export default function HomeLanding({ restoring, updates, playLabel, onNavigate,
             百分比偏移只会把文案整体右推，所以只保留均等的 12px 内边距。 */}
         {/* 容器查询在级联里排在视口断点之后，所以 lg:py-14 / 2xl:py-16 会被 @[768px]:py-10 盖掉，
             桌面那两档必须用等值的容器查询重申一次，否则 1280 的 Hero 会比改动前矮 16px。 */}
-        <div className="pointer-events-none relative z-10 w-full px-3 py-6 @[768px]:py-10 @[1024px]:py-14 @[1536px]:py-16 @[768px]:pr-page-margin @[768px]:pl-[calc(var(--spacing-page-margin,32px)+2.5%)] lg:py-14 2xl:py-16">
-          <div className="hero-content pointer-events-auto flex max-w-xl flex-col gap-3 @[768px]:gap-5">
+        <div className="pointer-events-none relative z-10 w-full px-3 py-3 @[768px]:py-10 @[1024px]:py-14 @[1536px]:py-16 @[768px]:pr-page-margin @[768px]:pl-[calc(var(--spacing-page-margin,32px)+2.5%)] lg:py-14 2xl:py-16">
+          <div className="hero-content pointer-events-auto flex max-w-xl flex-col gap-2 @[768px]:gap-5">
             <form role="search"
-              className="flex items-center rounded-full border border-outline-strong bg-surface p-1.5 shadow-sm transition-colors focus-within:ring-2 focus-within:ring-primary"
+              className="flex items-center rounded-full border border-outline-strong bg-surface p-1 shadow-sm transition-colors focus-within:ring-2 focus-within:ring-primary"
               onSubmit={(event) => {
                 event.preventDefault();
                 const query = String(new FormData(event.currentTarget).get("query") ?? "").trim();
@@ -220,17 +214,17 @@ export default function HomeLanding({ restoring, updates, playLabel, onNavigate,
               </button>
             </form>
 
-            <div className="flex flex-col gap-1.5">
-              <p className={EYEBROW}>GrandUMI · One Piece Card Game</p>
-              <h1 id="grandumi-home-title" className="hero-condensed font-display text-display-lg-mobile text-on-surface @[768px]:text-display-lg">
+            <div className="order-first flex flex-wrap items-baseline justify-between gap-1.5 @[768px]:order-none @[768px]:flex-col">
+              <p className={EYEBROW + " hidden @[768px]:block"}>GrandUMI · One Piece Card Game</p>
+              <h1 id="grandumi-home-title" className="hero-condensed font-display text-xl font-bold text-on-surface @[768px]:text-display-lg">
                 卡查，构筑，对战
               </h1>
-              <p className="text-label-md text-on-surface-muted tabular-nums @[768px]:text-label-lg">
+              <p className="rounded-md bg-surface/85 px-1 text-xs text-on-surface-muted tabular-nums @[768px]:bg-transparent @[768px]:px-0 @[768px]:text-label-lg">
                 {homeCatalog.cardCount.toLocaleString("zh-CN")} 张卡牌 · {homeCatalog.setCount} 个卡集
               </p>
             </div>
 
-            <div aria-label="按颜色搜卡" className="grid grid-cols-3 gap-2 @[768px]:flex @[768px]:flex-wrap @[768px]:items-center">
+            <div aria-label="按颜色搜卡" className="grid grid-cols-6 gap-1 @[768px]:flex @[768px]:gap-2 @[768px]:flex-wrap @[768px]:items-center">
               <ColorShortcuts onNavigate={onNavigate} />
             </div>
 
@@ -252,16 +246,16 @@ export default function HomeLanding({ restoring, updates, playLabel, onNavigate,
 
       <main className="flex flex-1 flex-col">
         {/* 2) 最近收录：分段批次 + 5:7 实体卡梳 */}
-        <section data-home-section="recent" aria-labelledby="home-recent-title" className="border-b border-outline bg-surface-background py-5 @[768px]:py-10">
-          <div className="stitch-container flex flex-col gap-4 px-3 @[768px]:gap-6 @[768px]:px-page-margin">
-            <div className="flex flex-wrap items-end justify-between gap-gutter-md">
-              <div className="flex min-w-0 flex-col gap-3 @[768px]:flex-row @[768px]:flex-wrap @[768px]:items-center @[768px]:gap-4">
+        <section data-home-section="recent" aria-labelledby="home-recent-title" className="border-b border-outline bg-surface-background py-3 @[768px]:py-10">
+          <div className="stitch-container flex flex-col gap-2 px-3 @[768px]:gap-6 @[768px]:px-page-margin">
+            <div className="grid grid-cols-[1fr_auto] items-center gap-1 @[768px]:flex @[768px]:flex-wrap @[768px]:items-end @[768px]:justify-between @[768px]:gap-gutter-md">
+              <div className="contents min-w-0 @[768px]:flex @[768px]:flex-row @[768px]:flex-wrap @[768px]:items-center @[768px]:gap-4">
                 <div className="flex flex-col gap-1">
-                  <p className={EYEBROW}>New Arrivals</p>
+                  <p className={EYEBROW + " hidden @[768px]:block"}>New Arrivals</p>
                   <h2 id="home-recent-title" className={SECTION_TITLE}>最近收录</h2>
                 </div>
                 <div role="group" aria-label="切换收录批次"
-                  className="-mx-3 flex max-w-[calc(100%+1.5rem)] items-center gap-1 overflow-x-auto overscroll-x-contain rounded border border-outline bg-surface p-1 shadow-sm [scrollbar-width:none] @[768px]:mx-0 @[768px]:max-w-full @[768px]:flex-wrap @[768px]:overflow-visible">
+                  className="order-last col-span-2 flex min-w-0 max-w-full @[768px]:order-none items-center gap-1 overflow-x-auto overscroll-x-contain rounded border border-outline bg-surface p-1 shadow-sm [scrollbar-width:none] @[768px]:mx-0 @[768px]:max-w-full @[768px]:flex-wrap @[768px]:overflow-visible">
                   {homeCatalog.batches.map((option, index) => (
                     <button key={option.id} type="button" aria-pressed={batchIndex === index} onClick={() => setBatchIndex(index)}
                       className={
@@ -274,19 +268,19 @@ export default function HomeLanding({ restoring, updates, playLabel, onNavigate,
                   ))}
                 </div>
               </div>
-              <button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { sets: batch.sets } })} className={SECONDARY_BUTTON}>
-                查看该批次全部卡牌 ↗
+              <button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { sets: batch.sets } })} aria-label="查看该批次全部卡牌" className="min-h-11 px-2 text-sm font-bold text-primary hover:underline">
+                查看<span className="hidden @[600px]:inline">该批次</span>全部<span className="hidden @[600px]:inline">卡牌</span> ↗
               </button>
             </div>
 
             {/* 新卡预告与批次切换共用同一次卡表加载。 */}
-            <div className="grid gap-2">
+            <div className="order-last grid gap-2 @[768px]:order-none">
               {batch.sets.map(set => <NewCardPreview key={set} set={set}
                 count={loadedBatch?.id === batch.id ? loadedBatch.counts[set] : batch.sets.length === 1 ? batch.count : undefined}/>)}
             </div>
 
             {/* 移动端横向卡带（scrollW 由自身溢出滚动吸收）；480 起恢复多列网格，间距与倾斜也随之回来。 */}
-            <div className={`-mx-3 flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overscroll-x-contain px-3 pb-2 [scrollbar-width:none] @[480px]:mx-0 @[480px]:grid @[480px]:grid-cols-3 @[480px]:gap-3.5 @[480px]:overflow-visible @[480px]:px-0 @[720px]:grid-cols-5 @[1920px]:gap-5 ${recent.cards.length > 7 ? "@[1100px]:grid-cols-8" : "@[1100px]:grid-cols-7"}`}>
+            <div className={`flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] @[480px]:mx-0 @[480px]:grid @[480px]:grid-cols-3 @[480px]:gap-3.5 @[480px]:overflow-visible @[480px]:px-0 @[720px]:grid-cols-5 @[1920px]:gap-5 ${recent.cards.length > 7 ? "@[1100px]:grid-cols-8" : "@[1100px]:grid-cols-7"}`}>
               {recent.cards.map((card, index) => (
                 <MiniCard key={card.number} card={card} index={index} onClick={() => showCard(card.number)} />
               ))}

@@ -101,12 +101,12 @@ function RankRow({
       </span>
       <span
         className={
-          "shrink-0 whitespace-nowrap text-right font-mono text-mono-md tabular-nums " +
+          "shrink-0 whitespace-nowrap text-right font-mono text-sm tabular-nums sm:text-mono-md " +
           (highlight ? "font-bold text-primary" : "text-on-surface")
         }
       >
         {ratio}
-        {note ? ` · ${note}` : ""}
+        {note && <span className="block font-body font-normal text-on-surface-muted sm:inline"><span className="hidden sm:inline"> · </span>{note}</span>}
       </span>
     </>
   );
@@ -179,7 +179,7 @@ export function UsageRankCard({
   return (
     <article
       aria-label="领袖使用率"
-      className={PANEL + " flex min-w-0 flex-col gap-5 p-6 shadow-sm"}
+      className={PANEL + " flex min-w-0 flex-col gap-3 p-4 shadow-sm sm:gap-5 sm:p-6"}
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-outline pb-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -194,8 +194,8 @@ export function UsageRankCard({
       {top.length === 0 ? (
         <p className="py-6 text-center text-body-sm text-on-surface-muted">暂无数据 {EMPTY}</p>
       ) : (
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-          <div className="flex items-center justify-center px-1 lg:col-span-7 xl:col-span-8">
+        <div className="grid grid-cols-1 items-stretch gap-3 sm:gap-6 lg:grid-cols-12">
+          <div className="order-last flex items-center justify-center px-1 sm:order-none lg:col-span-7 xl:col-span-8">
             <div className="w-full max-w-[740px]">
               <LeaderUsagePieChart
                 items={pieItems}
@@ -283,7 +283,7 @@ export function WinRateRankCard({
   return (
     <article
       aria-label="领袖胜率"
-      className={PANEL + " flex min-w-0 flex-col gap-5 p-6 shadow-sm"}
+      className={PANEL + " flex min-w-0 flex-col gap-3 p-4 shadow-sm sm:gap-5 sm:p-6"}
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-outline pb-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -296,8 +296,8 @@ export function WinRateRankCard({
       {ranked.length === 0 ? (
         <p className="py-6 text-center text-body-sm text-on-surface-muted">暂无数据 {EMPTY}</p>
       ) : (
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-          <div className="flex items-center justify-center px-1 lg:col-span-7 xl:col-span-8">
+        <div className="grid grid-cols-1 items-stretch gap-3 sm:gap-6 lg:grid-cols-12">
+          <div className="order-last flex items-center justify-center px-1 sm:order-none lg:col-span-7 xl:col-span-8">
             <div className="w-full max-w-[740px]">
               <LeaderUsagePieChart
                 items={pieItems}

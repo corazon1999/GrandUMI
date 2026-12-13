@@ -163,6 +163,13 @@ function StatsContent({
       : null,
     refresh,
   );
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const changedFilters = [
+    era !== "current" && (eraOptions[era] ?? era),
+    queue !== "all" && queues[queue],
+    format !== "all" && formats[format],
+    level !== "all" && levels[level],
+  ].filter(Boolean);
   const [share, setShare] = useState("");
   const scrollKey = [scope, tab, sub, tab === "leader" ? selected?.code : "", opponent ?? ""].join("/");
   useLayoutEffect(() => {
@@ -233,43 +240,59 @@ function StatsContent({
       {/* 1) 页头：眉标 + 标题 + 同周期说明 */}
       <header className="shrink-0 border-b border-outline bg-surface">
         <div className="stitch-container flex flex-wrap items-end justify-between gap-2.5 px-page-margin pb-2.5 pt-3.5">
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">{EYEBROW[tab] ?? "Statistics"}</p>
+          <div className="flex min-w-0 flex-col gap-1 max-sm:w-full">
+            <p className="hidden text-label-sm uppercase tracking-widest sm:block text-on-surface-muted">{EYEBROW[tab] ?? "Statistics"}</p>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h1 className="font-display text-headline-lg leading-tight text-on-surface sm:text-display-lg">{TITLE[tab] ?? "数据统计"}</h1>
               {!viewingPlayers && <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">{scopeNote}</span>}
             </div>
           </div>
           {!viewingPlayers && (
-            <label className="flex shrink-0 items-center gap-2">
-              <span className="whitespace-nowrap text-label-sm text-on-surface-muted">统计周期</span>
-              <SelectField
-                id="stats-period"
-                aria-label="统计周期"
-                value={period === "all" && era !== "all" ? "era" : period}
-                onChange={(event) => {
-                  const v = event.target.value;
-                  if (v === "era") setFilter({ period: "all", era: era === "all" ? "current" : era });
-                  else if (v === "all") setFilter({ period: "all", era: "all" });
-                  else setFilter({ period: v as typeof period });
-                }}
-                className="w-auto min-w-[8rem] py-1.5 pl-2.5"
-                wrapperClassName="w-auto min-w-[8rem]"
-              >
-                <option value="7d">近 7 天</option>
-                <option value="30d">近 30 天</option>
-                <option value="era">整个所选环境</option>
-                <option value="all">全部历史</option>
-              </SelectField>
-            </label>
+            <>
+              <label className="flex shrink-0 items-center gap-2">
+                <span className="whitespace-nowrap text-label-sm text-on-surface-muted">统计周期</span>
+                <SelectField
+                  id="stats-period"
+                  aria-label="统计周期"
+                  value={period === "all" && era !== "all" ? "era" : period}
+                  onChange={(event) => {
+                    const v = event.target.value;
+                    if (v === "era") setFilter({ period: "all", era: era === "all" ? "current" : era });
+                    else if (v === "all") setFilter({ period: "all", era: "all" });
+                    else setFilter({ period: v as typeof period });
+                  }}
+                  className="w-auto min-w-[8rem] py-1.5 pl-2.5"
+                  wrapperClassName="w-auto min-w-[8rem]"
+                >
+                  <option value="7d">近 7 天</option>
+                  <option value="30d">近 30 天</option>
+                  <option value="era">整个所选环境</option>
+                  <option value="all">全部历史</option>
+                </SelectField>
+              </label>
+              <button type="button" className={BTN_SECONDARY + " px-3 sm:hidden"} aria-controls="stats-filters"
+                aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+                {filtersOpen ? "收起" : "筛选"}{changedFilters.length > 0 && " · " + changedFilters.length}
+              </button>
+            </>
           )}
         </div>
+
+        {!viewingPlayers && changedFilters.length > 0 && (
+          <div className="flex items-center justify-between gap-2 px-4 text-sm sm:hidden">
+            <span className="min-w-0 break-words text-on-surface-muted">{changedFilters.join(" · ")}</span>
+            <button type="button" className="min-h-11 shrink-0 px-1 font-semibold text-primary"
+              onClick={() => setFilter({ era: null, queue: null, format: null, level: null, period: period === "all" ? null : period })}>
+              重置筛选
+            </button>
+          </div>
+        )}
 
         {/* 公共筛选：窄屏按两列等宽换行，宽屏同一行 */}
         {!viewingPlayers && (
           <div
-            aria-label="公共筛选"
-            className="stitch-container grid grid-cols-2 items-end gap-x-3 gap-y-2 px-page-margin pb-2.5 sm:grid-cols-3 lg:flex lg:flex-wrap"
+            id="stats-filters" aria-label="公共筛选" data-open={filtersOpen}
+            className="stitch-container hidden grid-cols-2 data-[open=true]:grid sm:grid lg:data-[open=true]:flex items-end gap-x-3 gap-y-2 px-page-margin pb-2.5 sm:grid-cols-3 lg:flex lg:flex-wrap"
           >
             <Select label="环境" value={era} options={eraOptions} change={(v) => setFilter({ era: v })} />
             <Select
@@ -301,7 +324,7 @@ function StatsContent({
           <PillTabList
             as="nav"
             aria-label="数据统计子导航"
-            className="w-fit"
+            className={styles.tabs + " w-fit"}
           >
             {Object.entries(canViewPlayers ? playerTabs : tabs).map(([k, v]) => tabButton(k, v))}
             <button type="button" className={TAB_BASE + " " + TAB_IDLE}

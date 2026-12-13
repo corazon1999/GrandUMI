@@ -20,10 +20,18 @@ export async function verifyLobbyModeExpansion(page) {
     const panel = page.locator(`[id="${panelId}"]`);
     await panel.getByRole("button", { name: action, exact: true }).waitFor({ state: "visible" });
     assert.ok(await trigger.evaluate((button, id) => {
-      const panel = button.nextElementSibling;
-      return panel?.id === id && Math.abs(panel.getBoundingClientRect().top - button.getBoundingClientRect().bottom) <= 1;
-    }, panelId), `${mode} 的选项没有紧贴入口下方。`);
-    assert.equal(await modes.locator(":scope > div > section:visible").count(), 1, "存在多个可见的模式面板。");
+      const panel = document.getElementById(id);
+      const group = button.parentElement;
+      const bar = group.getBoundingClientRect();
+      const body = panel.getBoundingClientRect();
+      const options = [...group.querySelectorAll("button[data-mode]")].map(b => b.getBoundingClientRect());
+      return group.parentElement === panel.parentElement && options.length === 6 &&
+        options.every(b => b.width >= 44 && b.height >= 44) &&
+        (bar.width > 250
+          ? Math.abs(bar.bottom - body.top) <= 1 && new Set(options.map(b => b.y)).size === 2
+          : Math.abs(bar.right - body.left) <= 1 && new Set(options.map(b => b.x)).size === 1);
+    }, panelId), mode + " 的入口尺寸、排列或设置区位置不正确。");
+    assert.equal(await page.locator("[data-lobby-workspace] section[id^=lobby-mode-]:visible").count(), 1, "存在多个可见的模式面板。");
   }
 }
 
@@ -44,7 +52,7 @@ export async function verifyStandardRanked(page, baseUrl, viewport) {
   // 模拟更新前已选实卡环境的玩家。
   await page.evaluate(() => localStorage.setItem("grandumi_standard_ranked_card_pool_v1:account:hunter", "real"));
   const start = page.getByRole("button", { name: "开始标准排位匹配", exact: true });
-  const modes = page.locator('[aria-label="排位模式"]');
+  const modes = page.locator('div[aria-label="排位模式"]');
   const rules = page.locator("[data-matchmaking-rules]");
 
   async function checkTouchTarget(button) {

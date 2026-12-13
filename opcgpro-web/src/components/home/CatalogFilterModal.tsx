@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Modal from "@/components/ui/Modal";
 import AdvancedCardFilters, { type AdvancedFilterProps } from "@/components/ui/AdvancedCardFilters";
 import { SelectField, TextField } from "@/components/ui/FormControls";
@@ -37,7 +37,7 @@ const PROPERTY_CHOICES = CARD_PROPERTIES.filter(Boolean);
 const RARITY_CHOICES = CARD_RARITIES.filter(Boolean);
 
 const CHIP_BASE =
-  "inline-flex min-h-9 items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-label-sm transition-colors duration-state-change " +
+  "inline-flex min-h-11 items-center justify-center sm:min-h-9 gap-1.5 rounded-[6px] border px-2.5 py-1 text-label-sm transition-colors duration-state-change " +
   "focus-visible:outline-2 focus-visible:outline-primary";
 const CHIP_TOGGLE_OFF = `${CHIP_BASE} border-outline bg-surface text-on-surface hover:bg-surface-subtle`;
 const CHIP_TOGGLE_ON = `${CHIP_BASE} border-primary bg-primary text-on-primary`;
@@ -124,6 +124,9 @@ export default function CatalogFilterModal({
   /** 已选条件 chip，取调用方同一份计算结果，保证与侧栏 chip 行完全一致。 */
   activeChips: { key: string; label: string; onRemove: () => void }[];
 }) {
+  const [setSearch, setSetSearch] = useState("");
+  const matchingSets = SET_CHOICES.filter(({ setName, groupLabel }) =>
+    (setName + " " + groupLabel).toUpperCase().includes(setSearch.trim().toUpperCase()));
   const advancedHeading = useRef<HTMLHeadingElement>(null);
   return (
     <Modal
@@ -135,7 +138,7 @@ export default function CatalogFilterModal({
       subtitle={`${totalCount} 张卡牌 · ${setCount} 个卡集`}
       footer={
         <>
-          <button type="button" onClick={onReset} className={BTN_SECONDARY + " mr-auto"}>
+          <button type="button" onClick={() => { setSetSearch(""); onReset(); }} className={BTN_SECONDARY + " mr-auto"}>
             重置
           </button>
           <button type="button" onClick={onClose} className={BTN_PRIMARY}>
@@ -155,7 +158,7 @@ export default function CatalogFilterModal({
                 key={chip.key}
                 type="button"
                 onClick={chip.onRemove}
-                className="inline-flex max-w-full items-center gap-1 break-all rounded-[6px] border border-primary px-2.5 py-0.5 text-label-sm text-primary transition-colors hover:bg-primary-tint"
+                className="inline-flex min-h-11 max-w-full items-center sm:min-h-0 gap-1 break-all rounded-[6px] border border-primary px-2.5 py-0.5 text-label-sm text-primary transition-colors hover:bg-primary-tint"
               >
                 <span>{chip.label}</span>
                 <X size={12} aria-hidden="true" />
@@ -170,7 +173,7 @@ export default function CatalogFilterModal({
 
         <div className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
           <FilterGroup label="颜色">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="按颜色筛选">
+            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap" role="group" aria-label="按颜色筛选">
               {COLOR_DISPLAY_NAMES.map((name) => {
                 const selected = filterColors.includes(name);
                 return (
@@ -226,15 +229,19 @@ export default function CatalogFilterModal({
                 <button
                   type="button"
                   onClick={onClearSets}
-                  className="shrink-0 text-label-sm font-semibold text-primary hover:underline"
+                  className="min-h-11 shrink-0 text-label-sm font-semibold text-primary hover:underline"
                 >
                   已选 {filterSets.length} · 清空
                 </button>
               ) : undefined
             }
           >
-            <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto pr-1" role="group" aria-label="按卡集筛选">
-              {SET_CHOICES.map(({ setName, groupLabel }) => {
+            <input type="search" value={setSearch} onChange={event => setSetSearch(event.target.value)}
+              placeholder="搜索卡集，如 OP、ST 或 EB06" aria-label="搜索卡集"
+              className="min-h-11 w-full rounded-lg border border-outline bg-surface px-3 text-base text-on-surface" />
+            {matchingSets.length === 0 && <p role="status" className="text-sm text-on-surface-muted">没有匹配的卡集</p>}
+            <div className="grid max-h-48 grid-cols-4 gap-1.5 overflow-y-auto pr-1 max-sm:[&>button]:min-h-11 max-sm:[&>button]:px-0 max-sm:[&>button]:justify-center sm:flex sm:max-h-28 sm:flex-wrap" role="group" aria-label="按卡集筛选">
+              {matchingSets.map(({ setName, groupLabel }) => {
                 const selected = filterSets.includes(setName);
                 return (
                   <button

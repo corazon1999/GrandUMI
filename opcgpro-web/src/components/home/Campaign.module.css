@@ -353,6 +353,22 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
 .catalogTitle h1 { color: white; letter-spacing: -.045em; }
 .catalogTitle p { color: #f4eefb; }
 .catalogFields { padding: 0 clamp(.75rem,1.5cqw,1.25rem) .5rem; }
+@container (max-width: 599px) {
+  .catalogTitle {
+    background: var(--paper);
+    gap: .25rem;
+    padding: .5rem .65rem 0;
+    margin-bottom: 0;
+  }
+  .catalogTitle h1 { color: var(--ink); font-size: 1.125rem; }
+  .catalogTitle p { color: var(--muted-ink); }
+  .catalogTitle button {
+    padding-inline: .55rem;
+    color: var(--brand);
+    background: var(--paper);
+  }
+  .catalogFields { padding-inline: .5rem; }
+}
 /* 图鉴搜索框的内边距由 SearchField 组件自身控制，这里不再按元素选择器改 padding。 */
 .authAlert {
   border: 1px solid light-dark(#f3b4c0, #7d3345);
@@ -454,3 +470,12 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
 }
 .theme :global([data-game-turn-controls]) button { border-radius: 999px; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .control { transition: none; } }
+
+@container (max-width: 767px) {
+  .headerActions > :is(button, a):not([aria-current="page"]):not([aria-expanded="true"]):not(:hover) {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: #f5f1fb;
+  }
+}

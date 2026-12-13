@@ -221,14 +221,19 @@ const BATTLE_PHASES = new Set(BATTLE_FLOW);
 function PhaseTrack({
   currentTurn,
   phase,
+  turn,
 }: {
+  turn?: number;
   currentTurn: boolean;
   phase: string;
 }) {
   const inBattle = BATTLE_PHASES.has(phase);
   const flow = inBattle ? BATTLE_FLOW : TURN_FLOW;
+  // 竖屏的中线只显示当前步骤，完整顺序放在对战日志内。
+  const steps = turn === undefined ? flow : flow.filter(step => step === phase);
   return (
     <div data-turn={currentTurn ? "my" : "opponent"} className={styles.phaseBar + " flex shrink-0 items-center justify-center gap-2 py-0.5"}>
+      {turn !== undefined && <strong className="text-xs text-slate-200">第 {turn} 回合</strong>}
       <span
         className={[
           "shrink-0 rounded-md px-2.5 py-1 text-[11px] font-black",
@@ -241,7 +246,7 @@ function PhaseTrack({
         {inBattle ? " · 战斗中" : ""}
       </span>
       <div className="flex items-center gap-1.5">
-        {flow.map((p) => {
+        {steps.map((p) => {
           const isActive = p === phase;
           return (
             <div
@@ -506,7 +511,7 @@ function PortraitPlayer({ side }: { side: "my" | "opponent" }) {
   );
 }
 
-function PortraitLog() {
+function PortraitLog({ phase, currentTurn }: { phase: string; currentTurn: boolean }) {
   const [open, setOpen] = useState(false);
   const hex = useGameStore((s) => s.hexState);
   const my = useGameStore((s) => s.my);
@@ -518,6 +523,14 @@ function PortraitLog() {
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="对战日志">
         <div className="rounded-lg bg-slate-950 p-3 text-white">
+          <div className="mb-2 flex flex-wrap gap-2 text-xs" aria-label="阶段顺序">
+            {(BATTLE_PHASES.has(phase) ? BATTLE_FLOW : TURN_FLOW).map(step => (
+              <span key={step} aria-current={step === phase ? "step" : undefined}
+                className={step !== phase ? "text-slate-300" : currentTurn ? "font-bold text-sky-200" : "font-bold text-rose-200"}>
+                {PHASE_LABELS[step] ?? step}
+              </span>
+            ))}
+          </div>
           {([opponent, my] as const).map((player, index) => {
             const side = index ? "my" : "opponent";
             const label = index ? "我方" : "对方";
@@ -557,21 +570,20 @@ function PortraitBoard({ isObserver, isPlayback, handSortRequest }: {
   return (
     <main className={mobile.table} data-portrait-board data-playback={isPlayback || undefined}>
       <header className={mobile.header} data-header-extra={isObserver || practice || isPlayback ? "" : undefined}>
-        <PortraitLog />
+        <PortraitLog phase={phase} currentTurn={currentTurn} />
         <div className={mobile.opponentHand}>
           <HandArea side="opponent" hidden={!isPlayback && !isGameOver} portrait />
         </div>
         {!isPlayback && matchKind === "Tournament" && <TournamentClockBanner />}
       </header>
       <PortraitPlayer side="opponent" />
-      <PhaseTrack currentTurn={currentTurn} phase={phase} />
+      <PhaseTrack currentTurn={currentTurn} phase={phase} turn={turn} />
       <PortraitPlayer side="my" />
       <div className={mobile.hand}>
         <HandArea side="my" hidden={hidden} sortRequest={handSortRequest} portrait />
       </div>
       {!isPlayback && !isObserver && !isGameOver && (
         <section className={mobile.actions} data-game-actions-panel>
-          <span className={mobile.turn}>第 {turn} 回合</span>
           <GameActions />
         </section>
       )}

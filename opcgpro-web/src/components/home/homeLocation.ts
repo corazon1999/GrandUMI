@@ -8,7 +8,7 @@ import { useNetStore } from "@/store/netStore";
 export const HOME_COLORS = ["红", "绿", "蓝", "紫", "黑", "黄"] as const;
 export type HomeColor = typeof HOME_COLORS[number];
 export type HomeView = "home" | "catalog" | "stats" | "lobby" | "tournaments" | "deck" | "leaderboard" | "profile" | "history" | "admin" | "builder";
-export type HomeBattleMode = "match" | "friend" | "bot";
+export type HomeBattleMode = "match" | "friend" | "bot" | "practice";
 
 export interface HomeCatalogFilters {
   query?: string;
@@ -102,14 +102,14 @@ export function useHomeLocation(defaultView: "home" | "lobby") {
       if (next.builder.leader) url.searchParams.set("leader", next.builder.leader);
       if (next.builder.template) url.searchParams.set("template", next.builder.template);
     }
-    if (next.view === "lobby" && next.battleMode) url.searchParams.set("mode", next.battleMode);
+    if ((next.view === "lobby" || next.view === "deck") && next.battleMode) url.searchParams.set("mode", next.battleMode);
     if (url.href !== window.location.href) {
       if (replace) window.history.replaceState(null, "", url);
       else window.history.pushState(null, "", url);
     }
   }, [defaultView]);
 
-  const battleMode: HomeBattleMode = view === "lobby" && (mode === "friend" || mode === "bot") ? mode : "match";
+  const battleMode: HomeBattleMode = (view === "lobby" || view === "deck") && (mode === "friend" || mode === "bot" || mode === "practice") ? mode : "match";
   const tournament = params.get("tournament") ?? "";
   return {
     view, catalog, open,

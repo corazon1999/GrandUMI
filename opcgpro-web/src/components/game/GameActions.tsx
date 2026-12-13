@@ -236,6 +236,7 @@ export default function GameActions() {
 
       {canAttack && (
         <button
+          data-action="attack"
           onClick={() => selectedFieldId && startAttack(selectedFieldId)}
           disabled={isPending}
           className={`${btn} bg-red-600 hover:bg-red-500`}
@@ -256,6 +257,7 @@ export default function GameActions() {
 
       {canPlay && (
         <button
+          data-action="play"
           onClick={playSelectedCard}
           disabled={isPending}
           className={`${btn} bg-blue-500 hover:bg-blue-400`}
@@ -287,7 +289,7 @@ export default function GameActions() {
 
       {portrait && canAttachDon ? (
         <>
-          <button type="button" onClick={() => setDonOpen(true)} disabled={isPending}
+          <button type="button" data-action="attach-don" onClick={() => setDonOpen(true)} disabled={isPending}
             className={btn + " bg-amber-500 !text-slate-950"}>贴咚</button>
           <Modal open={donOpen} onClose={() => setDonOpen(false)} title="贴咚">
             <div className="rounded-md bg-slate-950">{donPicker}</div>

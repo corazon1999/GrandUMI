@@ -1,7 +1,7 @@
 "use client";
 
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
-import { BookOpen, Plus, Upload } from "lucide-react";
+import { BookOpen, Plus, SlidersHorizontal, Upload } from "lucide-react";
 import port from "./Campaign.module.css";
 import { startTransition, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
@@ -149,6 +149,8 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
   const [decks, setDecks] = useState<Record<string, SavedDeck>>({});
   const [selected, setSelected] = useState<string>("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [moreDeck, setMoreDeck] = useState<string | null>(null);
   const [deckQuery, setDeckQuery] = useState("");
   const [deckColor, setDeckColor] = useState("");
   const [deckLeader, setDeckLeader] = useState("");
@@ -242,6 +244,7 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
     return [...seen.entries()].sort(([a, b]) => a.localeCompare(b, "zh-CN"));
   }, [deckEntries]);
 
+  const filterCount = [deckColor, deckLeader, deckUpdated, deckSort === "name"].filter(Boolean).length;
   const filterActive = Boolean(deckQuery || deckColor || deckLeader || deckUpdated);
   const clearFilters = () => {
     setDeckQuery("");
@@ -256,25 +259,25 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
 
   return (
     <section aria-labelledby="deck-library-title" className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
-      <PageShell width="workbench" className="flex flex-col gap-4 py-4">
+      <PageShell width="workbench" className="flex flex-col gap-3 py-3 md:gap-4 md:py-4">
         {/* 标题与操作 */}
-        <section aria-label="我的卡组标题与操作" className="relative isolate flex flex-col justify-between gap-gutter-md overflow-hidden rounded-[12px] border border-outline bg-surface px-5 py-3.5 shadow-sm md:flex-row md:items-end">
-          <VolumeCoverCarousel placement="deck" />
+        <section aria-label="我的卡组标题与操作" className="relative isolate flex items-center justify-between gap-2 overflow-hidden md:items-end md:rounded-[12px] md:border md:border-outline md:bg-surface md:px-5 md:py-3.5 md:shadow-sm">
+          <div className="hidden md:contents"><VolumeCoverCarousel placement="deck" /></div>
           <div className="flex flex-col gap-1.5">
-            <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">Deck Library · Collection</p>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 id="deck-library-title" className="font-display text-display-lg text-on-surface">我的卡组</h1>
+            <p className="hidden text-label-sm uppercase tracking-widest md:block text-on-surface-muted">Deck Library · Collection</p>
+            <div className="flex flex-col gap-0.5 md:flex-row md:items-center md:gap-3">
+              <h1 id="deck-library-title" className="font-display text-xl font-bold text-on-surface md:text-display-lg">我的卡组</h1>
               <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
                 {deckEntries.length > 0 ? `${deckEntries.length} 套已保存` : EMPTY}
               </span>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={onImport} className={BTN_SECONDARY + " gap-1.5 px-4 py-2"}>
+          <div className="flex items-center gap-2 md:gap-3">
+            <button type="button" aria-label="导入卡组" onClick={onImport} className={BTN_SECONDARY + " gap-1.5 px-2 py-2 md:px-4"}>
               <Upload size={17} aria-hidden="true" className="text-primary" />
-              导入卡组
+              <span>导入<span className="hidden md:inline">卡组</span></span>
             </button>
-            <Link href={builderHref({ fresh: true })} prefetch={false} onNavigate={navigateToDraft({ fresh: true })} className={BTN_PRIMARY + " gap-1.5 px-5 py-2"}>
+            <Link href={builderHref({ fresh: true })} prefetch={false} onNavigate={navigateToDraft({ fresh: true })} className={BTN_PRIMARY + " gap-1.5 px-2 py-2 md:px-5"}>
               <Plus size={17} aria-hidden="true" />
               新建卡组
             </Link>
@@ -282,18 +285,24 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
         </section>
 
         {/* 筛选与排序 */}
-        <section aria-label="筛选与排序" className="flex flex-col justify-between gap-3 rounded-[12px] border border-outline bg-surface px-5 py-3 shadow-sm lg:flex-row lg:items-end">
+        <section aria-label="筛选与排序" data-expanded={filtersOpen} className="group/filters flex flex-col justify-between gap-3 sm:rounded-[12px] sm:border sm:border-outline sm:bg-surface sm:px-5 sm:py-3 sm:shadow-sm lg:flex-row lg:items-end">
           <div className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4 lg:flex-1 lg:grid-cols-[minmax(180px,1.8fr)_repeat(3,minmax(0,1fr))]">
-            <div className="col-span-2 min-w-0 sm:col-span-4 lg:col-span-1">
+            <div className="col-span-2 flex min-w-0 items-center gap-2 sm:col-span-4 lg:col-span-1">
               <label htmlFor="deck-search" className="sr-only">搜索卡组名称</label>
-              <SearchField
-                id="deck-search"
-                value={deckQuery}
-                onChange={(event) => setDeckQuery(event.target.value)}
-                placeholder="搜索卡组名称"
-              />
+              <div className="min-w-0 flex-1">
+                <SearchField
+                  id="deck-search"
+                  value={deckQuery}
+                  onChange={(event) => setDeckQuery(event.target.value)}
+                  placeholder="搜索卡组名称"
+                />
+              </div>
+              <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}
+                className={BTN_SECONDARY + " gap-1 px-3 sm:hidden"}>
+                <SlidersHorizontal size={16} aria-hidden /> 筛选{filterCount > 0 && " · " + filterCount}
+              </button>
             </div>
-            <label className="flex min-w-0 flex-col">
+            <label className="hidden min-w-0 flex-col group-data-[expanded=true]/filters:flex sm:flex">
               <span className="sr-only">颜色筛选</span>
               <SelectField
                 aria-label="颜色筛选"
@@ -305,7 +314,7 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
                 {COLOR_DISPLAY_NAMES.map((color) => <option key={color} value={color}>颜色：{color}</option>)}
               </SelectField>
             </label>
-            <label className="flex min-w-0 flex-col">
+            <label className="hidden min-w-0 flex-col group-data-[expanded=true]/filters:flex sm:flex">
               <span className="sr-only">领袖筛选</span>
               <SelectField
                 aria-label="领袖筛选"
@@ -317,7 +326,7 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
                 {leaderOptions.map(([number, name]) => <option key={number} value={number}>{name}</option>)}
               </SelectField>
             </label>
-            <label className="flex min-w-0 flex-col">
+            <label className="hidden min-w-0 flex-col group-data-[expanded=true]/filters:flex sm:flex">
               <span className="sr-only">更新时间筛选</span>
               <SelectField
                 aria-label="更新时间筛选"
@@ -331,7 +340,7 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
               </SelectField>
             </label>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="hidden shrink-0 flex-wrap items-center gap-2 group-data-[expanded=true]/filters:flex sm:flex">
             {filterActive && (
               <button type="button" onClick={clearFilters} className={BTN_INLINE + " px-2.5 text-primary hover:underline"}>
                 清除筛选
@@ -372,45 +381,45 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
         ) : (
           <section
             aria-label="卡组列表"
-            className="grid grid-cols-1 gap-gutter-lg md:grid-cols-2 lg:grid-cols-3 min-[1800px]:grid-cols-4"
+            className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-gutter-lg lg:grid-cols-3 min-[1800px]:grid-cols-4"
           >
             {visibleDecks.map(([name, deck]) => {
               const isSelected = selected === name;
-              const cardCount = deck.charCount + deck.eventCount + deck.stageCount;
-              const complete = cardCount >= 50;
+              const cardCount = deck.cards.length;
+              const complete = cardCount === 50;
               const leaderColors = parseCardColors(getCard(deck.leader)?.color);
               return (
                 <article
                   key={name}
-                  className={`flex flex-col gap-3.5 rounded-[12px] border bg-surface p-4 shadow-sm ${
+                  className={`flex min-w-0 flex-col gap-2 rounded-[12px] border bg-surface p-3 md:gap-3.5 md:p-4 md:shadow-sm ${
                     isSelected ? "border-2 border-primary shadow-md" : "border-outline"
                   }`}
                 >
-                  <div className="flex flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-row-reverse items-center justify-between gap-2 md:flex-col md:items-stretch md:gap-1">
+                    <div className="flex shrink-0 flex-wrap items-center gap-1">
                       {isSelected && (
                         <span className="rounded-[4px] bg-primary px-2 py-0.5 text-label-sm text-on-primary">当前选中</span>
                       )}
                       <span className={`rounded-[4px] border bg-surface px-2 py-0.5 font-mono text-mono-sm tabular-nums ${
                         complete ? "border-success/40 text-success" : "border-warning/40 text-warning"
                       }`}>
-                        {cardCount}/50 {complete ? "已满编" : "未满编"}
+                        {cardCount}/50 <span className="hidden md:inline">{complete ? "已满编" : cardCount < 50 ? "未满编" : "超出上限"}</span>
                       </span>
                     </div>
-                    <h2 className={`mt-1 truncate font-display text-headline-md ${isSelected ? "text-primary" : "text-on-surface"}`}>{name}</h2>
+                    <h2 className={`min-w-0 truncate font-display text-lg font-bold md:mt-1 md:text-headline-md ${isSelected ? "text-primary" : "text-on-surface"}`}>{name}</h2>
                   </div>
 
-                  <div className="flex items-start gap-3.5 rounded-[8px] border border-outline bg-surface-background p-3">
-                    <div className="physical-card relative w-20 shrink-0 overflow-hidden rounded-[4px] border border-primary" style={{ aspectRatio: "5 / 7" }}>
+                  <div className="flex items-start gap-3 md:gap-3.5 md:rounded-[8px] md:border md:border-outline md:bg-surface-background md:p-3">
+                    <div className="physical-card relative w-16 md:w-20 shrink-0 overflow-hidden rounded-[4px] border border-primary" style={{ aspectRatio: "5 / 7" }}>
                       <CardArtImage art={deck.leaderSprite || CARD_BACK_SRC} sizes="80px" alt={`${name} 领袖`} />
                       <span aria-hidden="true" className="foil-sheen pointer-events-none absolute inset-0" />
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <span className="inline-flex items-center gap-1 self-start rounded-[4px] border border-outline bg-surface px-2 py-0.5 text-label-sm text-primary">
+                      <span className="hidden items-center gap-1 self-start md:inline-flex rounded-[4px] border border-outline bg-surface px-2 py-0.5 text-label-sm text-primary">
                         领袖已选定
                       </span>
                       <p className="truncate font-display text-title-md text-on-surface">{deck.leaderName || EMPTY}</p>
-                      <div className="flex flex-wrap items-center gap-1.5 font-mono text-mono-sm text-on-surface-muted">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-mono-sm text-on-surface-muted max-md:[&>span]:border-0 max-md:[&>span]:p-0">
                         <span className="rounded-full border border-outline bg-surface px-2 py-0.5">{deck.leader}</span>
                         {leaderColors.map((color) => (
                           <span key={color} className="inline-flex items-center gap-1 rounded-full border border-outline bg-surface px-2 py-0.5">
@@ -429,28 +438,34 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5 border-t border-outline pt-2 sm:grid-cols-4">
+                  <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5 border-t border-outline pt-2 sm:grid-cols-4">
                     <button
                       type="button"
                       onClick={() => handleSelect(name)}
                       aria-label={`选用卡组 ${name} 并前往大厅`}
-                      className={BTN_INLINE + " bg-primary text-on-primary hover:bg-primary-hover"}
+                      disabled={!complete}
+                      className={BTN_INLINE + " bg-primary text-on-primary hover:bg-primary-hover disabled:bg-surface-subtle disabled:text-on-surface-muted"}
                     >
-                      {isSelected ? "选用中" : "选用"}
+                      {!complete ? "需 50 张" : isSelected ? "进入大厅" : "选用"}
                     </button>
                     <Link
                       href={builderHref({ edit: name })}
                       prefetch={false}
                       onNavigate={navigateToDraft({ edit: name })}
                       aria-label={`编辑卡组 ${name}`}
-                      className={BTN_INLINE + " border border-outline bg-surface text-on-surface hover:bg-surface-subtle"}
+                      className={BTN_INLINE + (complete ? " border border-outline bg-surface text-on-surface hover:bg-surface-subtle" : " bg-primary text-on-primary hover:bg-primary-hover")}
                     >
-                      编辑
+                      {complete ? "编辑" : "继续编辑"}
                     </Link>
+                    <button type="button" className="min-h-11 min-w-14 text-sm font-semibold text-on-surface-muted sm:hidden"
+                      aria-label={`更多操作 ${name}`} aria-expanded={moreDeck === name}
+                      onClick={() => setMoreDeck(moreDeck === name ? null : name)}>
+                      {moreDeck === name ? "收起" : "更多"}
+                    </button>
                     <button
                       type="button"
                       onClick={() => onPublishDeck(name)}
-                      className={BTN_INLINE + " border border-outline bg-surface text-on-surface hover:bg-surface-subtle"}
+                      className={BTN_INLINE + " border border-outline bg-surface text-on-surface hover:bg-surface-subtle" + (moreDeck === name ? "" : " max-sm:hidden")}
                     >
                       发布
                     </button>
@@ -458,7 +473,7 @@ function MyDeckPanel({ onDeckSelected, onPublishDeck, onOpenDraft, onImport }: {
                       type="button"
                       aria-label={`删除卡组 ${name}`}
                       onClick={() => setDeleteTarget(name)}
-                      className={BTN_INLINE + " border border-outline bg-surface text-error hover:border-error/40 hover:bg-error/5"}
+                      className={BTN_INLINE + " border border-outline bg-surface text-error hover:border-error/40 hover:bg-error/5" + (moreDeck === name ? "" : " max-sm:hidden")}
                     >
                       删除
                     </button>

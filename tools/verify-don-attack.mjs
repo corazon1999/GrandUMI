@@ -81,6 +81,10 @@ export async function verifyDonAttack(page, baseUrl, viewport, lifecycle = false
     if (lifecycle) {
       await page.locator('button[data-mode="practice"]').click();
       await page.getByRole("button",{name:"AI 对战",exact:true}).click();
+      const startAI = page.getByRole("button", { name: "开始 AI 对战", exact: true });
+      const box = await startAI.boundingBox();
+      assert.ok(box && box.y >= 0 && box.y + box.height <= viewport.height && box.height >= 44, "AI 开局按钮应在首屏完整可见");
+      await page.locator("summary").filter({ hasText: "更多设置" }).click();
       const timer = page.getByRole("checkbox",{name:"启用对局计时"});
       assert.equal(await timer.isChecked(), false);
       await page.getByRole("button",{name:"专家",exact:true}).click();

@@ -3,6 +3,7 @@
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
 import { ArrowRight, Check, ChevronRight, CircleHelp, Gem, Layers, Plus, RotateCcw, Sparkles, Swords, Users, X } from "lucide-react";
 import styles from "./Lobby.module.css";
+import type { HomeBattleMode } from "./homeLocation";
 import PlayerName from "@/components/ui/PlayerName";
 import { RANK_AFFILIATION_NAMES } from "@/lib/rankAffiliation";
 
@@ -65,8 +66,8 @@ function ActivityLine({ mode, activity }: { mode: PublicLobbyMode; activity: Lob
   return (
     <span className={styles.activity}>
       <span>禁卡表 <BanIcon size={15} role="img" aria-label={mode === "hex" ? "未启用" : "已启用"} /></span>
-      <span>当前房间数量 <strong>{activity?.rooms ?? "—"}</strong></span>
-      <span>匹配中人数 <strong>{activity?.matching ?? "—"}</strong></span>
+      <span>房间 <strong>{activity?.rooms ?? "—"}</strong></span>
+      <span>匹配中 <strong>{activity?.matching ?? "—"}</strong></span>
     </span>
   );
 }
@@ -134,7 +135,7 @@ function countMainCards(deckStr: string): number {
   return total;
 }
 
-export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGoToDeck: () => void; initialMode?: "match" | "friend" | "bot" }) {
+export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGoToDeck: (mode: HomeBattleMode) => void; initialMode?: HomeBattleMode }) {
   useCardArtVersion();
   const matchState    = useNetStore((s) => s.matchState);
   const selectedDeck  = useNetStore((s) => s.selectedDeck);
@@ -172,7 +173,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const [practiceRuleOpen, setPracticeRuleOpen] = useState(false);
 
   // 主卡组须恰好 50 张（后端 DeckValidator 强制，不满会被拒，bug #183）。
-  // 这里前置拦截：未满 50 时置灰按钮并提示，避免「点了没反应」。
+  // 张数不符时提供更换卡组入口。
   // mainCount === 0 表示解析失败/未知，fail-open 不拦截，交由后端校验兜底。
   const mainCount     = selectedDeck ? countMainCards(selectedDeck.cards) : 0;
   const deckIncomplete = mainCount > 0 && mainCount !== 50;
@@ -326,13 +327,20 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
         ? "服务器连接恢复后即可开始"
         : "";
 
+  const chooseDeck = () => onGoToDeck(playMode === "practice" && computer ? "bot" : playMode);
+  const chooseAction = !selectedDeck || deckIncomplete
+    ? <button type="button" onClick={chooseDeck} className={styles.primary + " h-12 w-full"}>
+        {selectedDeck ? "更换卡组" : "选择卡组"} <ArrowRight size={18} aria-hidden />
+      </button>
+    : null;
+
   const modeContent = (
     <>
       {playMode === "match" && (
         <div className="flex flex-col gap-3">
           {matchState === "idle" && (
             <>
-              <ModeHeading title="公开匹配" helpLabel="匹配规则" onClick={() => setMatchRuleOpen(true)} />
+              <ModeHeading title={isRanked ? "排位赛制" : isHex ? "海克斯匹配" : isExpansion ? "新卡扩展匹配" : "休闲赛制"} helpLabel="匹配规则" onClick={() => setMatchRuleOpen(true)} />
               {!isHex && !isExpansion && <div className={styles.choices + " grid grid-cols-2"} aria-label={isRanked ? "排位模式" : "休闲模式"}>
                   <button
                     type="button"
@@ -452,14 +460,16 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                   )}
                 </div>
               ))}
-              <button
-                type="button"
-                onClick={handleMatch}
-                disabled={!canQueue}
-                className={styles.primary + " h-12 w-full"}
-              >
-                开始{matchQueueLabel}匹配
-              </button>
+              <div className={styles.action}>
+                {chooseAction ?? <button
+                  type="button"
+                  onClick={handleMatch}
+                  disabled={!canQueue}
+                  className={styles.primary + " h-12 w-full"}
+                >
+                  开始{matchQueueLabel}匹配
+                </button>}
+              </div>
             </>
           )}
           {matchState === "submitting" && (
@@ -486,9 +496,8 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
       )}
 
       {playMode === "practice" && (
-        <div className="flex flex-col gap-4">
-          <ModeHeading title="单人练习" helpLabel="单人练习说明" onClick={() => setPracticeRuleOpen(true)} />
-          <LearnEntry />
+        <div className={styles.practice}>
+          <ModeHeading title="练习方式" helpLabel="单人练习说明" onClick={() => setPracticeRuleOpen(true)} />
           <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="练习方式">
             <button type="button" className="min-h-11 rounded-lg text-sm font-bold" aria-pressed={!computer} onClick={() => setComputer(false)}>双控练习</button>
             <button type="button" className="min-h-11 rounded-lg text-sm font-bold" aria-pressed={computer} onClick={() => setComputer(true)}>AI 对战</button>
@@ -501,34 +510,48 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                   aria-pressed={difficulty === id} onClick={() => setDifficulty(id)}>{["普通", "困难", "专家"][index]}</button>)}
             </div>
             <p className="text-xs leading-5 text-on-surface-muted">{difficulty === "normal" ? "适合熟悉出牌和攻击流程，可关闭计时。" : difficulty === "hard" ? "电脑会选择阻挡时机并使用反击牌。" : "电脑会组合反击、保留手牌并优先争取终局。"}</p>
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input type="checkbox" className="size-5" checked={timed || difficulty !== "normal"} disabled={difficulty !== "normal"}
-                onChange={event => setTimed(event.target.checked)} />启用对局计时
-            </label>
           </fieldset>}
-          <div>
-            <p className="mb-2 text-sm text-on-surface-muted">先手方</p>
-            <div className={styles.choices + " grid grid-cols-3"} role="group" aria-label="练习先手方">
-              <button type="button" onClick={() => setPracticeGoFirst(undefined)} aria-pressed={practiceGoFirst === undefined} className="min-h-11 rounded-lg text-sm font-bold">投骰决定</button>
-              <button type="button" onClick={() => setPracticeGoFirst(true)} aria-pressed={practiceGoFirst === true} className="min-h-11 rounded-lg text-sm font-bold">一号位</button>
-              <button type="button" onClick={() => setPracticeGoFirst(false)} aria-pressed={practiceGoFirst === false} className="min-h-11 rounded-lg text-sm font-bold">二号位</button>
+          {!computer && <p className="text-body-sm text-on-surface-muted">一人控制双方 · 可回溯到任意一步</p>}
+          <details className={styles.practiceOptions}>
+            <summary>
+              <strong>更多设置</strong>
+              <span>{practiceGoFirst === undefined ? "投骰" : practiceGoFirst ? "一号位先手" : "二号位先手"}
+                {computer && (difficulty !== "normal" ? " · 强制计时" : timed ? " · 计时" : " · 不计时")}
+                {" · "}{opponentDeckName || "当前卡组"}</span>
+              <ChevronRight size={16} aria-hidden />
+            </summary>
+            {computer && <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" className="size-5" checked={timed || difficulty !== "normal"} disabled={difficulty !== "normal"}
+                onChange={(event) => setTimed(event.target.checked)} />启用对局计时
+              {difficulty !== "normal" && <small>困难和专家需计时</small>}
+            </label>}
+            <div>
+              <p className="mb-2 text-sm text-on-surface-muted">先手方</p>
+              <div className={styles.choices + " grid grid-cols-3"} role="group" aria-label="练习先手方">
+                <button type="button" onClick={() => setPracticeGoFirst(undefined)} aria-pressed={practiceGoFirst === undefined} className="min-h-11 rounded-lg text-sm font-bold">投骰决定</button>
+                <button type="button" onClick={() => setPracticeGoFirst(true)} aria-pressed={practiceGoFirst === true} className="min-h-11 rounded-lg text-sm font-bold">一号位</button>
+                <button type="button" onClick={() => setPracticeGoFirst(false)} aria-pressed={practiceGoFirst === false} className="min-h-11 rounded-lg text-sm font-bold">二号位</button>
+              </div>
             </div>
+            <label className="mt-3 grid gap-2 text-sm text-on-surface-muted">
+              {computer ? "电脑卡组" : "二号位卡组"}
+              <select
+                className="min-h-11 rounded-lg border border-outline bg-surface px-3 text-on-surface"
+                value={opponentDeckName}
+                onChange={(event) => setOpponentDeckName(event.target.value)}
+              >
+                <option value="">使用当前卡组</option>
+                {Object.entries(savedDecks).filter(([, deck]) => deck.cards.length === 50).map(([name]) =>
+                  <option key={name} value={name}>{name}</option>)}
+              </select>
+            </label>
+          </details>
+          <div className={styles.action}>
+            {chooseAction ?? <button type="button" onClick={handlePractice} disabled={!canEnter || matchState !== "idle"} className={styles.primary + " h-12 w-full"}>
+              {computer ? "开始 AI 对战" : <>开始练习</>}
+            </button>}
           </div>
-          <label className="grid gap-2 text-sm text-on-surface-muted">
-            {computer ? "电脑卡组" : "二号位卡组"}
-            <select
-              className="min-h-11 rounded-lg border border-outline bg-surface px-3 text-on-surface"
-              value={opponentDeckName}
-              onChange={(event) => setOpponentDeckName(event.target.value)}
-            >
-              <option value="">使用当前卡组</option>
-              {Object.entries(savedDecks).filter(([, deck]) => deck.cards.length === 50).map(([name]) =>
-                <option key={name} value={name}>{name}</option>)}
-            </select>
-          </label>
-          <button type="button" onClick={handlePractice} disabled={!canEnter || matchState !== "idle"} className={styles.primary + " h-12 w-full"}>
-            {computer ? "开始 AI 对战" : <>开始练习</>}
-          </button>
+          <div className={styles.learn}><LearnEntry /></div>
         </div>
       )}
 
@@ -545,10 +568,10 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                 <input type="checkbox" checked={applyBanList} onChange={(event) => setApplyBanList(event.target.checked)} />
                 创建房间时应用禁卡表
               </label>
-              <div className="grid grid-cols-2 gap-3">
+              {chooseAction ?? <div className="grid grid-cols-2 gap-3">
                 <button type="button" onClick={handleCreateRoom} disabled={!canEnter} className={styles.primary}><Plus size={17} aria-hidden="true" />创建房间</button>
                 <button type="button" onClick={handleJoinRoom} disabled={!canEnter} className={styles.secondary}><ArrowRight size={17} aria-hidden="true" />加入房间</button>
-              </div>
+              </div>}
             </>
           )}
 
@@ -600,7 +623,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
           )}
         </div>
       )}
-      {entryHint && matchState === "idle" && roomOperation === "idle" && (
+      {!chooseAction && entryHint && matchState === "idle" && roomOperation === "idle" && (
         <p className={styles.hint}>{entryHint}</p>
       )}
     </>
@@ -610,17 +633,12 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
     <div data-paper-ui data-lobby-workspace className="h-full">
       <div className="h-full min-w-0 overflow-y-auto px-4 py-3 [scrollbar-gutter:stable_both-edges] @[640px]:p-6">
         <div className={styles.content}>
-          {/* 手机：大横幅占掉近四分之一首屏，改成把上阵卡组钉在顶部，先确认卡组再选玩法。
-              sticky 必须挂在 styles.content 的直接子元素上，套一层包装会失去粘性。 */}
-          <div className="sticky top-0 z-10 -mx-4 -mt-3 border-b border-outline bg-surface/95 px-4 pb-2 backdrop-blur @[768px]:hidden">
-            <div className="flex items-baseline gap-2 pt-2">
-              <p className="font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">Battle · Lobby</p>
-              <h1 className="ml-auto font-display text-headline-md text-on-surface">对战大厅</h1>
-            </div>
+          <div className={styles.mobileHeader + " @[768px]:hidden"}>
+            <h1>对战大厅</h1>
             <button
               type="button"
-              onClick={onGoToDeck}
-              className="mt-2 flex min-h-11 w-full items-center gap-2.5 rounded-[8px] border border-outline bg-surface-background p-1.5 text-left"
+              onClick={chooseDeck}
+              className="flex min-h-11 w-full items-center gap-3 rounded-[10px] bg-surface-background p-2 text-left"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -633,7 +651,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
               />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-label-sm text-on-surface-muted">当前卡组</span>
-                <strong className="truncate text-label-md text-on-surface">
+                <strong className="truncate text-title-md text-on-surface">
                   {selectedDeck ? selectedDeck.name : "还没有选择卡组"}
                 </strong>
                 <span className="truncate text-label-sm text-on-surface-muted">
@@ -650,10 +668,10 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
             <header className={styles.hero}>
               <VolumeCoverCarousel placement="lobby" paused={modeLocked} />
               <div className={styles.heroIntro}>
-                <p className="text-label-sm uppercase tracking-widest text-on-surface-muted">Battle · Lobby</p>
+                <p className="text-label-sm uppercase tracking-widest text-white/85">Battle · Lobby</p>
                 <h1>对战大厅</h1>
               </div>
-              <button type="button" onClick={onGoToDeck} className={styles.deck}>
+              <button type="button" onClick={chooseDeck} className={styles.deck}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={thumbSrc(selectedDeck?.leaderSprite || CARD_BACK_SRC)}
@@ -680,37 +698,25 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
 
           <div className={styles.playPanel}>
             <div className={styles.modeBar} role="group" aria-label="对战模式">
-              {LOBBY_MODES.map(({ id, label, Icon }) => {
-                const selected = activeMode === id;
-                const panelId = `lobby-mode-${id}-content`;
-                const StatusIcon = selected ? Check : ChevronRight;
-                return (
-                  <div key={id}>
-                    <button
-                      type="button"
-                      className={styles.modeOption}
-                      data-mode={id}
-                      onClick={() => selectMode(id)}
-                      disabled={modeLocked && !selected}
-                      aria-expanded={selected}
-                      aria-controls={panelId}
-                    >
-                      <span className={styles.modeIcon}><Icon size={25} aria-hidden="true" /></span>
-                      <span className={styles.modeContent}>
-                        <span className={styles.modeName}>{label}</span>
-                        {selected && id === "practice" && <span className={styles.activity}>AI 对战 / 一人控制双方 · 可回溯到任意一步</span>}
-                        {selected && id !== "friend" && id !== "practice" &&
-                          <ActivityLine mode={id} activity={connState === "connected" ? activity?.[id] : undefined} />}
-                      </span>
-                      <StatusIcon className={styles.modeStatus} size={21} aria-hidden="true" />
-                    </button>
-                    <section id={panelId} className={styles.playBody} aria-label="对战设置" hidden={!selected}>
-                      {selected && modeContent}
-                    </section>
-                  </div>
-                );
-              })}
+              {LOBBY_MODES.map(({ id, label, Icon }) => (
+                <button key={id} type="button" className={styles.modeOption} data-mode={id}
+                  onClick={() => selectMode(id)} disabled={modeLocked && activeMode !== id}
+                  aria-label={label} aria-expanded={activeMode === id} aria-controls={"lobby-mode-" + id + "-content"}>
+                  <Icon size={19} aria-hidden />
+                  <span>{label.replace(/模式$/, "")}</span>
+                  {activeMode === id && <Check className={styles.modeStatus} size={14} aria-hidden />}
+                </button>
+              ))}
             </div>
+            {LOBBY_MODES.map(({ id }) => (
+              <section key={id} id={`lobby-mode-${id}-content`} className={styles.playBody} aria-label="对战设置" hidden={id !== activeMode}>
+                {id === activeMode && <>
+                  {id !== "friend" && id !== "practice" &&
+                    <ActivityLine mode={id} activity={connState === "connected" ? activity?.[id] : undefined} />}
+                  {modeContent}
+                </>}
+              </section>
+            ))}
             <SpectateSettingsPanel locked={modeLocked} />
           </div>
           <aside aria-label="平台声明" className="px-1 pb-3 text-xs leading-5 text-on-surface-muted">

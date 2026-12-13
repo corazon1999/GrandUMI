@@ -76,6 +76,7 @@ export default function SearchResultPanel({
   const artVersion = useCardArtVersion();
   const cards = useMemo(getAllCachedCards, [contentVersion]);
   const options = useMemo(() => facetOptions(cards), [cards]);
+  const [artChoices, setArtChoices] = useState<Record<string, string>>({});
   const [modal, setModal]     = useState<CardData | null>(null);   // 右键弹窗
   const [hover, setHover]     = useState<HoverInfo | null>(null);  // 悬停预览
   const hoverTimer            = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -175,6 +176,11 @@ export default function SearchResultPanel({
     }
   }, [addCard, flyFrom, handleMouseLeave, onAdded, onPoolScroll, setFilters, setFilterHasTrigger, setFilterType, setLeader, setSearchQuery]);
 
+  const chooseArt = useCallback((number: string, sprite: string) => {
+    setArtChoices(choices => ({ ...choices, [number]: sprite }));
+    setModal(null);
+  }, []);
+
   const handleOpenModal = useCallback((card: CardData) => {
     handleMouseLeave();
     setModal(card);
@@ -250,6 +256,8 @@ export default function SearchResultPanel({
                     card={card}
                     language={language}
                     width={itemWidth}
+                    pickedArt={artChoices[card.number]}
+                    chooseArt={chooseArt}
                     isLeaderMode={card.type === "Leader"}
                     deferImage={isFastScrolling}
                     lowPriority={isOverscan}
@@ -271,7 +279,8 @@ export default function SearchResultPanel({
       </AnimatePresence>
 
       {/* 桌面右键或手机长按打开详情；手机竖屏使用更紧凑的卡图尺寸。 */}
-      <CardInfoPanel card={modal} onClose={() => setModal(null)} compactMobile />
+      <CardInfoPanel card={modal} onClose={() => setModal(null)}
+        onChooseArt={modal ? sprite => chooseArt(modal.number, sprite) : undefined} compactMobile />
     </div>
   );
 }
@@ -279,6 +288,8 @@ export default function SearchResultPanel({
 // ── 单张卡片格子 ──────────────────────────────────────────────────────────
 
 interface CardGridItemProps {
+  pickedArt?: string;
+  chooseArt: (number: string, sprite: string) => void;
   card: CardData;
   isLeaderMode: boolean;
   language: CardLanguage;
@@ -292,7 +303,7 @@ interface CardGridItemProps {
 }
 
 const CardGridItem = memo(function CardGridItem({
-  card, isLeaderMode, onClick, onOpenDetail, onMouseEnter, onMouseLeave, language, width, deferImage, lowPriority,
+  card, pickedArt, chooseArt, isLeaderMode, onClick, onOpenDetail, onMouseEnter, onMouseLeave, language, width, deferImage, lowPriority,
 }: CardGridItemProps) {
   // 细粒度订阅当前卡在卡组中的张数：增减任意卡时只重渲染受影响的 1 张卡。
   const deckCount = useDeckStore((s) => (isLeaderMode ? 0 : s.getCount(card.number)));
@@ -302,7 +313,7 @@ const CardGridItem = memo(function CardGridItem({
 
   const sprites   = card.sprites?.length ? withContentArtwork(card).sprites : [card.sprite ?? CARD_BACK_SRC];
   const hasAlts   = sprites.length > 1;
-  const [spriteIdx, setSpriteIdx] = useState(Math.max(0, sprites.indexOf(card.sprite ?? "")));
+  const spriteIdx = Math.max(0, sprites.indexOf(pickedArt ?? card.sprite ?? ""));
   const localArt = sprites[spriteIdx] ?? CARD_BACK_SRC;
   const rawSrc = localizedArt(card, language, localArt);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -322,17 +333,17 @@ const CardGridItem = memo(function CardGridItem({
   const goPrev = (e: React.MouseEvent) => {
     e.stopPropagation();
     const next = (spriteIdx - 1 + sprites.length) % sprites.length;
-    setSpriteIdx(next);
+    chooseArt(card.number, sprites[next]);
     onMouseLeave();
   };
   const goNext = (e: React.MouseEvent) => {
     e.stopPropagation();
     const next = (spriteIdx + 1) % sprites.length;
-    setSpriteIdx(next);
+    chooseArt(card.number, sprites[next]);
     onMouseLeave();
   };
 
-  const onLongPress = () => onOpenDetail(card);
+  const onLongPress = () => onOpenDetail({ ...card, sprite: localArt });
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse" || !e.isPrimary) return;
@@ -378,7 +389,7 @@ const CardGridItem = memo(function CardGridItem({
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     const pointerType = (e.nativeEvent as PointerEvent).pointerType;
-    if (!pointerType || pointerType === "mouse") onOpenDetail(card);
+    if (!pointerType || pointerType === "mouse") onOpenDetail({ ...card, sprite: localArt });
   };
 
   const primaryColor = primaryDisplayColor(card.color);
@@ -452,24 +463,29 @@ const CardGridItem = memo(function CardGridItem({
         )}
 
         {hasAlts && (
+          <span className="pointer-events-none absolute right-1 top-1 rounded bg-black/75 px-1 py-0.5 text-[11px] font-bold text-white pointer-fine:hidden">
+            长按换画
+          </span>
+        )}
+      </div>
+      {hasAlts && (
           <>
             <button
               type="button"
-              className="absolute bottom-0 left-0 top-0 z-10 flex w-5 items-center justify-center bg-primary-dark/65 text-sm text-on-primary opacity-0 transition-opacity hover:bg-primary-dark/85 group-hover:opacity-100"
+              className="pointer-events-none absolute bottom-6 left-0 top-0 z-10 hidden w-5 pointer-fine:flex pointer-fine:group-hover:pointer-events-auto focus-visible:pointer-events-auto focus-visible:opacity-100 items-center justify-center bg-primary-dark/65 text-sm text-on-primary opacity-0 transition-opacity hover:bg-primary-dark/85 group-hover:opacity-100"
               onClick={goPrev}
               title="上一版本"
               aria-label={`${card.name} 上一版本卡面`}
             >‹</button>
             <button
               type="button"
-              className="absolute bottom-0 right-0 top-0 z-10 flex w-5 items-center justify-center bg-primary-dark/65 text-sm text-on-primary opacity-0 transition-opacity hover:bg-primary-dark/85 group-hover:opacity-100"
+              className="pointer-events-none absolute bottom-6 right-0 top-0 z-10 hidden w-5 pointer-fine:flex pointer-fine:group-hover:pointer-events-auto focus-visible:pointer-events-auto focus-visible:opacity-100 items-center justify-center bg-primary-dark/65 text-sm text-on-primary opacity-0 transition-opacity hover:bg-primary-dark/85 group-hover:opacity-100"
               onClick={goNext}
               title="下一版本"
               aria-label={`${card.name} 下一版本卡面`}
             >›</button>
           </>
-        )}
-      </div>
+      )}
 
       <h3 className="truncate px-0.5 text-[12px] leading-5 text-on-surface" title={`${card.name} ${card.number}`}>{card.name}</h3>
     </article>

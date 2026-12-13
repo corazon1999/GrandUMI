@@ -1,6 +1,6 @@
 "use client";
 
-import { SlidersHorizontal, X } from "lucide-react";
+import { Check, SlidersHorizontal, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCardArtVersion, useContentVersion } from "@/hooks/useCardArtVersion";
@@ -17,7 +17,7 @@ import { advancedChips, advancedOptions, type AdvancedFilters } from "@/lib/adva
 import { cardSearchSources } from "@/lib/cardSearchSources";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
 import { SelectField, SearchField } from "@/components/ui/FormControls";
-import { BTN_INLINE, CHIP_IDLE } from "@/components/ui/SiteChrome";
+import { BTN_INLINE } from "@/components/ui/SiteChrome";
 import CatalogFilterModal, { CATALOG_SORT_OPTIONS, type CatalogSortMode } from "./CatalogFilterModal";
 import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
 import {
@@ -336,14 +336,29 @@ function CardCatalog({ initialQuery = "", initialFilters }: { initialQuery?: str
   const catalogResultCount = showPreview ? showPreview.visibleCount : filteredCards.length;
   const catalogSetCount = CARD_SET_GROUPS.reduce((count, group) => count + group.sets.length, 0);
 
+  const filterButton = (
+    <button
+      type="button"
+      onClick={() => setFilterModalOpen(true)}
+      aria-haspopup="dialog"
+      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[8px] border border-outline bg-primary-tint px-3 text-label-md text-primary transition-colors @[600px]:border-white/25 @[600px]:bg-black/35 @[600px]:text-white @[600px]:hover:bg-black/50 @[1024px]:min-h-9 @[1024px]:py-2"
+    >
+      <SlidersHorizontal size={15} aria-hidden="true" />
+      <span>筛选</span>
+      {drawerFilterCount > 0 && (
+        <span className="rounded-full bg-white px-1.5 text-[11px] leading-4 text-[#241b32]">{drawerFilterCount}</span>
+      )}
+    </button>
+  );
+
   const filters = (
     <header className={port.catalogHeader + " relative z-20 mb-2 shrink-0 shadow-xs"}>
       <div className={port.catalogTitle + " flex flex-wrap items-center justify-between gap-2"}>
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           <h1 className="text-base font-bold tracking-tight text-white @[1024px]:text-lg">卡牌图鉴</h1>
           {(loadState === "done" || showPreview) && (
             <p className="line-clamp-1 text-label-sm font-medium text-[#e9dff5] @[1024px]:text-xs">
-              共 {showPreview ? showPreview.totalCount : cards.length} 张 · 当前显示 {showPreview ? showPreview.visibleCount : filteredCards.length} 张
+              <span className="hidden @[600px]:inline">共 {showPreview ? showPreview.totalCount : cards.length} 张 · 当前显示 </span>{showPreview ? showPreview.visibleCount : filteredCards.length} 张
             </p>
           )}
         </div>
@@ -355,18 +370,7 @@ function CardCatalog({ initialQuery = "", initialFilters }: { initialQuery?: str
               url.searchParams.set("don", "1");
               history.pushState(null, "", url);
             }}>DON!! 收藏</button>
-          <button
-            type="button"
-            onClick={() => setFilterModalOpen(true)}
-            aria-haspopup="dialog"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-[8px] border border-white/25 bg-black/35 px-3 text-label-md text-white [--fill-text:#fff] backdrop-blur-[2px] transition-colors hover:bg-black/50 @[1024px]:min-h-9 @[1024px]:py-2"
-          >
-            <SlidersHorizontal size={15} aria-hidden="true" />
-            <span>筛选</span>
-            {drawerFilterCount > 0 && (
-              <span className="rounded-full bg-white px-1.5 text-[11px] leading-4 text-[#241b32]">{drawerFilterCount}</span>
-            )}
-          </button>
+          <div className="hidden @[600px]:contents">{filterButton}</div>
           <div role="group" aria-label="每行卡牌数量" className="hidden items-center gap-0.5 rounded-[8px] bg-black/25 p-0.5 @[1024px]:inline-flex">
             {DENSITY_OPTIONS.map((columns) => (
               <button
@@ -388,27 +392,31 @@ function CardCatalog({ initialQuery = "", initialFilters }: { initialQuery?: str
       <div className={port.catalogFields + " space-y-1.5"}>
         {/* 搜索 + 颜色快捷筛 + 弹数 + 排序（全端复用同一套主控件） */}
         <div className="flex flex-col gap-2 @[1024px]:flex-row @[1024px]:items-center">
-          <div className="relative min-w-0 flex-1">
-            <SearchField
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索卡名、卡号、特征或效果"
-              aria-label="搜索卡名、卡号或关键词"
-              className="pr-11 @[1024px]:h-9"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="清空搜索"
-                className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-md text-[var(--muted-ink)] hover:bg-[var(--rule)]/40 hover:text-[var(--ink)] @[1024px]:h-9 @[1024px]:w-9"
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            )}
+          <div className="flex min-w-0 items-center gap-2 @[1024px]:flex-1">
+            <div className="relative min-w-0 flex-1">
+              <SearchField
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="卡名、卡号或效果"
+                aria-label="搜索卡名、卡号或关键词"
+                className="pr-11 @[1024px]:h-9"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="清空搜索"
+                  className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-md text-[var(--muted-ink)] hover:bg-[var(--rule)]/40 hover:text-[var(--ink)] @[1024px]:h-9 @[1024px]:w-9"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <div className="@[600px]:hidden">{filterButton}</div>
           </div>
 
-          <div role="group" aria-label="按颜色筛选" className="-mx-1 flex items-center gap-1 overflow-x-auto overscroll-x-contain px-1 pb-1 [scrollbar-width:none] @[768px]:mx-0 @[768px]:flex-wrap @[768px]:overflow-visible @[768px]:px-0 @[768px]:pb-0">
+          <div role="group" aria-label="按颜色筛选" className="grid grid-cols-6 items-center gap-1 pb-1 @[768px]:flex @[768px]:flex-wrap @[768px]:overflow-visible @[768px]:px-0 @[768px]:pb-0">
             {COLOR_OPTIONS.map((color) => {
               const selected = filterColors.includes(color.name);
               return (
@@ -418,17 +426,18 @@ function CardCatalog({ initialQuery = "", initialFilters }: { initialQuery?: str
                   aria-pressed={selected}
                   onClick={() => toggleFilterColor(color.name)}
                   className={
-                    "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-2.5 py-1 font-mono text-mono-sm " +
+                    "inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-[6px] border py-1 text-sm @[768px]:px-2.5 " +
                     "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @[768px]:min-h-0 " +
-                    (selected ? "border-primary bg-primary text-on-primary" : CHIP_IDLE)
+                    (selected ? "border-primary bg-primary-tint text-primary" : "border-outline bg-surface text-on-surface hover:bg-surface-subtle")
                   }
                 >
                   <span
                     aria-hidden="true"
-                    className={`size-2.5 shrink-0 rounded-full ${selected ? "ring-1 ring-on-primary/70" : ""}`}
+                    className="size-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: color.swatch }}
                   />
                   <span>{color.name}</span>
+                  {selected && <Check size={12} strokeWidth={3} aria-hidden />}
                 </button>
               );
             })}

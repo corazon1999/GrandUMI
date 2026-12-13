@@ -47,12 +47,12 @@ const NAV_IDLE =
 const NAV_CURRENT =
   NAV_BASE + " bg-on-primary text-primary shadow-sm";
 
-/* 底部 Tab 格：44px 触控高度，图标在上、10px 文案在下，等宽由父级 grid 决定。 */
+/* 底部 Tab 格：44px 触控高度，图标在上、12px 文案在下，等宽由父级 grid 决定。 */
 const TAB_BASE =
   "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-[8px] px-1 py-1 " +
   "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const TAB_IDLE = TAB_BASE + " text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface";
-const TAB_CURRENT = TAB_BASE + " bg-primary-tint text-primary";
+const TAB_CURRENT = TAB_BASE + " relative bg-primary-tint text-primary";
 
 function NavItems({ entries, actions, active, variant }: {
   entries: ReadonlyArray<NavEntry>;
@@ -75,11 +75,11 @@ function NavItems({ entries, actions, active, variant }: {
               <path d={path} />
             </svg>
             <span className={variant === "bottom"
-              ? "w-full truncate text-center text-[10px] font-semibold leading-[14px]"
+              ? "w-full truncate text-center text-xs font-semibold leading-4"
               : "whitespace-nowrap text-label-md leading-[18px]"}
             >{label}</span>
             {variant === "bottom" && current && (
-              <span aria-hidden="true" className="h-0.5 w-3 rounded-full bg-current" />
+              <span aria-hidden="true" className="absolute -top-1.5 h-0.5 w-6 rounded-full bg-current" />
             )}
           </>
         );
@@ -149,12 +149,12 @@ export function SiteHeader({ active, actions, guest = false, children }: {
       <ShipWheel aria-hidden="true" className={styles.brandMark + " size-8 shrink-0 @[1200px]:size-9"} strokeWidth={1.7} />
       <span className={"min-w-0 text-left" + (compactPlayer ? " hidden @[496px]:block" : "")}>
         <span className="block truncate font-display text-headline-md tracking-tight">GrandUMI</span>
-        <span className="block truncate text-[9px] font-medium leading-tight text-on-primary/75 @[1200px]:hidden">TCG博弈智能AI研究项目</span>
+        <span className="hidden truncate text-[9px] @[496px]:block font-medium leading-tight text-on-primary/75 @[1200px]:hidden">TCG博弈智能AI研究项目</span>
       </span>
     </>
   );
   const brandClass =
-    "flex min-h-11 w-fit min-w-11 max-w-full shrink items-center justify-center gap-2.5 rounded-md px-1 font-body " +
+    "flex min-h-11 w-fit min-w-11 max-w-full shrink items-center justify-center gap-1.5 @[496px]:gap-2.5 rounded-md px-1 font-body " +
     "transition-colors duration-state-change aria-[current=page]:bg-[#ffffff18] " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary";
   const homeCurrent = active === "home" ? "page" : undefined;
@@ -166,7 +166,7 @@ export function SiteHeader({ active, actions, guest = false, children }: {
       className="header-gradient sticky top-0 z-40 shrink-0 border-b border-primary-dark text-on-primary shadow-sm"
     >
       <div className={"relative flex h-14 min-w-0 items-center @[768px]:grid @[768px]:h-auto @[768px]:grid-cols-[minmax(0,1fr)_auto] @[768px]:py-1 @[1200px]:flex @[1200px]:h-16 @[1200px]:gap-6 @[1200px]:px-page-margin @[1200px]:py-0 " +
-        (compactPlayer ? "gap-0 px-1 @[360px]:gap-1 @[496px]:gap-2 @[496px]:px-3" : "gap-2 px-3")}>
+        (compactPlayer ? "gap-0 px-1 @[360px]:gap-1 @[496px]:gap-2 @[496px]:px-3" : "gap-1 px-1 @[496px]:gap-2 @[496px]:px-3")}>
         {typeof actions.home === "string"
           ? <Link href={actions.home} aria-label="返回首页" aria-current={homeCurrent} className={brandClass}>{brand}</Link>
           : <button type="button" onClick={actions.home} aria-label="返回首页" aria-current={homeCurrent} className={brandClass}>{brand}</button>}
@@ -177,8 +177,8 @@ export function SiteHeader({ active, actions, guest = false, children }: {
         >
           <NavItems entries={entries} actions={actions} active={active} variant="header" />
         </nav>
-        <div className={"col-start-2 row-start-1 ml-auto flex shrink-0 items-center " +
-          (compactPlayer ? "gap-0 @[360px]:gap-1 @[496px]:gap-2" : "gap-2")}>
+        <div className={styles.headerActions + " col-start-2 row-start-1 ml-auto flex shrink-0 items-center " +
+          (compactPlayer ? "gap-0 @[360px]:gap-1 @[496px]:gap-2" : "gap-0 @[496px]:gap-2")}>
           {actions.tournaments && (
             <button
               type="button"

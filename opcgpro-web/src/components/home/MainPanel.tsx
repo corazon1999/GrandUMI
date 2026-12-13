@@ -351,8 +351,17 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
     return () => observer.disconnect();
   }, []);
 
+  const changeSocialPanel = (show: boolean) => {
+    if (wide && view === "lobby") {
+      try { localStorage.setItem("grandumi.lobby.social.collapsed", show ? "0" : "1"); } catch { /* 仅本次生效。 */ }
+    }
+    setSocialOpen(show);
+  };
+
   useEffect(() => {
-    setSocialOpen(wide && view === "lobby" && !friendlyRoomId);
+    let collapsed = false;
+    try { collapsed = localStorage.getItem("grandumi.lobby.social.collapsed") === "1"; } catch { /* 无法访问偏好时沿用默认布局。 */ }
+    setSocialOpen(wide && !collapsed && view === "lobby" && !friendlyRoomId);
   }, [wide, view, friendlyRoomId]);
 
   useEffect(() => {
@@ -415,7 +424,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
             <button
               type="button"
               aria-expanded={socialOpen}
-              onClick={() => setSocialOpen(!socialOpen)}
+              onClick={() => changeSocialPanel(!socialOpen)}
               className={
                 "relative inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] min-w-11 px-1 @[496px]:px-2.5 text-label-md transition-all duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary @[1200px]:h-8 " +
                 (socialOpen
@@ -486,9 +495,9 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
               )}
               {view === "lobby" && (friendlyRoomId
                 ? <FriendlyRoomPanel />
-                : <LobbyPanel key={destination.battleMode} initialMode={destination.battleMode} onGoToDeck={() => setView("deck")} />)}
+                : <LobbyPanel key={destination.battleMode} initialMode={destination.battleMode} onGoToDeck={battleMode => open({ view: "deck", battleMode })} />)}
               {(view === "builder" || view === "deck") && (
-                <DeckChoosePanel onDeckSelected={() => setView("lobby")} onOpenDraft={(draft) => open({ view: "builder", builder: draft })}>
+                <DeckChoosePanel onDeckSelected={() => open({ view: "lobby", battleMode: destination.battleMode })} onOpenDraft={(draft) => open({ view: "builder", builder: draft })}>
                   <DeckEditorWorkspace draft={destination.builder} />
                 </DeckChoosePanel>
               )}
@@ -543,7 +552,7 @@ export default function MainPanel({ onOpenFeedback, updates }: { onOpenFeedback:
                 wide && view === "lobby" ? "shrink-0" : "absolute inset-y-0 right-0"
               }`}
             >
-              <FriendsPanel open embedded onClose={() => setSocialOpen(false)} />
+              <FriendsPanel open embedded onClose={() => changeSocialPanel(false)} />
             </aside>
           )}
         </div>

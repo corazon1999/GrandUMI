@@ -213,12 +213,12 @@ export default function LeaderUsagePieChart({
   if (slices.length === 0) return null;
 
   return (
-    <div className="relative w-full select-none">
+    <div className="relative w-full select-none max-sm:overflow-hidden">
       <svg
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
         role="img"
         aria-label={ariaLabel}
-        className="h-auto w-full overflow-visible"
+        className="h-auto w-full overflow-visible max-sm:mx-[-8%] max-sm:w-[116%]"
       >
         <defs>
           {slices.map((slice, index) => (
@@ -330,7 +330,7 @@ export default function LeaderUsagePieChart({
           return (
             <g
               key={`${slice.key}-label`}
-              className="transition-opacity duration-150"
+              className="hidden transition-opacity duration-150 sm:inline"
               style={{ opacity: isDimmed ? 0.45 : 1, cursor: slice.isOther ? "default" : "pointer" }}
               onPointerEnter={(e) => {
                 if (slice.isOther) {

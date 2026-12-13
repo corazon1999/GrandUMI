@@ -165,7 +165,7 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, portra
   const GAP = 8;                       // 不重叠时的卡间距（≈gap-2）
   const PAD = desktop || portrait ? 8 : 24;
   // 电脑端给费用徽标保留完整宽度。超过可容纳张数时可横向滚动，仍然只排一行。
-  const minStep = portrait ? (side === "my" ? 40 : 12) : desktop ? 32 : Math.round(cardW * 0.22);
+  const minStep = portrait ? (side === "my" ? 44 : 12) : desktop ? 32 : Math.round(cardW * 0.22);
   const countWidth = portrait ? 28 : 0;
   const avail = Math.max(0, wrapW - PAD - countWidth);
   const n = cards.length;
@@ -246,6 +246,7 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, portra
       ref={wrapRef}
       style={portrait ? { "--hand-card-width": `${cardW}px` } as React.CSSProperties : undefined}
       className={`relative z-30 min-w-0 ${desktop ? `mx-auto w-[calc(100%-6.5rem)] ${desktopCardRowHeights[cardSize]}` : "h-full w-full"} ${scrollHand ? "overflow-x-auto" : "overflow-visible"}`}
+      data-scroll-hand={portrait && side === "my" && scrollHand || undefined}
       data-zone="hand"
       data-zone-side={side}
     >

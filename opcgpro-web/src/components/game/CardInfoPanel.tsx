@@ -16,6 +16,7 @@ interface Props {
   mobileSheet?: boolean;
   /** 组牌页手机竖屏使用较小卡图，避免详情占满视口。 */
   compactMobile?: boolean;
+  onChooseArt?: (sprite: string) => void;
   initialArtwork?: "default" | "latest";
 }
 
@@ -31,6 +32,7 @@ export default function CardInfoPanel({
   onClose,
   mobileSheet = false,
   compactMobile = false,
+  onChooseArt,
   initialArtwork = "default",
 }: Props) {
   return (
@@ -46,6 +48,7 @@ export default function CardInfoPanel({
           key={card.number + "/" + initialArtwork}
           card={card}
           initialArtwork={initialArtwork}
+          onChooseArt={onChooseArt}
           compactMobile={compactMobile}
         />
       )}
@@ -56,10 +59,12 @@ export default function CardInfoPanel({
 function CardInfoContent({
   card,
   initialArtwork,
+  onChooseArt,
   compactMobile,
 }: {
   card: CardData;
   initialArtwork: NonNullable<Props["initialArtwork"]>;
+  onChooseArt?: Props["onChooseArt"];
   compactMobile: boolean;
 }) {
   const displayColor = toDisplayColor(card.color);
@@ -68,7 +73,7 @@ function CardInfoContent({
   const artwork = card.sprites?.length ? withContentArtwork(card) : card;
   const sprites = artwork.sprites?.length ? artwork.sprites : [card.sprite ?? card.image ?? CARD_BACK_SRC];
   const initialSpriteIndex = initialArtwork === "latest" ? sprites.length - 1 : 0;
-  const [selectedSprite, setSelectedSprite] = useState<string | null>(null);
+  const [selectedSprite, setSelectedSprite] = useState<string | null>(onChooseArt ? card.sprite ?? null : null);
   const selectedIndex = selectedSprite ? sprites.indexOf(selectedSprite) : -1;
   const spriteIndex = selectedIndex >= 0 ? selectedIndex : initialSpriteIndex;
   const rawSprite = sprites[spriteIndex];
@@ -133,6 +138,10 @@ function CardInfoContent({
 
         {/* 卡片信息 */}
         <div className="flex w-full min-w-0 flex-col gap-3 text-base">
+          {onChooseArt && sprites.length > 1 && (
+            <button type="button" className="min-h-11 rounded-lg bg-primary px-4 font-bold text-on-primary"
+              onClick={() => onChooseArt(rawSprite)}>在牌池使用此卡面</button>
+          )}
           {card.playability === "pending" && (
             <div
               data-card-playability="pending"

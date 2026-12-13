@@ -133,3 +133,24 @@
     max-height: none;
   }
 }
+
+@media (max-width: 639px) {
+  .page { --page-margin: 1rem; }
+  .page :global(.stitch-container) { padding-inline: 1rem; }
+  .page .tabs {
+    width: 100%;
+    gap: .125rem;
+    border-radius: .65rem;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .tabs > button {
+    min-height: 44px;
+    padding-inline: .125rem;
+    font-size: .8125rem;
+    line-height: 1.25;
+    white-space: normal;
+    border-radius: .5rem;
+  }
+}
