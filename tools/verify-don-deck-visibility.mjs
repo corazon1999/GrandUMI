@@ -9,6 +9,8 @@ export async function verifyDonDeckVisibility(page, baseUrl, viewport) {
   const saved = await page.evaluate(() => localStorage.getItem("grandumi_settings"));
   try {
     for (const cardSize of ["auto", "md", "lg"]) {
+      // 切换尺寸时先移出手牌区，避免上一档的悬停位置把相邻卡牌抬到目标上方。
+      await page.mouse.move(1, 1);
       await page.evaluate(({ saved, cardSize }) => {
         localStorage.setItem("grandumi_settings", JSON.stringify({ ...JSON.parse(saved || "{}"), cardSize }));
       }, { saved, cardSize });
