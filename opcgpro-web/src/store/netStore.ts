@@ -757,7 +757,8 @@ export const useNetStore = create<NetStore>((set) => ({
     })),
 
   addFriendChatMessage: (msg) => set((state) => {
-    const friendChatMessages = [...state.friendChatMessages.slice(-199), msg];
+    if (state.friendChatMessages.some(item => item.id === msg.id)) return state;
+    const friendChatMessages = [...state.friendChatMessages.slice(-499), msg];
     const senderKey = friendAccountKey(msg.fromAccount);
     if (senderKey === friendAccountKey(state.account)) return { friendChatMessages };
     return {

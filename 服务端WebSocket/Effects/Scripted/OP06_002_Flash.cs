@@ -11,13 +11,15 @@ namespace GrandUMI.Effects.Scripted;
 /// 并以引擎评估的当前力量 CurrentPowerOf ≥ 7000 为条件。
 /// 【流放】已被引擎消费（给予伤害时不发动触发直接废弃）。
 /// </summary>
-public class OP06_002_Flash : IScriptedEffect
+public class OP06_002_Flash : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP06-002";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

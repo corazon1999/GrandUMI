@@ -9,15 +9,17 @@ namespace GrandUMI.Effects.Scripted;
 ///
 /// 实现说明：
 ///   - 条件性持续费用修正 → ContinuousEffect.CostDelta=2，
-///     Predicate 限定为本卡自身且其被赋予中的咚!! ≥ 1 时生效（OnEnterField 注册）。
+///     Predicate 限定为本卡自身且其被赋予中的咚!! ≥ 1 时生效（独立静态入口注册）。
 /// </summary>
-public class OP08_093_XDrake : IScriptedEffect
+public class OP08_093_XDrake : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP08-093";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

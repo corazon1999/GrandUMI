@@ -103,6 +103,7 @@ public static partial class WebSocketBridge
         string? DecorationId = null,
         string? DecorationSlot = null);
     private sealed record RecentOpponentContext(
+        string PlayerAccount,
         string OpponentAccount,
         string RoomId,
         string MatchKind,
@@ -317,7 +318,7 @@ public static partial class WebSocketBridge
         // 被替代旧会话的迟到清理不会改变权威在线人数，也不应放大广播风暴。
         if (wasCurrentAccountSession)
             BroadcastOnlineCount();
-        if (session.Account is not null && wasCurrentAccountSession)
+        if (session.Account is not null && wasCurrentAccountSession && !session.Invisible)
             PushFriendPresenceToFriends(session.Account);
     }
 
@@ -329,7 +330,7 @@ public static partial class WebSocketBridge
 
         Dictionary<string, JsonElement>? msg;
         try { msg = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json, JsonOpts); }
-        catch { LogErr($"JSON 解析失败: {json[..Math.Min(80, json.Length)]}"); return; }
+        catch { LogErr($"JSON 解析失败，长度 {json.Length}"); return; }
 
         if (msg is null) return;
         var proto = Str(msg, "proto");
@@ -368,10 +369,13 @@ public static partial class WebSocketBridge
             case "MsgLogin":       OnLogin(session, msg);        break;
             case "MsgAddAccount":  OnAddAccount(session, msg);   break;
             case "MsgUpdatePs":    OnUpdatePs(session, msg);     break;
+            case "MsgAccountDeletion": OnAccountDeletion(session, msg); break;
             case "MsgSaveDeck":    OnSaveDeck(session, msg);     break;
+            case "MsgBindDonLineup": OnBindDonLineup(session, msg); break;
             case "MsgDeleteDeck":  OnDeleteDeck(session, msg);   break;
             case "MsgSelectDeck":  OnSelectDeck(session, msg);   break;
             case "MsgUpdateProfile": OnUpdateProfile(session, msg); break;
+            case "MsgProfileInsights": OnProfileInsights(session, msg); break;
             case "MsgUpdateBattleReportSettings": OnUpdateBattleReportSettings(session, msg); break;
             case "MsgUpdateChampionTitle": OnUpdateChampionTitle(session, msg); break;
             case "MsgUpdateCardBack":
@@ -486,6 +490,7 @@ public static partial class WebSocketBridge
     private static void OnSecret(WsSession s, Dictionary<string, JsonElement> msg)
     {
         // 版本校验（目前全部放行，可在此处比对版本号）
+        s.SupportsFriendReceipt = Bool(msg, "supportsFriendReceipt");
         s.SupportsDeltaSnapshots = Bool(msg, "supportsStateDelta");
         s.SupportsOpeningPreparation = Bool(msg, "supportsOpeningPreparation");
         Send(s.SessionId, new
@@ -615,6 +620,7 @@ public static partial class WebSocketBridge
             }
 
             s.PlayerName = playerData.DisplayName;
+            s.Invisible = ReadLoginVisibility(playerData.Account);
             s.CardBackId = PlayerDataStore.DefaultCardBackId;
             if (!TryBindAccountSession(
                     s,
@@ -679,7 +685,7 @@ public static partial class WebSocketBridge
                 TryRestoreFriendlyRoom(s, playerData.Account);
 
             BroadcastOnlineCount();
-            PushFriendPresenceToFriends(playerData.Account);
+            if (!s.Invisible) PushFriendPresenceToFriends(playerData.Account);
         }
         catch (PlayerDataValidationException ex)
         {
@@ -1392,7 +1398,9 @@ public static partial class WebSocketBridge
             return;
         }
 
-        if (!msg.TryGetValue("value", out var raw) || raw.ValueKind != JsonValueKind.Number || !raw.TryGetInt32(out var value))
+        if (!msg.TryGetValue("value", out var raw) || raw.ValueKind != JsonValueKind.Number || !raw.TryGetInt32(out var value)
+            || !msg.TryGetValue("practiceRevision", out var version) || version.ValueKind != JsonValueKind.Number
+            || !version.TryGetInt32(out var revision))
         {
             Send(session.SessionId, new { proto = "MsgPracticeControl", result = false, logStr = "练习操作参数无效" });
             return;
@@ -1400,9 +1408,7 @@ public static partial class WebSocketBridge
 
         if (!practice.TryRun(async () =>
         {
-            if (operation == "seat") practice.SelectSeat(value);
-            else if (operation == "rewind") await practice.RewindAsync(value);
-            else throw new ArgumentException("练习操作无效");
+            await practice.ControlAsync(revision, operation, value);
             if (ReferenceEquals(session.Practice, practice)) Send(session.SessionId, practice.Snapshot());
         }, error => Send(session.SessionId, new { proto = "MsgPracticeControl", result = false, logStr = error.Message })))
             Send(session.SessionId, new { proto = "MsgPracticeControl", result = false, logStr = "当前步骤正在结算，请稍后重试" });
@@ -1449,13 +1455,31 @@ public static partial class WebSocketBridge
 
         var deck = Str(msg, "deck") ?? "";
         var deckName = Str(msg, "deckName");
-        // 单人测试先后手（前端可选）：默认人类先手，仅显式 goFirst=false 时人类后手
+        var level = Str(msg, "difficulty");
+        if (level is not (null or "normal" or "hard" or "expert"))
+        {
+            Send(s.SessionId, new { proto = "MsgEnterBotMatch", result = false, logStr = "未知的电脑难度" });
+            return;
+        }
+        var opponentDeck = Str(msg, "opponentDeck");
+        if (string.IsNullOrWhiteSpace(opponentDeck)) opponentDeck = deck;
+        var botClock = level is "hard" or "expert" || (level == "normal" && Bool(msg, "timed"));
         bool goFirst = !(msg.TryGetValue("goFirst", out var gfEl) && gfEl.ValueKind == JsonValueKind.False);
         var v = DeckValidator.Validate(deck, DeckFormatForMatchKind(MatchKind.Bot));
         if (!v.Ok)
         {
             Send(s.SessionId, new { proto = "MsgEnterBotMatch", result = false, logStr = $"卡组不合法: {v.Reason}" });
             return;
+        }
+
+        if (opponentDeck != deck)
+        {
+            var opponentValidation = DeckValidator.Validate(opponentDeck, DeckFormatForMatchKind(MatchKind.Bot));
+            if (!opponentValidation.Ok)
+            {
+                Send(s.SessionId, new { proto = "MsgEnterBotMatch", result = false, logStr = $"电脑卡组不合法：{opponentValidation.Reason}" });
+                return;
+            }
         }
 
         if (!TryReserveMatchAccount(s))
@@ -1465,7 +1489,7 @@ public static partial class WebSocketBridge
         }
         s.IsMatching = false;
         var botSid = "BOT-" + Guid.NewGuid().ToString("N")[..8];
-        const string botName = "测试机器人";
+        var botName = level switch { "hard" => "电脑 · 困难", "expert" => "电脑 · 专家", "normal" => "电脑 · 普通", _ => "测试机器人" };
 
         try
         {
@@ -1473,15 +1497,15 @@ public static partial class WebSocketBridge
                 new[] { s.Account },
                 () => GameRoomManager.CreateRoom(
                 s.SessionId, s.Account ?? "玩家", deck,
-                botSid, botName, deck,        // 机器人用同一套卡组
+                botSid, botName, opponentDeck,
                 p0First: goFirst,             // 单人测试先后手（前端可选，默认先手）
                 p0AlwaysPrompt: s.AlwaysPromptOnLifeReveal,
                 p1AlwaysPrompt: false,
                 p0CardBackId: s.CardBackId,
                 p1CardBackId: PlayerDataStore.DefaultCardBackId,
                 p0SpriteMap: ResolveDeckSpriteMap(s.Account ?? "", deckName, deck),
-                p1SpriteMap: ResolveDeckSpriteMap(s.Account ?? "", deckName, deck),
-                vsBot: true,
+                p1SpriteMap: ResolveDeckSpriteMap(s.Account ?? "", Str(msg, "opponentDeckName") ?? deckName, opponentDeck),
+                vsBot: true, botLevel: level, botClock: botClock,
                 matchKind: MatchKind.Bot,
                 broadcastInitialState: false,
                 p0DisplayName: s.PlayerName,
@@ -2387,6 +2411,7 @@ public static partial class WebSocketBridge
             ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             : _playerDataStore.GetBlockedRelatedAccountKeys(s.Account);
         var loggedIn = SnapshotCurrentAccountSessions()
+            .Where(x => !x.Invisible)
             .Where(x => x.Account is null || !blockedAccounts.Contains(x.Account))
             .OrderBy(x => x.Account, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -2726,13 +2751,9 @@ public static partial class WebSocketBridge
                 targetAccount = opponent.Account;
             }
 
-            var result = _playerDataStore.SendFriendRequest(s.Account, targetAccount);
+            var result = SubmitFriendRequest(s, targetAccount);
             var text = result.AutoAccepted ? "对方也申请了你，已自动成为好友" : "好友申请已发送";
             Send(s.SessionId, new { proto = "MsgFriendRequest", result = true, autoAccepted = result.AutoAccepted, logStr = text });
-            SendFriendData(s, result.Snapshot);
-            PushFriendDataToAccount(
-                result.OtherAccount,
-                result.AutoAccepted ? $"你和 {s.PlayerName ?? s.Account} 已成为好友" : $"收到来自 {s.PlayerName ?? s.Account} 的好友申请");
         }
         catch (Exception ex)
         {
@@ -3200,7 +3221,7 @@ public static partial class WebSocketBridge
         }
 
         if (!AccountIndex.TryGetValue(toAccount, out var toSid) ||
-            !Sessions.TryGetValue(toSid, out var target) || !target.IsLoggedIn)
+            !Sessions.TryGetValue(toSid, out var target) || !target.IsLoggedIn || target.Invisible)
         {
             Send(s.SessionId, new { proto = "MsgInvitePlayer", result = false, logStr = "对方不在线" });
             return;
@@ -3863,13 +3884,15 @@ public static partial class WebSocketBridge
 
     private static async Task OnBugReportAsync(WsSession s, Dictionary<string, JsonElement> msg)
     {
+        var reportRequestId = Str(msg, "requestId")?.Trim();
+        var requestId = reportRequestId is { Length: <= 128 } ? reportRequestId : null;
         var failureStage = "start";
         try
         {
             failureStage = "rate_limit";
             if (!s.TryConsumeRateLimit("bug-report", capacity: 5, refillPerSecond: 1d / 30d))
             {
-                Send(s.SessionId, new { proto = "MsgBugReport", result = false, error = "提交过于频繁，请稍后再试" });
+                Send(s.SessionId, new { proto = "MsgBugReport", requestId, result = false, error = "提交过于频繁，请稍后再试" });
                 return;
             }
 
@@ -3877,12 +3900,12 @@ public static partial class WebSocketBridge
             var description = (Str(msg, "description") ?? "").Trim();
             if (description.Length == 0)
             {
-                Send(s.SessionId, new { proto = "MsgBugReport", result = false, error = "反馈内容不能为空" });
+                Send(s.SessionId, new { proto = "MsgBugReport", requestId, result = false, error = "反馈内容不能为空" });
                 return;
             }
             if (description.Length > 4000)
             {
-                Send(s.SessionId, new { proto = "MsgBugReport", result = false, error = "反馈内容不能超过 4000 字" });
+                Send(s.SessionId, new { proto = "MsgBugReport", requestId, result = false, error = "反馈内容不能超过 4000 字" });
                 return;
             }
 
@@ -3896,15 +3919,15 @@ public static partial class WebSocketBridge
             };
             if (category is null)
             {
-                Send(s.SessionId, new { proto = "MsgBugReport", result = false, error = "反馈类型无效" });
+                Send(s.SessionId, new { proto = "MsgBugReport", requestId, result = false, error = "反馈类型无效" });
                 return;
             }
 
             failureStage = "validate_request_id";
-            var reportRequestId = Str(msg, "requestId")?.Trim();
+
             if (reportRequestId is { Length: > 128 })
             {
-                Send(s.SessionId, new { proto = "MsgBugReport", result = false, error = "反馈请求标识无效" });
+                Send(s.SessionId, new { proto = "MsgBugReport", requestId, result = false, error = "反馈请求标识无效" });
                 return;
             }
             failureStage = "derive_identity";
@@ -3922,7 +3945,7 @@ public static partial class WebSocketBridge
             {
                 if (!CloudReplayStore.TryNormalizeReplayId(requestedReplayValue, out var normalizedReplayId))
                 {
-                    Send(s.SessionId, new { proto = "MsgBugReport", result = false, error = "回放 ID 无效" });
+                    Send(s.SessionId, new { proto = "MsgBugReport", requestId, result = false, error = "回放 ID 无效" });
                     return;
                 }
                 requestedReplayId = normalizedReplayId;
@@ -4009,7 +4032,7 @@ public static partial class WebSocketBridge
             var categoryName = category == "suggestion" ? "优化建议" : "Bug";
             Log($"{categoryName} 反馈已进入统一 Case: {caseId}；兼容文件={legacyPath ?? "未写入"}");
             failureStage = "send_success";
-            Send(s.SessionId, new { proto = "MsgBugReport", result = true, feedbackId, caseId, replayId, replayLinked });
+            Send(s.SessionId, new { proto = "MsgBugReport", requestId, result = true, feedbackId, caseId, replayId, replayLinked });
         }
         catch (Exception ex)
         {
@@ -4017,7 +4040,7 @@ public static partial class WebSocketBridge
             LogErr(FormatBugReportFailure(failureId, failureStage, ex));
             Send(s.SessionId, new
             {
-                proto = "MsgBugReport",
+                proto = "MsgBugReport", requestId,
                 result = false,
                 error = "反馈暂时无法保存，请稍后重试",
                 errorCode = "feedback_persistence_failed",
@@ -4176,8 +4199,8 @@ public static partial class WebSocketBridge
         try
         {
             var replayId = Str(msg, "replayId") ?? "";
-            if (Bool(msg, "enabled") && Game.Tournaments.TournamentRuntime.Store?.ReadAll().Any(t =>
-                    t.Status is not ("completed" or "cancelled") && t.Rounds.Any(r => r.Tables.Any(m => m.RoomId == replayId))) == true)
+            if (Bool(msg, "enabled") && Game.Tournaments.TournamentRuntime.Store?.FindByRoom(replayId)
+                is { Status: not ("completed" or "cancelled") })
                 throw new InvalidOperationException("赛事结束后才可公开分享赛事回放。");
             var result = store.SetShare(
                 s.Account!, Str(msg, "replayId") ?? "", Bool(msg, "enabled"), Str(msg, "sharePolicy"), Str(msg, "requestId") ?? "");
@@ -4235,7 +4258,9 @@ public static partial class WebSocketBridge
         {
             practice.TryRun(() =>
             {
-                Send(s.SessionId, practice.Snapshot());
+                var snapshot = practice.Snapshot();
+                snapshot["lastAction"] = "Resync";
+                Send(s.SessionId, snapshot);
                 return Task.CompletedTask;
             }, error => LogWarn($"练习状态读取失败：{error.Message}"));
             return;
@@ -5903,7 +5928,7 @@ public static partial class WebSocketBridge
 
     private static object ToAdminPlayerPayload(AdminPlayerSummary player)
     {
-        var presence = PresenceOf(player.Account);
+        var presence = PresenceOf(player.Account, forAdmin: true);
         var qqBinding = _qqAccessStore.GetAccountBindingStatus(player.Account);
         return new
         {
@@ -5922,7 +5947,7 @@ public static partial class WebSocketBridge
 
     private static object ToAdminPlayerPayload(AdminQqAccountSummary player)
     {
-        var presence = PresenceOf(player.Account);
+        var presence = PresenceOf(player.Account, forAdmin: true);
         return new
         {
             account = player.Account,
@@ -6050,6 +6075,17 @@ public static partial class WebSocketBridge
             Send(s.SessionId, new { proto = "MsgFriendChat", result = false, logStr = "请先登录" });
             return;
         }
+        if (s.SupportsFriendReceipt && Str(msg, "receipt") is { } receipt)
+        {
+            lock (s.FriendDeliveryGate)
+            {
+                if (s.FriendDelivery is not { } pending || pending.Key != receipt) return;
+                _playerDataStore.ConfirmFriendMessages(s.Account!, pending.Ids);
+                s.FriendDelivery = null;
+            }
+            PushQueuedFriendMessages(s);
+            return;
+        }
         if (!TryRequireCommunicationAccess(s, "MsgFriendChat")) return;
         if (!s.TryConsumeRateLimit("friend-chat", capacity: 4, refillPerSecond: 0.75))
         {
@@ -6165,9 +6201,9 @@ public static partial class WebSocketBridge
         }
     }
 
-    private static (bool Online, string Status) PresenceOf(string account)
+    private static (bool Online, string Status) PresenceOf(string account, bool forAdmin = false)
     {
-        if (!TryGetActiveSession(account, out var session)) return (false, "offline");
+        if (!TryGetActiveSession(account, out var session) || (session.Invisible && !forAdmin)) return (false, "offline");
         return (true, StatusOf(session));
     }
 
@@ -6271,33 +6307,6 @@ public static partial class WebSocketBridge
         }
     }
 
-    private static void PushQueuedFriendMessages(WsSession session)
-    {
-        if (!session.IsLoggedIn || session.Account is null) return;
-        try
-        {
-            foreach (var message in _playerDataStore.TakeQueuedFriendMessages(session.Account))
-            {
-                Send(session.SessionId, new
-                {
-                    proto = "MsgFriendChat",
-                    result = true,
-                    id = message.Id,
-                    text = message.Text,
-                    fromAccount = message.FromAccount,
-                    fromName = message.FromName,
-                    toAccount = message.ToAccount,
-                    toName = message.ToName,
-                    sentAt = message.SentAt,
-                });
-            }
-        }
-        catch (Exception ex)
-        {
-            LogErr($"补发好友离线消息失败 {session.Account}: {ex.Message}");
-        }
-    }
-
     private static void SendFriendError(WsSession session, string proto, Exception exception, string fallback)
     {
         var message = exception is PlayerDataValidationException ? exception.Message : fallback;
@@ -6397,9 +6406,9 @@ public static partial class WebSocketBridge
                 var expiresAtUtc = DateTime.UtcNow.AddMinutes(30);
                 var recentGameChat = SnapshotGameChatEvidence(roomId);
                 RecentOpponentContexts[players[0]] = new RecentOpponentContext(
-                    accounts[1], roomId, matchKind.ToString(), turnCount, gameOverReason, recentGameChat, expiresAtUtc);
+                    accounts[0], accounts[1], roomId, matchKind.ToString(), turnCount, gameOverReason, recentGameChat, expiresAtUtc);
                 RecentOpponentContexts[players[1]] = new RecentOpponentContext(
-                    accounts[0], roomId, matchKind.ToString(), turnCount, gameOverReason, recentGameChat, expiresAtUtc);
+                    accounts[1], accounts[0], roomId, matchKind.ToString(), turnCount, gameOverReason, recentGameChat, expiresAtUtc);
             }
         }
         GameChatEvidenceByRoom.TryRemove(roomId, out _);
@@ -6512,7 +6521,7 @@ public static partial class WebSocketBridge
         }
     }
 
-    /// <summary>广播当前在线人数（账号索引中的唯一权威会话数）给所有客户端</summary>
+    /// <summary>玩家只看到公开在线人数，运营历史仍记录去重后的实际人数。</summary>
     private static void BroadcastOnlineCount()
     {
         Interlocked.Increment(ref _onlineBroadcastVersion);
@@ -6526,8 +6535,9 @@ public static partial class WebSocketBridge
                 {
                     deliveredVersion = Volatile.Read(ref _onlineBroadcastVersion);
                     await Task.Delay(500, _cts.Token);
-                    int count = LoggedInCount;
-                    RecordOnlinePlayerCount(count);
+                    var sessions = SnapshotCurrentAccountSessions();
+                    RecordOnlinePlayerCount(sessions.Length);
+                    int count = sessions.Count(x => !x.Invisible);
                     BroadcastAll(new { proto = "MsgOnlineCount", count });
                     if (deliveredVersion == Volatile.Read(ref _onlineBroadcastVersion)) break;
                 }

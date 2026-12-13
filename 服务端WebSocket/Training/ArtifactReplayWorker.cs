@@ -1217,5 +1217,5 @@ internal sealed class MatchReplayArtifactExecutor : IArtifactMatchReplayExecutor
             p0AlwaysPrompt: request.Header.Player0.AlwaysPromptOnLifeReveal,
             p1AlwaysPrompt: request.Header.Player1.AlwaysPromptOnLifeReveal,
             openingSetupAfterFirstPlayerChoice: request.Header.Configuration.OpeningSetupAfterFirstPlayerChoice,
-            ruleset);
+            ruleset, tournamentChooser: request.Header.Configuration.TournamentChooser);
 }

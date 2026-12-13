@@ -9,13 +9,15 @@ namespace GrandUMI.Effects.Scripted;
 ///
 /// 实现：被赋予中的咚!! ≥2 时，自身获得【速攻】，用 ContinuousEffect.GrantKeyword 注册（OnEnterField）。
 /// </summary>
-public class P_001_Luffy : IScriptedEffect
+public class P_001_Luffy : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-001";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

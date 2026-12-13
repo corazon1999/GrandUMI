@@ -15,14 +15,35 @@ namespace GrandUMI.Effects.Scripted;
 ///     受害者须为本卡自身；置换成本为将对方1张活跃角色转为休息，再阻止对应离场。
 ///   - 每回合1次用 TurnOnceUsed 记录。
 /// </summary>
-public class OP07_029_Hawkins : IScriptedEffect
+public class OP07_029_Hawkins : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP07-029";
 
     public bool HandlesTrigger(EffectTrigger t) =>
-        t == EffectTrigger.OnEnterField ||
         t == EffectTrigger.OnAllyWillBeKOd ||
         t == EffectTrigger.OnAllyWillLeaveField;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
+    {
+        var me = ctx.State.Players[ctx.OwnerIndex];
+        var opp = ctx.State.Players[1 - ctx.OwnerIndex];
+        var self = ctx.Source;
+        var selfId = self.Id;
+        int owner = ctx.OwnerIndex;
+
+        ctx.State.ContinuousEffects.RemoveAll(e => e.SourceCardId == selfId.ToString());
+        ctx.State.ContinuousEffects.Add(new ContinuousEffect
+        {
+            SourceCardId = selfId.ToString(),
+            Scope = new ContinuousScope { Side = 0, IncludeLeader = false, IncludeCharacters = true },
+            GrantKeyword = "阻挡者",
+            Predicate = (s, sideIdx, card) =>
+                card.Id == selfId &&
+                sideIdx == owner &&
+                s.Players[owner].Leader.Info.HasKeyword("超新星"),
+        });
+        return Task.CompletedTask;
+    }
 
     public async Task Resolve(EffectContext ctx)
     {
@@ -31,22 +52,6 @@ public class OP07_029_Hawkins : IScriptedEffect
         var self = ctx.Source;
         var selfId = self.Id;
         int owner = ctx.OwnerIndex;
-
-        if (ctx.Trigger == EffectTrigger.OnEnterField)
-        {
-            ctx.State.ContinuousEffects.RemoveAll(e => e.SourceCardId == selfId.ToString());
-            ctx.State.ContinuousEffects.Add(new ContinuousEffect
-            {
-                SourceCardId = selfId.ToString(),
-                Scope = new ContinuousScope { Side = 0, IncludeLeader = false, IncludeCharacters = true },
-                GrantKeyword = "阻挡者",
-                Predicate = (s, sideIdx, card) =>
-                    card.Id == selfId &&
-                    sideIdx == owner &&
-                    s.Players[owner].Leader.Info.HasKeyword("超新星"),
-            });
-            return;
-        }
 
         bool nonKoLeave = ctx.Trigger == EffectTrigger.OnAllyWillLeaveField;
         if (!nonKoLeave &&

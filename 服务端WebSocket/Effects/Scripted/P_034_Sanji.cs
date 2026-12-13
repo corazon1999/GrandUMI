@@ -11,13 +11,15 @@ namespace GrandUMI.Effects.Scripted;
 ///   - 持续条件加力用 ContinuousEffect.PowerDelta=2000，仅作用本卡自身。
 ///   - 条件谓词：本卡被赋予中的咚!! ≥1（【咚!!×1】）、当前为我方回合、我方生命 ≤2。
 /// </summary>
-public class P_034_Sanji : IScriptedEffect
+public class P_034_Sanji : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-034";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

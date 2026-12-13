@@ -11,12 +11,32 @@ namespace GrandUMI.Effects.Scripted;
 /// 实现：登场时注册条件【速攻】持续效果；效果KO与非KO效果离场均可改为本回合力量-2000并阻止离场。
 /// （ST15 联网补全：本卡数据据英文卡表翻译，卡图待补、效果待官方校对。）
 /// </summary>
-public class ST15_005_Ace : IScriptedEffect
+public class ST15_005_Ace : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST15-005";
 
     public bool HandlesTrigger(EffectTrigger t)
-        => t is EffectTrigger.OnEnterField or EffectTrigger.OnAllyWillBeKOd or EffectTrigger.OnAllyWillLeaveField;
+        => t is EffectTrigger.OnAllyWillBeKOd or EffectTrigger.OnAllyWillLeaveField;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
+    {
+        var me = ctx.State.Players[ctx.OwnerIndex];
+        var self = ctx.Source;
+        var selfId = self.Id;
+        int owner = ctx.OwnerIndex;
+
+        ctx.State.ContinuousEffects.RemoveAll(e => e.SourceCardId == selfId.ToString());
+        ctx.State.ContinuousEffects.Add(new ContinuousEffect
+        {
+            SourceCardId = selfId.ToString(),
+            Scope = new ContinuousScope { Side = 0, IncludeLeader = false, IncludeCharacters = true },
+            GrantKeyword = "速攻",
+            Predicate = (s, sideIdx, card) =>
+                card.Id == selfId &&
+                s.Players[owner].Leader.Info.HasKeyword("白胡子海盗团"),
+        });
+        return Task.CompletedTask;
+    }
 
     public async Task Resolve(EffectContext ctx)
     {
@@ -24,21 +44,6 @@ public class ST15_005_Ace : IScriptedEffect
         var self = ctx.Source;
         var selfId = self.Id;
         int owner = ctx.OwnerIndex;
-
-        if (ctx.Trigger == EffectTrigger.OnEnterField)
-        {
-            ctx.State.ContinuousEffects.RemoveAll(e => e.SourceCardId == selfId.ToString());
-            ctx.State.ContinuousEffects.Add(new ContinuousEffect
-            {
-                SourceCardId = selfId.ToString(),
-                Scope = new ContinuousScope { Side = 0, IncludeLeader = false, IncludeCharacters = true },
-                GrantKeyword = "速攻",
-                Predicate = (s, sideIdx, card) =>
-                    card.Id == selfId &&
-                    s.Players[owner].Leader.Info.HasKeyword("白胡子海盗团"),
-            });
-            return;
-        }
 
         bool nonKoLeave = ctx.Trigger == EffectTrigger.OnAllyWillLeaveField;
         if (!nonKoLeave &&

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   cancelPendingAttachDonConfirmation,
@@ -16,6 +17,7 @@ export default function AttachDonConfirmDialog() {
     getPendingAttachDonConfirmation,
     getServerSnapshot,
   );
+  const dialogRef = useDialogFocus(Boolean(pending));
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -38,6 +40,7 @@ export default function AttachDonConfirmDialog() {
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="attach-don-confirm-title"

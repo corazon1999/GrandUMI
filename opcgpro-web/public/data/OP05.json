@@ -54,9 +54,7 @@
     "cost": "3",
     "keyWords": "革命军",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "UC",
@@ -1363,9 +1361,7 @@
     "cost": "1",
     "keyWords": "草帽一伙",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "UC",
@@ -1887,9 +1883,7 @@
     "cost": "1",
     "keyWords": "阿拉巴斯坦王国",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "R",

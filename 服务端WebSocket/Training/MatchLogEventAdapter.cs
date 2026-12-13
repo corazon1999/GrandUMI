@@ -24,7 +24,11 @@ public sealed record ReplayPlayerDeck(
 
 public sealed record ReplayConfiguration(
     bool LeaderKeywordWildcard,
-    bool OpeningSetupAfterFirstPlayerChoice);
+    bool OpeningSetupAfterFirstPlayerChoice)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? TournamentChooser { get; init; }
+}
 
 public sealed record ReplayMatchHeader(
     string MatchId,
@@ -344,13 +348,20 @@ public static class MatchLogEventAdapter
             players[seat] = new ReplayPlayerDeck(seat, deckRaw, alwaysPromptElement.GetBoolean());
         }
 
+        // 首局在开局效果结束后才投骰。只有赛事续局能在开局日志中预先指定选择者。
+        int? tournamentChooser = deferred && firstPlayer == -1
+            && payload.TryGetProperty("matchKind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.ValueEquals("Tournament")
+            && payload.TryGetProperty("startingPlayerChooser", out var choice) && choice.ValueKind == JsonValueKind.Number
+            && choice.TryGetInt32(out var seatIndex) && seatIndex is 0 or 1
+            && payload.TryGetProperty("startingDiceRolls", out var rolls) && rolls.ValueKind == JsonValueKind.Array
+            && rolls.GetArrayLength() == 0 ? seatIndex : null;
         return new ReplayMatchHeader(
             matchId,
             rngSeed,
             firstPlayer,
             players[0]!,
             players[1]!,
-            new ReplayConfiguration(wildcardElement.GetBoolean(), deferred),
+            new ReplayConfiguration(wildcardElement.GetBoolean(), deferred) { TournamentChooser = tournamentChooser },
             identity);
     }
 

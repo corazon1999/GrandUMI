@@ -18,7 +18,8 @@ public static class ActionValidator
     public static Result CanChooseFirstPlayer(GameState s, int playerIdx, bool _)
     {
         if (s.StartingPlayerChosen) return Fail("先后手已经确定");
-        if (s.StartingPlayerChooser != playerIdx) return Fail("本次骰点胜者才可选择先后手");
+        if (s.StartingPlayerChooser != playerIdx) return Fail(s.MatchKind == MatchKind.Tournament && s.StartingDiceRounds.Count == 0
+            ? "请等待拥有选择权的选手决定先后手" : "本次骰点胜者才可选择先后手");
         return OkResult;
     }
 

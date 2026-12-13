@@ -676,6 +676,25 @@ public sealed class PlayerDataStoreTests : IDisposable
     }
 
     [Fact]
+    public void FriendMessageQueue_确认前重连补发且收件人隔离()
+    {
+        var store = CreateStore();
+        store.Login("Alice");
+        store.Login("Bob");
+        store.SendFriendRequest("Alice", "Bob");
+        store.SendFriendRequest("Bob", "Alice");
+        store.QueueFriendMessage("Alice", "Bob", "m1", "第一条", 100);
+        Assert.Single(store.PendingFriendMessages("Bob"));
+        store.ConfirmFriendMessages("Alice", ["m1"]);
+        var reconnected = CreateStore();
+        Assert.Single(reconnected.PendingFriendMessages("Bob"));
+        reconnected.QueueFriendMessage("Alice", "Bob", "m2", "新消息", 101);
+        reconnected.ConfirmFriendMessages("Bob", ["m1"]);
+        reconnected.ConfirmFriendMessages("Bob", ["m1"]);
+        Assert.Equal("m2", Assert.Single(reconnected.PendingFriendMessages("Bob")).Id);
+    }
+
+    [Fact]
     public void FriendMessageQueue_离线消息持久化并按发送顺序一次性取出()
     {
         var store = CreateStore();

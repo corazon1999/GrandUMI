@@ -174,7 +174,7 @@ public class PromptSystem : IPromptService
                     throw new OptionalEffectDeclinedException();
                 }
 
-                QueueResolvedLog(playerIdx, kind, text, ans.Chosen, extra, sourceNumber);
+                QueueResolvedLog(playerIdx, kind, text, ans.Chosen, extra, sourceNumber, src?.Id);
                 // 普通日志快照请求：若后续还有公开、出牌或下一次 Prompt，会自然合并进对应快照；
                 // 若效果在此结束，则在当前批次结束时至少下发这一条选择日志。
                 _engine.Broadcast("EffectChoice");
@@ -286,9 +286,10 @@ public class PromptSystem : IPromptService
     }
 
     private void QueueResolvedLog(int playerIdx, string kind, string text, IReadOnlyList<string> chosen,
-        Dictionary<string, object?>? extra, string? sourceNumber)
+        Dictionary<string, object?>? extra, string? sourceNumber, Guid? sourceId)
     {
         var labels = new List<string>();
+        Dictionary<int, Guid>? fieldIds = null;
         bool hasHiddenCard = false;
         var detailViewers = new HashSet<int> { playerIdx };
         string publicText = "";
@@ -316,6 +317,8 @@ public class PromptSystem : IPromptService
             var located = FindCardByIdAnyZone(_engine.State, value);
             if (located is not null)
             {
+                if (located.Zone is "leader" or "character" or "stage")
+                    (fieldIds ??= new())[labels.Count] = located.Card.Id;
                 labels.Add($"{located.Card.Info.Number} {located.Card.Info.Name}");
                 hasHiddenCard |= !located.IsPublic;
                 if (!located.IsPublic) detailViewers.Add(located.Owner);
@@ -339,6 +342,8 @@ public class PromptSystem : IPromptService
             kind,
             text,
             sourceNumber = sourceNumber ?? "",
+            sourceId,
+            fieldIds,
             labels = labels.ToArray(),
             detailVisibility = hasHiddenCard ? "restricted" : "public",
             detailViewers = detailViewers.ToArray(),

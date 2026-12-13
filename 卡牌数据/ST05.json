@@ -207,8 +207,7 @@
     "keyWords": "FILM/新生海军",
     "counter": "",
     "effectTags": [
-      "ActivatedMain",
-      "OnEnterField"
+      "ActivatedMain"
     ],
     "abilities": [],
     "effectEvent": "",

@@ -11,13 +11,15 @@ namespace GrandUMI.Effects.Scripted;
 ///   - 条件式持续赋予关键词，用 ContinuousEffect.GrantKeyword 注册（OnEnterField）。
 ///   - Predicate：仅授予自身（c.Id==selfId），且我方场上存在自身以外的《山贼》角色。
 /// </summary>
-public class OP13_009_Dadan : IScriptedEffect
+public class OP13_009_Dadan : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP13-009";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

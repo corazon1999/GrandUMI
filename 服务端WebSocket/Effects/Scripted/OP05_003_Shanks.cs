@@ -8,17 +8,19 @@ namespace GrandUMI.Effects.Scripted;
 /// 我方场上存在此角色以外的力量 7000 或更高的角色的场合，此角色获得【速攻】效果。
 ///
 /// 实现说明：
-///   - 条件持续关键词，用 ContinuousEffect.GrantKeyword 注册（OnEnterField 注册，离场自动清理）。
+///   - 条件持续关键词，用 ContinuousEffect.GrantKeyword 注册（独立静态入口注册，离场自动清理）。
 ///   - "力量 7000 或更高的角色" 取当前力量 s.CurrentPowerOf（含持续效果）；
 ///     遍历我方领袖与角色，排除本卡自身。
 /// </summary>
-public class OP05_003_Shanks : IScriptedEffect
+public class OP05_003_Shanks : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP05-003";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

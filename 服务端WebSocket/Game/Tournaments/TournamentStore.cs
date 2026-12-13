@@ -7,7 +7,7 @@ using GrandUMI.Persistence;
 namespace GrandUMI.Game.Tournaments;
 
 /// <summary>每场赛事作为一个事务聚合持久化；所有推进均重新检查数据库中的权威状态。</summary>
-public sealed class TournamentStore
+public sealed partial class TournamentStore
 {
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly string _connectionString;
@@ -22,6 +22,11 @@ public sealed class TournamentStore
             PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS tournaments (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, document TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS tournament_status ON tournaments(json_extract(document, '$.status'));
+            CREATE INDEX IF NOT EXISTS tournament_public_results ON tournaments(
+              COALESCE(json_extract(document,'$.actualStartedAt'),json_extract(document,'$.startsAt')) DESC, id)
+              WHERE json_extract(document,'$.status')='completed'
+                AND json_extract(document,'$.archivedAt') IS NULL
+                AND json_extract(document,'$.resultVisibility') IN ('results','decks');
             CREATE TABLE IF NOT EXISTS tournament_commands (actor TEXT NOT NULL, request_id TEXT NOT NULL, tournament_id TEXT NOT NULL,
               PRIMARY KEY(actor,request_id));
             CREATE TABLE IF NOT EXISTS tournament_disconnect_grace (room_id TEXT PRIMARY KEY, p0 INTEGER NOT NULL, p1 INTEGER NOT NULL);
@@ -32,6 +37,7 @@ public sealed class TournamentStore
               UNIQUE(account,tournament_id,kind,operation_id));
             """;
         command.ExecuteNonQuery();
+        InitializeEventTables(connection);
     }
 
     private SqliteConnection Open() { var connection = new SqliteConnection(_connectionString); connection.Open(); return connection; }
@@ -102,6 +108,10 @@ public sealed class TournamentStore
             WHERE EXISTS (
                 SELECT 1 FROM json_each(t.document, '$.rounds') r, json_each(r.value, '$.tables') m
                 WHERE json_extract(m.value, '$.roomId')=$room
+                   OR EXISTS (
+                       SELECT 1 FROM json_each(m.value, '$.games') g
+                       WHERE json_extract(g.value, '$.roomId')=$room
+                   )
             ) ORDER BY t.rowid DESC LIMIT 1
             """;
         command.Parameters.AddWithValue("$room", roomId);
@@ -132,6 +142,7 @@ public sealed class TournamentStore
         actor = actor.Trim(); Require(actor.Length > 0, "请先登录。");
         var at = now ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         Require(request.RequestId.Length is > 0 and <= 100, "缺少有效操作编号，请刷新后重试。");
+        var code = PrepareEventCode(request);
         lock (_gate)
         {
             using var connection = Open(); using var tx = connection.BeginTransaction();
@@ -153,6 +164,7 @@ public sealed class TournamentStore
                 Require(pending.Count(t => Same(t.Owner, actor)) < 3, "最多同时保留3份待审核申请。");
                 t = new Tournament { Owner = actor, OwnerName = displayName, CreatedAt = at };
                 Configure(t, request, at);
+                ConfigureEventRules(connection, tx, t, request, code);
             }
             else
             {
@@ -167,6 +179,7 @@ public sealed class TournamentStore
                     case "edit":
                         Require(Same(t.Owner, actor) && t.Rounds.Count == 0 && t.Status != "cancelled", "只能修改自己尚未开赛的申请。");
                         Configure(t, request, at); t.Status = "pending";
+                        ConfigureEventRules(connection, tx, t, request, code);
                         break;
                     case "approve":
                     case "reject":
@@ -189,6 +202,8 @@ public sealed class TournamentStore
                         Require(!CanJudge(t, actor, false), "赛事管理员和裁判不能参加自己管理的赛事，请安排独立人员。");
                         Require(deck is not null, "请选择已保存的云端卡组。");
                         Require(validatedRegistrationFormat is null || t.Format == validatedRegistrationFormat, "赛事卡池已变化，请刷新后重新提交卡组。");
+                        VerifyEventCode(connection, tx, t, code);
+                        RequireEligibleLeader(t, deck!.Leader);
                         var member = t.Entrants.FirstOrDefault(e => Same(e.Account, actor));
                         Require(member?.Status != "disqualified", "你已被移出本场赛事，不能重新报名。");
                         if (member is null) { member = new() { Account = actor, Name = displayName, Order = t.Entrants.Count, RegisteredAt = at }; t.Entrants.Add(member); }
@@ -233,6 +248,13 @@ public sealed class TournamentStore
                             && t.RegistrationOpensAt < request.RegistrationClosesAt && request.RegistrationClosesAt <= request.StartsAt - 300_000,
                             "开赛时间须在将来一年内，报名截止须晚于开放报名且早于开赛至少5分钟；立即开赛请使用开启首轮。");
                         t.StartsAt = request.StartsAt; t.RegistrationClosesAt = request.RegistrationClosesAt;
+                        t.EventRules.StartFailure = null;
+                        break;
+                    case "scheduleStart":
+                        Require(CanHost(t, actor, admin) && t.Status == "approved" && round is null, "只有主办方可以设置定时开赛。");
+                        Require(request.AutoStart.HasValue && (!request.AutoStart.Value || t.StartsAt > at), "请先调整计划开赛时间。");
+                        t.EventRules.AutoStart = request.AutoStart == true;
+                        t.EventRules.StartFailure = null;
                         break;
                     case "openRound":
                         Require(manager || round is null && CanHost(t, actor, admin), "没有开启轮次的权限。");
@@ -245,6 +267,8 @@ public sealed class TournamentStore
                             var roster = t.Entrants.Where(e => e.Status == "registered" && e.CheckedIn).ToArray();
                             Require(roster.Length >= 2, $"至少需要2名有效签到选手才能开赛，当前{roster.Length}人。");
                             Require(request.ConfirmStart, "请二次确认实际签到人数、提前或未满员开赛及赛程。");
+                            foreach (var entrant in roster) RequireEligibleLeader(t, entrant.Deck.Leader);
+                            t.EventRules.StartFailure = null;
                             var activeAccounts = roster.Select(e => e.Account).ToHashSet(StringComparer.OrdinalIgnoreCase);
                             var ongoing = ReadMany(connection, tx, "SELECT document FROM tournaments WHERE json_extract(document, '$.status') IN ('swiss','cut')");
                             Require(!ongoing.Any(other => other.Id != t.Id && other.Entrants.Any(e => e.Status == "active" && activeAccounts.Contains(e.Account))), "部分选手正在参加其他赛事，暂不能开赛。");
@@ -252,7 +276,7 @@ public sealed class TournamentStore
                             foreach (var entrant in t.Entrants.Where(e => e.Status == "waitlist"))
                             { entrant.Status = "removed"; entrant.CheckedIn = false; entrant.LeaveReason = "开赛时未递补，未纳入参赛名单"; }
                             t.StartedEntrantCount = roster.Length; t.ActualStartedAt = at;
-                            t.Status = "swiss";
+                            t.Status = t.SwissRounds == 0 ? "cut" : "swiss";
                         }
                         OpenRound(t, request.AllowRepeat, Text(request.Reason, 500, "配对说明"), at);
                         break;
@@ -268,7 +292,11 @@ public sealed class TournamentStore
                         Require(seat.Status == "blocked" || seat.Status == "waiting" && at <= round.PublishedAt + 300_000, "本桌已开始、已结束或超过落座时间。");
                         seatedEntrant!.MissedRounds = 0;
                         if (isFirstSeat) seat.Seated0 = true; else seat.Seated1 = true;
-                        if (seat.Seated0 && seat.Seated1) { seat.Status = "starting"; seat.RoomId ??= Guid.NewGuid().ToString("N")[..12]; seat.StartedAt = at; seat.DeadlineAt = null; seat.TimeoutNotifiedAt = null; seat.Reason = ""; }
+                        if (seat.Seated0 && seat.Seated1)
+                        {
+                            seat.Status = "starting"; seat.RoomId ??= Guid.NewGuid().ToString("N")[..12]; seat.Reason = "";
+                            if (seat.Games.Count == 0) { seat.StartedAt = at; seat.DeadlineAt = null; seat.TimeoutNotifiedAt = null; }
+                        }
                         break;
                     case "adjustTableTime":
                         Require(manager && round is { Status: "live" } && t.Status is "swiss" or "cut", "仅赛事管理员可调整当前进行中轮次的单桌计时。");
@@ -322,6 +350,13 @@ public sealed class TournamentStore
                         Finish(correcting, request.Outcome, Text(request.Reason, 500, "改判原因", true), actor, at);
                         RefreshRound(t);
                         break;
+                    case "publishResults":
+                    case "publishResultsWithDecks":
+                    case "hideResults":
+                    case "shareAwardDeck":
+                    case "hideAwardDeck":
+                        ChangeResultVisibility(t, actor, admin, request.Action);
+                        break;
                     case "announce":
                         Require(manager || Same(t.Owner, actor), "没有发布赛事公告的权限。");
                         t.Announcement = Text(request.Announcement, 2000, "赛事公告", true); break;
@@ -347,6 +382,7 @@ public sealed class TournamentStore
                         if (archive == t.ArchivedAt.HasValue) { changed = false; break; }
                         Text(request.Reason, 500, "归档操作原因", true);
                         t.ArchivedAt = archive ? at : null;
+                        if (archive) t.ResultVisibility = "private";
                         break;
                     default: throw new InvalidOperationException("未知赛事操作。");
                 }
@@ -355,11 +391,14 @@ public sealed class TournamentStore
             {
                 t.Revision++;
                 t.Audit.Add(new(at, actor, request.Action, request.Action switch {
+                    "scheduleStart" => t.EventRules.AutoStart ? "启用定时开赛" : "关闭定时开赛",
+                    "openRound" when request.AutomaticStart => $"按主办方安排定时开赛，实际{t.StartedEntrantCount}人",
                     "settle" or "correct" or "adjudicate" => $"{request.TableId} {request.Outcome} {request.Reason}",
                     "adjustTableTime" => $"{request.TableId} 剩余{request.RemainingSeconds}秒（0为不限时） {request.Reason}",
                     "removeEntrant" => $"{request.TargetAccount} {(request.WithdrawEntrant ? "代办退赛" : "移出赛事")} {request.Reason}",
                     "reschedule" => $"开赛{t.StartsAt} 报名截止{t.RegistrationClosesAt} {request.Reason}",
-                    "openRound" when t.Rounds.Count == 1 => $"实际{t.StartedEntrantCount}人，{t.SwissRounds}轮瑞士轮，{t.CutSize}强",
+                    "openRound" when t.Rounds.Count == 1 && t.SwissRounds == 0 => $"实际{t.StartedEntrantCount}人，纯单败，{t.CutSize - t.StartedEntrantCount}人轮空，BO{t.BestOf}",
+                    "openRound" when t.Rounds.Count == 1 => $"实际{t.StartedEntrantCount}人，{t.SwissRounds}轮瑞士轮，{t.CutSize}强，BO{t.BestOf}",
                     _ => request.Reason }));
                 if (penaltyAccount is not null) ChangeReputation(connection, tx, penaltyAccount, t.Id, "withdraw", actor.ToUpperInvariant() + ":" + request.RequestId, -15, "签到后退赛", at);
                 Save(connection, tx, t);
@@ -375,7 +414,9 @@ public sealed class TournamentStore
     private static void Configure(Tournament t, TournamentCommand r, long now)
     {
         Require(IsCapacityValid(r.Capacity), "人数必须为8、16、32、64、128或256人。");
-        Require(r.SwissRounds is null or >= 3 and <= 9, "瑞士轮轮次必须为3至9轮。");
+        Require(r.BestOf is null or 1 or 3, "请选择一局定胜负或三局两胜。");
+        Require(r.SwissRounds is null or 0 or >= 3 and <= 9, "请选择纯单败或3至9轮瑞士轮。");
+        Require(r.SwissRounds != 0 || r.CutSize is null, "纯单败由全部签到选手参赛，无需设置出轮人数。");
         Require(r.CutSize is null or 1 or 2 or 4 or 8 or 16 or 32, "出轮人数必须为1、2、4、8、16或32人。");
         Require(r.CutSize is null || r.CutSize <= r.Capacity, "出轮人数不能超过赛事人数上限。");
         Require(r.Format is "standard" or "wild", "请选择标准或超限卡池。");
@@ -384,6 +425,7 @@ public sealed class TournamentStore
         t.Name = Text(r.Name, 60, "赛事名称", true); t.Description = Text(r.Description, 4000, "赛事简介");
         t.Capacity = r.Capacity; t.Format = r.Format; t.RegistrationOpensAt = r.RegistrationOpensAt; t.RegistrationClosesAt = r.RegistrationClosesAt; t.StartsAt = r.StartsAt;
         t.ConfiguredSwissRounds = r.SwissRounds; t.ConfiguredCutSize = r.CutSize;
+        t.BestOf = r.BestOf ?? t.BestOf;
         t.Rewards = Text(r.Rewards, 1000, "奖励说明"); t.Managers = Accounts(r.Managers); t.Judges = Accounts(r.Judges);
         Require(t.Managers.Count > 0, "请填写至少一个赛事管理员账号。");
     }
@@ -421,6 +463,7 @@ public sealed class TournamentStore
     public static string EndToken(Tournament t, string actor) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{t.DrawSeed}:{t.Id}:{t.Revision}:{t.CurrentRound?.Number}:{actor.ToUpperInvariant()}:end")));
     private static void Save(SqliteConnection c, SqliteTransaction tx, Tournament t)
     {
+        PruneEventSubscriptions(c, tx, t);
         if (t.Status == "completed")
             foreach (var member in t.Entrants.Where(e => e.Status is "active" or "eliminated" && t.Rounds.Any(r => r.Tables.Any(m => m.Confirmed && !m.ExitAdjusted && m.Outcome is "p0" or "p1" && m.Player1 is not null && (Same(m.Player0, e.Account) || Same(m.Player1, e.Account))))))
                 ChangeReputation(c, tx, member.Account, t.Id, "complete", "complete", 5, "正常完成赛事", t.CurrentRound?.Tables.Max(m => m.ConfirmedAt ?? t.CreatedAt) ?? t.CreatedAt);
@@ -519,7 +562,8 @@ public sealed class TournamentStore
 
     public static List<TournamentStanding> Standings(Tournament t)
     {
-        var tables = t.Rounds.Where(r => r.Stage == "swiss").SelectMany(r => r.Tables).Where(m => m.Confirmed).ToArray();
+        var singleElimination = t.ConfiguredSwissRounds == 0;
+        var tables = t.Rounds.Where(r => singleElimination || r.Stage == "swiss").SelectMany(r => r.Tables).Where(m => m.Confirmed).ToArray();
         var data = t.Entrants.Where(e => e.Status is "active" or "eliminated" or "withdrawn" or "disqualified" && t.Rounds.Count > 0 || t.Rounds.Count == 0 && e.Status == "registered").Select(e =>
         {
             var games = tables.Where(m => Same(m.Player0, e.Account) || Same(m.Player1, e.Account)).ToArray();
@@ -532,8 +576,10 @@ public sealed class TournamentStore
         var omw = data.ToDictionary(d => d.Member.Account, d => d.Opponents.Length == 0 ? .33 : d.Opponents.Average(o => rates.GetValueOrDefault(o, .33)), StringComparer.OrdinalIgnoreCase);
         var sorted = data.Select(d => new { d.Member, d.Wins, d.Byes, d.Losses, Omw = omw[d.Member.Account], Oomw = d.Opponents.Length == 0 ? .33 : d.Opponents.Average(o => omw.GetValueOrDefault(o, .33)) })
             .OrderByDescending(d => d.Wins).ThenByDescending(d => d.Omw).ThenByDescending(d => d.Oomw).ThenBy(d => DrawOrder(t.DrawSeed, d.Member.Account)).ToArray();
-        return sorted.Select((d, i) => new TournamentStanding(d.Member.Account, d.Member.Name, d.Wins, d.Wins, d.Losses, d.Byes, d.Omw, d.Oomw, i + 1, d.Member.Status,
+        var result = sorted.Select((d, i) => new TournamentStanding(d.Member.Account, d.Member.Name, d.Wins, d.Wins, d.Losses, d.Byes, d.Omw, d.Oomw, i + 1, d.Member.Status,
             t.Status == "completed" ? Placement(t, d.Member.Account, i + 1) : null)).ToList();
+        if (!singleElimination || t.Status != "completed") return result;
+        return result.OrderBy(s => s.Placement).Select(s => s with { Rank = s.Placement ?? s.Rank }).ToList();
     }
     private static int Placement(Tournament t, string account, int swissRank)
     {
@@ -601,7 +647,10 @@ public sealed class TournamentStore
             }
             else
             {
-                var qualifiers = standings.Where(s => active.Contains(s.Account)).Take(t.CutSize).Select(s => s.Account).ToArray();
+                // 首轮开赛时名单已经转为参赛状态，尚无瑞士排名，直接按固定种子抽签。
+                var qualifiers = t.SwissRounds == 0
+                    ? active.OrderBy(account => DrawOrder(t.DrawSeed, account)).ToArray()
+                    : standings.Where(s => active.Contains(s.Account)).Take(t.CutSize).Select(s => s.Account).ToArray();
                 foreach (var member in t.Entrants.Where(e => e.Status == "active" && !qualifiers.Contains(e.Account, StringComparer.OrdinalIgnoreCase))) member.Status = "eliminated";
                 if (t.CutSize == 1) { t.Champion = qualifiers.Single(); t.Status = "completed"; return; }
                 var seeds = new List<int> { 1, 2 };

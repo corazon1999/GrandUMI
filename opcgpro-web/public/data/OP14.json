@@ -227,9 +227,7 @@
     "cost": "2",
     "keyWords": "德莱斯罗兹/超新星/巴尔托俱乐部",
     "counter": "2000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "UC",
@@ -1910,9 +1908,7 @@
     "cost": "5",
     "keyWords": "巴洛克工作室",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",

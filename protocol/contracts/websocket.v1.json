@@ -6,6 +6,7 @@
     "unknownProtocolPolicy": "server-rejects-and-logs"
   },
   "clientToServer": [
+    "MsgAccountDeletion",
     "MsgActivateRuleset",
     "MsgAddAccount",
     "MsgAdminApproval",
@@ -14,6 +15,7 @@
     "MsgAdminOperations",
     "MsgAdminPlayerSearch",
     "MsgAdminPlayerUpdate",
+    "MsgBindDonLineup",
     "MsgBugReport",
     "MsgCancelMatch",
     "MsgCancelRoom",
@@ -80,6 +82,7 @@
     "MsgPlayerSafety",
     "MsgPracticeControl",
     "MsgPrivilegedAudit",
+    "MsgProfileInsights",
     "MsgPromptResponse",
     "MsgPublishDeckPlaza",
     "MsgRankSnapshot",
@@ -110,6 +113,7 @@
     "MsgUploadCardBack"
   ],
   "serverToClient": [
+    "MsgAccountDeletion",
     "MsgActionRejected",
     "MsgAdminApproval",
     "MsgAdminHexCatalog",
@@ -139,6 +143,7 @@
     "MsgEnterMatch",
     "MsgEnterPractice",
     "MsgFriendCancel",
+    "MsgFriendCardChanged",
     "MsgFriendChat",
     "MsgFriendList",
     "MsgFriendlyLeft",
@@ -186,6 +191,7 @@
     "MsgPlayerSafety",
     "MsgPracticeControl",
     "MsgPrivilegedAudit",
+    "MsgProfileInsights",
     "MsgPublishDeckPlaza",
     "MsgQqAccessDenied",
     "MsgRankResult",
@@ -208,6 +214,7 @@
     "MsgTournament",
     "MsgTournamentClock",
     "MsgTournamentNotice",
+    "MsgTournamentSeries",
     "MsgTransmit",
     "MsgUpdateBattleReportSettings",
     "MsgUpdatePs",
@@ -220,6 +227,7 @@
   },
   "criticalMessages": {
     "clientToServer": {
+      "MsgAccountDeletion": ["proto", "requestId", "action", "account", "mode", "revision", "currentPassword", "confirmation", "accepted"],
       "MsgUpdateBattleReportSettings": ["proto", "showRankedBattleReports"],
       "MsgEnterMatch": ["proto", "deck", "queueKind"],
       "MsgEquipSeasonTitle": ["proto", "requestId", "title"],
@@ -242,6 +250,7 @@
       "MsgRequestState": ["proto"]
     },
     "serverToClient": {
+      "MsgAccountDeletion": ["proto", "requestId", "result", "logStr", "state", "mode", "revision", "dueAt", "serverNow"],
       "MsgLogin": ["proto", "showRankedBattleReports"],
       "MsgUpdateBattleReportSettings": ["proto", "result", "account", "showRankedBattleReports"],
       "MsgEquipSeasonTitle": ["proto", "requestId", "result", "profiles", "snapshots"],

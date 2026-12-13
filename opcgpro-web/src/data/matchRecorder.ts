@@ -4,7 +4,7 @@
  * 由 GameProtocol 在每收到一份玩家视角 MsgGameState 时调用 onSnapshot()。
  * 职责：
  *   - 按 tick 去重并每 16 帧异步写入 IndexedDB（重连/Resync 重发同 tick 不重复）
- *   - tick 明显回退 → 视为新对局开始，重置缓冲
+ *   - 对局身份或开局事件划分录制会话，忽略同局过期帧
  *   - 收到 isGameOver 快照 → 组装 MatchMeta 并连同快照流落盘 IndexedDB（仅落一次）
  *
  * 只记录 viewerKind==="player" 的对局（观战不记）。回放页直接驱动 gameStore，
@@ -25,6 +25,9 @@ const SNAPSHOT_CHUNK_SIZE = 16;
 
 interface Session {
   id: string;
+  roomId?: string;
+  matchId?: string | null;
+  failed: boolean;
   startedAt: number;
   pendingSnapshots: MsgGameState[];
   nextChunkIndex: number;
@@ -35,10 +38,14 @@ interface Session {
 }
 
 let current: Session | null = null;
+let recordingSequence = 0;
 
 function startSession(gs: MsgGameState): Session {
   return {
-    id: `${Date.now()}_${gs.opponent?.name || "opp"}`,
+    id: `${Date.now()}_${++recordingSequence}_${gs.opponent?.name || "opp"}`,
+    roomId: gs.roomId,
+    matchId: gs.cinematic?.matchId,
+    failed: false,
     startedAt: Date.now(),
     pendingSnapshots: [],
     nextChunkIndex: 0,
@@ -75,7 +82,12 @@ function finalize(s: Session, last: MsgGameState): void {
   }
 
   flushChunk(s);
-  enqueueWrite(s, () => saveMatchMeta(meta));
+  // 任意块失败都撤销这次本地录制，避免残片被当成一局完整回放。
+  enqueueWrite(s, async () => {
+    if (s.failed) return deleteMatch(s.id);
+    try { await saveMatchMeta(meta); }
+    catch (error) { await deleteMatch(s.id); throw error; }
+  });
 }
 
 function flushChunk(s: Session): void {
@@ -91,6 +103,7 @@ function enqueueWrite(s: Session, write: () => Promise<void>) {
     .catch(() => {})
     .then(write)
     .catch((e) => {
+      s.failed = true;
       console.warn("[matchRecorder] 保存对局失败:", e);
     });
 }
@@ -104,16 +117,17 @@ export const matchRecorder = {
   onSnapshot(gs: MsgGameState): void {
     if (gs.viewerKind !== "player") return;
     const tick = gs.tick ?? 0;
-    if (current?.saved && gs.isGameOver && tick === current.maxTick) return;
-
-    // 新对局判定：尚无会话，或 tick 明显回退（新房间引擎从 0 重新计数）
-    if (!current || (current.saved && tick <= current.maxTick) || tick + 1 < current.maxTick) {
+    if (!current || (current.roomId && gs.roomId && current.roomId !== gs.roomId) ||
+        (current.matchId && gs.cinematic?.matchId && current.matchId !== gs.cinematic.matchId)) {
       if (current && !current.saved) discardIncomplete(current);
       current = startSession(gs);
     }
 
+    current.roomId ??= gs.roomId;
+    current.matchId ??= gs.cinematic?.matchId;
+    if (current.saved) return;
     // 重连 Resync 可能重复最后一个 tick；已落盘帧不可原地覆盖，直接忽略等价重复。
-    if (tick <= current.maxTick) return;
+    if (tick < current.maxTick || (tick === current.maxTick && !gs.isGameOver)) return;
     current.pendingSnapshots.push(gs);
     current.snapshotCount++;
     current.maxTick = tick;
@@ -124,7 +138,7 @@ export const matchRecorder = {
     }
   },
 
-  /** 测试/手动复位（一般无需调用，新对局靠 tick 回退自动识别）。 */
+  /** 明确开局时切换录制会话，支持复用同一房间的连续对战。 */
   reset(): void {
     if (current && !current.saved) discardIncomplete(current);
     current = null;

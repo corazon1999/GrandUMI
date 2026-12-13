@@ -7,12 +7,14 @@ namespace GrandUMI.Effects.Scripted;
 /// ST02-014 X·德雷克（角色）
 /// 【咚!!×1】【我方的回合中】此角色处于休息状态的场合，我方拥有《超新星》或《海军》特征的领袖和角色力量+1000。（持续）
 /// </summary>
-public class ST02_014_Drake : IScriptedEffect
+public class ST02_014_Drake : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST02-014";
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

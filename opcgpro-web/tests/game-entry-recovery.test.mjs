@@ -19,6 +19,7 @@ function protocolFixture() {
   };
   const game = { resets: 0, resetGame() { this.resets++; }, setMode(value) { this.mode = value; } };
   const dependencies = {
+    "@/data/matchRecorder": { matchRecorder: { reset() { game.recordingReset = true; } } },
     "./TournamentClient": { registerTournamentProtocols() {}, clearTournamentClock() {} },
     "./NetManager": { NetManager: { resetGameStateBaseline() {} } },
     "./eventBus": { eventBus: { on: (name, handler) => handlers.set(name, handler) } },
@@ -52,6 +53,7 @@ test("匹配成功后会话存储写入失败仍能收到开局并发起入场",
   assert.equal(f.net.navigateTo, "/game");
   assert.equal(f.game.mode, "Player");
   assert.equal(f.game.resets, 1);
+  assert.equal(f.game.recordingReset, true);
 });
 
 test("匹配类型的可选缓存失败不阻断匹配成功状态", () => {
@@ -136,6 +138,7 @@ function providerFixture(pathname, navigateTo = "/game", search = "") {
   const useNetStore = selector => selector(net);
   useNetStore.getState = () => net;
   const dependencies = {
+    "@/data/matchRecorder": { matchRecorder: { reset() { game.recordingReset = true; } } },
     react: { useEffect: effect => effects.push(effect) },
     "react/jsx-runtime": { jsx() {}, jsxs() {} },
     "next/navigation": { usePathname: () => pathname, useRouter: () => ({

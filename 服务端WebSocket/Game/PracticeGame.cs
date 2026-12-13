@@ -16,7 +16,7 @@ internal sealed class PracticeGame(
     private readonly string _roomId = $"practice-{Guid.NewGuid():N}";
     private readonly int _seed = RandomNumberGenerator.GetInt32(int.MaxValue);
     private readonly CancellationTokenSource _closed = new();
-    private readonly List<MatchReplay.ActionEntry> _steps = [];
+    private readonly PracticeHistory _history = new();
     private GameEngine? _engine;
     private int _busy;
     private int _revision;
@@ -52,8 +52,9 @@ internal sealed class PracticeGame(
 
     internal async Task StartAsync()
     {
-        _engine = await BuildAsync(0);
+        _engine = await BuildAsync(_history.Current);
         FocusSeat(_engine.State, followTurn: true);
+        _history.Select(_history.Current, Seat, terminal: false);
     }
 
     internal void SelectSeat(int seat)
@@ -62,15 +63,30 @@ internal sealed class PracticeGame(
         Seat = seat;
     }
 
-    internal async Task RewindAsync(int step)
+    internal async Task ControlAsync(int revision, string? operation, int value)
     {
-        if (step < 0 || step > _steps.Count) throw new ArgumentException("回溯步骤超出范围");
-        if (step == _steps.Count) return;
+        if (revision != _revision) throw new ArgumentException("练习牌桌已更新，请重新选择节点");
+        switch (operation)
+        {
+            case "seat": SelectSeat(value); break;
+            case "rewind": await RewindAsync(value); break;
+            case "switchNode": await SwitchAsync(_history.Lookup(value)); break;
+            default: throw new ArgumentException("练习操作无效");
+        }
+    }
+
+    internal Task RewindAsync(int step) => SwitchAsync(_history.Ancestor(step));
+
+    private async Task SwitchAsync(PracticeHistory.Node target)
+    {
+        if (target == _history.Current) return;
+        // 重放失败或取消时保留原引擎、当前节点和座位。
+        var rebuilt = await BuildAsync(target);
         var previous = _engine;
-        _engine = await BuildAsync(step);
-        _steps.RemoveRange(step, _steps.Count - step);
+        _engine = rebuilt;
+        Seat = target.NextSeat;
+        _history.Select(target, Seat, rebuilt.State.IsGameOver);
         CloseEngine(previous);
-        FocusSeat(_engine.State, followTurn: true);
     }
 
     internal async Task<string?> ApplyAsync(int revision, string action, JsonElement data)
@@ -79,6 +95,8 @@ internal sealed class PracticeGame(
         if (action.StartsWith("Debug", StringComparison.Ordinal)) return "练习对局不支持调试指令";
 
         var engine = _engine ?? throw new InvalidOperationException("练习尚未开始");
+        var error = _history.Prepare(engine.State, Seat, action, data, out var target);
+        if (error != null) return error;
         var previousTurn = engine.State.TurnCount;
         var previousPhase = engine.State.Phase;
         var promptId = action == "PromptResponse" ? engine.State.PendingPrompt?.PromptId : null;
@@ -91,13 +109,13 @@ internal sealed class PracticeGame(
         }
         catch when (!_closed.IsCancellationRequested)
         {
-            _engine = await BuildAsync(_steps.Count);
+            _engine = await BuildAsync(_history.Current);
             CloseEngine(engine);
             throw;
         }
-        _steps.Add(new MatchReplay.ActionEntry(Seat, action, data));
         FocusSeat(engine.State, followTurn: engine.State.TurnCount != previousTurn
             || (engine.State.Phase == Phase.Main && previousPhase != Phase.Main));
+        _history.Select(target!, Seat, engine.State.IsGameOver);
         return null;
     }
 
@@ -125,8 +143,9 @@ internal sealed class PracticeGame(
         snapshot["practice"] = new JsonObject
         {
             ["seat"] = Seat,
-            ["step"] = _steps.Count,
+            ["step"] = _history.Current.Step,
             ["revision"] = _revision,
+            ["tree"] = _history.Snapshot(),
         };
         return snapshot;
     }
@@ -137,8 +156,10 @@ internal sealed class PracticeGame(
         if (Volatile.Read(ref _busy) == 0) CloseEngine(_engine);
     }
 
-    private async Task<GameEngine> BuildAsync(int step)
+    private async Task<GameEngine> BuildAsync(PracticeHistory.Node target)
     {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        budget.CancelAfter(TimeSpan.FromSeconds(20));
         var engine = new GameEngine(
             _roomId,
             ("practice-1", "一号位", firstDeck),
@@ -152,19 +173,25 @@ internal sealed class PracticeGame(
         {
             engine.State.SuppressExternalProfileLookups = true;
             engine.BeginOpeningSequence();
-            await engine.WaitSettledForReplayAsync(15_000, null, _closed.Token);
+            await engine.WaitSettledForReplayAsync(15_000, null, budget.Token);
 
-            for (var index = 0; index < step; index++)
+            var step = 0;
+            foreach (var entry in target.Path())
             {
-                _closed.Token.ThrowIfCancellationRequested();
-                var entry = _steps[index];
+                budget.Token.ThrowIfCancellationRequested();
+                step++;
                 var promptId = entry.Action == "PromptResponse" ? engine.State.PendingPrompt?.PromptId : null;
                 if (!engine.HandleAction(entry.PlayerIndex, entry.Action, entry.Data))
-                    throw new InvalidOperationException($"无法重建练习的第 {index + 1} 步");
-                await engine.WaitSettledForReplayAsync(15_000, promptId, _closed.Token);
+                    throw new InvalidOperationException($"无法重建练习的第 {step} 步");
+                await engine.WaitSettledForReplayAsync(15_000, promptId, budget.Token);
             }
 
             return engine;
+        }
+        catch (OperationCanceledException) when (!_closed.IsCancellationRequested && budget.IsCancellationRequested)
+        {
+            CloseEngine(engine);
+            throw new TimeoutException("重建练习路线超时，已保留原局面");
         }
         catch
         {

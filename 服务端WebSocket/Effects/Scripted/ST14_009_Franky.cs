@@ -7,12 +7,14 @@ namespace GrandUMI.Effects.Scripted;
 /// ST14-009 弗兰奇（角色）
 /// 【咚!!×1】【对方的回合中】我方场上存在费用为6或更高的角色的场合，此角色不会因对方的效果而被KO，且力量+2000。（持续）
 /// </summary>
-public class ST14_009_Franky : IScriptedEffect
+public class ST14_009_Franky : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST14-009";
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var selfId = ctx.Source.Id;
         int owner = ctx.OwnerIndex;

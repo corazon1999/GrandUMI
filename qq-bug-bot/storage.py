@@ -4245,7 +4245,11 @@ def set_status(feedback_id: int, status: str, note: str | None = None) -> bool:
             )
         # 主条目状态变更时,带动挂在它名下的重复子条一起变(一次修复,全部闭环)
         conn.execute(
-            "UPDATE feedback SET status = ? WHERE dup_of = ?", (status, feedback_id)
+            """WITH RECURSIVE children(id) AS (
+                   SELECT id FROM feedback WHERE dup_of = ?
+                   UNION SELECT f.id FROM feedback f JOIN children c ON f.dup_of = c.id
+               ) UPDATE feedback SET status = ? WHERE id IN (SELECT id FROM children)""",
+            (feedback_id, status)
         )
         conn.commit()
         return cur.rowcount > 0
@@ -4259,6 +4263,7 @@ def set_dup(feedback_id: int, main_id: int) -> bool:
     并拒绝自指与成环。返回是否命中了 feedback_id。
     """
     with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         if main_id in (0, feedback_id):
             cur = conn.execute(
                 "UPDATE feedback SET dup_of = NULL WHERE id = ?", (feedback_id,)
@@ -4281,10 +4286,23 @@ def set_dup(feedback_id: int, main_id: int) -> bool:
                 raise ValueError("检测到循环重复指向,已拒绝")
             seen.add(root)
             root = r[0]
+        else:
+            raise ValueError("重复链过深，请检查合并关系")
         if root == feedback_id:
             raise ValueError("不能把条目标记为自身下游的重复")
         cur = conn.execute(
-            "UPDATE feedback SET dup_of = ? WHERE id = ?", (root, feedback_id)
+            "UPDATE feedback SET dup_of = ?, status = (SELECT status FROM feedback WHERE id = ?) WHERE id = ?",
+            (root, root, feedback_id),
+        )
+        # 将子树一次性挂到根条目，保留每条原有备注和来源。
+        conn.execute(
+            """WITH RECURSIVE related(id) AS (
+                   SELECT id FROM feedback WHERE dup_of = ?
+                   UNION SELECT f.id FROM feedback f JOIN related r ON f.dup_of = r.id
+               )
+               UPDATE feedback SET dup_of = ?, status = (SELECT status FROM feedback WHERE id = ?)
+               WHERE id IN (SELECT id FROM related)""",
+            (feedback_id, root, root),
         )
         conn.commit()
         return cur.rowcount > 0

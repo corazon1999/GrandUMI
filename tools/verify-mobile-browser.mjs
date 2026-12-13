@@ -499,6 +499,7 @@ try {
   await verifyFeedbackPrompts(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyNamiPlacement(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyDonAttack(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
+  await verifyDonAttack(await desktop.newPage(), baseUrl, { width: 1440, height: 900 }, true);
   await verifyLifeOrder(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await verifyCardImageDetails(await desktop.newPage(), baseUrl, { width: 1440, height: 900 });
   await desktop.close();
@@ -523,6 +524,7 @@ try {
     await verifyFeedbackPrompts(await actualContext.newPage(), baseUrl, viewport);
     await verifyNamiPlacement(await actualContext.newPage(), baseUrl, viewport);
     await verifyDonAttack(await actualContext.newPage(), baseUrl, viewport);
+    await verifyDonAttack(await actualContext.newPage(), baseUrl, viewport, true);
     await verifyLifeOrder(await actualContext.newPage(), baseUrl, viewport);
     await verifyCardImageDetails(await actualContext.newPage(), baseUrl, viewport);
     await actualPage.goto(`${baseUrl}/layout-verification/card-playability`, { waitUntil: "domcontentloaded" });

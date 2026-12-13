@@ -501,9 +501,7 @@
     "cost": "4",
     "keyWords": "超新星/卡里布海盗团",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [
       "阻挡者"
     ],
@@ -634,8 +632,7 @@
     "effectTags": [
       "OnCharLeaveField",
       "OnAllyWillBeKOd",
-      "OnAllyWillLeaveField",
-      "OnEnterField"
+      "OnAllyWillLeaveField"
     ],
     "abilities": [],
     "effectEvent": "",
@@ -656,9 +653,7 @@
     "cost": "2",
     "keyWords": "动物",
     "counter": "2000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",

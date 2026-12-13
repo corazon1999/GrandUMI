@@ -1,6 +1,7 @@
 import { ALL_SET_NAMES } from "@/data/cardSets";
 import { parseCardColors, sharesCardColor } from "@/lib/colorMap";
 import { normalizeAttackAttributes } from "@/lib/attackAttributeEffects";
+import { createCardMatcher, type AdvancedFilters, type SearchSources } from "./advancedCardSearch";
 import { cardSetReleaseRank, isSubscriptOneHiddenByDefault } from "./cardCatalogRules.mjs";
 import type { CardData } from "@/types/card";
 
@@ -41,9 +42,10 @@ export interface CardSearchFilters {
   filterShowSub1: boolean;
   /** 仅显示拥有生命【触发】效果的卡牌。 */
   filterHasTrigger?: boolean;
+  advanced?: AdvancedFilters;
 }
 
-interface CardSearchOptions {
+interface CardSearchOptions extends SearchSources {
   allowedSets?: string[] | null;
   leaderColor?: string | null;
   /** 图鉴的“全部类型”需要包含领航；组卡普通模式则排除领航。 */
@@ -134,7 +136,7 @@ export function filterAndSortCards(
     filterHasTrigger = false,
   } = filters;
   const isLeaderMode = filterType === "Leader";
-  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const matches = createCardMatcher(searchQuery, filters.advanced, options);
   const selectedColors = new Set(filterColors);
 
   return cards
@@ -163,20 +165,10 @@ export function filterAndSortCards(
         normalizeAttackAttributes(filterProperty)[0],
       )) return false;
       if (filterRarity && card.rarity !== filterRarity) return false;
-      if (filterCost !== null && card.cost !== filterCost) return false;
+      if (filterCost !== null && (card.type === "Leader" || card.cost !== filterCost)) return false;
       if (!isLeaderMode && filterType && card.type !== filterType) return false;
 
-      if (
-        normalizedQuery &&
-        !card.name.toLocaleLowerCase().includes(normalizedQuery) &&
-        !card.number.toLocaleLowerCase().includes(normalizedQuery) &&
-        !card.keyWords.some((keyword) =>
-          keyword.toLocaleLowerCase().includes(normalizedQuery),
-        )
-      ) {
-        return false;
-      }
-      return true;
+      return matches(card);
     })
     .sort(options.sortComparator ?? compareCards);
 }

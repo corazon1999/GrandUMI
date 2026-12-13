@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ShipWheel, UserRound } from "lucide-react";
+import { ShipWheel, Trophy, UserRound } from "lucide-react";
+import { resultsHref } from "@/lib/tournamentResults";
 import type { HomeUpdates } from "@/data/changelog";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -167,6 +168,9 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
     <LayoutPreviewFrame mode={mode} fillMobileViewport>
       <div data-guest-home className={"flex h-full min-w-0 flex-col [padding-bottom:var(--layout-safe-bottom,0px)] [padding-left:var(--layout-safe-left,0px)] [padding-right:var(--layout-safe-right,0px)] [padding-top:max(var(--layout-safe-top,0px),var(--global-announcement-height,0px))] " + styles.workbench}>
         <SiteHeader active={view === "builder" ? "deck" : view} actions={navigation} guest>
+          <Link href={resultsHref()} prefetch={false} aria-label="公开赛果" title="公开赛果" className={PORT_BUTTON}>
+            <Trophy size={18} aria-hidden="true" /><span className="hidden @[768px]:inline">公开赛果</span>
+          </Link>
           {restoring ? (
             <div className="flex items-center gap-2 text-sm font-bold">
               <span role="status">{canRetry ? "登录恢复待重试" : "正在恢复登录…"}</span>

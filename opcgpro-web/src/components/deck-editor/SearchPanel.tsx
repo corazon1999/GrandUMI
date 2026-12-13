@@ -9,44 +9,51 @@ import { parseCardColors } from "@/lib/colorMap";
 import { normalizeAttackAttributes } from "@/lib/attackAttributeEffects";
 import type { CardData } from "@/types/card";
 import { useDeckStore } from "@/store/deckStore";
+import { advancedChips, advancedOptions, isAdvancedKey, rangeValue, TYPE_NAMES, type AdvancedFilters, type RangeName } from "@/lib/advancedCardSearch";
+import DeckAdvancedSearch from "./DeckAdvancedSearch";
 import styles from "./Builder.module.css";
 
-const typeNames = { Leader: "领袖", Character: "角色", Event: "事件", Stage: "场地" };
+const numericFacet = (name: RangeName) => (card: CardData) => {
+  const value = rangeValue(card, name);
+  return value === undefined ? [] : [String(value)];
+};
 const facets = {
   颜色: (c: CardData) => parseCardColors(c.color),
-  类型: (c: CardData) => [typeNames[c.type]],
-  费用: (c: CardData) => c.type === "Leader" ? [] : [String(c.cost)],
-  战力: (c: CardData) => [String(c.power)],
+  类型: (c: CardData) => [TYPE_NAMES[c.type]],
+  费用: numericFacet("费用"),
+  战力: numericFacet("战力"),
   属性: (c: CardData) => normalizeAttackAttributes(c.property),
   稀有度: (c: CardData) => [c.rarity],
-  反击: (c: CardData) => [String(c.counter)],
+  反击: numericFacet("反击"),
   角标: (c: CardData) => [String(c.subscript)],
   关键词: (c: CardData) => c.abilities,
   特征: (c: CardData) => c.keyWords,
   卡集: (c: CardData) => [c.number.split("-")[0]],
 };
 export type Facet = keyof typeof facets;
-export type Filters = Partial<Record<Facet, string[]>>;
+export type Filters = Partial<Record<Facet, string[]>> & AdvancedFilters;
 export function cleanFilters(value: Filters): Filters {
-  return Object.fromEntries(Object.entries(value).filter(([key]) => Object.hasOwn(facets, key)));
+  return Object.fromEntries(Object.entries(value).filter(([key]) => Object.hasOwn(facets, key) || isAdvancedKey(key)));
 }
 export function matchesFacets(card: CardData, filters: Filters) {
+  // 特征和关键词也从共用入口判断，保留草稿中已有的多选值。
   return (Object.keys(filters) as Facet[]).every(key =>
-    !filters[key]?.length || facets[key](card).some(value => filters[key]?.includes(value)));
+    isAdvancedKey(key) || !filters[key]?.length || facets[key](card).some(value => filters[key]?.includes(value)));
 }
 
 export function facetOptions(cards: CardData[]) {
-  return Object.fromEntries((Object.keys(facets) as Facet[]).map(key => {
+  const basic = Object.fromEntries((Object.keys(facets) as Facet[]).filter(key => !isAdvancedKey(key)).map(key => {
     const values = new Set(cards.flatMap(facets[key]).filter(Boolean));
     return [key, [...values].sort((a, b) => a.localeCompare(b, "zh-CN", { numeric: true }))];
   })) as Record<Facet, string[]>;
+  return { ...basic, ...advancedOptions(cards) };
 }
 
 interface Props {
   draftStatus: string;
   filters: Filters;
   setFilters: (value: Filters) => void;
-  options: Record<Facet, string[]>;
+  options: ReturnType<typeof facetOptions>;
   leaderMode: boolean;
   count: number;
   onLeaderMode: (pick: boolean) => void;
@@ -85,7 +92,8 @@ export default function SearchPanel({ draftStatus, filters, setFilters, options,
   }, [open]);
   const leaderColors = leader ? parseCardColors(leader.color) : [];
   const selected = (key: Facet) => key === "类型" && leaderMode ? ["领袖"] : filters[key] ?? [];
-  const activeCount = Object.values(filters).reduce((n, values) => n + values.length, 0) + Number(leaderMode) + Number(filterHasTrigger);
+  const activeCount = Object.entries(filters).reduce((n, [key, values]) => n + (isAdvancedKey(key) ? 0 : values.length), 0)
+    + advancedChips(filters).length + Number(leaderMode) + Number(filterHasTrigger);
   function toggle(key: Facet, value: string) {
     if (key === "类型" && value === "领袖") {
       onLeaderMode(!leaderMode);
@@ -93,7 +101,12 @@ export default function SearchPanel({ draftStatus, filters, setFilters, options,
       return;
     }
     const values = filters[key] ?? [];
-    setFilters({ ...filters, [key]: values.includes(value) ? values.filter(v => v !== value) : [...values, value] });
+    const next = { ...filters, [key]: values.includes(value) ? values.filter(v => v !== value) : [...values, value] };
+    if (key === "特征") {
+      next.排除特征 = filters.排除特征?.filter(v => v !== value) ?? [];
+      if (!next.特征?.length) delete next.特征匹配;
+    }
+    setFilters(next);
   }
   function clear() {
     setFilters({});
@@ -115,13 +128,16 @@ export default function SearchPanel({ draftStatus, filters, setFilters, options,
     <div ref={root} className={styles.filters} data-deck-search-panel>
       <div className={styles.search}>
         <Search size={15} aria-hidden="true"/>
-        <input type="search" aria-label="搜索构筑牌池" placeholder="按卡名、卡号或特征搜索…" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}/>
+        <input type="search" aria-label="搜索构筑牌池" placeholder="卡名、卡号、特征或效果…" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}/>
         <button aria-label="展开或收起筛选" aria-expanded={expanded} aria-controls="deck-mobile-filters" onClick={() => { setExpanded(!expanded); setOpen(null); }} className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-xs font-semibold">
           <SlidersHorizontal size={15}/>
           {activeCount > 0 && <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-on-primary">{activeCount}</span>}
         </button>
       </div>
       {expanded && <div id="deck-mobile-filters" className={styles.chips}>
+        {/* 高级搜索沿用原筛选状态，切换组卡页签及恢复草稿时一并生效。 */}
+        <DeckAdvancedSearch filters={filters} onChange={setFilters} options={options} count={count}
+          trigger={filterHasTrigger} onTriggerChange={setFilterHasTrigger}/>
         {(Object.keys(facets) as Facet[]).map(key => {
           const values = key === "类型" ? ["领袖", "角色", "事件", "场地"]
             : key === "颜色" && leader && !leaderMode ? leaderColors : options[key];
@@ -132,6 +148,8 @@ export default function SearchPanel({ draftStatus, filters, setFilters, options,
               {key}{chosen.length > 0 && <b>{chosen.length}</b>}<ChevronDown size={12}/>
             </button>
             {open === key && <div className={styles.popover} role="group" aria-label={key + "筛选"}>
+              {key === "特征" && <label><input type="checkbox" checked={!!filters.特征匹配?.includes("全部")} className="accent-primary"
+                onChange={e => setFilters({ ...filters, 特征匹配: e.target.checked ? ["全部"] : [] })}/>同时包含所选特征</label>}
               {values.length > 15 && <input autoFocus placeholder={"查找" + key} value={term} onChange={e => setTerm(e.target.value)} />}
               {values.filter(v => v.toLowerCase().includes(term.toLowerCase())).map(v =>
                 <label key={v}><input type="checkbox" checked={chosen.includes(v)} className="accent-primary"

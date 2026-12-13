@@ -1,0 +1,148 @@
+.page {
+  height: 100%;
+  min-width: 0;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--wash);
+  font-size: 14px;
+  container-type: inline-size;
+  scrollbar-gutter: stable;
+}
+.container { max-width: 1450px; margin-inline: auto; padding: 16px clamp(12px, 2.5%, 36px) 36px; }
+.header, .row, .notice, .preset { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.header {
+  justify-content: space-between;
+  padding: 16px 24px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  color: white;
+  background:
+    repeating-radial-gradient(circle at 76% 250%, #ffffff14 0 1px, transparent 2px 18px),
+    linear-gradient(122deg, var(--cover-deep), var(--brand-fill) 74%, var(--cover));
+}
+.header small { font-weight: 700; font-size: 12px; letter-spacing: .15em; color: #ffde97; }
+.header h1 { font-weight: 950; font-size: 28px; line-height: 1.25; margin-top: 3px; }
+.page h2 { font-size: 18px; font-weight: 850; margin-right: auto; overflow-wrap: anywhere; }
+.row > span, .notice, .side p { color: var(--muted-ink); font-size: 13px; line-height: 1.65; }
+.notice { margin: 8px 0 14px; }
+.page button, .page :is(select,input), .share :is(input,button) {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  padding: 7px 12px;
+  border-radius: 7px;
+  min-height: 36px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.page select { max-width: 100%; }
+.page input { flex: 1 1 135px; }
+.page button:not(:disabled), .share button { cursor: pointer; }
+.page button:not(:disabled):hover, .share button:hover { border-color: var(--brand); background-color: var(--brand-tint); }
+.page :focus-visible, .share :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.page button:disabled { opacity: .48; cursor: default; }
+.page button.primary, .share button { background: var(--brand-fill); color: white; border-color: var(--brand-fill); }
+.page button.primary:not(:disabled):hover, .share button:hover { background: var(--cover); }
+.tierBody, .donBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 32%, 465px);
+  gap: 18px;
+  align-items: start;
+}
+.board { border: 2px solid #251f34; background: var(--paper); border-radius: 10px; overflow: hidden; }
+.tier { display: grid; grid-template-columns: 132px minmax(0,1fr); min-height: 112px; }
+.tier + .tier { border-top: 2px solid #251f34; }
+.rank { display: grid; align-content: center; justify-items: center; gap: 5px; padding: 6px; color: #231e31; }
+.rank strong { font-size: 21px; overflow-wrap: anywhere; text-align: center; }
+.rank input {
+  width: 100%;
+  text-align: center;
+  background: #ffffff35;
+  color: #231e31;
+  border: 1px solid #0002;
+  font-size: 20px;
+  font-weight: 900;
+  padding: 3px;
+}
+.rank button { min-height: 28px; width: 33px; background: transparent; border-color: transparent; color: #231e31; font-size: 17px; padding: 0; }
+.rank button:not(:disabled):hover { background-color: #ffffff80; border-color: #0004; }
+.tray, .candidates { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; }
+.tray > span { color: var(--muted-ink); margin: auto; font-size: 13px; }
+.tier[data-over="true"] .tray, .pool[data-over="true"] { background: var(--brand-tint); box-shadow: inset 0 0 0 2px var(--brand); }
+.pool, .side {
+  position: sticky;
+  top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  border-radius: 10px;
+  max-height: max(370px, calc(100dvh - 255px));
+  overflow: auto;
+}
+.pool input { background-color: var(--wash); border-radius: 24px; }
+.candidates { align-content: start; overflow: auto; padding: 3px; gap: 8px; }
+.page .tile {
+  min-width: 0;
+  width: 65px;
+  font-size: 11px;
+  padding: 2px;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  background: transparent;
+  line-height: 1.2;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+.page .tile[draggable="true"] { cursor: grab; }
+.page .tile[aria-pressed="true"], .page .donGrid button[aria-pressed="true"] {
+  color: white;
+  background: var(--brand-fill);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--brand);
+}
+.page .tile[aria-pressed="true"]:hover, .page .donGrid button[aria-pressed="true"]:hover { background: var(--cover); }
+.art {
+  display: grid;
+  place-items: center;
+  width: 59px;
+  aspect-ratio: 5/7;
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--wash);
+  color: var(--ink);
+}
+.art img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: contain; pointer-events: none; }
+.art span { position: absolute; inset: 4px; display: grid; place-items: center; }
+.share { display: grid; gap: 12px; text-align: center; }
+.share svg { max-width: 100%; height: auto; justify-self: center; }
+.donBody { grid-template-columns: minmax(0,1fr) minmax(290px,28%); }
+.donGrid { display: grid; gap: clamp(6px, 1cqw, 14px); grid-template-columns: repeat(5,minmax(0,1fr)); margin: 12px 0 20px; }
+.donGrid button { padding: 4px; font-size: 13px; line-height: 1.65; }
+.donGrid:not(.slots) button > span:first-child { max-width: 126px; margin-inline: auto; }
+.donGrid button > span:last-child { display: block; padding: 3px 0 0; }
+.slots, .mini { display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); gap: 5px; }
+.mini { gap: 2px; margin-block: 3px; }
+.side { max-height: none; }
+.side output { font-size: 13px; color: var(--brand); }
+.side h2:not(:first-child) { border-top: 1px solid var(--rule); width: 100%; padding-top: 14px; }
+.side input { width: 100px; flex: 1 1 80px; }
+.preset { flex-wrap: nowrap; }
+.preset > button:first-child { flex: 1; overflow-wrap: anywhere; padding: 5px; }
+@container (max-width: 960px) {
+  .slots { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .tier { grid-template-columns: 114px minmax(0,1fr); }
+}
+@container (max-width: 760px) {
+  .tierBody, .donBody { grid-template-columns: 1fr; }
+  .pool, .side { position: static; }
+  .pool { max-height: 420px; }
+  .header { padding: 14px; }
+  .header h1 { font-size: 22px; }
+  .donGrid button { font-size: 12px; }
+}

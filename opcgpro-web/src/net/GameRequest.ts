@@ -7,7 +7,7 @@
  */
 
 import { NetManager } from "./NetManager";
-import type { MsgBase, MsgFriendChat, MsgGameAction, MsgLeaveGameChat, MsgPromptResponse, MsgRequestState, GameActionType } from "@/types/net";
+import type { MsgBase, MsgFriendChat, MsgGameAction, MsgLeaveGameChat, MsgPracticeControl, MsgPromptResponse, MsgRequestState, GameActionType } from "@/types/net";
 import { useGameStore } from "@/store/gameStore";
 import { useSettingsStore } from "@/store/settingsStore";
 
@@ -44,6 +44,16 @@ function markActionSent(requestId: string, action: string) {
   if (typeof performance === "undefined") return;
   const startedAt = performance.now();
   pendingLatencies.set(requestId, { requestId, action, startedAt });
+  if (typeof window !== "undefined") {
+    const room = useGameStore.getState().roomId;
+    const verify = () => {
+      const state = useGameStore.getState();
+      if (state.pendingRequestId !== requestId || state.roomId !== room) return;
+      NetManager.recoverPendingAction();
+      window.setTimeout(verify, 7000);
+    };
+    window.setTimeout(verify, 6000);
+  }
   for (const [id, pending] of pendingLatencies) {
     if (startedAt - pending.startedAt > 60_000) pendingLatencies.delete(id);
   }
@@ -77,9 +87,7 @@ export function completeRejectedActionLatency(requestId: string | null | undefin
 
 function completeLatency(requestId: string | null | undefined, suffix: string) {
   if (typeof performance === "undefined") return;
-  const pending = requestId
-    ? pendingLatencies.get(requestId)
-    : pendingLatencies.values().next().value as PendingLatency | undefined;
+  const pending = requestId ? pendingLatencies.get(requestId) : undefined;
   if (!pending) return;
 
   pendingLatencies.delete(pending.requestId);
@@ -96,9 +104,10 @@ function sendNow(
   optimistic?: () => void,
 ) {
   const store = useGameStore.getState();
-  store.setPending(true);
-  optimistic?.();
+  if (store.isPending || store.isGameOver) return false;
   const requestId = createRequestId();
+  store.setPending(true, requestId);
+  optimistic?.();
   const sent = NetManager.send({
     proto: "MsgGameAction",
     action,
@@ -147,6 +156,8 @@ export function confirmPendingAttachDon() {
   if (!pending) return false;
   pendingAttachDonConfirmation = null;
   notifyPendingAttachDonConfirmation();
+  const state = useGameStore.getState();
+  if (state.isGameOver || state.mode !== "Player" || !state.currentTurn || state.pendingPrompt || state.battle) return false;
   return submitAttachDon(pending.targetId, pending.count);
 }
 
@@ -166,13 +177,21 @@ export function clearPendingAttachDonState() {
 }
 
 export const GameRequest = {
-  /** 准备确认只更新传输状态，不属于卡牌动作，也不改变操作棋钟。 */
-  practiceControl: (operation: "seat" | "rewind" | "leave", value?: number) => {
-    const sent = NetManager.send({ proto: "MsgPracticeControl", operation, value } as MsgBase);
-    if (sent && operation !== "leave") useGameStore.getState().setPending(true);
+  practiceControl: (operation: MsgPracticeControl["operation"], value?: number) => {
+    const store = useGameStore.getState();
+    if (!store.practice || (operation !== "leave" && store.isPending)) return false;
+    const control: MsgPracticeControl = {
+      proto: "MsgPracticeControl", operation, value, practiceRevision: store.practice.revision,
+    };
+    const sent = NetManager.send(control);
+    if (sent && operation !== "leave") {
+      clearPendingAttachDonState();
+      store.setPending(true);
+    }
     return sent;
   },
 
+  /** 准备确认只更新传输状态，不属于卡牌动作，也不改变操作棋钟。 */
   prepared: (roomId: string) => NetManager.send({ proto: "MsgGamePrepared", roomId } as MsgBase),
   /** 开局骰点胜者选择自己先手或后手。 */
   chooseFirstPlayer: (goFirst: boolean) => send("ChooseFirstPlayer", { goFirst }),
@@ -272,7 +291,7 @@ export const GameRequest = {
   /** 响应服务器发起的 Prompt */
   respondPrompt: (promptId: string, chosen: string[], requestId: string) => {
     const store = useGameStore.getState();
-    store.setPending(true);
+    store.setPending(true, requestId);
     const sent = NetManager.send({
       proto: "MsgPromptResponse", promptId, chosen, requestId, practiceRevision: store.practice?.revision,
     } as MsgPromptResponse);

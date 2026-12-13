@@ -1,30 +1,50 @@
 "use client";
 
 import descriptions from "@/data/cardEffects.zh-CN.json";
+import { useCardReading } from "@/hooks/useCardReading";
+import { useLanguage } from "@/i18n/LanguageProvider";
+import { cardLanguages } from "@/lib/cardReading";
+import { translateCardText } from "@/lib/cardEffectTranslation";
+import type { CardData } from "@/types/card";
 
 const effects: Readonly<Record<string, string | undefined>> = descriptions;
 
-/**
- * 卡牌主效果正文：外层 CardEffectText 已负责行间距，这里不再带外边距。
- * 空字符串是「无效果」；没有说明文本是「暂无效果说明」。
- */
-export default function CardMainEffect({
-  number,
-  effect,
-  hasTrigger,
-}: {
-  number: string;
-  effect: string;
-  hasTrigger: boolean;
-}) {
-  const text = effect || effects[number];
-  if (!text) {
-    if (hasTrigger) return null;
-    return <p data-card-effect-text className="text-sm leading-relaxed text-effect-muted">{text === "" ? "无效果" : "暂无效果说明"}</p>;
-  }
+const labels = {
+  "zh-CN": { effect: "效果文本", trigger: "触发", translated: "站内译文", fallback: "暂无译文，回退至简中", missing: "暂无效果说明" },
+  ja: { effect: "効果", trigger: "トリガー", translated: "非公式訳", fallback: "未翻訳・簡体字で表示", missing: "効果の説明は未収録です" },
+  en: { effect: "Effect", trigger: "Trigger", translated: "Unofficial translation", fallback: "No translation · showing Simplified Chinese", missing: "Effect text unavailable" },
+};
+const none = {
+  "zh-CN": "无效果", "zh-TW": "無效果", en: "No effect", ja: "効果なし",
+  fr: "Sans effet", ko: "효과 없음", th: "ไม่มีเอฟเฟกต์",
+};
+
+/** 空字符串是明确的无效果，缺少条目才是未收录。触发与正文分别回退，避免漏掉生命触发。 */
+export default function CardMainEffect({ card, compact }: { card: CardData; compact: boolean }) {
+  const { locale } = useLanguage();
+  const requested = useCardReading(state => state.effect);
+  const text = labels[locale];
+  const main = translateCardText(card.effectEvent.trim() || effects[card.number], requested);
+  const trigger = translateCardText(card.trigger.trim().replace(/^【触发】\s*/, ""), requested);
+  const body = `whitespace-pre-wrap break-words leading-relaxed text-effect-fg ${compact ? "text-xs line-clamp-6" : "text-sm sm:text-base"}`;
+  const note = (line: typeof main) => line.fallback ? text.fallback
+    : line.text && line.language !== "zh-CN" ? `${text.translated} · ${cardLanguages[line.language]}` : "";
   return (
-    <p data-card-effect-text className="whitespace-pre-wrap break-words font-body text-body-md leading-relaxed text-effect-fg sm:text-base">
-      {text}
-    </p>
+    <div data-no-i18n className="flex min-w-0 flex-col gap-2">
+      {(main.text || !trigger.text) && (
+        <div className="flex flex-col gap-1">
+          <h4 className="text-[11px] font-semibold text-effect-muted">{[text.effect, note(main)].filter(Boolean).join(" · ")}</h4>
+          <p data-card-effect-text lang={main.text ? main.language : main.text === "" ? requested : locale} className={body}>
+            {main.text === "" ? none[requested] : main.text ?? text.missing}
+          </p>
+        </div>
+      )}
+      {trigger.text && (
+        <div data-card-trigger-text className="flex flex-col gap-1">
+          <span className="text-[11px] font-semibold text-effect-accent">{[text.trigger, note(trigger)].filter(Boolean).join(" · ")}</span>
+          <p lang={trigger.language} className={body}>{trigger.text}</p>
+        </div>
+      )}
+    </div>
   );
 }

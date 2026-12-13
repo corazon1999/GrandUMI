@@ -7,11 +7,11 @@ namespace GrandUMI.Effects.Scripted;
 /// ST05-010 泽法（角色）
 /// 当此角色与拥有属性(打)的角色战斗时，本回合中，此角色力量+3000。（持续，战斗条件）
 /// </summary>
-public class ST05_010_Zephyr : IScriptedEffect
+public class ST05_010_Zephyr : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST05-010";
     public bool HandlesTrigger(EffectTrigger t)
-        => t == EffectTrigger.OnEnterField || t == EffectTrigger.ActivatedMain;
+        => t == EffectTrigger.ActivatedMain;
 
     public async Task Resolve(EffectContext ctx)
     {
@@ -25,6 +25,10 @@ public class ST05_010_Zephyr : IScriptedEffect
             AtomicOps.AddPowerThisTurn(ctx.Source, 2000);
             return;
         }
+    }
+
+    public Task RegisterFieldStatic(EffectContext ctx)
+    {
         var selfId = ctx.Source.Id;
         ctx.State.ContinuousEffects.RemoveAll(e => e.SourceCardId == selfId.ToString());
         ctx.State.ContinuousEffects.Add(new ContinuousEffect
@@ -54,5 +58,6 @@ public class ST05_010_Zephyr : IScriptedEffect
                 return foe is not null && foe.HasProperty("打");
             },
         });
+        return Task.CompletedTask;
     }
 }

@@ -12,13 +12,15 @@ namespace GrandUMI.Effects.Scripted;
 ///   - Predicate 限定仅本卡自身、且自身被赋予中的咚!!≥2 时授予。
 ///   - 贴咚数用 PlayerState.AttachedDonCount(Guid) 取。
 /// </summary>
-public class OP14_011_Bartolomeo : IScriptedEffect
+public class OP14_011_Bartolomeo : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP14-011";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

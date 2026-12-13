@@ -81,6 +81,7 @@ export interface MsgPublicPlayerIdentities extends MsgBase {
 export interface MsgSecret extends MsgBase {
   proto: "MsgSecret";
   vesion?: string;   // 客户端版本号（发送）
+  supportsFriendReceipt?: boolean;
   supportsStateDelta?: boolean; // 客户端声明支持 MsgGameStateDelta
   supportsOpeningPreparation?: boolean;
   Secret?: string;   // 服务器返回的 AES 密钥
@@ -436,6 +437,10 @@ export interface MsgAckSeasonTitleNotice extends MsgBase {
 export interface MsgEnterBotMatch extends MsgBase {
   proto: "MsgEnterBotMatch";
   deck: string;
+  difficulty?: "normal" | "hard" | "expert";
+  timed?: boolean;
+  opponentDeck?: string;
+  opponentDeckName?: string;
   deckName?: string;
   goFirst?: boolean;   // 单人测试先后手：true=人类先手(默认)，false=后手
   result?: boolean;
@@ -592,10 +597,34 @@ export interface MsgGamePrepared extends MsgBase {
   roomId: string;
 }
 
+export interface MsgPracticeControl extends MsgBase {
+  proto: "MsgPracticeControl";
+  operation: "seat" | "rewind" | "switchNode" | "leave";
+  value?: number;
+  practiceRevision: number;
+}
+
 export interface PracticeSnapshot {
   seat: 0 | 1;
   step: number;
   revision: number;
+  tree?: {
+    version: number;
+    current: number;
+    maxNodes: number;
+    bytes: number;
+    maxBytes: number;
+    nodes: PracticeNode[];
+  };
+}
+
+export interface PracticeNode {
+  id: number;
+  parent: number | null;
+  step: number;
+  seat: 0 | 1 | null;
+  label: string;
+  terminal: boolean;
 }
 
 export interface MsgGameStart extends MsgBase {
@@ -687,6 +716,7 @@ export interface MsgLeaveGameChat extends MsgBase {
 // 好友实时私聊。客户端只发送 toAccount/text；服务端校验好友关系后向双方回显完整消息。
 export interface MsgFriendChat extends MsgBase {
   proto: "MsgFriendChat";
+  receipt?: string;
   toAccount?: string;
   text?: string;
   result?: boolean;
@@ -1165,6 +1195,8 @@ export interface PlayerSnapshot {
   cardBackId?: string;
   /** 该玩家卡组公开的卡面选择；旧回放缺失时使用正画。 */
   spriteMap?: Record<string, string>;
+  /** 每个字符对应区域内一张咚卡的款式编号，旧快照保持默认外观。 */
+  donFaces?: Record<"deck" | "active" | "rest" | "attached", string> | null;
   handCardIds?: string[];     // 仅自己有内容；用于本地拖动排序时维持同名牌身份
   handCardNumbers: string[];  // 仅自己有内容
   handCardCosts: number[];    // 每张手牌的有效费用（含静态减费），仅自己有内容；对手为空
@@ -1324,6 +1356,13 @@ export interface GameCinematicSnapshot {
   terminal: GameCinematicTerminalEvent | null;
 }
 
+/** 日志中的公开场上实例。slot 是行内卡号的序号，只有卡名时按卡名计。 */
+export interface LogCardReference {
+  slot: number;
+  id: string;
+  number: string;
+}
+
 /** 服务器 → 双方：权威游戏状态快照 */
 export interface MsgGameState extends MsgBase {
   practice?: PracticeSnapshot;
@@ -1394,6 +1433,8 @@ export interface MsgGameState extends MsgBase {
   logLine?: string;
   /** 本次快照附带的全部操作日志；用于一次效果结算中连续记录多个选择。 */
   logLines?: string[];
+  /** 与 logLines 逐行对齐，旧快照缺失时仅保留文本和卡号大图。 */
+  logCardRefs?: LogCardReference[][];
   /** 自上一份快照以来进入解析的卡牌效果；按实际结算顺序排列。 */
   effectActivations?: EffectActivationSnapshot[];
   /** 仅终局玩家快照携带，用于回放时明示双方手牌与生命区。 */
@@ -1438,6 +1479,7 @@ export interface EffectActivationSnapshot {
 /** 客户端 → 服务器：响应 Prompt */
 export interface MsgPromptResponse extends MsgBase {
   proto: "MsgPromptResponse";
+  practiceRevision?: number;
   promptId: string;
   chosen: string[];   // 卡 ID 列表，长度 ∈ [minChoose, maxChoose]
   requestId?: string;
@@ -1547,6 +1589,7 @@ export interface MsgRateLimited extends MsgBase {
 /** 客户端 → 服务器：游戏动作请求 */
 export interface MsgGameAction extends MsgBase {
   proto: "MsgGameAction";
+  practiceRevision?: number;
   action: GameActionType;
   data: Record<string, unknown>;  // 按 action 类型不同
   requestId?: string;

@@ -8,13 +8,15 @@ namespace GrandUMI.Effects.Scripted;
 /// 持续：我方废弃区中有 4 张或更多事件的场合，此角色的力量 +2000。
 ///   （ContinuousEffect 注册，引擎在每次评估力量时按条件累加。）
 /// </summary>
-public class OP15_006_Cavendish : IScriptedEffect
+public class OP15_006_Cavendish : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP15-006";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

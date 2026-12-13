@@ -75,6 +75,20 @@ test("签到只提交明确的二次确认标记，牌桌QQ随赛事时钟同步
   assert.equal(f.api.useTournamentClock.getState().clock, null);
 });
 
+test("续局比分按终局房间接收，新开局和换号均清空", () => {
+  const f = fixture();
+  f.api.registerTournamentProtocols();
+  const message = { proto: "MsgTournamentSeries", roomId: "首局", confirmed: false, wins0: 1, wins1: 0, gameNumber: 1, seat: 0, outcome: "p0" };
+  f.bus.emit("message", message);
+  assert.equal(f.api.useTournamentSeries.getState().result, message);
+  f.api.clearTournamentClock();
+  assert.equal(f.api.useTournamentSeries.getState().result, null);
+  f.bus.emit("message", { ...message, roomId: "续局", gameNumber: 2, wins0: 2, confirmed: true });
+  assert.equal(f.api.useTournamentSeries.getState().result.confirmed, true);
+  f.bus.emit("sessionReplaced", {});
+  assert.equal(f.api.useTournamentSeries.getState().result, null);
+});
+
 test("断线立即释放并发请求，旧回包无法完成新请求", async () => {
   const f = fixture();
   const first = f.api.requestTournament("detail");

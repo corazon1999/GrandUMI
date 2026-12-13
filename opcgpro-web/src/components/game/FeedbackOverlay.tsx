@@ -7,6 +7,8 @@
  * 对局规则状态由服务端在房间串行队列中权威采集。
  */
 
+import { useDialogFocus } from "@/components/ui/useDialogFocus";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import GameOverlayPortal from "@/components/ui/GameOverlayPortal";
@@ -17,6 +19,8 @@ import { buildClientFeedbackEvidence } from "@/lib/feedbackEvidence";
 import { installFeedbackShortcut } from "@/lib/feedbackShortcut.mjs";
 import { useContentVersion } from "@/hooks/useCardArtVersion";
 import type { FeedbackCategory, MsgBase, MsgBugReport } from "@/types/net";
+
+const FeedbackCardPicker = dynamic(() => import("./FeedbackCardPicker"));
 
 interface Props {
   context: "lobby" | "game";
@@ -60,7 +64,10 @@ export default function FeedbackOverlay({ context, openRequest, showTrigger = tr
   });
   const [submit, setSubmit] = useState<SubmitState>({ kind: "idle" });
   const textRef = useRef<HTMLTextAreaElement>(null);
-  const pendingCategoryRef = useRef<FeedbackCategory | null>(null);
+  const dialogRef = useDialogFocus(open);
+  const revision = useRef(0);
+  const pending = useRef<{ category: FeedbackCategory; version: number; requestId: string; replayId?: string | null } | null>(null);
+  const timeout = useRef<number | undefined>(undefined);
   const lastOpenRequestRef = useRef(openRequest);
   const description = drafts[category];
   const config = CATEGORY_CONFIG[category];
@@ -98,20 +105,22 @@ export default function FeedbackOverlay({ context, openRequest, showTrigger = tr
       if (msg.proto !== "MsgBugReport") return;
 
       const response = msg as MsgBugReport;
+      const sent = pending.current;
+      if (!sent || (response.requestId && response.requestId !== sent.requestId)) return;
+      window.clearTimeout(timeout.current);
       if (response.result) {
-        const submittedCategory = pendingCategoryRef.current;
-        if (submittedCategory) {
-          setDrafts((current) => ({ ...current, [submittedCategory]: "" }));
-        }
-        setSubmit({ kind: "ok" });
+        if (revision.current === sent.version) {
+          setDrafts((current) => ({ ...current, [sent.category]: "" }));
+          setSubmit({ kind: "ok" });
+        } else setSubmit({ kind: "idle" });
       } else {
         setSubmit({ kind: "fail", error: response.error });
       }
-      pendingCategoryRef.current = null;
+      pending.current = null;
     };
 
     eventBus.on("message", handler);
-    return () => eventBus.off("message", handler);
+    return () => { window.clearTimeout(timeout.current); eventBus.off("message", handler); };
   }, []);
 
   function handleSubmit() {
@@ -126,22 +135,34 @@ export default function FeedbackOverlay({ context, openRequest, showTrigger = tr
     );
 
     setSubmit({ kind: "sending" });
-    pendingCategoryRef.current = category;
+    const prior = pending.current;
+    const requestId = prior?.category === category && prior.version === revision.current && prior.replayId === replayId
+      ? prior.requestId : (typeof crypto.randomUUID === "function" ? crypto.randomUUID()
+        : "feedback-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+    pending.current = { category, version: revision.current, requestId, replayId };
+    window.clearTimeout(timeout.current);
+    timeout.current = window.setTimeout(() => {
+      if (pending.current?.requestId === requestId) setSubmit({ kind: "fail", error: "回执超时，草稿已保留，可重新发送" });
+    }, 15000);
     const sent = NetManager.send({
       proto: "MsgBugReport",
       category,
       description: trimmedDescription,
       clientEvidence,
-      requestId: typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `feedback-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+      requestId,
       ...(replayId ? { replayId } : {}),
     } as MsgBugReport);
 
     if (!sent) {
-      pendingCategoryRef.current = null;
+      window.clearTimeout(timeout.current);
       setSubmit({ kind: "fail", error: "未连接服务器" });
     }
+  }
+
+  function editDraft(value: string) {
+    revision.current++;
+    setDrafts((current) => ({ ...current, [category]: value }));
+    setSubmit(status => status.kind === "sending" ? status : { kind: "idle" });
   }
 
   function selectCategory(nextCategory: FeedbackCategory) {
@@ -181,6 +202,7 @@ export default function FeedbackOverlay({ context, openRequest, showTrigger = tr
               onClick={() => setOpen(false)}
             >
               <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={title}
@@ -232,13 +254,22 @@ export default function FeedbackOverlay({ context, openRequest, showTrigger = tr
               })}
             </div>
 
+            {context === "game" && category === "bug" && (
+              <FeedbackCardPicker
+                draft={description}
+                disabled={submit.kind === "sending"}
+                replayId={replayId}
+                onInsert={(value) => {
+                  editDraft(value);
+                  requestAnimationFrame(() => textRef.current?.focus());
+                }}
+              />
+            )}
             <label className="block text-xs font-bold text-slate-300">{config.label}</label>
             <textarea
               ref={textRef}
               value={description}
-              onChange={(event) =>
-                setDrafts((current) => ({ ...current, [category]: event.target.value }))
-              }
+              onChange={(event) => editDraft(event.target.value)}
               maxLength={4000}
               rows={5}
               placeholder={placeholder}

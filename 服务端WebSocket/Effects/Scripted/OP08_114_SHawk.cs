@@ -8,19 +8,21 @@ namespace GrandUMI.Effects.Scripted;
 /// 【咚!!×1】我方生命卡牌张数少于对方的场合，此角色在与拥有属性（斩）的卡牌的战斗中不会被KO，
 /// 且此角色的力量+2000。
 ///
-/// 实现说明（OnEnterField 注册两条 ContinuousEffect，均限定本卡自身）：
+/// 实现说明（独立静态入口注册两条 ContinuousEffect，均限定本卡自身）：
 ///   - 条件：被赋予中的咚!! ≥ 1 且 我方生命数 < 对方生命数。
 ///   - 力量 +2000 → PowerDelta=2000，Predicate 限上述条件。
 ///   - 「在与斩属性卡的战斗中不会被KO」→ KoGuard="battle"，
 ///     Predicate 额外校验当前战斗 CurrentBattle 的攻击者属性为「斩」。
 /// </summary>
-public class OP08_114_SHawk : IScriptedEffect
+public class OP08_114_SHawk : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP08-114";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

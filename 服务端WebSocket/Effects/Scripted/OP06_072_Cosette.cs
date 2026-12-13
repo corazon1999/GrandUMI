@@ -12,13 +12,15 @@ namespace GrandUMI.Effects.Scripted;
 /// 条件为我方领袖含《GERMA 66》且 我方咚数 ≤ 对方咚数-2。
 /// 「场上咚!!张数」取 TotalDonInCostArea。
 /// </summary>
-public class OP06_072_Cosette : IScriptedEffect
+public class OP06_072_Cosette : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP06-072";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

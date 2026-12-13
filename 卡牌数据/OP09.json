@@ -368,9 +368,7 @@
     "cost": "4",
     "keyWords": "基德海盗团",
     "counter": "2000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "UC",

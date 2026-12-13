@@ -10,13 +10,15 @@ namespace GrandUMI.Effects.Scripted;
 /// 实现：注册条件性 GrantKeyword="阻挡者" 的持续效果，谓词限定本卡自身，
 /// 条件为我方场上存在本卡之外、含《山迪亚战士》特征且名称非“拉奇”的角色。
 /// </summary>
-public class OP06_113_Raki : IScriptedEffect
+public class OP06_113_Raki : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP06-113";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

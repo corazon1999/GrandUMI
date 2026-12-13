@@ -12,6 +12,7 @@ import CardHoverPreview, { type HoverInfo } from "./CardHoverPreview";
 import { CARD_BACK_SRC, displaySrc } from "@/lib/sprite";
 import { useVirtualList } from "@/hooks/useVirtualList";
 import { compareCatalogCards, filterAndSortCards } from "@/lib/cardSearch";
+import { cardSearchSources } from "@/lib/cardSearchSources";
 import SearchPanel, { facetOptions, matchesFacets, type Filters } from "./SearchPanel";
 import { localizedArt, type CardLanguage } from "./builderRules";
 import { primaryDisplayColor, COLOR_STYLES } from "@/lib/colorMap";
@@ -72,6 +73,7 @@ export default function SearchResultPanel({
   const notice = useDeckStore((s) => s.notice);
   const clearNotice = useDeckStore((s) => s.clearNotice);
   const contentVersion = useContentVersion();
+  const artVersion = useCardArtVersion();
   const cards = useMemo(getAllCachedCards, [contentVersion]);
   const options = useMemo(() => facetOptions(cards), [cards]);
   const [modal, setModal]     = useState<CardData | null>(null);   // 右键弹窗
@@ -99,11 +101,13 @@ export default function SearchResultPanel({
     return filterAndSortCards(eligible, {
       searchQuery: deferredSearchQuery, filterColors: [], filterType: isLeaderMode ? "Leader" : "", filterProperty: "",
       filterRarity: "", filterCost: null, filterSets: [], filterShowSub1, filterHasTrigger,
+      advanced: deferredFilters,
     }, {
+      ...cardSearchSources,
       includeLeadersWhenAllTypes: !leader, allowedSets: whitelist, leaderColor: isLeaderMode ? undefined : leader?.color,
       sortComparator: deferredFilters.卡集?.length === 1 ? compareCatalogCards : undefined,
     });
-  }, [cards, deferredFilters, format, leader, deferredSearchQuery, filterShowSub1, filterHasTrigger, isLeaderMode]);
+  }, [cards, deferredFilters, format, leader, deferredSearchQuery, filterShowSub1, filterHasTrigger, isLeaderMode, artVersion]);
 
   const { containerRef: scrollRef, totalHeight, visibleItems, itemWidth, itemHeight, measured, isFastScrolling } = useVirtualList({
     itemCount: results.length, itemHeight: 140, rowWidth: 100, columns: 4, gap: GAP, getGridMetrics: gridMetrics,

@@ -12,13 +12,15 @@ namespace GrandUMI.Effects.Scripted;
 ///     获得【阻挡者】(GrantKeyword) 且力量+2000(PowerDelta)。
 ///   - 用两条 ContinuousEffect 注册（OnEnterField），Predicate 实时判咚数与回合归属。
 /// </summary>
-public class P_113_Bonney : IScriptedEffect
+public class P_113_Bonney : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-113";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

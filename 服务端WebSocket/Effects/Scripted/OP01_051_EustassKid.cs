@@ -12,36 +12,39 @@ namespace GrandUMI.Effects.Scripted;
 ///   - 登场时注册条件性攻击目标锁定关键词：对方回合、本卡休息且附有咚×1时生效。
 ///   - 【启动主要】每回合1次，可选支付成本（横置自身），随后从手牌登场最多1张费用≤3角色。
 /// </summary>
-public class OP01_051_EustassKid : IScriptedEffect
+public class OP01_051_EustassKid : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP01-051";
 
     public bool HandlesTrigger(EffectTrigger t)
-        => t is EffectTrigger.OnEnterField or EffectTrigger.ActivatedMain;
+        => t is EffectTrigger.ActivatedMain;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
+    {
+        var me = ctx.State.Players[ctx.OwnerIndex];
+        var self = ctx.Source;
+
+        var selfId = self.Id;
+        int owner = ctx.OwnerIndex;
+        ctx.State.ContinuousEffects.RemoveAll(e => e.SourceCardId == selfId.ToString());
+        ctx.State.ContinuousEffects.Add(new ContinuousEffect
+        {
+            SourceCardId = selfId.ToString(),
+            Scope = new ContinuousScope { Side = 0, IncludeLeader = false, IncludeCharacters = true },
+            GrantKeyword = "仅可攻击角色：尤斯塔斯·基德",
+            Predicate = (s, sideIdx, card) =>
+                sideIdx == owner && card.Id == selfId &&
+                s.CurrentTurnPlayer != owner && card.IsTapped &&
+                s.Players[owner].AttachedDonCount(selfId) >= 1 &&
+                !card.IsEffectsNullified && !s.IsContinuouslyNullified(card),
+        });
+        return Task.CompletedTask;
+    }
 
     public async Task Resolve(EffectContext ctx)
     {
         var me = ctx.State.Players[ctx.OwnerIndex];
         var self = ctx.Source;
-
-        if (ctx.Trigger == EffectTrigger.OnEnterField)
-        {
-            var selfId = self.Id;
-            int owner = ctx.OwnerIndex;
-            ctx.State.ContinuousEffects.RemoveAll(e => e.SourceCardId == selfId.ToString());
-            ctx.State.ContinuousEffects.Add(new ContinuousEffect
-            {
-                SourceCardId = selfId.ToString(),
-                Scope = new ContinuousScope { Side = 0, IncludeLeader = false, IncludeCharacters = true },
-                GrantKeyword = "仅可攻击角色：尤斯塔斯·基德",
-                Predicate = (s, sideIdx, card) =>
-                    sideIdx == owner && card.Id == selfId &&
-                    s.CurrentTurnPlayer != owner && card.IsTapped &&
-                    s.Players[owner].AttachedDonCount(selfId) >= 1 &&
-                    !card.IsEffectsNullified && !s.IsContinuouslyNullified(card),
-            });
-            return;
-        }
 
         // 每回合1次
         var key = self.Info.Number + "-act" + ":" + self.Id;

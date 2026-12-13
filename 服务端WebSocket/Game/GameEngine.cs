@@ -95,6 +95,7 @@ public class GameEngine
     /// <summary>骰点对局是否延迟到先后手确定后再洗牌、设置生命区并抽取起手牌。</summary>
     private readonly bool _deferOpeningSetupUntilFirstPlayerChosen;
     private readonly bool _deferInitialSetupUntilStart;
+    internal int? TournamentChooser { get; set; }
     private bool _openingSequenceStarted;
     /// <summary>双方领袖的 OnGameStart 是否已在准备起手牌前完成。</summary>
     private bool _leaderStartEffectsResolved;
@@ -259,6 +260,13 @@ public class GameEngine
             InitLifeAndHand(State.Players[0], 0);
             InitLifeAndHand(State.Players[1], 1);
             BeginMulliganPhase();
+        }
+        else if (TournamentChooser is 0 or 1)
+        {
+            // 开局卡效全部完成后再赋予选择权，续局不投骰，也不提前发手牌。
+            State.StartingPlayerChooser = TournamentChooser.Value;
+            State.OpeningStage = OpeningStage.WaitingFirstPlayerChoice;
+            State.StartingPlayerChoiceDeadlineUtc = DateTime.UtcNow.AddSeconds(StartingPlayerChoiceTimeoutSeconds);
         }
         else
         {
@@ -755,7 +763,7 @@ public class GameEngine
                 SendError(playerIndex, $"{number} 是{info.Kind}，不能登场到场上");
                 return;
         }
-        Broadcast("DebugSummon", new { player = playerIndex, target = targetIndex, cardNumber = number, kind = info.Kind.ToString() });
+        Broadcast("DebugSummon", new { player = playerIndex, target = targetIndex, cardNumber = number, cardId = card.Id, kind = info.Kind.ToString() });
 
         // GM「打出到场上」：不扣费，但模拟真实打出——仅对【己方】打出的卡触发【登场时】效果
         //（持续效果型卡如 OP16-017 也借此注册其 ContinuousEffect）。
@@ -2404,7 +2412,7 @@ public class GameEngine
         // 艾尼路(OP15-058)持续规则：我方咚!!卡组变为 6 张
         int donCount = p.Leader.Info.Number == "OP15-058" ? 6 : 10;
         for (int i = 0; i < donCount; i++)
-            p.DonDeck.Add(new DonCard());
+            p.DonDeck.Add(new DonCard { ArtSlot = i });
     }
 
     private void InitLifeAndHand(PlayerState p, int playerIndex)

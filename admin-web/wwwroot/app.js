@@ -58,8 +58,18 @@ function message(text) {
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(()=>box.textContent="",3700);
 }
+const pageQueries = new Set();
+function cancelPageQueries() {
+  for (const request of pageQueries) request.abort();
+  pageQueries.clear();
+}
 async function api(path, payload) {
-  const options = {credentials:"same-origin",cache:"no-store"};
+  const controller = new AbortController();
+  const reading = payload === undefined;
+  if (reading) pageQueries.add(controller);
+  const timer = setTimeout(()=>controller.abort(), reading ? 15000 : 30000);
+  try {
+  const options = {credentials:"same-origin",cache:"no-store", signal:controller.signal};
   if (payload !== undefined) Object.assign(options,{method:"POST",headers:{"Content-Type":"application/json","X-GrandUMI-Admin":"1"},body:JSON.stringify(payload)});
   const res = await fetch("/api/"+path,options);
   if (!res.ok) {
@@ -67,7 +77,14 @@ async function api(path, payload) {
     const body = await res.json().catch(()=>({}));
     throw new Error(body.error || ({401:"身份验证未通过，请重新登录。",403:"当前身份无权执行此操作。",429:"请求过于频繁，请稍后再试。"}[res.status]) || "请求失败，请重试。");
   }
-  return res.status===204 ? null : res.json();
+  return res.status===204 ? null : await res.json();
+  } catch(error) {
+    if (controller.signal.aborted) throw new Error(reading ? "查询已取消或超时，请重试。" : "操作等待超时，请先核对操作记录再决定是否重试。");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    pageQueries.delete(controller);
+  }
 }
 function nav(page) {
   navigation.innerHTML=pages.map(([id,name,icon],i)=>
@@ -457,6 +474,7 @@ const screens={home,players,cases:casePage,events,notices,rules,operations,audit
 async function route() {
   if(!identity.account){showLogin();return;}
   const seq=++generation;
+  cancelPageQueries();
   const [requested,search]=location.hash.slice(1).split("?");
   const page=Object.hasOwn(screens,requested)?requested:"home", q=new URLSearchParams(search);
   nav(page); navigation.hidden=false;

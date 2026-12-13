@@ -9,13 +9,15 @@ namespace GrandUMI.Effects.Scripted;
 /// 实现：登场时注册持续费用修正（ContinuousEffect.CostDelta=4），
 ///   Predicate 限定作用于自身且我方领袖含《革命军》（Scope 仅供显示、引擎只看 Predicate）。
 /// </summary>
-public class OP12_093_Mori : IScriptedEffect
+public class OP12_093_Mori : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP12-093";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var selfId = ctx.Source.Id;
         int owner = ctx.OwnerIndex;

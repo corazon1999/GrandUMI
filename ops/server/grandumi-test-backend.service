@@ -38,6 +38,8 @@ Environment=GRANDUMI_REQUIRE_SINGLE_WRITER=1
 Environment=GRANDUMI_NODE_ID=hk-test-01
 Environment=GRANDUMI_INTL_SCOPE=hk-test-01
 Environment=GRANDUMI_INTL_ORIGIN=https://test.grand-umi.com
+# 仅提供按场订阅入口，须有可用的测试服邮件配置和玩家本人的明确授权。
+Environment=GRANDUMI_TOURNAMENT_MAIL_ENABLED=1
 Environment=GRANDUMI_MAX_CONNECTIONS=300
 Environment=GRANDUMI_MAX_ROOMS=100
 Environment=GRANDUMI_PRIVATE_SNAPSHOT_LOG=0

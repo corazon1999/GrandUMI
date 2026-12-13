@@ -54,9 +54,7 @@
     "cost": "4",
     "keyWords": "艾格赫德/CP0",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",

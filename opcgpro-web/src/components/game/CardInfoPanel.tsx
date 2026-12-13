@@ -1,13 +1,14 @@
 "use client";
 
-import { useCardArtVersion } from "@/hooks/useCardArtVersion";
-import { useEffect, useState, useRef } from "react";
+import { useState } from "react";
+import { useReadingImage } from "@/hooks/useCardReading";
 import type { CardData } from "@/types/card";
 import CardEffectText from "@/components/ui/CardEffectText";
+import CardRulings from "@/components/ui/CardRulings";
+import CardReadingControls from "@/components/ui/CardReadingControls";
 import Modal from "@/components/ui/Modal";
 import { toDisplayColor, primaryDisplayColor, COLOR_STYLES } from "@/lib/colorMap";
-import { CARD_BACK_SRC, displaySrc, nextCardImageSrc, withContentArtwork } from "@/lib/sprite";
-import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
+import { CARD_BACK_SRC, withContentArtwork } from "@/lib/sprite";
 
 interface Props {
   card: CardData | null;
@@ -61,34 +62,21 @@ function CardInfoContent({
   initialArtwork: NonNullable<Props["initialArtwork"]>;
   compactMobile: boolean;
 }) {
-  const artVersion = useCardArtVersion();
   const displayColor = toDisplayColor(card.color);
   const primary      = primaryDisplayColor(card.color);
   const colorStyle   = COLOR_STYLES[primary];
-  const sprites = card.sprites?.length
-    ? withContentArtwork(card).sprites
-    : [card.sprite ?? card.image ?? CARD_BACK_SRC];
+  const artwork = card.sprites?.length ? withContentArtwork(card) : card;
+  const sprites = artwork.sprites?.length ? artwork.sprites : [card.sprite ?? card.image ?? CARD_BACK_SRC];
   const initialSpriteIndex = initialArtwork === "latest" ? sprites.length - 1 : 0;
   const [selectedSprite, setSelectedSprite] = useState<string | null>(null);
   const selectedIndex = selectedSprite ? sprites.indexOf(selectedSprite) : -1;
   const spriteIndex = selectedIndex >= 0 ? selectedIndex : initialSpriteIndex;
   const rawSprite = sprites[spriteIndex];
-  const [imageSrc, setImageSrc] = useState(displaySrc(rawSprite));
-  const imageRef = useRef<HTMLImageElement>(null);
-  useSlowImageFallback(imageRef, imageSrc, setImageSrc);
-
-  useEffect(() => {
-    setImageSrc(displaySrc(rawSprite));
-  }, [rawSprite, artVersion]);
-
-  const selectSprite = (index: number) => {
-    setSelectedSprite(sprites[index]);
-    setImageSrc(displaySrc(sprites[index]));
-  };
+  const image = useReadingImage(artwork, rawSprite);
 
   const moveSprite = (direction: -1 | 1) => {
     const next = (spriteIndex + direction + sprites.length) % sprites.length;
-    selectSprite(next);
+    setSelectedSprite(sprites[next]);
   };
 
   return (
@@ -105,16 +93,13 @@ function CardInfoContent({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            ref={imageRef}
-            src={imageSrc}
+            key={image.src}
+            ref={image.ref}
+            src={image.src}
+            referrerPolicy="no-referrer"
             alt={card.name}
             className="w-full h-full object-cover"
-            onError={() =>
-              setImageSrc((current) => {
-                const rawSprite = sprites[spriteIndex] ?? CARD_BACK_SRC;
-                return nextCardImageSrc(current, rawSprite, card.image, "display");
-              })
-            }
+            onError={image.onError}
           />
           {/* 颜色条 */}
           {colorStyle && (
@@ -259,6 +244,8 @@ function CardInfoContent({
             </div>
           )}
 
+          <CardRulings number={card.number} />
+          <CardReadingControls card={artwork} sprite={rawSprite} localFallback={image.localFallback} failed={image.failed} />
           <CardEffectText card={card} />
         </div>
       </div>

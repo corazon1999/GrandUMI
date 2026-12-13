@@ -9,13 +9,15 @@ namespace GrandUMI.Effects.Scripted;
 ///
 /// 实现：被赋予中的咚!! ≥2 时，自身获得【双重攻击】，用 ContinuousEffect.GrantKeyword 注册（OnEnterField）。
 /// </summary>
-public class P_003_Kid : IScriptedEffect
+public class P_003_Kid : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-003";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

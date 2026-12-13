@@ -7,12 +7,14 @@ namespace GrandUMI.Effects.Scripted;
 /// ST21-002 撒谎布（角色）
 /// 【咚!!×2】【对方的回合中】此角色的力量+2000。（持续）
 /// </summary>
-public class ST21_002_Usopp : IScriptedEffect
+public class ST21_002_Usopp : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST21-002";
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var selfId = ctx.Source.Id;
         int owner = ctx.OwnerIndex;

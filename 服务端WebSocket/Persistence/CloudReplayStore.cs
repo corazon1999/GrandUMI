@@ -107,7 +107,7 @@ public sealed class CloudReplayException(string code, string message) : Exceptio
 /// 账号级云回放。每位参战者拥有独立的玩家视角文件，服务端不会把双方私有视角合并存放；
 /// 分享时再按明确策略从所有帧移除隐藏区、Prompt 与请求关联字段。
 /// </summary>
-public sealed class CloudReplayStore : IDisposable
+public sealed partial class CloudReplayStore : IDisposable
 {
     internal const string PendingCompletionSchema = "grandumi.cloud-replay-pending-completion.v1";
     internal const string CaptureFailureSchema = "grandumi.cloud-replay-capture-failure.v1";
@@ -129,6 +129,7 @@ public sealed class CloudReplayStore : IDisposable
         "actionPayload",
         "logLine",
         "logLines",
+        "logCardRefs",
         "effectActivations",
         "cinematic",
         "myOperationTimeMs",
@@ -1336,6 +1337,7 @@ public sealed class CloudReplayStore : IDisposable
                 // 玩家快照里的日志和效果来源可能包含仅对该选手可见的选择信息。
                 snapshot["logLine"] = "";
                 snapshot["logLines"] = new JsonArray();
+                snapshot["logCardRefs"] = new JsonArray();
                 snapshot["effectActivations"] = new JsonArray();
                 snapshot["drawRequestDescription"] = null;
                 ScrubParticipantDetails(snapshot["my"]?.AsObject());
@@ -1363,7 +1365,7 @@ public sealed class CloudReplayStore : IDisposable
         player["handCardCounters"] = new JsonArray();
     }
 
-    private void WriteDocumentAtomic(string path, JsonElement document)
+    private static void WriteDocumentAtomic(string path, JsonElement document)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + $".{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
@@ -1869,7 +1871,7 @@ public sealed class CloudReplayStore : IDisposable
     private static string HashToken(string token)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))).ToLowerInvariant();
 
-    private string ResolveInside(string root, params string[] parts)
+    private static string ResolveInside(string root, params string[] parts)
     {
         var normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         var candidate = Path.GetFullPath(parts.Aggregate(normalizedRoot, Path.Combine));

@@ -9,13 +9,15 @@ namespace GrandUMI.Effects.Scripted;
 ///   用 ContinuousEffect.GrantKeyword + Predicate（按 AttachedDonCount 判定）实现，
 ///   登场时注册，离场由引擎清理；重复登场前先去重避免叠加。
 /// </summary>
-public class ST01_004_Sanji : IScriptedEffect
+public class ST01_004_Sanji : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST01-004";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

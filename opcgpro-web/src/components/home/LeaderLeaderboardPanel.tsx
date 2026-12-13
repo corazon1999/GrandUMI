@@ -18,6 +18,8 @@ import { getCard, loadAllCards } from "@/data/CardLoader";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import { formatRankBounty } from "@/lib/rankBounty";
 import { isRankSnapshotStale } from "@/lib/rankSnapshotState";
+import { useProfileQuery } from "@/net/profileInsights";
+import { RankFilters } from "./RankInsights";
 import { LeaderChampionBadge, LeaderChampionBadgeList } from "@/components/ui/LeaderChampionBadge";
 import RankTierBadge from "@/components/ui/RankTierBadge";
 import Modal from "@/components/ui/Modal";
@@ -137,8 +139,13 @@ function RankedTable({ items, isHunterSeason, pinned = false }: { items: RankLea
   );
 }
 
-function RankedLeaderboard({ items, standings, isHunterSeason }: { items: RankLeaderboardItem[]; standings: FactionStanding[]; isHunterSeason: boolean }) {
+function RankedLeaderboard({ items: globalItems, standings, isHunterSeason, mode, version }: {
+  items: RankLeaderboardItem[]; standings: FactionStanding[]; isHunterSeason: boolean; mode: RankedMode; version: number | null;
+}) {
   const [selectedFaction, setSelectedFaction] = useState<RankFaction | null>(null);
+  const [region, setRegion] = useState("");
+  const insights = useProfileQuery("rank", { mode, region }, String(version));
+  const items = region ? insights.data?.players ?? [] : globalItems;
   const topItems = selectedFaction
     ? items
         .filter((item) => item.faction === selectedFaction && item.factionRank <= 100)
@@ -151,10 +158,6 @@ function RankedLeaderboard({ items, standings, isHunterSeason }: { items: RankLe
     ? { ...currentPlayerSource, rank: selectedFaction ? currentPlayerSource.factionRank : currentPlayerSource.rank }
     : undefined;
 
-  if (topItems.length === 0 && !currentPlayer) {
-    return <p className="py-16 text-center text-sm text-on-surface-muted">{isHunterSeason ? "本赛季暂时还没有出海的猎人。" : "完成 5 场定级赛后即可上榜。"}</p>;
-  }
-
   return (
     <div className="@[640px]:flex @[640px]:h-full @[640px]:min-h-0 @[640px]:flex-col">
       <div
@@ -162,14 +165,15 @@ function RankedLeaderboard({ items, standings, isHunterSeason }: { items: RankLe
         className="overflow-visible @[640px]:min-h-0 @[640px]:flex-1 @[640px]:touch-pan-y @[640px]:overflow-y-auto @[640px]:overscroll-contain @[640px]:[-webkit-overflow-scrolling:touch]"
       >
         <div className="border-b border-outline bg-surface-background/90 p-2.5">
+          <RankFilters region={region} onRegion={setRegion} {...insights} />
           <div className="grid grid-cols-2 gap-2 @[720px]:grid-cols-4">
             <button
               type="button"
               onClick={() => setSelectedFaction(null)}
               className={`min-h-11 rounded-lg border px-3 py-2 text-left text-sm ${selectedFaction === null ? "border-primary bg-primary-tint text-on-surface" : "border-outline bg-surface text-on-surface-muted"}`}
             >
-              <strong className="block">全服个人榜</strong>
-              <span className="mt-1 block text-xs text-on-surface-muted">按全服排名查看</span>
+              <strong className="block">{region ? "地区个人榜" : "全服个人榜"}</strong>
+              <span className="mt-1 block text-xs text-on-surface-muted">{region ? "按地区排名查看" : "按全服排名查看"}</span>
             </button>
             {standings.map((standing) => (
               <button
@@ -186,6 +190,11 @@ function RankedLeaderboard({ items, standings, isHunterSeason }: { items: RankLe
           <p className="mt-2 text-xs leading-5 text-on-surface-muted">{isHunterSeason ? "海域总分为成员累计击败数量之和；击败结算前非零领先海域玩家，击败数量额外 +1。公共榜单每 10 分钟更新，奖励以实时总分为准。" : "阵营总赏金为已定级成员的悬赏金之和。公共榜单每 10 分钟更新。"}</p>
         </div>
         <div>
+          {topItems.length === 0 && !currentPlayer && (!region || insights.data) && (
+            <p className="py-16 text-center text-sm text-on-surface-muted">
+              {region || selectedFaction ? "当前筛选条件下暂无上榜玩家。" : isHunterSeason ? "本赛季暂时还没有出海的猎人。" : "完成 5 场定级赛后即可上榜。"}
+            </p>
+          )}
           <ul className="divide-y divide-outline/80 @[1024px]:hidden">
             {topItems.map((item) => <RankedMobileRow key={`${item.rank}-${item.displayName}`} item={item} />)}
           </ul>
@@ -800,7 +809,7 @@ export function PlayerLeaderboardPanel({
         tabIndex={matrixViewActive ? 0 : undefined}
         className={`min-h-0 flex-1 rounded-xl border border-outline bg-surface-background/60 ${rankingTab === "ranked" ? "overflow-clip @[640px]:overflow-hidden" : viewMode === "matrix" ? "touch-pan-x touch-pan-y overflow-auto overscroll-contain [-webkit-overflow-scrolling:touch]" : "overflow-clip @[640px]:touch-pan-y @[640px]:overflow-auto @[640px]:overscroll-contain @[640px]:[-webkit-overflow-scrolling:touch]"}`}
       >
-        {rankingTab === "ranked" ? rankProfile ? <RankedLeaderboard items={rankLeaderboard} standings={factionStandings} key={`${rankedMode}:${rankProfile.seasonId}`} isHunterSeason={rankProfile.seasonId === "S2"} /> : rankSnapshotRequest.phase === "error" ? (
+        {rankingTab === "ranked" ? rankProfile ? <RankedLeaderboard items={rankLeaderboard} standings={factionStandings} mode={rankedMode} version={rankSnapshotRequest.snapshotVersion} key={`${rankedMode}:${rankProfile.seasonId}`} isHunterSeason={rankProfile.seasonId === "S2"} /> : rankSnapshotRequest.phase === "error" ? (
           <div className="px-4 py-16 text-center">
             <p className="text-sm font-bold text-error">{rankSnapshotRequest.error ?? "排位榜暂时不可用"}</p>
             <p className="mt-2 text-xs text-on-surface-muted">请确认网络已连接，然后重新请求。</p>

@@ -105,6 +105,7 @@ public sealed class CloudReplayStoreTests
                 Assert.Empty(snapshot.GetProperty("my").GetProperty("handCardNumbers").EnumerateArray());
                 Assert.Empty(snapshot.GetProperty("opponent").GetProperty("handCardNumbers").EnumerateArray());
                 Assert.Empty(snapshot.GetProperty("logLines").EnumerateArray());
+                Assert.Empty(snapshot.GetProperty("logCardRefs").EnumerateArray());
                 Assert.Equal(JsonValueKind.Null, snapshot.GetProperty("replayHands").ValueKind);
                 Assert.Equal(JsonValueKind.Null, snapshot.GetProperty("pendingPrompt").ValueKind);
             }
@@ -566,6 +567,7 @@ public sealed class CloudReplayStoreTests
             actionPayload,
             logLine = "SECRET 选择",
             logLines = new[] { "SECRET 选择" },
+            logCardRefs = new[] { new[] { new { slot = 0, id = requestId, number = "SECRET 目标" } } },
             drawRequestDescription = "SECRET 和局说明",
             effectActivations = new[] { new { cardNumber = "SECRET 效果" } },
             pendingPrompt = new { promptId = "private-prompt", validChoices = new[] { "secret-choice" } },

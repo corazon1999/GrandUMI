@@ -23,6 +23,7 @@ const restSlotSizes = {
 function DonCountSlot({
   label,
   count,
+  face,
   state,
   selected,
   stagedCount,
@@ -32,6 +33,7 @@ function DonCountSlot({
 }: {
   label: string;
   count: number;
+  face?: string;
   state: "active" | "rest";
   selected?: boolean;
   stagedCount?: number;
@@ -53,10 +55,10 @@ function DonCountSlot({
       className={`${state === "rest" ? restSlotSizes[cardSize] : slotSizes[cardSize]} relative shrink-0 rounded-md border border-sky-200/15 bg-black/15 text-left shadow-inner shadow-black/25 disabled:cursor-default`}
     >
       <span className={`absolute left-2 top-2 z-20 text-[11px] font-black drop-shadow ${state === "active" ? "text-yellow-200" : "text-zinc-200"}`}>
-        {label}
+        <span className={face ? "rounded bg-slate-950/90 px-1" : undefined}>{label}</span>
       </span>
       {count > 0 ? (
-        <DonCardItem state={state} size={cardSize} isSelected={selected} disabled />
+        <DonCardItem state={state} face={face} size={cardSize} isSelected={selected} disabled />
       ) : (
         <div className="h-full w-full rounded-md border-2 border-dashed border-slate-500/50 bg-slate-950/35" />
       )}
@@ -99,6 +101,7 @@ export default function DonArea({ side }: Props) {
       <DonCountSlot
         label="活跃"
         count={player.costActive}
+        face={player.donFaces?.active?.at(-1)}
         state="active"
         selected={selectedDonIndex !== null}
         stagedCount={selectedDonIndex ?? 0}
@@ -112,6 +115,7 @@ export default function DonArea({ side }: Props) {
       <DonCountSlot
         label="休息"
         count={player.costRest}
+        face={player.donFaces?.rest?.at(-1)}
         state="rest"
         nextResetInactiveCount={player.costNextResetInactive}
       />

@@ -9,15 +9,17 @@ namespace GrandUMI.Effects.Scripted;
 ///
 /// 实现说明：
 ///   - 条件性持续赋予关键词 → ContinuousEffect.GrantKeyword="速攻"，
-///     Predicate 限定为本卡自身且其被赋予中的咚!! ≥ 2 时生效（OnEnterField 注册，离场自动清理）。
+///     Predicate 限定为本卡自身且其被赋予中的咚!! ≥ 2 时生效（独立静态入口注册，离场自动清理）。
 /// </summary>
-public class OP08_013_Robson : IScriptedEffect
+public class OP08_013_Robson : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP08-013";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

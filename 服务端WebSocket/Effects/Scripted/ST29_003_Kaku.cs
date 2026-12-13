@@ -8,12 +8,14 @@ namespace GrandUMI.Effects.Scripted;
 /// 我方生命卡牌的张数不多于对方生命卡牌的张数的场合，此角色的力量+1000。（持续）
 /// （【触发】KO 对方费用≤3 角色 由 DSL ST29.json 实现）
 /// </summary>
-public class ST29_003_Kaku : IScriptedEffect
+public class ST29_003_Kaku : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST29-003";
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var selfId = ctx.Source.Id;
         int owner = ctx.OwnerIndex;

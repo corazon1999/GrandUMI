@@ -9,6 +9,8 @@ import { AffiliationBadge } from "@/components/ui/HunterIdentity";
 import { Field, TextField } from "@/components/ui/FormControls";
 import { BTN_SECONDARY } from "@/components/ui/SiteChrome";
 import SeasonTitleCenter from "./SeasonTitleCenter";
+import ProfilePrivacy from "./ProfilePrivacy";
+import { DailyRatingChart } from "./RankInsights";
 
 import NextImage from "next/image";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -270,6 +272,7 @@ export default function ProfilePanel({
                 <small>{favoriteLeader?.leaderNumber ?? "完成有效对局后生成"}</small>
               </div>
             </div>
+            <div className="mt-3"><ProfilePrivacy /></div>
             <button type="button" data-testid="profile-feedback-button" onClick={onOpenFeedback} aria-label="打开 Bug 和建议反馈" className={styles.feedback}>
               <MessageSquare size={16} aria-hidden="true" />反馈 Bug 和建议<ArrowUpRight size={15} aria-hidden="true" />
             </button>
@@ -378,6 +381,7 @@ export default function ProfilePanel({
                 </div>
               </dl>
             </section>
+            <DailyRatingChart />
             <SeasonTitleCenter profile={rankProfile} onEquip={onEquipSeasonTitle} />
           </article>
 

@@ -7,12 +7,14 @@ namespace GrandUMI.Effects.Scripted;
 /// ST21-011 弗兰奇（角色）
 /// 【咚!!×2】【对方的回合中】我方所有原本的力量不高于4000且拥有《草帽一伙》特征的角色力量+1000。（持续）
 /// </summary>
-public class ST21_011_Franky : IScriptedEffect
+public class ST21_011_Franky : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST21-011";
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var selfId = ctx.Source.Id;
         int owner = ctx.OwnerIndex;

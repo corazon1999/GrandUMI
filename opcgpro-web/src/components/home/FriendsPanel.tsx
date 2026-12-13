@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import FriendChatView from "@/components/chat/FriendChatView";
 import FriendRoster from "./FriendRoster";
+import ProfilePrivacy from "./ProfilePrivacy";
 import ChatPanel from "./ChatPanel";
 import { Ban, MessageCircle, MessagesSquare, Search, UserPlus, Users } from "lucide-react";
 import { SearchField } from "@/components/ui/FormControls";
@@ -195,8 +196,14 @@ export default function FriendsPanel({ open, onClose, embedded = false }: { open
     setRemoveConfirm(null);
   };
 
-  const chatHeaderActions = selectedFriend && embedded ? <PlayerSafetyActions targetAccount={selectedFriend.account} targetName={selectedFriend.name} compact /> : selectedFriend ? (
+  const chatHeaderActions = selectedFriend && embedded ? (
     <>
+      <ProfilePrivacy key={selectedFriend.account} friend={selectedFriend} />
+      <PlayerSafetyActions targetAccount={selectedFriend.account} targetName={selectedFriend.name} compact />
+    </>
+  ) : selectedFriend ? (
+    <>
+      <ProfilePrivacy key={selectedFriend.account} friend={selectedFriend} />
       {selectedFriend.status === "playing" && selectedFriend.roomId ? (
         <SpectateJoinButton
           roomId={selectedFriend.roomId}
@@ -258,6 +265,7 @@ export default function FriendsPanel({ open, onClose, embedded = false }: { open
     </div>
   ) : (
     <div className="mt-3 min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain pr-1 [-webkit-overflow-scrolling:touch]">
+      {tab === "roster" && <div className="mb-3"><ProfilePrivacy /></div>}
       {tab === "roster" && <FriendRoster friends={friends} onChat={account => { selectFriend(account); switchTab("chat"); }} />}
       {tab === "requests" && (
         <div className="space-y-5">

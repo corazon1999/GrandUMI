@@ -179,6 +179,7 @@ public static partial class GameRoomManager
         public string? MatchLogPath { get; set; }
         /// <summary>是否为单人测试模式（P1 为机器人）</summary>
         public bool VsBot { get; init; }
+        public string BotLevel { get; init; } = "normal";
         /// <summary>对局来源，用于 Leader 统计与后续分模式分析。</summary>
         public MatchKind MatchKind { get; init; }
         internal object ClockGate { get; } = new();
@@ -332,7 +333,9 @@ public static partial class GameRoomManager
                                           int openingReadinessMask = 0,
                                           string? assignedRoomId = null,
                                           CardRuleset? pinnedRuleset = null, string? pinnedContentId = null,
-                                          bool applyBanList = false)
+                                          bool applyBanList = false,
+                                          string? botLevel = null, bool botClock = false,
+                                          int? tournamentChooser = null)
     {
         if (string.Equals(p0Sid, p1Sid, StringComparison.Ordinal))
             throw new InvalidOperationException("同一连接不能同时作为对局双方");
@@ -365,16 +368,19 @@ public static partial class GameRoomManager
         if (_rooms.ContainsKey(roomId)) throw new InvalidOperationException("该房间已经创建，请勿重复开局。");
         var firstPlayer = p0First.HasValue ? (p0First.Value ? 0 : 1) : -1;
         var openingSetupAfterFirstPlayerChoice = firstPlayer < 0;
+        if (tournamentChooser.HasValue && (matchKind != MatchKind.Tournament || !openingSetupAfterFirstPlayerChoice || tournamentChooser is not (0 or 1)))
+            throw new InvalidOperationException("仅赛事续局可指定先后手选择者，且必须为本桌选手。");
         var engine = new GameEngine(roomId,
             (p0Sid, p0Account, p0Deck),
             (p1Sid, p1Account, p1Deck),
             firstPlayer: firstPlayer,
-            leaderKeywordWildcard: vsBot,
+            leaderKeywordWildcard: vsBot && botLevel is null,
             deferOpeningSetupUntilFirstPlayerChosen: openingSetupAfterFirstPlayerChoice,
             deferInitialSetupUntilStart: true,
             matchKind: matchKind,
             hexMode: hexMode,
             ruleset: content.Rules);
+        engine.TournamentChooser = tournamentChooser;
         engine.State.ContentReleaseId = content.Id;
         engine.State.ArtManifestId = content.Art;
         engine.State.Players[0].DisplayName = p0DisplayName ?? p0Account;
@@ -398,6 +404,7 @@ public static partial class GameRoomManager
             SpectatorHandsPublic = [p0SpectatorHandsPublic, p1SpectatorHandsPublic],
             SpectateCodes = [p0SpectateCode, p1SpectateCode],
             VsBot = vsBot,
+            BotLevel = botLevel ?? "normal",
             MatchKind = matchKind,
             FriendlyRoomId = friendlyRoomId,
         };
@@ -419,7 +426,7 @@ public static partial class GameRoomManager
             try { engine.State.MetaCapture.BothTopFifth = RankedStore.ForMode(RankedModeForMatch(matchKind)).BothInTopFifthAtStart(entry.PlayerAccounts); }
             catch (Exception ex) { Console.Error.WriteLine($"[数据统计] 开局排名暂不可用：{ex.Message}"); }
         }
-        engine.State.OperationClockEnabled = UsesPublicMatchClock(matchKind);
+        engine.State.OperationClockEnabled = UsesPublicMatchClock(matchKind) || (vsBot && botClock);
         engine.State.OperationClockRemainingMs[0] = OperationTimeLimitMs;
         engine.State.OperationClockRemainingMs[1] = OperationTimeLimitMs;
         ResetOperationTurnClock(engine.State);
@@ -491,7 +498,7 @@ public static partial class GameRoomManager
                 new ReplayMatchStartPlayer(1, p1Account, p1Deck, p1AlwaysPrompt),
             ],
             firstPlayer,
-            engine.State.StartingPlayerChooser,
+            tournamentChooser ?? engine.State.StartingPlayerChooser,
             engine.State.StartingDiceRounds.Select(round => (object)new
             {
                 player0 = round.Player0,
@@ -500,7 +507,7 @@ public static partial class GameRoomManager
             engine.State.RngSeed,
             openingSetupAfterFirstPlayerChoice,
             matchKind.ToString(),
-            leaderKeywordWildcard: vsBot));
+            leaderKeywordWildcard: vsBot && botLevel is null));
         engine.FlushPendingMatchLogs();
 
         // 动作日志持久化（仅 PvP 真人对局；重启恢复用）
@@ -512,6 +519,7 @@ public static partial class GameRoomManager
                 roomId,
                 seed = engine.State.RngSeed,
                 firstPlayer,
+                tournamentChooser,
                 rulesetId = engine.State.RulesetId,
                 contentRelease = engine.State.ContentReleaseId,
                 artManifest = engine.State.ArtManifestId,
@@ -3041,7 +3049,10 @@ public static partial class GameRoomManager
             room.TerminalCompletedAtUtc = completedAtUtc;
             var terminal = ReplayTerminalSemantics.Capture(room.Engine.State);
             if (room.MatchKind == MatchKind.Tournament)
+            {
+                PersistTournamentDisconnectGrace(room, onlyWhileDisconnected: true);
                 Tournaments.TournamentRuntime.RecordResult(room.RoomId, terminal.WinnerIndex, terminal.Reason, completedAtUtc);
+            }
 
             if (!room.TerminalOutcomePersisted)
             {
@@ -3718,7 +3729,9 @@ public static partial class GameRoomManager
             hexRulesRevision: hexRulesRevision,
             hexCatalogConfiguration: hexCatalogConfiguration,
             p0DisplayName: p0DisplayName,
-            p1DisplayName: p1DisplayName);
+            p1DisplayName: p1DisplayName,
+            tournamentChooser: matchKind == MatchKind.Tournament && h.TryGetProperty("tournamentChooser", out var chooser)
+                && chooser.ValueKind == JsonValueKind.Number ? chooser.GetInt32() : null);
         engine.State.ContentReleaseId = content.Id;
         engine.State.ArtManifestId = content.Art;
         if (hasPersistedTerminalEvidence

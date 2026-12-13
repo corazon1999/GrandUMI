@@ -1,0 +1,95 @@
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  border-radius: 5% / 3.6%;
+  isolation: isolate;
+  background: #140f20;
+}
+.frame[data-sideways] { aspect-ratio: 7 / 5; }
+.face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  background: var(--pattern);
+  color: var(--shine);
+}
+.frame[data-sideways] .face { inset: -20% 14.2857%; transform: rotate(90deg); }
+.face img { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; }
+.frame[data-don-art="0"] {
+  --night: #17141a; --accent: #333; --shine: #fff; --pattern: #222;
+}
+.frame:not([data-don-art="0"]) .face::before {
+  content: "";
+  position: absolute;
+  inset: 4% 5%;
+  border: 1.5cqw solid var(--shine);
+  outline: .5cqw solid var(--shine);
+  outline-offset: 1.5cqw;
+  opacity: .8;
+}
+.frame:not([data-don-art="0"]) .face::after {
+  content: "✦";
+  position: absolute;
+  font-size: 16cqw;
+  top: 8%;
+  color: var(--shine);
+  text-shadow: 0 1cqw 1cqw var(--night);
+}
+.face b {
+  font: italic 900 30cqw/.95 "Arial Black", sans-serif;
+  letter-spacing: -.9cqw;
+  color: var(--shine);
+  -webkit-text-stroke: 1.3cqw var(--night);
+  paint-order: stroke fill;
+  text-shadow: 1.8cqw 2.5cqw var(--night), 3cqw 4cqw var(--accent);
+  transform: rotate(-14deg) scale(.85, 1.35);
+}
+.face > span {
+  position: absolute;
+  bottom: 8%;
+  background: var(--night);
+  color: var(--shine);
+  padding: 3% 5%;
+  font: 900 8.5cqw/1.1 "Microsoft YaHei", sans-serif;
+}
+.frame[data-don-art="1"] {
+  --night: #521129; --accent: #e92539; --shine: #fff1c9;
+  --pattern: repeating-conic-gradient(from 12deg at 10% 70%, #ff824c 0 4deg, #d71834 5deg 14deg, #8d1228 16deg);
+}
+.frame[data-don-art="2"] {
+  --night: #080e24; --accent: #4433cb; --shine: #92f5ff;
+  --pattern: repeating-radial-gradient(circle at 78% 32%, #5279f7 0 2%, #202174 3% 5%, #080e24 6% 10%);
+}
+.frame[data-don-art="3"] {
+  --night: #073e41; --accent: #19968f; --shine: #f2fcab;
+  --pattern: repeating-linear-gradient(42deg, #052b39 0 7%, #15665c 8% 15%, #60e0bc 16% 17%);
+}
+.frame[data-don-art="4"] {
+  --night: #321d12; --accent: #ca751c; --shine: #fff3b7;
+  --pattern: repeating-conic-gradient(#5d2a0d 0deg 7deg, #eea637 7deg 9deg, #2b160e 10deg 18deg);
+}
+.frame[data-don-art="5"] {
+  --night: #5f1a57; --accent: #ff5088; --shine: #fff3ea;
+  --pattern: radial-gradient(#ffdcad 13%, transparent 15%) 0 0 / 12% 9%, linear-gradient(140deg,#f28e63,#a9187a);
+}
+.frame[data-don-art="6"] {
+  --night: #061327; --accent: #009ac2; --shine: #e2fffa;
+  --pattern: repeating-radial-gradient(ellipse at 50% 155%, #13264a 1% 6%, #006788 7% 9%, #50d4e3 10%);
+}
+.frame[data-don-art="7"] {
+  --night: #23114b; --accent: #ac74f1; --shine: #e4fffe;
+  --pattern: linear-gradient(126deg,#24154c 10%,#d464fa 34%,#299eee 48%,#76f3c4 63%,#24154c 89%);
+}
+.frame[data-don-art="8"] {
+  --night: #472044; --accent: #f35549; --shine: #ffe869;
+  --pattern: radial-gradient(circle at 50% 38%, #ffb847 31%, transparent 32%), repeating-linear-gradient(0deg,#7c2258 0 4%,#f75545 5% 9%);
+}
+.frame[data-don-art="9"] {
+  --night: #210b31; --accent: #b62778; --shine: #fff299;
+  --pattern: repeating-radial-gradient(ellipse at 0% 0%, #320b4a 1% 9%, #c153c6 10% 11%, #ffdc81 12% 12.5%, #71277a 13% 18%);
+}

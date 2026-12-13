@@ -1443,9 +1443,7 @@
     "cost": "1",
     "keyWords": "东海",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",
@@ -2028,9 +2026,7 @@
     "cost": "4",
     "keyWords": "巨人族/革命军",
     "counter": "2000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "UC",

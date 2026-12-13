@@ -20,6 +20,7 @@ interface RawCardData {
   subscript: number | string;
   trigger: string;
   image?: string;
+  set?: string;
 }
 
 export interface CardBundle {
@@ -103,7 +104,7 @@ async function ensureManifest(): Promise<void> {
   if (!manifestLoaded && manifestPromise === pending) manifestPromise = null;
 }
 
-export function parseCard(raw: RawCardData, manifest = imageManifest, pending = pendingCardNumbers): CardData {
+export function parseCard(raw: RawCardData, manifest = imageManifest, pending = pendingCardNumbers): CardData & { printSet?: string } {
   const sprites = cardArtPaths(raw.number, manifest);
   return {
     number: raw.number,
@@ -126,6 +127,7 @@ export function parseCard(raw: RawCardData, manifest = imageManifest, pending = 
     effectEvent: raw.effectEvent ?? "",
     sprite: sprites[0],
     image: raw.image,
+    printSet: raw.set,
     sprites,
     rarity: raw.rarity ?? "",
     subscript: parseNumericField(raw.subscript),

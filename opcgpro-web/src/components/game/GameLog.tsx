@@ -17,39 +17,44 @@ import { showMessage } from "@/components/ui/MessageBox";
 import CardZoomOverlay from "@/components/ui/CardZoomOverlay";
 import GameOverlayPortal from "@/components/ui/GameOverlayPortal";
 import { CARD_BACK_SRC } from "@/lib/sprite";
-
-const CARD_NUMBER_PATTERN = /(?:OP|ST|EB|PRB|P)\d{0,2}-\d{3}/gi;
+import type { LogCardReference } from "@/types/net";
+import { logCardTokens } from "@/lib/logCardTokens";
+import { clearLogCards, highlightLogCards } from "./LogCardHighlight";
 
 function renderLogContent(
   content: string,
+  category: string,
+  cards: LogCardReference[] | undefined,
   translate: (text: string) => string,
   onOpenCard: (number: string) => void,
 ): ReactNode[] {
   const nodes: ReactNode[] = [];
   let cursor = 0;
-  for (const match of content.matchAll(CARD_NUMBER_PATTERN)) {
-    const index = match.index ?? 0;
+  for (const { index, label, number, reference } of logCardTokens(category, content, cards)) {
     if (index > cursor) nodes.push(content.slice(cursor, index));
-    const rawNumber = match[0];
-    const number = rawNumber.toUpperCase();
     if (Object.hasOwn(CARD_SET_PATHS, number.split("-")[0])) {
       const viewCardLabel = translate(`查看卡牌 ${number} 大图`);
+      const showCard = () => highlightLogCards(cards, reference ? [reference] : []);
       nodes.push(
         <button
           key={`${index}-${number}`}
           type="button"
           onClick={() => onOpenCard(number)}
+          onMouseEnter={showCard}
+          onMouseLeave={() => highlightLogCards(cards)}
+          onFocus={showCard}
+          onBlur={() => clearLogCards(cards)}
           className="rounded px-0.5 font-black text-sky-300 underline decoration-sky-400/45 underline-offset-2 hover:bg-sky-400/15 hover:text-sky-100 focus-visible:outline-2 focus-visible:outline-sky-300"
           aria-label={viewCardLabel}
           title={viewCardLabel}
         >
-          {rawNumber}
+          {label}
         </button>,
       );
     } else {
-      nodes.push(rawNumber);
+      nodes.push(label);
     }
-    cursor = index + rawNumber.length;
+    cursor = index + label.length;
   }
   if (cursor < content.length) nodes.push(content.slice(cursor));
   return nodes;
@@ -57,9 +62,11 @@ function renderLogContent(
 
 const LogLineItem = memo(function LogLineItem({
   text,
+  cards,
   onOpenCard,
 }: {
   text: string;
+  cards?: LogCardReference[];
   onOpenCard: (number: string) => void;
 }) {
   const { locale, t } = useLanguage();
@@ -68,13 +75,16 @@ const LogLineItem = memo(function LogLineItem({
     [text, locale],
   );
   const nodes = useMemo(
-    () => isTurnMark ? null : renderLogContent(content, t, onOpenCard),
-    [content, isTurnMark, t, onOpenCard],
+    () => isTurnMark ? null : renderLogContent(content, category, cards, t, onOpenCard),
+    [content, category, cards, isTurnMark, t, onOpenCard],
   );
+  useEffect(() => () => clearLogCards(cards), [cards]);
   const badgeClass = CATEGORY_COLORS[category] ?? "border-slate-600/70 bg-slate-800/70 text-slate-300";
 
   return (
     <div
+      onMouseEnter={() => highlightLogCards(cards)}
+      onMouseLeave={() => clearLogCards(cards)}
       className={
         isTurnMark
           ? "py-0.5 text-center text-[11px] font-bold text-amber-300/80"
@@ -161,8 +171,8 @@ export default function GameLog() {
   return (
     <>
       <div data-no-i18n className="mt-2 flex flex-col gap-1">
-        {logLines.map(({ id, text }) => (
-          <LogLineItem key={id} text={text} onOpenCard={setZoomCardNumber} />
+        {logLines.map(({ id, text, cards }) => (
+          <LogLineItem key={id} text={text} cards={cards} onOpenCard={setZoomCardNumber} />
         ))}
         <div ref={bottomRef} />
       </div>

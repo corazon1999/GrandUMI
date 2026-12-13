@@ -10,13 +10,15 @@ namespace GrandUMI.Effects.Scripted;
 /// 实现：纯持续力量修正，用 ContinuousEffect.PowerDelta 注册（OnEnterField）。
 ///   条件：被赋予中的咚!! ≥2 且为我方回合中，自身 +2000。
 /// </summary>
-public class P_006_Luffy : IScriptedEffect
+public class P_006_Luffy : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-006";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

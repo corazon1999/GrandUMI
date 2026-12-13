@@ -98,8 +98,12 @@ test("全服广播横幅可关闭并为安全区预留空间", async () => {
 
 test("对战日志中的卡号可单击打开卡牌大图", async () => {
   const gameLog = await readSource("../src/components/game/GameLog.tsx");
+  const { logCardTokens } = await import("../src/lib/logCardTokens.ts");
 
-  assert.match(gameLog, /CARD_NUMBER_PATTERN/);
+  const tokens = logCardTokens("公开", "我方公开【op01-006】、【P-001】");
+  assert.deepEqual(tokens.map(({ number }) => number), ["OP01-006", "P-001"]);
+  assert.match(gameLog, /logCardTokens\(category, content, cards\)/);
+  assert.match(gameLog, /onClick=\{\(\) => onOpenCard\(number\)\}/);
   assert.match(gameLog, /getCard\(number\)/);
   assert.match(gameLog, /查看卡牌 \$\{number\} 大图/);
   assert.match(gameLog, /<GameOverlayPortal>/);

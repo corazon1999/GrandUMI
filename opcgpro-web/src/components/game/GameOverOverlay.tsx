@@ -3,8 +3,10 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import RankResultPanel from "@/components/game/RankResultPanel";
+import SettlementFriendButton from "./SettlementFriendButton";
 import { useGameStore } from "@/store/gameStore";
 import { useNetStore } from "@/store/netStore";
+import { useTournamentSeries } from "@/net/TournamentClient";
 
 interface Props {
   isObserver: boolean;
@@ -19,6 +21,9 @@ export default function GameOverOverlay({ isObserver, onReturnToHome }: Props) {
   const winnerIsMe = useGameStore((state) => state.winnerIsMe);
   const gameOverReason = useGameStore((state) => state.gameOverReason);
   const matchKind = useGameStore((state) => state.matchKind);
+  const roomId = useGameStore((state) => state.roomId);
+  const series = useTournamentSeries((state) => !isObserver && matchKind === "Tournament"
+    && state.result?.roomId === roomId ? state.result : null);
   const rankResult = useNetStore((state) => state.lastRankResult);
 
   useEffect(() => {
@@ -53,6 +58,11 @@ export default function GameOverOverlay({ isObserver, onReturnToHome }: Props) {
             >
               {matchKind === "Tournament" && gameOverReason?.includes("等待逐桌人工结算") ? "等待赛事结算" : matchKind === "Tournament" && gameOverReason?.includes("双方判负") ? "本桌超时双败" : isObserver ? "对局结束" : isDraw ? "本局平局" : winnerIsMe ? "你胜利了！" : "你战败了"}
             </motion.h1>
+            {series && <div role="status" className="mt-4 rounded-xl border border-amber-200/30 bg-amber-950/80 px-6 py-3 text-center text-amber-100">
+              <p className="text-base font-bold tabular-nums">第{series.gameNumber}局结束 · 我方 {series.seat === 0 ? series.wins0 : series.wins1} 比 {series.seat === 0 ? series.wins1 : series.wins0} 对手</p>
+              <p className="mt-1 text-sm">{series.confirmed ? "本桌比赛已结束" : series.outcome === "draw"
+                ? "平局不计胜场，稍后原桌重开并投骰" : "稍后原桌续局，由本局败者选择先后手"}</p>
+            </div>}
             {gameOverReason && (
               <motion.p
                 className="mt-3 text-lg text-white/70"
@@ -86,6 +96,7 @@ export default function GameOverOverlay({ isObserver, onReturnToHome }: Props) {
               >
                 查看牌桌
               </button>
+              {!isObserver && matchKind !== "Bot" && <SettlementFriendButton />}
               <button
                 type="button"
                 onClick={onReturnToHome}

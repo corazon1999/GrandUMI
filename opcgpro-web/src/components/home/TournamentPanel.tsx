@@ -15,8 +15,12 @@ import { HomeRequest } from "@/net/HomeProtocol";
 import { applyTournamentParticipant, mergeTournamentRounds, requestTournament, TournamentAccessDeniedError } from "@/net/TournamentClient";
 import Modal from "@/components/ui/Modal";
 import TournamentPlayerName from "@/components/ui/TournamentPlayerName";
+import SeriesScore from "./TournamentSeriesScore";
+import { EventFields, EventOverview, EventReminders, EventSchedule, RegistrationButton } from "./TournamentEvents";
+import { eventApplication } from "@/lib/tournamentEvents";
+import { ResultControls, ResultsLink, resultActions } from "./TournamentResultControls";
 import { isTournamentFinal, tableClockLabel, tableDeadline, tableOverdue, tableTimeLimit } from "@/lib/tournamentClock";
-import { recommendedTournamentSchedule, tournamentCutLabel, tournamentStartSchedule, TOURNAMENT_CAPACITIES, TOURNAMENT_CUT_SIZES, TOURNAMENT_SWISS_ROUNDS } from "@/lib/tournamentSchedule";
+import { recommendedTournamentSchedule, tournamentCutLabel, tournamentFormatLabel, tournamentSeriesRules, tournamentStartSchedule, TOURNAMENT_CAPACITIES, TOURNAMENT_CUT_SIZES, TOURNAMENT_SWISS_ROUNDS } from "@/lib/tournamentSchedule";
 import { TOURNAMENT_LIST_STATUS_KEYS, tournamentStatusMeta } from "@/lib/tournamentStatus";
 import type { TournamentDetail, TournamentResponse, TournamentRound, TournamentSummary, TournamentTable } from "@/types/tournament";
 
@@ -31,7 +35,7 @@ const META_CELL = "flex items-center justify-between rounded-[8px] border border
 const STATUS: Record<string, string> = { pending: "待审核", rejected: "未通过", approved: "报名与签到", swiss: "进行中 · 瑞士轮", cut: "进行中 · 淘汰赛", completed: "已结束", cancelled: "已取消", registered: "正式名额", waitlist: "候补", active: "参赛中", withdrawn: "已退赛", removed: "名额已释放", live: "进行中", manual: "待手动结算", settled: "本轮已结算", waiting: "等待落座", starting: "正在开局", playing: "对局中", finished: "已结算", blocked: "开局待处理", open: "待处理", resolved: "已处理" };
 // 参考稿 07 的页内标签顺序与文案；「管理」仅对赛事工作人员可见，避免普通玩家进入空页签。
 const detailSections = (t: TournamentDetail): [string, string][] => [
-  ["overview", "介绍"], ["registration", "报名·签到"], ["rounds", "赛程"], ["standings", "积分"],
+  ["overview", "介绍"], ["registration", "报名·签到"], ["rounds", "赛程"], ["standings", t.swissRounds === 0 ? "排名" : "积分"],
   ...(t.canHost || t.canManage || t.canJudge || t.canReview || t.canEdit ? [["manage", "管理"] as [string, string]] : []),
 ];
 const OUTCOME: Record<string, string> = { p0: "甲方胜", p1: "乙方胜", doubleLoss: "双败", bye: "轮空胜", void: "空桌" };
@@ -41,7 +45,9 @@ const localInput = (value: number) => { const date = new Date(value); return new
 const accountList = (value: string) => value.split(/[,，\n]/).map(a => a.trim()).filter(Boolean);
 Object.assign(STATUS, { disqualified: "已被移出", eliminated: "已完成参赛" });
 Object.assign(ACTION, { removeEntrant: "调整参赛名单", reschedule: "调整开赛时间" });
+Object.assign(ACTION, { scheduleStart: "设置定时开赛", scheduleStartFailed: "定时开赛未成功" });
 Object.assign(ACTION, { adjustTableTime: "调整本桌计时", adjudicate: "人工判定本桌结果", timeExpired: "超时提醒" });
+Object.assign(ACTION, resultActions);
 const signedCount = (t: TournamentDetail) => Math.min(t.capacity, t.entrants.filter(e => e.checkedIn && ["registered", "waitlist"].includes(e.status)).length);
 const startSchedule = (t: TournamentDetail) => tournamentStartSchedule(t, signedCount(t));
 const POLL_DETAIL_INTERVAL = 4_000;
@@ -218,7 +224,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
   // 赛事详情「规则要点」与「奖励结构」按参考稿的短行形式呈现，数值全部来自现有字段。
   const ruleRows: [string, string][] = detail ? [
     ["报名时间", `${stamp(detail.registrationOpensAt)} 至 ${stamp(detail.registrationClosesAt)}`],
-    ["对局制与轮次", `${detail.swissRounds}轮瑞士轮 · ${tournamentCutLabel(detail.cutSize)}`],
+    ["对局制与轮次", tournamentFormatLabel(detail.swissRounds, detail.cutSize, detail.bestOf)],
     ["计时与超时", "每桌默认30分钟，决赛不限时"],
     ["可用卡池", `${detail.format === "wild" ? "平台超限" : "平台标准"} · 锁定卡组`],
   ] : [];
@@ -248,7 +254,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
   // 参考稿 07：顶部白色 hero 带（返回/标题/信息格/页内标签），下方浅底内容区两栏。
   const heroMeta: [string, string][] = detail ? [
     ["日期", stamp(detail.startsAt)],
-    ["赛制", `${detail.swissRounds}轮瑞士轮 · ${tournamentCutLabel(detail.cutSize)}`],
+    ["赛制", tournamentFormatLabel(detail.swissRounds, detail.cutSize, detail.bestOf)],
     ["人数", `${detail.startedEntrantCount ?? detail.entrants.length}/${detail.capacity}`],
     ["地点", "线上"],
   ] : [];
@@ -259,7 +265,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
         eyebrow="TOURNAMENTS · HALL"
         title="赛事大厅"
         meta={<span className="text-body-sm text-on-surface-muted">社区自办赛事，管理员审核后进行</span>}
-        actions={<button className={PRIMARY} disabled={busy || !connected && !previewMode} onClick={() => { setEditing(false); setFormOpen(true); }}>申请举办赛事</button>}
+        actions={<div className="flex flex-wrap gap-2"><ResultsLink /><button className={PRIMARY} disabled={busy || !connected && !previewMode} onClick={() => { setEditing(false); setFormOpen(true); }}>申请举办赛事</button></div>}
       />
       {notices}
 
@@ -286,7 +292,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
                 className={TAB_BASE + " " + (filter === key ? TAB_ACTIVE : TAB_IDLE)}>{label}</button>
             ))}
           </PillTabList>
-          <p className="text-label-sm text-on-surface-muted">申请说明：玩家申请，管理员审核。8至256人固定人数档位，可自定义瑞士轮轮次和出轮人数；同桌两人落座即可开赛。</p>
+          <p className="text-label-sm text-on-surface-muted">申请经管理员审核后公开。可选瑞士轮或纯单败，支持一局定胜负和三局两胜。至少 2 人签到即可开赛。</p>
         </div>
         <div className="relative w-full shrink-0 @[1024px]:w-80">
           <label htmlFor="tournament-search" className="sr-only">搜索赛事或举办者</label>
@@ -340,9 +346,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
               <span aria-hidden="true" className="text-outline-strong">·</span>
               <span>{detail.format === "wild" ? "平台超限" : "平台标准"}</span>
               <span aria-hidden="true" className="text-outline-strong">·</span>
-              <span>{detail.swissRounds}轮 · BO1</span>
-              <span aria-hidden="true" className="text-outline-strong">·</span>
-              <span>{tournamentCutLabel(detail.cutSize)}</span>
+              <span>{tournamentFormatLabel(detail.swissRounds, detail.cutSize, detail.bestOf)}</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -361,6 +365,8 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
 
     <PageShell className="flex flex-col gap-5 py-6">
       {notices}
+      {detail.status === "completed" && detail.archivedAt == null &&
+        <ResultControls key={detail.id} tournament={detail} busy={busy} onAction={mutate} />}
       {detail.announcement && <div className="rounded-[12px] border border-primary/30 bg-primary-tint/60 p-4 shadow-sm">
         <p className="flex items-center gap-1.5 text-label-sm font-bold text-primary"><Megaphone aria-hidden="true" className="size-4" />赛事公告</p>
         <p className="mt-2 whitespace-pre-wrap text-body-sm leading-6 text-on-surface">{detail.announcement}</p>
@@ -372,6 +378,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
           <span className="rounded-full border border-primary/40 bg-surface px-2 py-0.5 font-mono text-mono-sm text-primary">{STATUS[ownTable.status]}</span>
         </div>
         <p className="mt-2 break-words font-headline text-title-md text-on-surface">{person(ownTable.player0)} 对 {person(ownTable.player1)}</p>
+        <SeriesScore table={ownTable} bestOf={detail.bestOf} />
         <p className="mt-1 font-mono text-mono-sm tabular-nums text-on-surface-muted">{tableClockLabel(current!, ownTable, time)}{ownTable.confirmed ? ` · ${OUTCOME[ownTable.outcome || ""] || "已确认"}` : ""}</p>
         {ownTable.reason && <p className="mt-2 text-body-sm text-on-surface-muted">{ownTable.reason}</p>}
         {current?.status === "live" && ["waiting", "blocked"].includes(ownTable.status) && ownTable.player1 && <button className={`${PRIMARY} mt-3 w-full @[640px]:w-auto`} disabled={busy} onClick={() => void mutate("seat", { tableId: ownTable.id })}>{(ownTable.player0 === account ? ownTable.seated0 : ownTable.seated1) ? "已落座，等待对手" : ownTable.status === "blocked" ? "重新落座" : "落座"}</button>}
@@ -381,6 +388,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
 
       {section === "overview" && <div className="grid grid-cols-1 items-start gap-5 @[1024px]:grid-cols-12">
         <div className="flex flex-col gap-5 @[1024px]:col-span-8">
+          <EventOverview tournament={detail} />
           <article className={CARD}>
             <header className={CARD_HEADER}>
               <div>
@@ -417,7 +425,12 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
               <span className="shrink-0 font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">PLAY</span>
             </header>
             <p className="font-body text-body-sm leading-7 text-on-surface-muted">赛事时长随赛况和人工安排变化，请为不限时决赛、签到、落座、轮间休息及裁判处理预留时间。观战固定隐藏手牌，赛事结束后才可公开分享回放。</p>
-            <p className="font-body text-body-sm leading-7 text-on-surface-muted">全程使用锁定卡组；每桌两人落座后独立计时，决赛默认不限时，其他对局默认30分钟。赛事管理员可单独调整剩余时间或设为不限时；到时提醒管理人员，比赛继续，是否双败由管理员人工决定。瑞士轮胜1分、负0分，同分依次比较对手胜率、对手的对手胜率及固定抽签结果。奇数人数时自动轮空胜1分，优先安排轮空次数较少、积分较低的选手；全部桌结算后，由管理员开启下一轮。</p>
+            <p className="font-body text-body-sm leading-7 text-on-surface-muted">
+              {tournamentSeriesRules(detail.bestOf)}全程使用锁定卡组。决赛默认不限时，其他桌默认30分钟。管理员可调整本桌剩余时间，超时提醒后由管理员裁定。
+              {detail.swissRounds === 0 ? "签到选手直接进入单败淘汰赛。首轮按签位轮空，轮空选手直接晋级。"
+                : "瑞士轮每桌胜1分、负0分，同分依次比较对手胜率、对手的对手胜率及固定抽签结果。奇数人数轮空胜1分，优先安排轮空次数较少、积分较低的选手。"}
+              全部桌结算后，由管理员开启下一轮。
+            </p>
             {detail.reviewReason && <p className="rounded-[8px] border border-primary/30 bg-primary-tint px-3 py-2 text-body-sm text-primary">审核说明：{detail.reviewReason}</p>}
             {detail.champion && <p className="flex items-center gap-2 rounded-[8px] border border-warning/40 bg-warning/10 px-3 py-2 text-headline-md font-black text-warning"><Trophy aria-hidden="true" className="size-5" />冠军　{person(detail.champion)}</p>}
             {detail.status === "completed" && !detail.champion && <p className="text-body-sm text-primary">赛事已结束，本届未产生冠军。</p>}
@@ -469,7 +482,9 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
                 </SelectField>
               </label>
               <div className="flex flex-wrap gap-3">
-                <button className={PRIMARY} disabled={busy || detail.mine?.status === "disqualified" || time < detail.registrationOpensAt || time >= detail.registrationClosesAt || !deckNames.length} onClick={() => void mutate("register", { deckName: deckName || detail.mine?.deckName || "" })}>{detail.mine ? "更新参赛卡组" : "报名参赛"}</button>
+                <RegistrationButton key={detail.id} tournament={detail} className={PRIMARY}
+                  disabled={busy || detail.mine?.status === "disqualified" || time < detail.registrationOpensAt || time >= detail.registrationClosesAt || !deckNames.length}
+                  onRegister={entryCode => mutate("register", { deckName: deckName || detail.mine?.deckName || "", entryCode })} />
                 <button className={BUTTON} disabled={busy || !detail.mine || !["registered", "waitlist"].includes(detail.mine.status) || time < detail.registrationOpensAt || detail.mine.checkedIn} onClick={() => setCheckinOpen(true)}>{detail.mine?.checkedIn ? "已签到" : "签到"}</button>
               </div>
             </article>}
@@ -490,7 +505,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
                       <p className="min-w-0 break-words text-label-md text-on-surface">{person(entrant.account)}</p>
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-label-sm ${entrant.checkedIn ? "bg-success/15 text-success" : "bg-surface-subtle text-on-surface-muted"}`}>{entrant.checkedIn ? "已签到" : "未签到"}</span>
                     </div>
-                    <p className="mt-1 text-label-sm text-on-surface-muted">{STATUS[entrant.status]} · 领航 {entrant.leader}</p>
+                    <p className="mt-1 text-label-sm text-on-surface-muted">{STATUS[entrant.status]} · 领航 {entrant.leader || "开赛前隐藏"}</p>
                     {entrant.leaveReason && <p className="mt-2 break-words text-label-sm text-primary">退出或移出原因：{entrant.leaveReason}</p>}
                     {entrant.deckRaw && <details className="mt-1"><summary className="min-h-11 cursor-pointer py-3 text-label-sm text-primary">裁判查看锁定卡组</summary><pre className="max-h-48 overflow-auto whitespace-pre-wrap font-mono text-mono-sm text-on-surface">{entrant.deckRaw}</pre></details>}
                   </li>)}
@@ -499,6 +514,8 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
           </div>
 
           <aside className="flex flex-col gap-5 @[1024px]:col-span-4">
+            <EventOverview tournament={detail} />
+            <EventReminders key={`${account}-${detail.id}`} tournament={detail} preview={previewMode} />
             {detail.mine && <article className={CARD}>
               <header className={CARD_HEADER}>
                 <div>
@@ -552,11 +569,12 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
                   <p className="flex items-baseline justify-between gap-2 break-words text-label-md text-on-surface"><span className="text-label-sm text-on-surface-muted">甲方</span><span className="text-right">{person(table.player0)}{table.seated0 && <span className="ml-1 text-success">✓</span>}</span></p>
                   <p className="flex items-baseline justify-between gap-2 break-words text-label-md text-on-surface"><span className="text-label-sm text-on-surface-muted">乙方</span><span className="text-right">{person(table.player1)}{table.seated1 && <span className="ml-1 text-success">✓</span>}</span></p>
                 </div>
+                <SeriesScore table={table} bestOf={detail.bestOf} />
                 <p className="mt-2 border-t border-outline pt-2 font-mono text-mono-sm tabular-nums text-on-surface-muted">{table.confirmed ? OUTCOME[table.outcome || ""] : tableClockLabel(round, table, time)}</p>
                 {table.reason && <p className="mt-1 text-label-sm leading-5 text-on-surface-muted">{table.reason}</p>}
                 {table.status === "playing" && table.roomId && table.player0 !== account && table.player1 !== account && <button className={`${BUTTON} mt-3 w-full`} onClick={() => HomeRequest.spectateRoom(table.roomId!, 0, undefined, detail.id)}>观战本桌（隐藏手牌）</button>}
                 {(detail.canHost || detail.canManage) && table.roomId && table.player0 && table.player1 && ["finished", "manual"].includes(table.status) &&
-                  <TournamentReplayActions key={account} tournamentId={detail.id} tableId={table.id} />}
+                  <TournamentReplayActions key={account} tournamentId={detail.id} table={table} />}
                 {round.number === current?.number && (table.player0 === account || table.player1 === account) && ["swiss", "cut"].includes(detail.status) && <AppealForm busy={busy} onSubmit={reason => mutate("appeal", { tableId: table.id, reason })} />}
               </article>)}
             </div>
@@ -565,21 +583,21 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
 
         {section === "standings" && <div className="-mx-3 overflow-x-auto overscroll-x-contain rounded-[12px] border border-outline bg-surface shadow-sm [-webkit-overflow-scrolling:touch] @[640px]:mx-0">
           <table className="w-full min-w-[560px] text-left">
-            <caption className="sr-only">赛事积分榜</caption>
+            <caption className="sr-only">{detail.swissRounds === 0 ? "淘汰赛排名" : "赛事积分榜"}</caption>
             <thead className="border-b border-outline bg-surface-background text-label-sm text-on-surface-muted">
-              <tr>{["排名", "玩家", "积分", "胜/负", "轮空", "对手胜率", "对手的对手"].map(label => <th key={label} scope="col" className="px-3 py-2.5 font-semibold">{label}</th>)}</tr>
+              <tr>{(detail.swissRounds === 0 ? ["名次", "玩家", "胜/负", "轮空"] : ["排名", "玩家", "积分", "胜/负", "轮空", "对手胜率", "对手的对手"]).map(label => <th key={label} scope="col" className="px-3 py-2.5 font-semibold">{label}</th>)}</tr>
             </thead>
             <tbody>
               {detail.standings.length === 0
-                ? <tr><td colSpan={7} className="px-3 py-10 text-center text-body-sm text-on-surface-muted">暂无积分数据。</td></tr>
+                ? <tr><td colSpan={detail.swissRounds === 0 ? 4 : 7} className="px-3 py-10 text-center text-body-sm text-on-surface-muted">暂无排名数据。</td></tr>
                 : detail.standings.map(player => <tr key={player.account} className="border-b border-outline/70 last:border-0 hover:bg-surface-background">
-                  <td className="px-3 py-2.5 font-mono text-mono-md tabular-nums text-on-surface-muted">{player.placement || player.rank}</td>
+                  <td className="px-3 py-2.5 font-mono text-mono-md tabular-nums text-on-surface-muted">{player.placement ?? (detail.swissRounds === 0 ? "待定" : player.rank)}</td>
                   <td className="max-w-44 break-words px-3 py-2.5 text-label-md text-on-surface">{person(player.account)}{["withdrawn", "disqualified", "eliminated"].includes(player.status) && <span className="ml-1.5 text-label-sm text-on-surface-muted">{STATUS[player.status]}</span>}</td>
-                  <td className="px-3 py-2.5 font-mono text-mono-md font-bold tabular-nums text-primary">{player.points}</td>
+                  {detail.swissRounds > 0 && <td className="px-3 py-2.5 font-mono text-mono-md font-bold tabular-nums text-primary">{player.points}</td>}
                   <td className="px-3 py-2.5 font-mono text-mono-sm tabular-nums text-on-surface">{player.wins}/{player.losses}</td>
                   <td className="px-3 py-2.5 font-mono text-mono-sm tabular-nums text-on-surface-muted">{player.byes}</td>
-                  <td className="px-3 py-2.5 font-mono text-mono-sm tabular-nums text-on-surface-muted">{(player.omw * 100).toFixed(2)}%</td>
-                  <td className="px-3 py-2.5 font-mono text-mono-sm tabular-nums text-on-surface-muted">{(player.oomw * 100).toFixed(2)}%</td>
+                  {detail.swissRounds > 0 && <td className="px-3 py-2.5 font-mono text-mono-sm tabular-nums text-on-surface-muted">{(player.omw * 100).toFixed(2)}%</td>}
+                  {detail.swissRounds > 0 && <td className="px-3 py-2.5 font-mono text-mono-sm tabular-nums text-on-surface-muted">{(player.oomw * 100).toFixed(2)}%</td>}
                 </tr>)}
             </tbody>
           </table>
@@ -589,6 +607,8 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
           <div className="flex flex-col gap-5 @[1024px]:col-span-8">
             {detail.canReview && detail.status === "pending" && <ReviewForm tournament={detail} busy={busy} onReview={(action, values) => mutate(action, values)} />}
             {(detail.canManage || detail.canHost && !current) && ["approved", "swiss", "cut"].includes(detail.status) && <RoundControls tournament={detail} busy={busy} onOpen={values => current ? mutate("openRound", values) : (setStartConfirmation(detail), Promise.resolve())} onEnd={() => void prepareEnd()} />}
+            {(detail.canHost || detail.canManage) && detail.status === "approved" && !current &&
+              <EventSchedule tournament={detail} busy={busy} now={time} onChange={autoStart => mutate("scheduleStart", { autoStart })} />}
             {(detail.canHost || detail.canManage) && detail.status === "approved" && !current && <RescheduleForm key={`${detail.id}-${detail.startsAt}-${detail.registrationClosesAt}`} tournament={detail} busy={busy} onSubmit={values => mutate("reschedule", values)} />}
             {detail.canManage && current?.status === "live" && ["swiss", "cut"].includes(detail.status) && <section data-tournament-table-management className="flex flex-col gap-4 rounded-[12px] border border-primary/40 bg-surface p-5 shadow-sm">
               <header className={CARD_HEADER}><div><h2 className="font-headline text-title-md text-on-surface">单桌计时与人工判定</h2><p className="mt-0.5 text-label-sm text-on-surface-muted">到时仅提醒，比赛继续</p></div></header>
@@ -597,6 +617,7 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="break-words text-label-md text-on-surface">第{table.number}桌　{person(table.player0)} 对 {person(table.player1)}</p>
                   <p className="font-mono text-mono-sm tabular-nums text-primary">{tableClockLabel(current, table, time)}</p>
+                  <SeriesScore table={table} bestOf={detail.bestOf} />
                 </div>
                 <TableTimeEditor key={`${table.id}-${table.timeLimitMs}-${table.deadlineAt}`} round={current} table={table} now={time} busy={busy || table.player0 === account || table.player1 === account} onSubmit={(remainingSeconds, reason) => mutate("adjustTableTime", { tableId: table.id, remainingSeconds, reason })} />
                 <details><summary className="min-h-11 cursor-pointer py-3 text-label-sm text-primary">人工判定第{table.number}桌结果</summary><ResultEditor table={table} stage={current.stage} label={<>第{table.number}桌人工判定</>} labelText={`第${table.number}桌`} busy={busy || table.player0 === account || table.player1 === account} mode="adjudicate" onSubmit={(outcome, reason) => mutate("adjudicate", { tableId: table.id, outcome, reason })} /></details>
@@ -642,7 +663,12 @@ export default function TournamentPanel({ preview, previewItems, initialTab = "a
       <div className="space-y-4"><p className="text-sm leading-7 text-primary">签到后仍可退出，但每次退赛会扣15信誉分，最低0分；候补签到也适用。请确认能够参加比赛。</p><p className="text-sm leading-6 text-on-surface-muted">报名截止前仍可更新参赛卡组，更新不会撤销签到。提前开赛后立即锁定卡组。赛事中会在姓名旁展示绑定QQ，方便群内联系。</p><div className="grid grid-cols-1 gap-3 @[640px]:grid-cols-2"><button className={BUTTON} disabled={busy} onClick={() => setCheckinOpen(false)}>暂不签到</button><button className={PRIMARY} disabled={busy || detail?.mine?.checkedIn || detail?.status !== "approved" || !detail.mine || !["registered", "waitlist"].includes(detail.mine.status)} onClick={async () => { if (await mutate("checkin", { confirmCheckin: true })) setCheckinOpen(false); }}>我已了解，确认签到</button></div></div>
     </Modal>
     <Modal open={withdrawOpen} onClose={busy ? undefined : () => setWithdrawOpen(false)} title="确认退出赛事" size="sm" mobileSheet><div className="space-y-4"><p className="text-sm leading-6 text-primary">{detail?.mine?.checkedIn ? `你已签到，本次退赛扣15信誉分：${detail.reputation ?? 100} → ${Math.max(0, (detail.reputation ?? 100) - 15)}分。` : "你尚未签到，本次退出不扣信誉分。"}</p><p className="text-sm leading-6">开赛后退出将保留战绩，本桌尚未结束时判对手胜。已主动结束的轮次仍由管理员逐桌确认。</p><div className="grid grid-cols-1 gap-3 @[640px]:grid-cols-2"><button className={BUTTON} disabled={busy} onClick={() => setWithdrawOpen(false)}>继续参赛</button><button className={BUTTON} disabled={busy} onClick={async () => { if (await mutate("withdraw", { confirmWithdrawal: true })) setWithdrawOpen(false); }}>确认退赛</button></div></div></Modal>
-    <Modal open={!!startConfirmation} onClose={busy ? undefined : () => setStartConfirmation(null)} title="确认立即开赛" size="md" mobileSheet>{startConfirmation && <div className="space-y-4"><p className="text-sm leading-7 text-primary">当前有效签到{signedCount(startConfirmation)}/{startConfirmation.capacity}人；将进行{startSchedule(startConfirmation).rounds}轮瑞士轮，{tournamentCutLabel(startSchedule(startConfirmation).cut)}。</p><p className="text-sm leading-6">确认后立即关闭报名和签到，锁定参赛卡组并公布首轮对阵，无需等待计划时间或满员。只纳入已签到正选及依序递补的已签到候补；奇数人数自动安排轮空，胜1分。自定义轮次保持不变；签到不足时，出轮人数降至不超过实际人数的二次幂。</p><div className="grid grid-cols-1 gap-3 @[640px]:grid-cols-2"><button className={BUTTON} disabled={busy} onClick={() => setStartConfirmation(null)}>暂不开赛</button><button className={PRIMARY} disabled={busy || signedCount(startConfirmation) < 2} onClick={async () => { if (await mutate("openRound", { revision: startConfirmation.revision, confirmStart: true })) setStartConfirmation(null); }}>确认开赛并锁定名单</button></div></div>}</Modal>
+    <Modal open={!!startConfirmation} onClose={busy ? undefined : () => setStartConfirmation(null)} title="确认立即开赛" size="md" mobileSheet>{startConfirmation && <div className="space-y-4"><p className="text-sm leading-7 text-primary">当前有效签到{signedCount(startConfirmation)}/{startConfirmation.capacity}人 · BO{startConfirmation.bestOf ?? 1}</p>
+      <p className="text-sm leading-6">{startConfirmation.swissRounds === 0
+        ? `纯单败，共${Math.log2(startSchedule(startConfirmation).cut)}轮，首轮${startSchedule(startConfirmation).cut - signedCount(startConfirmation)}人轮空晋级。`
+        : `进行${startSchedule(startConfirmation).rounds}轮瑞士轮，${tournamentCutLabel(startSchedule(startConfirmation).cut)}。奇数人数自动轮空胜1分。`}</p>
+      <p className="text-sm leading-6">确认后立即关闭报名和签到，锁定参赛卡组并公布首轮对阵。只纳入已签到正选及依序递补的已签到候补。</p>
+      <div className="grid grid-cols-1 gap-3 @[640px]:grid-cols-2"><button className={BUTTON} disabled={busy} onClick={() => setStartConfirmation(null)}>暂不开赛</button><button className={PRIMARY} disabled={busy || signedCount(startConfirmation) < 2} onClick={async () => { if (await mutate("openRound", { revision: startConfirmation.revision, confirmStart: true })) setStartConfirmation(null); }}>确认开赛并锁定名单</button></div></div>}</Modal>
     <Modal open={!!removal} onClose={busy ? undefined : () => setRemoval(null)} title="确认调整参赛资格" size="md" mobileSheet>{removal && <div className="space-y-4"><p className="break-words text-sm">选手：{person(removal.account)}</p><label className="block text-sm">处理方式<SelectField wrapperClassName="mt-2" className={INPUT} value={asWithdrawal ? "withdraw" : "remove"} onChange={e => setAsWithdrawal(e.target.value === "withdraw")}><option value="remove">举办者移出（不自动扣信誉分）</option><option value="withdraw">选手申请，由工作人员代办退赛</option></SelectField></label><p className="text-sm leading-6 text-primary">{asWithdrawal ? "仅在选手明确要求退赛时代办；已签到者扣15信誉分，未签到者不扣。" : "移出后不能重新报名；原因会展示给选手，并保留操作记录。"} 未完成的对局判对手胜，人工结算阶段仍需逐桌确认。</p><label className="block text-sm">移出或退赛原因<textarea className={`${INPUT} mt-2 min-h-24`} maxLength={500} value={removalReason} onChange={e => setRemovalReason(e.target.value)} /></label><div className="grid grid-cols-1 gap-3 @[640px]:grid-cols-2"><button className={BUTTON} disabled={busy} onClick={() => setRemoval(null)}>保留参赛资格</button><button className={`${BUTTON} border-error/40 text-error`} disabled={busy || !removalReason.trim()} onClick={async () => { if (await mutate("removeEntrant", { targetAccount: removal.account, revision: removal.revision, reason: removalReason, withdrawEntrant: asWithdrawal, confirmWithdrawal: asWithdrawal })) setRemoval(null); }}>确认处理参赛资格</button></div></div>}</Modal>
   </section>;
 }
@@ -677,6 +703,9 @@ function TournamentSummaryCard({ item, onChoose }: { item: TournamentSummary; on
           <TournamentPlayerName name={item.ownerName} qq={item.ownerQq ?? null} />
           <span aria-hidden="true" className="text-outline-strong">·</span>
           <span>{item.format === "standard" ? "标准卡池" : "超限卡池"}</span>
+          <span className="font-bold text-primary">{item.swissRounds === 0 ? "纯单败 · " : ""}BO{item.bestOf ?? 1}</span>
+          {item.requiresCode && <span className="text-label-sm text-primary">口令赛</span>}
+          {item.autoStart && item.status === "approved" && <span className="text-label-sm text-primary">定时开赛</span>}
           {mine && <span className="rounded-[4px] border border-primary/40 bg-primary-tint px-1.5 py-0.5 text-label-sm text-primary">我的赛事</span>}
         </p>
       </header>
@@ -716,32 +745,48 @@ function TournamentSummaryCard({ item, onChoose }: { item: TournamentSummary; on
 function ApplicationForm({ formId, initial, account, onSubmit }: { formId: string; initial: TournamentDetail | null; account: string; onSubmit: (values: Record<string, unknown>) => Promise<void> }) {
   const [capacity, setCapacity] = useState(initial?.capacity || 8);
   const recommended = recommendedTournamentSchedule(capacity);
-  const [swissRounds, setSwissRounds] = useState(initial?.configuredSwissRounds ?? initial?.swissRounds ?? recommended.rounds);
-  const [cutSize, setCutSize] = useState(initial?.configuredCutSize ?? initial?.cutSize ?? recommended.cut);
+  const [singleElimination, setSingleElimination] = useState(initial?.swissRounds === 0);
+  const [bestOf, setBestOf] = useState(initial?.bestOf ?? 1);
+  const [swissRounds, setSwissRounds] = useState(initial?.swissRounds || recommended.rounds);
+  const [cutSize, setCutSize] = useState(singleElimination ? recommended.cut : initial?.configuredCutSize ?? initial?.cutSize ?? recommended.cut);
   const [error, setError] = useState("");
   const start = Date.now() + 7_200_000;
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
+    let data: Record<string, unknown>;
+    try { data = eventApplication(Object.fromEntries(new FormData(event.currentTarget))); }
+    catch (err) { setError((err as Error).message); return; }
     const opens = new Date(String(data.registrationOpensAt)).getTime(); const closes = new Date(String(data.registrationClosesAt)).getTime(); const starts = new Date(String(data.startsAt)).getTime();
     if (![opens, closes, starts].every(Number.isFinite) || opens >= closes || closes > starts - 300_000) { setError("请检查时间，报名截止须早于开赛至少5分钟。"); return; }
     setError("");
-    await onSubmit({ ...data, capacity, swissRounds, cutSize, managers: accountList(String(data.managers)), judges: accountList(String(data.judges)), registrationOpensAt: opens, registrationClosesAt: closes, startsAt: starts });
+    await onSubmit({ ...data, capacity, bestOf, swissRounds: singleElimination ? 0 : swissRounds, cutSize: singleElimination ? null : cutSize, managers: accountList(String(data.managers)), judges: accountList(String(data.judges)), registrationOpensAt: opens, registrationClosesAt: closes, startsAt: starts });
   };
   return <form id={formId} onSubmit={submit} className="flex flex-col gap-5">
     <div className="flex flex-col gap-4">
       <p className="font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">基本信息</p>
       <label className="block text-label-sm text-on-surface-muted">赛事名称<input className={`${INPUT} mt-1.5`} name="name" maxLength={60} required defaultValue={initial?.name} /></label>
       <div className="grid gap-4 @[640px]:grid-cols-2">
-        <label className="block text-label-sm text-on-surface-muted">人数规格<SelectField wrapperClassName="mt-1.5" className={INPUT} name="capacity" value={capacity} onChange={e => { const next = Number(e.target.value); const schedule = recommendedTournamentSchedule(next); setCapacity(next); setSwissRounds(schedule.rounds); setCutSize(schedule.cut); }}>{TOURNAMENT_CAPACITIES.map(n => { const schedule = recommendedTournamentSchedule(n); return <option key={n} value={n}>{n}人（推荐{schedule.rounds}轮 / {schedule.cut}人出轮）</option>; })}</SelectField></label>
+        <label className="block text-label-sm text-on-surface-muted">人数规格<SelectField wrapperClassName="mt-1.5" className={INPUT} name="capacity" value={capacity} onChange={e => { const next = Number(e.target.value); const schedule = recommendedTournamentSchedule(next); setCapacity(next); setSwissRounds(schedule.rounds); setCutSize(schedule.cut); }}>{TOURNAMENT_CAPACITIES.map(n => { const schedule = recommendedTournamentSchedule(n); return <option key={n} value={n}>{n}人{!singleElimination && `（推荐${schedule.rounds}轮 / ${schedule.cut}人出轮）`}</option>; })}</SelectField></label>
         <label className="block text-label-sm text-on-surface-muted">参赛卡池<SelectField wrapperClassName="mt-1.5" className={INPUT} name="format" defaultValue={initial?.format || "standard"}><option value="standard">平台标准</option><option value="wild">平台超限</option></SelectField></label>
       </div>
       <div className="grid gap-4 @[640px]:grid-cols-2">
+        <label className="block text-label-sm text-on-surface-muted">比赛赛制<SelectField wrapperClassName="mt-1.5" className={INPUT} value={singleElimination ? "cut" : "swiss"} onChange={e => setSingleElimination(e.target.value === "cut")}>
+          <option value="swiss">瑞士轮 · 按排名出轮</option><option value="cut">纯单败 · 直接淘汰赛</option>
+        </SelectField></label>
+        <label className="block text-label-sm text-on-surface-muted">每桌局制<SelectField wrapperClassName="mt-1.5" className={INPUT} name="bestOf" value={bestOf} onChange={e => setBestOf(Number(e.target.value))}>
+          <option value={1}>BO1 · 一局定胜负</option><option value={3}>BO3 · 三局两胜</option>
+        </SelectField></label>
+        {!singleElimination && <>
         <label className="block text-label-sm text-on-surface-muted">瑞士轮轮次<SelectField wrapperClassName="mt-1.5" className={INPUT} name="swissRounds" value={swissRounds} onChange={e => setSwissRounds(Number(e.target.value))}>{TOURNAMENT_SWISS_ROUNDS.map(n => <option key={n} value={n}>{n}轮{n === recommended.rounds ? "（推荐）" : ""}</option>)}</SelectField></label>
         <label className="block text-label-sm text-on-surface-muted">出轮人数<SelectField wrapperClassName="mt-1.5" className={INPUT} name="cutSize" value={cutSize} onChange={e => setCutSize(Number(e.target.value))}>{TOURNAMENT_CUT_SIZES.map(n => <option key={n} value={n} disabled={n > capacity}>{n}人{n === recommended.cut ? "（推荐）" : ""}{n > capacity ? "（超过人数上限）" : ""}</option>)}</SelectField></label>
+        </>}
       </div>
-      <p className="rounded-[8px] border border-primary/30 bg-primary-tint px-3 py-2 text-label-sm leading-5 text-primary">当前人数推荐{recommended.rounds}轮瑞士轮、{recommended.cut}人出轮；切换人数规格后自动恢复推荐值，可再次自定义。当前选择{swissRounds}轮瑞士轮，{tournamentCutLabel(cutSize)}。</p>
-      <p className="text-label-sm leading-5 text-on-surface-muted">全程BO1，决赛默认不限时，其余每桌默认30分钟，超时由管理员人工处理。至少2人有效签到即可开赛，自定义轮次保持不变；签到不足时，出轮人数降至不超过实际人数的二次幂。轮次较多而无法避免重复交手时，需裁判确认后继续。</p>
+      <p className="rounded-[8px] border border-primary/30 bg-primary-tint px-3 py-2 text-label-sm leading-5 text-primary">
+        {tournamentFormatLabel(singleElimination ? 0 : swissRounds, cutSize, bestOf)}。{tournamentSeriesRules(bestOf)}
+      </p>
+      <p className="text-label-sm leading-5 text-on-surface-muted">至少2人签到即可开赛。决赛默认不限时，其余每桌默认30分钟，超时由管理员处理。
+        {singleElimination ? "选手直接进入淘汰赛，首轮按签到人数补齐空签，轮空直接晋级。" : "签到不足时出轮人数按实际人数缩减。无法避免重复交手时需裁判确认。"}
+      </p>
     </div>
 
     <div className="flex flex-col gap-4 border-t border-outline pt-4">
@@ -751,6 +796,7 @@ function ApplicationForm({ formId, initial, account, onSubmit }: { formId: strin
       </div>
     </div>
 
+    <EventFields initial={initial} />
     <div className="flex flex-col gap-4 border-t border-outline pt-4">
       <p className="font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">人员与说明</p>
       <div className="grid gap-4 @[640px]:grid-cols-2">
@@ -765,7 +811,10 @@ function ApplicationForm({ formId, initial, account, onSubmit }: { formId: strin
   </form>;
 }
 
-function TournamentReplayActions({ tournamentId, tableId }: { tournamentId: string; tableId: string }) {
+function TournamentReplayActions({ tournamentId, table }: { tournamentId: string; table: TournamentTable }) {
+  const games = table.games ?? [];
+  const hasExtraRoom = games.at(-1)?.roomId !== table.roomId;
+  const [gameNumber, setGameNumber] = useState(hasExtraRoom ? 0 : games.length);
   const router = useRouter();
   const [pending, setPending] = useState<"watch" | "download" | null>(null);
   const [message, setMessage] = useState("");
@@ -779,7 +828,7 @@ function TournamentReplayActions({ tournamentId, tableId }: { tournamentId: stri
     setPending(action);
     setMessage("");
     try {
-      const { replay } = await requestTournament("replay", { id: tournamentId, tableId }, controller.signal);
+      const { replay } = await requestTournament("replay", { id: tournamentId, tableId: table.id, gameNumber: gameNumber || undefined }, controller.signal);
       if (controller.signal.aborted) return;
       if (!replay) throw new Error("未收到本桌录像，请稍后重试。");
       if (action === "download") {
@@ -803,6 +852,11 @@ function TournamentReplayActions({ tournamentId, tableId }: { tournamentId: stri
   };
 
   return <div className="mt-3 space-y-2">
+    {games.length + Number(hasExtraRoom) > 1 && <SelectField className={INPUT} aria-label={`第${table.number}桌录像局次`}
+      disabled={pending !== null} value={gameNumber} onChange={event => { setGameNumber(Number(event.target.value)); setMessage(""); }}>
+      {games.map((game, index) => <option key={game.roomId} value={index + 1}>第{index + 1}局 · {game.outcome === "draw" ? "平局" : OUTCOME[game.outcome]}</option>)}
+      {hasExtraRoom && <option value={0}>最后一局 · 人工处理</option>}
+    </SelectField>}
     <div className="flex flex-wrap gap-2" aria-busy={pending !== null}>
       <button type="button" className={BUTTON} disabled={pending !== null} onClick={() => void open("watch")}>
         {pending === "watch" ? "读取中…" : "观看回放"}
@@ -829,12 +883,12 @@ function RoundControls({ tournament: t, busy, onOpen, onEnd }: { tournament: Tou
       </div>
       <span className="shrink-0 font-mono text-mono-sm uppercase tracking-widest text-on-surface-muted">ROUND</span>
     </header>
-    <p className="text-body-sm leading-6 text-on-surface-muted">全部结果确定后，可推进赛程；1人出轮时在瑞士轮结束后确认冠军。</p>
+    <p className="text-body-sm leading-6 text-on-surface-muted">{t.swissRounds === 0 ? "首轮按签到名单抽签。轮空直接晋级，其余桌决出胜者后可开启下一轮。" : "全部结果确定后可推进赛程。1人出轮时在瑞士轮结束后确认冠军。"}</p>
     <div className="flex flex-wrap gap-3">
       <button className={PRIMARY} disabled={busy || !ready || allowRepeat && !reason.trim()} onClick={() => void onOpen({ allowRepeat, reason })}>{!current ? "立即开赛并公布对阵" : current.stage === "swiss" && t.rounds.filter(r => r.stage === "swiss").length === t.swissRounds ? t.cutSize === 1 ? "确认冠军并结束赛事" : "确认晋级并开启淘汰赛" : "开启下一轮并公布对阵"}</button>
       {current?.stage === "swiss" && current.status === "live" && <button className={`${BUTTON} border-error/40 text-error`} disabled={busy} onClick={onEnd}>结束当前瑞士轮</button>}
     </div>
-    {current && <details className="border-t border-outline pt-2">
+    {current?.stage === "swiss" && <details className="border-t border-outline pt-2">
       <summary className="min-h-11 cursor-pointer py-2 text-label-sm text-on-surface-muted">配对异常处理</summary>
       <label className="flex min-h-11 items-center gap-2 text-label-md text-on-surface"><input type="checkbox" className="size-4 accent-primary" checked={allowRepeat} onChange={e => setAllowRepeat(e.target.checked)} />裁判已确认必要的重复交手</label>
       {allowRepeat && <input aria-label="裁判确认重复交手说明" className={`${INPUT} mt-2`} value={reason} maxLength={500} onChange={e => setReason(e.target.value)} placeholder="填写必须重复交手的原因" />}

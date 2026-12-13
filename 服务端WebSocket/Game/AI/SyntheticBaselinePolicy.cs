@@ -91,6 +91,13 @@ public sealed class SyntheticBaselinePolicy : IAiPolicy
     public ValueTask<AiPolicySelection> SelectAsync(
         AiPolicyContext context,
         CancellationToken cancellationToken)
+        => SelectWithAdjustment(context, cancellationToken, PolicyId, null);
+
+    internal ValueTask<AiPolicySelection> SelectWithAdjustment(
+        AiPolicyContext context,
+        CancellationToken cancellationToken,
+        string policyId,
+        Func<JsonElement, LegalActionCandidate, double>? adjustment)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var bestIndex = -1;
@@ -102,7 +109,7 @@ public sealed class SyntheticBaselinePolicy : IAiPolicy
             if (context.LegalActions.Mask.Bits[index] != 1) continue;
             var candidate = context.LegalActions.Candidates[index];
             var choices = MaterializePromptChoices(context.Observation, candidate);
-            var score = Score(context.Observation, candidate, choices);
+            var score = Score(context.Observation, candidate, choices) + (adjustment?.Invoke(context.Observation.Payload, candidate) ?? 0);
             if (score <= bestScore) continue;
             bestScore = score;
             bestIndex = index;
@@ -112,7 +119,7 @@ public sealed class SyntheticBaselinePolicy : IAiPolicy
         return ValueTask.FromResult(new AiPolicySelection(
             bestIndex,
             bestChoices,
-            PolicyId,
+            policyId,
             ModelHash));
     }
 

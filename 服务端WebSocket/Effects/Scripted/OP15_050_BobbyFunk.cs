@@ -8,13 +8,15 @@ namespace GrandUMI.Effects.Scripted;
 /// 持续：我方场上存在“凯利·凡克”的场合，此角色的力量 +3000。
 ///   （ContinuousEffect 注册，引擎按条件累加。）
 /// </summary>
-public class OP15_050_BobbyFunk : IScriptedEffect
+public class OP15_050_BobbyFunk : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP15-050";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

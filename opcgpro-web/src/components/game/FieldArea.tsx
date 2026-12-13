@@ -7,6 +7,7 @@ import CardItem from "@/components/ui/CardItem";
 import { getGameCard } from "@/data/CardLoader";
 import { GameRequest } from "@/net/GameRequest";
 import BattleTargetBadge from "@/components/game/BattleTargetBadge";
+import LogCardHighlight from "./LogCardHighlight";
 import { getBattleCardPowerBonus } from "@/lib/battleCardPower";
 
 interface Props {
@@ -102,6 +103,7 @@ export default function FieldArea({ side }: Props) {
                 isBattleTarget ? "battle-target-impact" : "",
               ].join(" ")}
             >
+              <LogCardHighlight id={fc.id} number={fc.number} tapped={fc.isTapped} />
               {isAttacker && (
                 <span className="pointer-events-none absolute -top-3 left-1/2 z-30 -translate-x-1/2 rounded bg-red-600 px-1.5 text-[10px] font-black text-white shadow">
                   攻击

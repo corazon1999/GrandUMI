@@ -68,7 +68,8 @@ test("发送失败强制进入单一恢复流程，且不会重复提交确认",
   assert.match(overlay, /确认未送达，正在恢复连接/);
   assert.match(overlay, /立即换线重连/);
   assert.match(manager, /recoverAfterSendFailure\(url\?: string \| readonly string\[\]\)/);
-  assert.match(manager, /this\.socketGeneration\+\+;[\s\S]*this\.stateBaseline = null;[\s\S]*this\.pendingPings\.clear\(\)/);
+  assert.match(manager, /this\.socketGeneration\+\+;[\s\S]*this\.resetGameStateBaseline\(\);[\s\S]*this\.pendingPings\.clear\(\)/);
+  assert.match(manager, /resetGameStateBaseline\(\) \{\s+this\.stateBaseline = null;\s+this\.finishResync\(\)/);
   assert.match(manager, /!this\.lossNotified[\s\S]*eventBus\.emit\("close"\)/);
   assert.match(protocol, /syncFromServer\([\s\S]*useNetStore\.getState\(\)\.connectionEpoch/);
   assert.match(netStore, /connectionEpoch: nextConnectionEpoch/);

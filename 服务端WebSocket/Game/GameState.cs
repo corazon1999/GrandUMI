@@ -596,6 +596,7 @@ public class GameState
         foreach (var eff in ContinuousEffects)
         {
             if (eff.LeaveGuard is null) continue;
+            if (eff.OpposingLeaveEffectsOnly && actingSide == side) continue;
             if (!IsContinuousEffectActive(eff)) continue;
             if (eff.LeaveGuard != "any" && eff.LeaveGuard != context) continue;
             if (!MatchesContinuousScope(eff, side, card)) continue;

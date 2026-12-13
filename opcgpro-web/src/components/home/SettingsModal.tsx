@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import styles from "./Campaign.module.css";
 import AppearanceSettings from "./AppearanceSettings";
+import AccountDeletionSettings from "./AccountDeletionSettings";
 import { MobileDisplaySettings } from "./MobileDisplay";
 import Modal from "@/components/ui/Modal";
 import { PillTabList } from "@/components/ui/PillTabList";
@@ -217,6 +218,7 @@ export default function SettingsModal({
               })}
             </div>
           </section>
+          {open && (compactLandscape || settingsTab === "general") && <AccountDeletionSettings />}
         </SettingsCategory>
         <SettingsCategory
           title="对局设置"

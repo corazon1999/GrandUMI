@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using GrandUMI.Effects.Rules;
 using GrandUMI.Game.Hex;
 
@@ -7,14 +9,31 @@ namespace GrandUMI.Game.Snapshot;
 /// <summary>等待随下一份状态快照下发的操作日志事件。</summary>
 public sealed record ActionLogEvent(string Action, object? Payload);
 
+/// <summary>按当前视角的可见卡号顺序定位。攻击、阻挡与贴咚只有卡名，按卡名顺序定位。</summary>
+public sealed record LogCardReference(
+    [property: JsonPropertyName("slot")] int Slot,
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("number")] string Number);
+
 /// <summary>
 /// 把一次动作广播(lastAction + payload)格式化为「观看者视角」的一行中文操作日志。
 /// 返回空字符串表示该动作不记录到操作日志。
 /// </summary>
 public static class ActionLogFormatter
 {
-    public static string Format(GameState state, int viewerIndex, string action, JsonElement payload)
+    private static readonly Regex CardNumbers = new(@"(?:OP|ST|EB|PRB|P)\d{0,2}-\d{3}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    public static string Format(GameState state, int viewerIndex, string action, JsonElement payload,
+        List<LogCardReference>? references = null)
     {
+        // 只接受经 FindCard 在公开场区重新核实的实例，绝不按相同卡号猜测。
+        void Link(CardRef? found, int slot = 0, string? number = null)
+        {
+            if (references is null || found is not { } item) return;
+            if (number is not null && item.Card.Info.Number != number) return;
+            references.Add(new(slot, item.Card.Id, item.Card.Info.Number));
+        }
+
         // viewerIndex < 0 为观战视角；操作日志在观战端不展示，这里给中性称呼即可
         string Side(int actor) =>
             viewerIndex < 0 ? $"玩家{actor + 1}" : (actor == viewerIndex ? "我方" : "对手");
@@ -40,27 +59,21 @@ public static class ActionLogFormatter
 
             case "PlayCard":
                 if (GetBool(payload, "suppressLog")) return "";
+                Link(FindCard(state, GetStr(payload, "cardId")), number: GetStr(payload, "cardNumber"));
                 return $"[出牌] {Side(GetInt(payload, "player"))}打出【{Card(GetStr(payload, "cardNumber"))}】";
 
             case "AttachDon":
-            {
-                int player = GetInt(payload, "player");
-                int count = GetInt(payload, "count", 1);
-                string targetId = GetStr(payload, "targetId");
-                string targetName = targetId == "leader"
-                    ? "领袖"
-                    : (FindCard(state, targetId) is { } t ? t.Card.Info.Name : "角色");
-                return $"[咚] {Side(player)}为【{targetName}】附加 {count} 个咚";
-            }
-
             case "UndoAttachDon":
             {
                 int player = GetInt(payload, "player");
                 int count = GetInt(payload, "count", 1);
                 string targetId = GetStr(payload, "targetId");
-                string targetName = targetId == "leader"
-                    ? "领袖"
-                    : (FindCard(state, targetId) is { } target ? target.Card.Info.Name : "角色");
+                var target = targetId == "leader" && player is 0 or 1
+                    ? new CardRef(player, state.Players[player].Leader)
+                    : FindCard(state, targetId);
+                Link(target);
+                string targetName = targetId == "leader" ? "领袖" : target?.Card.Info.Name ?? "角色";
+                if (action == "AttachDon") return $"[咚] {Side(player)}为【{targetName}】附加 {count} 个咚";
                 return $"[咚] {Side(player)}撤回了为【{targetName}】附加的 {count} 个咚";
             }
 
@@ -69,6 +82,7 @@ public static class ActionLogFormatter
                 int player = GetInt(payload, "player");
                 int count = GetInt(payload, "count");
                 string cardNumber = GetStr(payload, "cardNumber");
+                Link(FindCard(state, GetStr(payload, "characterId")), number: cardNumber);
                 return $"[海克斯] {Side(player)}令【{Card(cardNumber)}】移除全部 {count} 个咚";
             }
 
@@ -88,6 +102,8 @@ public static class ActionLogFormatter
                     ? new CardRef(targetOwner, state.Players[targetOwner].Leader)
                     : FindCard(state, GetStr(payload, "targetId"));
                 targetOwner = target?.Owner ?? targetOwner;
+                Link(atk);
+                Link(target, 1);
                 string targetName = target?.Card.Info.Name ?? (targetIsLeader ? "领袖" : "角色");
                 string targetPower = target is { } targetRef
                     ? state.CurrentPowerOf(targetRef.Owner, targetRef.Card).ToString()
@@ -99,6 +115,7 @@ public static class ActionLogFormatter
             case "DeclareBlocker":
             {
                 var blk = FindCard(state, GetStr(payload, "blocker"));
+                Link(blk);
                 int owner = blk?.Owner ?? defenderIdx;
                 string name = blk?.Card.Info.Name ?? "角色";
                 return $"[阻挡] {Side(owner)}用【{name}】宣言【阻挡者】";
@@ -114,6 +131,7 @@ public static class ActionLogFormatter
             {
                 if (GetBool(payload, "suppressLog")) return "";
                 var src = FindCard(state, GetStr(payload, "source"));
+                Link(src);
                 int owner = src?.Owner ?? state.CurrentTurnPlayer;
                 string name = src is null ? Card(GetStr(payload, "card")) : $"{src.Value.Card.Info.Number} {src.Value.Card.Info.Name}";
                 return $"[启动效果] {Side(owner)}发动【{name}】的效果";
@@ -123,6 +141,7 @@ public static class ActionLogFormatter
             {
                 int actor = GetInt(payload, "player");
                 string sourceNumber = GetStr(payload, "sourceNumber");
+                Link(FindCard(state, GetStr(payload, "sourceId")), number: sourceNumber);
                 string source = string.IsNullOrWhiteSpace(sourceNumber) ? "当前流程" : $"【{Card(sourceNumber)}】";
                 string promptText = GetStr(payload, "text");
                 string visibility = GetStr(payload, "detailVisibility");
@@ -146,6 +165,19 @@ public static class ActionLogFormatter
                     ? promptText
                     : GetStr(payload, "publicText");
                 string prompt = string.IsNullOrWhiteSpace(visiblePromptText) ? "" : $"：“{visiblePromptText}”";
+                if (references is not null && payload.ValueKind == JsonValueKind.Object
+                    && payload.TryGetProperty("fieldIds", out var ids) && ids.ValueKind == JsonValueKind.Object)
+                {
+                    // 提示正文可能也含卡号，并且对不同视角可能不同。仅用本视角已可见的文字计算位置。
+                    int slot = CardNumbers.Count(source) + CardNumbers.Count(prompt);
+                    for (int i = 0; i < labels.Count; i++)
+                    {
+                        var target = FindCard(state, GetStr(ids, i.ToString()));
+                        if (target is { } card && labels[i].StartsWith(card.Card.Info.Number + " ", StringComparison.Ordinal))
+                            Link(target, slot);
+                        slot += CardNumbers.Count(labels[i]);
+                    }
+                }
                 return $"[效果选择] {Side(actor)}处理 {source}{prompt} → {result}";
             }
 
@@ -195,6 +227,7 @@ public static class ActionLogFormatter
             case "DebugAddDon":
                 return $"[GM] {Side(GetInt(payload, "player"))}增加 {GetInt(payload, "count", 1)} 个咚";
             case "DebugSummon":
+                Link(FindCard(state, GetStr(payload, "cardId")), number: GetStr(payload, "cardNumber"));
                 return $"[GM] {Side(GetInt(payload, "player"))}将【{Card(GetStr(payload, "cardNumber"))}】打出到场上";
             case "DebugKoAll":
                 return $"[GM] {Side(GetInt(payload, "player"))}KO 了{Side(GetInt(payload, "target"))}全部角色（{GetInt(payload, "count")} 张）";

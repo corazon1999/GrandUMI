@@ -473,7 +473,7 @@ export default memo(function CardItem({
       {typeof document !== "undefined" &&
         createPortal(
           <AnimatePresence>
-            {hoverInfo && <CardHoverPreview info={hoverInfo} counterValue={displayCounter} />}
+            {hoverInfo && <CardHoverPreview info={hoverInfo} counterValue={displayCounter} inGame />}
           </AnimatePresence>,
           document.body,
         )}

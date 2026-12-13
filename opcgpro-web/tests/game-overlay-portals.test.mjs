@@ -97,14 +97,14 @@ test("对局设置的同类浮层不再使用未旋转的视口宽高", async ()
   assert.doesNotMatch(menu, /right: "calc\(/);
 });
 
-test("开局卡效提示优先于骰子遮罩且保留安全区", async () => {
+test("开局卡效提示和终局均关闭先后手遮罩且保留安全区", async () => {
   const [overlay, feedback] = await Promise.all([
     readSource("../src/components/game/FirstPlayerOverlay.tsx"),
     readSource("../src/components/game/FeedbackOverlay.tsx"),
   ]);
 
   assert.match(overlay, /const pendingPrompt = useGameStore/);
-  assert.match(overlay, /if \(!my \|\| firstPlayerChosen \|\| pendingPrompt\) return null/);
+  assert.match(overlay, /if \(!my \|\| firstPlayerChosen \|\| pendingPrompt \|\| isGameOver\) return null/);
   assert.match(overlay, /openingStage === "ResolvingOpeningEffects"[\s\S]*?openingStage === "WaitingOpeningPrompt"/);
   assert.match(overlay, /var\(--layout-safe-top/);
   assert.match(overlay, /var\(--layout-safe-right/);

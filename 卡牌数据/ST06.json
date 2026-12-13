@@ -73,9 +73,7 @@
     "cost": "5",
     "keyWords": "海军",
     "counter": "",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "SR",

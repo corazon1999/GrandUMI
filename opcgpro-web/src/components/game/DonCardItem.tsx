@@ -3,9 +3,11 @@
 import { motion } from "framer-motion";
 import { clsx } from "clsx";
 import type { DonState } from "@/types/game";
+import DonFace from "../collection/DonFace";
 
 interface Props {
   state: DonState;
+  face?: string;
   isSelected?: boolean;
   onClick?: () => void;
   disabled?: boolean;
@@ -44,6 +46,7 @@ export default function DonCardItem({
   onClick,
   disabled = false,
   size = "md",
+  face,
 }: Props) {
   return (
     <motion.div
@@ -59,18 +62,24 @@ export default function DonCardItem({
       whileTap={state === "active" && !disabled ? { scale: 0.97 } : undefined}
       title={`DON ${state}`}
     >
-      <div className="absolute inset-2 rounded border border-current/25" />
-      <div className="flex h-full w-full items-center justify-center px-2">
-        <span
-          className={clsx(
-            "font-black leading-none tracking-normal",
-            textClass[size],
-            state === "rest" && "rotate-90",
-          )}
-        >
-          DON
-        </span>
-      </div>
+      {face && /^\d$/.test(face) ? (
+        <DonFace id={face} sideways={state === "rest"} />
+      ) : (
+        <>
+          <div className="absolute inset-2 rounded border border-current/25" />
+          <div className="flex h-full w-full items-center justify-center px-2">
+            <span
+              className={clsx(
+                "font-black leading-none tracking-normal",
+                textClass[size],
+                state === "rest" && "rotate-90",
+              )}
+            >
+              DON
+            </span>
+          </div>
+        </>
+      )}
     </motion.div>
   );
 }

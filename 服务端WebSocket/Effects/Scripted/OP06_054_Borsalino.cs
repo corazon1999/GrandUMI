@@ -10,13 +10,15 @@ namespace GrandUMI.Effects.Scripted;
 /// 实现：注册条件性 GrantKeyword="阻挡者" 的持续效果，谓词限定本卡自身，
 /// 条件为我方手牌 ≤5 张。
 /// </summary>
-public class OP06_054_Borsalino : IScriptedEffect
+public class OP06_054_Borsalino : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP06-054";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

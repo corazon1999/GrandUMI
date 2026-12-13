@@ -13,7 +13,7 @@ import { revealReplayHands } from "@/lib/replayHands";
 import type { MsgGameState } from "@/types/net";
 import type { PlaybackSpeed } from "@/types/playback";
 import FeedbackOverlay from "@/components/game/FeedbackOverlay";
-import { readCloudReplayLink } from "@/data/cloudReplayLink";
+import { feedbackReplayId, readCloudReplayLink } from "@/data/cloudReplayLink";
 import { GameCinematicController } from "@/components/game/GameCinematicLayer";
 
 // 单帧基准时长（1x），按倍速缩放
@@ -99,7 +99,10 @@ export default function ReplayPage() {
     return snapshots.reduce((m, s) => Math.max(m, s.turnCount ?? 0), 0);
   }, [snapshots]);
   const currentTurn = snapshots?.[Math.min(idx, lastIdx)]?.turnCount ?? 0;
-  const cloudReplayId = readCloudReplayLink(decodeURIComponent(id));
+  const cloudReplayId = useMemo(
+    () => feedbackReplayId(readCloudReplayLink(decodeURIComponent(id)), snapshots),
+    [id, snapshots],
+  );
 
   const handlePlay = () => {
     if (isEnded) {

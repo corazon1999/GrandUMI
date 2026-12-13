@@ -7,15 +7,17 @@ namespace GrandUMI.Effects.Scripted;
 /// P-078 艾狄欧（角色 / 风 / 时光旅诗）
 /// 我方场上存在 2 张或更多处于休息状态且拥有《时光旅诗》特征的角色的场合，此角色的力量 +1000。
 ///
-/// 实现说明：纯持续条件力量，用 ContinuousEffect.PowerDelta + Predicate（OnEnterField 注册）。
+/// 实现说明：纯持续条件力量，用 ContinuousEffect.PowerDelta + Predicate（独立静态入口注册）。
 /// </summary>
-public class P_078_Idio : IScriptedEffect
+public class P_078_Idio : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-078";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

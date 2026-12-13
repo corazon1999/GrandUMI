@@ -1,25 +1,15 @@
 "use client";
 
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import Modal from "@/components/ui/Modal";
+import AdvancedCardFilters, { type AdvancedFilterProps } from "@/components/ui/AdvancedCardFilters";
 import { SelectField, TextField } from "@/components/ui/FormControls";
 import { BTN_PRIMARY, BTN_SECONDARY, CHIP_ACTIVE, CHIP_IDLE } from "@/components/ui/SiteChrome";
 import { COLOR_DISPLAY_NAMES, COLOR_STYLES } from "@/lib/colorMap";
 import { CARD_COSTS, CARD_PROPERTIES, CARD_RARITIES, CARD_SET_GROUPS } from "@/lib/cardSearch";
 
-/**
- * 参考稿 30 · 图鉴筛选面板（1040px）。
- *
- * 14 组筛选按 `grid lg:grid-cols-3` 排布：颜色 / 类型 / 卡集 / 费用 / 战力 / 稀有度 /
- * 反击 / 属性 / 角标 / 关键词 / 特征 / 异画版本 / 语言 / 排序。
- * 其中 9 组接到图鉴现有的筛选状态上，其余 5 组（战力、反击、关键词、异画版本、语言）
- * 在 cardSearch 里没有对应判定，按项目既有做法渲染 disabled 占位并标注「暂未开放」，
- * 不做“看起来能筛、实际无效”的假控件。
- *
- * 弹窗不持有筛选副本：所有控件直接读写调用方的既有状态，与侧栏 `<details>` 共用同一份，
- * 因此 `secondaryFilterCount`、`清除筛选条件` 与列表即时结果都不需要额外同步。
- */
+// 弹窗与图鉴工具栏共享即时筛选状态，高级条件复用组卡器控件。
 
 export type CatalogSortMode = "catalogDesc" | "catalogAsc" | "recommended" | "costAsc" | "powerDesc";
 
@@ -75,21 +65,8 @@ function FilterGroup({
   );
 }
 
-/** cardSearch 暂无判定条件的筛选项：保留参考稿的控件形态，明确标注未开放。 */
-function UnavailableFilter({ label, placeholder }: { label: string; placeholder: string }) {
-  return (
-    <FilterGroup
-      label={label}
-      action={<span className="shrink-0 text-label-sm text-on-surface-muted">暂未开放</span>}
-    >
-      <SelectField disabled value="" onChange={() => {}} aria-label={label}>
-        <option value="">{placeholder}</option>
-      </SelectField>
-    </FilterGroup>
-  );
-}
-
 export default function CatalogFilterModal({
+  advanced,
   open,
   onClose,
   onReset,
@@ -117,6 +94,7 @@ export default function CatalogFilterModal({
   onSortModeChange,
   activeChips,
 }: {
+  advanced: AdvancedFilterProps;
   open: boolean;
   onClose: () => void;
   onReset: () => void;
@@ -146,6 +124,7 @@ export default function CatalogFilterModal({
   /** 已选条件 chip，取调用方同一份计算结果，保证与侧栏 chip 行完全一致。 */
   activeChips: { key: string; label: string; onRemove: () => void }[];
 }) {
+  const advancedHeading = useRef<HTMLHeadingElement>(null);
   return (
     <Modal
       open={open}
@@ -156,12 +135,8 @@ export default function CatalogFilterModal({
       subtitle={`${totalCount} 张卡牌 · ${setCount} 个卡集`}
       footer={
         <>
-          {/* 参考稿把「重置」单独推到左边，右侧是取消 / 应用的动作组。 */}
           <button type="button" onClick={onReset} className={BTN_SECONDARY + " mr-auto"}>
             重置
-          </button>
-          <button type="button" onClick={onClose} className={BTN_SECONDARY}>
-            取消
           </button>
           <button type="button" onClick={onClose} className={BTN_PRIMARY}>
             应用筛选（{resultCount} 张）
@@ -173,20 +148,24 @@ export default function CatalogFilterModal({
         <div className="flex flex-wrap items-center gap-2.5 border-b border-outline pb-4">
           <span className="text-label-sm text-on-surface-muted">已选条件：</span>
           {activeChips.length === 0 ? (
-            <span className="text-label-sm text-on-surface-muted">未选择任何条件，当前展示全部卡牌</span>
+            <span className="text-label-sm text-on-surface-muted">未添加筛选条件</span>
           ) : (
             activeChips.map((chip) => (
               <button
                 key={chip.key}
                 type="button"
                 onClick={chip.onRemove}
-                className="inline-flex items-center gap-1 rounded-[6px] border border-primary px-2.5 py-0.5 text-label-sm text-primary transition-colors hover:bg-primary-tint"
+                className="inline-flex max-w-full items-center gap-1 break-all rounded-[6px] border border-primary px-2.5 py-0.5 text-label-sm text-primary transition-colors hover:bg-primary-tint"
               >
                 <span>{chip.label}</span>
                 <X size={12} aria-hidden="true" />
               </button>
             ))
           )}
+          <button type="button" className={CHIP_TOGGLE_OFF + " ml-auto"} onClick={() => {
+            advancedHeading.current?.focus({ preventScroll: true });
+            advancedHeading.current?.scrollIntoView({ block: "start" });
+          }}>高级搜索 ↓</button>
         </div>
 
         <div className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -286,8 +265,6 @@ export default function CatalogFilterModal({
             </SelectField>
           </FilterGroup>
 
-          <UnavailableFilter label="战力" placeholder="全部战力 —" />
-
           <FilterGroup label="稀有度">
             <SelectField
               aria-label="稀有度"
@@ -300,8 +277,6 @@ export default function CatalogFilterModal({
               ))}
             </SelectField>
           </FilterGroup>
-
-          <UnavailableFilter label="反击" placeholder="全部反击 —" />
 
           <FilterGroup label="属性">
             <SelectField
@@ -328,24 +303,17 @@ export default function CatalogFilterModal({
             <span className="text-label-sm text-on-surface-muted">角标 1 通常是旧环境或早期版本卡，默认隐藏。</span>
           </FilterGroup>
 
-          <UnavailableFilter label="关键词" placeholder="全部关键词 —" />
-
-          <FilterGroup label="特征">
+          <FilterGroup label="搜索">
             <TextField
               type="search"
-              aria-label="特征"
+              aria-label="图鉴综合搜索"
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
-              placeholder="输入特征 —"
+              placeholder="卡名、卡号、特征或效果"
             />
-            <span className="text-label-sm text-on-surface-muted">与顶部搜索共用：匹配卡名、卡号或特征。</span>
           </FilterGroup>
 
-          <UnavailableFilter label="异画版本" placeholder="全部版本 —" />
-
-          <UnavailableFilter label="语言" placeholder="全部语言 —" />
-
-          <FilterGroup label="排序" className="sm:col-span-2">
+          <FilterGroup label="排序">
             <SelectField
               aria-label="排序方式"
               value={sortMode}
@@ -357,6 +325,8 @@ export default function CatalogFilterModal({
             </SelectField>
           </FilterGroup>
         </div>
+        <h3 ref={advancedHeading} tabIndex={-1} className="text-title-md font-bold">高级搜索</h3>
+        <AdvancedCardFilters {...advanced}/>
       </div>
     </Modal>
   );

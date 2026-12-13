@@ -111,17 +111,22 @@ public static class StateSnapshotBuilder
         var hexState = BuildHexSnapshot(state, viewerIndex, myIdx, isSpectator);
 
         var logLines = new List<string>();
+        var logCardRefs = new List<List<LogCardReference>>();
+        void AppendLog(string action, JsonElement data)
+        {
+            var references = new List<LogCardReference>();
+            var text = ActionLogFormatter.Format(state, viewerIndex, action, data, references);
+            if (string.IsNullOrWhiteSpace(text)) return;
+            logLines.Add(text);
+            logCardRefs.Add(references);
+        }
+
         if (queuedLogEvents is not null)
         {
             foreach (var item in queuedLogEvents)
-            {
-                var eventPayload = ComputePayload(item.Payload);
-                var text = ActionLogFormatter.Format(state, viewerIndex, item.Action, eventPayload.Element);
-                if (!string.IsNullOrWhiteSpace(text)) logLines.Add(text);
-            }
+                AppendLog(item.Action, ComputePayload(item.Payload).Element);
         }
-        var currentLine = ActionLogFormatter.Format(state, viewerIndex, lastAction ?? "", payload.Element);
-        if (!string.IsNullOrWhiteSpace(currentLine)) logLines.Add(currentLine);
+        AppendLog(lastAction ?? "", payload.Element);
         var logLine = logLines.LastOrDefault() ?? "";
 
         return new
@@ -197,6 +202,7 @@ public static class StateSnapshotBuilder
             actionPayload = payload.Json,
             logLine,
             logLines = logLines.ToArray(),
+            logCardRefs,
             effectActivations = effectActivations?.Select(item => new
             {
                 executionId = item.ExecutionId,
@@ -392,8 +398,24 @@ public static class StateSnapshotBuilder
             p.CostArea.Count(d => d.State == DonState.Attached),
             p.CostArea.Count(d => d.CannotActivateNextReset),
             p.DonDeck.Count,
+            BuildDonFaces(p),
             p.HasReDraw,
             p.MulliganDone);
+    }
+
+    // 各视角共用公开的外观编号，无需公开咚卡实例 ID、套装名或玩家的收藏数据。
+    private static object? BuildDonFaces(PlayerState player)
+    {
+        if (PlayerDataStore.ReadDonLineup(player.SpriteMap) is not { } lineup) return null;
+        char Face(DonCard card) => card.ArtSlot is >= 0 and < 10 ? lineup[card.ArtSlot] : '-';
+        string Area(DonState state) => new(player.CostArea.Where(c => c.State == state).Select(Face).ToArray());
+        return new
+        {
+            deck = new string(player.DonDeck.Select(Face).ToArray()),
+            active = Area(DonState.Active),
+            rest = Area(DonState.Rest),
+            attached = Area(DonState.Attached),
+        };
     }
 
     private static object BuildPlayerSnapshot(
@@ -480,6 +502,7 @@ public static class StateSnapshotBuilder
             costAttached = board.CostAttached,
             costNextResetInactive = board.CostNextResetInactive,
             donDeckCount = board.DonDeckCount,
+            donFaces = board.DonFaces,
             hasReDraw = board.HasReDraw,
             mulliganDone = board.MulliganDone,
         };
@@ -516,6 +539,7 @@ public static class StateSnapshotBuilder
         int CostAttached,
         int CostNextResetInactive,
         int DonDeckCount,
+        object? DonFaces,
         bool HasReDraw,
         bool MulliganDone);
 

@@ -3,6 +3,7 @@
 import { useGameStore } from "@/store/gameStore";
 import { useResponsive } from "@/hooks/useResponsive";
 import CardItem from "@/components/ui/CardItem";
+import LogCardHighlight from "./LogCardHighlight";
 import { getGameCard } from "@/data/CardLoader";
 
 interface Props {
@@ -48,6 +49,7 @@ export default function StageSlot({ side, alignPrimary = false }: Props) {
           data-zone-card-id={stage?.id}
           aria-label={stage ? `${side === "my" ? "我的" : "对手的"}舞台 ${index + 1}` : "舞台区"}
         >
+          {stage && <LogCardHighlight id={stage.id} number={stage.number} tapped={stage.tapped} />}
           {stage ? (
             <CardItem
               card={getGameCard(stage.number, player?.spriteMap) ?? null}

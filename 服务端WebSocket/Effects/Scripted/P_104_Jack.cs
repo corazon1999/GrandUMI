@@ -10,16 +10,18 @@ namespace GrandUMI.Effects.Scripted;
 /// 实现说明：
 ///   - 持续防离场用 ContinuousEffect.LeaveGuard="effect"（仅作用于自身）。
 ///   - 条件「我方或对方场上存在 10 张咚!!」近似为任一方费用区咚总数 >=10。
-///   - "对方的效果"近似为"因效果离场"（自伤罕见），与引擎离场守护语义一致。
-///   - OnEnterField 注册，来源离场由引擎清理。
+///   - 仅防止对方效果导致的离场。
+///   - 独立静态入口注册，来源离场由引擎清理。
 /// </summary>
-public class P_104_Jack : IScriptedEffect
+public class P_104_Jack : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-104";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;
@@ -31,6 +33,7 @@ public class P_104_Jack : IScriptedEffect
             SourceCardId = selfId.ToString(),
             Scope = new ContinuousScope { Side = 0, IncludeLeader = false, IncludeCharacters = true },
             LeaveGuard = "effect",
+            OpposingLeaveEffectsOnly = true,
             Predicate = (s, sideIdx, card) =>
                 card.Id == selfId &&
                 (s.Players[owner].CostArea.Count >= 10 ||

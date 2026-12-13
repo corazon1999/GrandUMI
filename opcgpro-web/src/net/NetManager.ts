@@ -14,6 +14,7 @@ const DEFAULT_WS_URL = "ws://localhost:8080/ws";
 const handshake: MsgSecret = {
   proto: "MsgSecret",
   vesion: CLIENT_VERSION,
+  supportsFriendReceipt: true,
   supportsStateDelta: true,
   supportsOpeningPreparation: true,
 };
@@ -111,6 +112,7 @@ class NetManagerClass {
   private maxMessageQueueDepth = 0;
   private stateBaseline: MsgGameState | null = null;
   private deltaResyncRequested = false;
+  private resyncTimer: ReturnType<typeof setTimeout> | null = null;
   private stateDeltaEnabled = false;
   private stateDeltaCount = 0;
   private fullStateCount = 0;
@@ -162,7 +164,33 @@ class NetManagerClass {
   /** 新对局开始时丢弃上一局的增量快照基线，等待服务端首份完整状态。 */
   resetGameStateBaseline() {
     this.stateBaseline = null;
+    this.finishResync();
+  }
+
+  private finishResync() {
+    if (this.resyncTimer !== null) clearTimeout(this.resyncTimer);
+    this.resyncTimer = null;
     this.deltaResyncRequested = false;
+  }
+
+  // 心跳只能证明连接存活，不能证明牌桌已经恢复。每个连接只保留一条恢复链。
+  private requestFullState(socket: WebSocket, attempt = 0) {
+    if (this.ws !== socket) return;
+    if (attempt >= 4) {
+      this.failOver(socket, 4003, "对局完整状态恢复超时");
+      return;
+    }
+    this.deltaResyncRequested = true;
+    const sent = this.sendOn(socket, { proto: "MsgRequestState" } as MsgRequestState);
+    if (!this.deltaResyncRequested || this.ws !== socket) return;
+    this.resyncTimer = setTimeout(() => {
+      this.resyncTimer = null;
+      if (this.deltaResyncRequested) this.requestFullState(socket, attempt + 1);
+    }, Math.min(6000, (sent ? 1500 : 500) * 2 ** attempt));
+  }
+
+  recoverPendingAction() {
+    if (this.ws && !this.deltaResyncRequested) this.requestFullState(this.ws);
   }
 
   connect(url: string | readonly string[] = DEFAULT_WS_URL) {
@@ -210,8 +238,7 @@ class NetManagerClass {
     const socket = this.ws;
     this.ws = null;
     this.socketGeneration++;
-    this.stateBaseline = null;
-    this.deltaResyncRequested = false;
+    this.resetGameStateBaseline();
     this.pendingPings.clear();
     this.lastDisconnectReason = closeReason;
     this.notifyConnectionLoss();
@@ -260,7 +287,7 @@ class NetManagerClass {
       this.ws = null;
       this.clearConnectionTimeout();
       this.stopHeartbeat();
-      this.stateBaseline = null;
+      this.resetGameStateBaseline();
       this.pendingPings.clear();
       this.lastDisconnectReason = event.reason || `WebSocket ${event.code}`;
       if (event.code === SESSION_REPLACED_CLOSE_CODE) {
@@ -283,6 +310,7 @@ class NetManagerClass {
 
     socket.onmessage = (e: MessageEvent<string>) => {
       if (!this.isCurrentSocket(socket, generation)) return;
+      let stage = "解析";
       const parseStartedAt = now();
       try {
         let msg = JSON.parse(e.data) as MsgBase;
@@ -292,19 +320,25 @@ class NetManagerClass {
           console.info(`[延迟] WebSocket JSON 解析 ${parseElapsed.toFixed(1)}ms，字节=${e.data.length}`);
         }
 
+        stage = "还原快照";
         if (msg.proto === "MsgGameStateDelta") {
           const materialized = this.materializeStateDelta(socket, msg as MsgGameStateDelta);
           if (!materialized) return;
           msg = materialized;
           this.stateDeltaCount++;
         } else if (msg.proto === "MsgGameState") {
-          this.stateBaseline = msg as MsgGameState;
-          this.deltaResyncRequested = false;
+          const full = msg as MsgGameState;
+          const base = this.stateBaseline;
+          if (base && !full.practice && base.roomId === full.roomId &&
+              base.cinematic?.matchId === full.cinematic?.matchId && full.tick < base.tick) return;
+          this.stateBaseline = full;
+          this.finishResync();
           this.fullStateCount++;
         }
+        stage = "分发";
         this.onMessage(msg);
       } catch {
-        console.warn("[NetManager] 消息解析失败:", e.data.slice(0, 200));
+        console.warn("[NetManager] 消息处理失败", { stage, length: e.data.length });
       }
     };
 
@@ -330,6 +364,11 @@ class NetManagerClass {
     // 握手回包：更新状态后继续分发
     if (msg.proto === "MsgSecret") {
       if (this._state === "handshaking" || this._state === "reconnecting") {
+        if ((msg as MsgSecret).result === false) {
+          eventBus.emit("message", msg);
+          if (this.ws) this.failOver(this.ws, 4004, "服务器拒绝协议握手");
+          return;
+        }
         this.clearConnectionTimeout();
         this.endpointFailuresInCycle = 0;
         const isReconnect = this.wasConnectedBefore;
@@ -364,8 +403,8 @@ class NetManagerClass {
         const handlerStartedAt = now();
         try {
           eventBus.emit("message", msg);
-        } catch (err) {
-          console.error("[NetManager] 协议处理异常:", err);
+        } catch {
+          console.warn("[NetManager] 消息分发失败");
         } finally {
           const elapsed = now() - handlerStartedAt;
           this.handlerMaxMs = Math.max(this.handlerMaxMs, elapsed);
@@ -449,7 +488,7 @@ class NetManagerClass {
     const socket = this.ws;
     this.ws = null;
     this.socketGeneration++;
-    this.stateBaseline = null;
+    this.resetGameStateBaseline();
     this.pendingPings.clear();
     socket?.close(1000, "主动断开");
     this.setState("disconnected");
@@ -465,7 +504,7 @@ class NetManagerClass {
     const socket = this.ws;
     this.ws = null;
     this.socketGeneration++;
-    this.stateBaseline = null;
+    this.resetGameStateBaseline();
     this.pendingPings.clear();
     try { socket?.close(1000, "会话已被新登录替代"); } catch { /* 关闭帧可能已经由服务端发出。 */ }
     this.setState("disconnected");
@@ -517,7 +556,7 @@ class NetManagerClass {
     this.socketGeneration++;
     this.clearConnectionTimeout();
     this.stopHeartbeat();
-    this.stateBaseline = null;
+    this.resetGameStateBaseline();
     this.pendingPings.clear();
     this.lastDisconnectReason = reason;
     this.notifyConnectionLoss();
@@ -821,14 +860,12 @@ class NetManagerClass {
   private materializeStateDelta(socket: WebSocket, delta: MsgGameStateDelta): MsgGameState | null {
     const baseline = this.stateBaseline;
     if (!baseline || baseline.tick !== delta.baseTick) {
-      if (!this.deltaResyncRequested) {
-        this.deltaResyncRequested = true;
-        this.sendOn(socket, { proto: "MsgRequestState" } as MsgRequestState);
-      }
+      if (!this.deltaResyncRequested) this.requestFullState(socket);
       console.warn(`[NetManager] 增量快照基线不匹配，本地=${baseline?.tick ?? "无"}，服务端=${delta.baseTick}`);
       return null;
     }
 
+    if (!baseline.practice && delta.tick <= baseline.tick) return null;
     const changes = delta.changes;
     const next = {
       ...baseline,
@@ -843,8 +880,7 @@ class NetManagerClass {
   }
 
   private resetConnectionMeasurements() {
-    this.stateBaseline = null;
-    this.deltaResyncRequested = false;
+    this.resetGameStateBaseline();
     this.stateDeltaEnabled = false;
     this.pendingPings.clear();
     this.pingSequence = 0;

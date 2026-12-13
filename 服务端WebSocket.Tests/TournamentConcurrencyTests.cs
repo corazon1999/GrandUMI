@@ -24,7 +24,14 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
     [InlineData(8, 0, "builtin")]
     [InlineData(8, 2, "cc")]
     [InlineData(8, 0, "摘要变化")]
-    public async Task 集中报名签到落座并分批建房(int playerCount, int historicalRounds, string previousRelease)
+    public Task 集中报名签到落座并分批建房(int playerCount, int historicalRounds, string previousRelease)
+        => RunTournament(playerCount, historicalRounds, previousRelease, false);
+
+    [Fact]
+    public Task 三局两胜同桌自动续局由败者选择后手且重放一致()
+        => RunTournament(8, 0, "", true);
+
+    private async Task RunTournament(int playerCount, int historicalRounds, string previousRelease, bool series)
     {
         TestScene.New();
         var root = Path.Combine(Environment.GetEnvironmentVariable("GRANDUMI_TEST_TEMP_ROOT")!, "tournament-burst-" + Guid.NewGuid().ToString("N"));
@@ -41,6 +48,7 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
         var captures = new Dictionary<string, WsSession>(StringComparer.Ordinal);
         var responses = new ConcurrentDictionary<string, TaskCompletionSource<JsonElement>>();
         var openingNotices = new ConcurrentDictionary<string, byte>();
+        var seriesNotices = new ConcurrentDictionary<string, JsonElement>();
         var allPlayersNotified = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var roomIds = new HashSet<string>(StringComparer.Ordinal);
         var prefix = Guid.NewGuid().ToString("N")[..10];
@@ -77,6 +85,8 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
                 var session = new WsSession { Socket = null!, Account = entry.Name, PlayerName = entry.Name };
                 session.StartSender(outbound =>
                 {
+                    if (outbound.Data is JsonElement notice && notice.TryGetProperty("proto", out var proto) && proto.ValueEquals("MsgTournamentSeries"))
+                        seriesNotices[entry.Name] = notice;
                     if (outbound.Data is JsonElement response && response.TryGetProperty("requestId", out var key) &&
                         responses.TryRemove(key.GetString()!, out var completion))
                         completion.TrySetResult(response);
@@ -94,6 +104,7 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
             var tournament = store.Execute(manager, "测试管理员", false, new TournamentCommand
             {
                 Action = "apply", RequestId = "apply", Name = $"{playerCount} 人并发赛事", Capacity = playerCount, Format = "wild",
+                BestOf = series ? 3 : 1, SwissRounds = series ? 0 : null,
                 RegistrationOpensAt = now - 5_000, RegistrationClosesAt = now + 300_000, StartsAt = now + 600_000, Managers = [manager],
             }, now: now);
             var originalRulesId = previousRelease is "builtin" or "cc"
@@ -262,6 +273,44 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
                 Assert.Equal(previousRelease.Length > 0 ? CardRulesetManager.BuiltIn.Id : originalRulesId, room.Engine.State.RulesetId);
             });
             Assert.Equal(playerCount, persisted.Audit.Count(entry => entry.Action == "seat"));
+            if (series)
+            {
+                var first = persisted.CurrentRound.Tables[0];
+                var room = GameRoomManager.GetRoom(first.RoomId!)!;
+                Assert.NotEmpty(room.Engine.State.StartingDiceRounds);
+                store.SaveDisconnectGrace(room.RoomId, 90_000, 74_000);
+                GameRoomManager.HandleAction(room.PlayerSessionIds[1], "Surrender", JsonSerializer.SerializeToElement(new { }));
+                for (var i = 0; i < 500 && GameRoomManager.GetRoom(room.RoomId) is not null; i++) await Task.Delay(10);
+                Assert.Null(GameRoomManager.GetRoom(room.RoomId));
+                var pending = store.Read(tournamentId).CurrentRound!.Tables[0];
+                Assert.Equal("starting", pending.Status); Assert.Equal(1, pending.NextChooser);
+                Assert.True(roomIds.Add(pending.RoomId!));
+                var afterBreak = DateTimeOffset.FromUnixTimeMilliseconds(pending.Games[0].CompletedAt + 4050);
+                if (afterBreak > DateTimeOffset.UtcNow) await Task.Delay(afterBreak - DateTimeOffset.UtcNow);
+                Assert.Equal(2, seriesNotices.Count);
+                Assert.Equal(1, seriesNotices[first.Player1!].GetProperty("wins0").GetInt32());
+                await TournamentRuntime.StartPendingBatchAsync(DateTimeOffset.MinValue, CancellationToken.None);
+                var next = store.Read(tournamentId).CurrentRound!.Tables[0];
+                Assert.Equal("playing", next.Status); Assert.Equal(first.Id, next.Id); Assert.Equal(first.StartedAt, next.StartedAt);
+                var continuation = GameRoomManager.GetRoom(next.RoomId!)!;
+                Assert.NotNull(continuation); Assert.Equal(room.PlayerAccounts, continuation.PlayerAccounts);
+                Assert.Equal(new long[] { 90_000, 74_000 }, continuation.DisconnectGraceRemainingMs);
+                var state = continuation.Engine.State;
+                Assert.Equal(1, state.StartingPlayerChooser); Assert.Empty(state.StartingDiceRounds);
+                Assert.NotNull(state.StartingPlayerChoiceDeadlineUtc);
+                var choose = JsonSerializer.SerializeToElement(new { goFirst = false });
+                Assert.False(continuation.Engine.HandleAction(0, "ChooseFirstPlayer", choose));
+                GameRoomManager.HandleAction(continuation.PlayerSessionIds[1], "ChooseFirstPlayer", choose);
+                for (var i = 0; i < 300 && !state.StartingPlayerChosen; i++) await Task.Delay(10);
+                await continuation.Engine.WaitSettledAsync();
+                Assert.Equal(0, state.FirstPlayer);
+                var raw = string.Join('\n', new[] { deck.Leader }.Concat(deck.Cards));
+                var replay = await MatchReplay.RebuildAsync(next.RoomId!, state.RngSeed, -1, (first.Player0!, raw), (first.Player1!, raw),
+                    [new(1, "ChooseFirstPlayer", choose)], openingSetupAfterFirstPlayerChoice: true,
+                    matchKind: MatchKind.Tournament, tournamentChooser: 1);
+                Assert.Empty(replay.State.StartingDiceRounds); Assert.Equal(0, replay.State.FirstPlayer);
+                Assert.Equal(state.Players[0].Hand.Select(c => c.Info.Number), replay.State.Players[0].Hand.Select(c => c.Info.Number));
+            }
         }
         finally
         {

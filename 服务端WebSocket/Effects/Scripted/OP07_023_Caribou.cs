@@ -9,13 +9,15 @@ namespace GrandUMI.Effects.Scripted;
 ///   （通过 ContinuousEffect 注册，引擎每次评估力量时按条件累加。）
 /// 【阻挡者】为纯关键词，由引擎处理，脚本不实现。
 /// </summary>
-public class OP07_023_Caribou : IScriptedEffect
+public class OP07_023_Caribou : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP07-023";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

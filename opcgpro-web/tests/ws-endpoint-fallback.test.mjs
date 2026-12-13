@@ -8,7 +8,7 @@ import ts from "typescript";
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const endpoints = ["wss://direct.grand-umi.com/ws", "wss://grand-umi.com/ws"];
 
-async function createConnectionFixture(t) {
+async function createConnectionFixture(t, onWarn = () => {}) {
   const compiled = new Map(await Promise.all(["NetManager", "eventBus", "endpointPreference", "sessionReplacement"].map(async (name) => {
     const source = await readSource(`../src/net/${name}.ts`);
     const { outputText } = ts.transpileModule(source, {
@@ -65,7 +65,7 @@ async function createConnectionFixture(t) {
   const globals = {
     WebSocket: Socket, Date, URL, setTimeout, clearTimeout, setInterval, clearInterval,
     document: { visibilityState: "visible" },
-    console: { ...console, info() {}, log() {}, warn() {} },
+    console: { ...console, info() {}, log() {}, warn: onWarn },
   };
   const modules = new Map([["mitt", mitt]]);
   function load(name) {
@@ -498,4 +498,64 @@ test("连接恢复包含抖动、线路熔断、成功线路记忆和前台唤�
   assert.match(hook, /visibilitychange/);
   assert.match(hook, /pageshow/);
   assert.match(hook, /refreshWebSocketEndpoints/);
+});
+
+test("增量断档首次发送失败会重试，完整包到达时取消等待", async t => {
+  const { NetManager: net, sockets, eventBus } = await createConnectionFixture(t);
+  const ticks = [];
+  eventBus.on("message", m => { if (m.proto === "MsgGameState") ticks.push(m.tick); });
+  net.connect(endpoints);
+  const socket = sockets[0];
+  socket.open();
+  socket.receive({proto:"MsgSecret",result:true});
+  const send = socket.send.bind(socket);
+  let attempts = 0;
+  socket.send = data => {
+    if (JSON.parse(data).proto === "MsgRequestState" && ++attempts === 1) throw Error("模拟中断");
+    send(data);
+  };
+  const full = tick => socket.receive({proto:"MsgGameState",roomId:"同一局",tick});
+  const delta = baseTick => socket.receive({proto:"MsgGameStateDelta",baseTick,tick:baseTick+1,changes:{}});
+  full(1);
+  delta(3);
+  delta(4);
+  assert.equal(attempts,1);
+  t.mock.timers.tick(600);
+  assert.equal(attempts,2);
+  full(5);
+  full(3);
+  delta(5);
+  t.mock.timers.tick(3200);
+  assert.deepEqual(ticks,[1,5,6]);
+  assert.equal(attempts,2);
+  net.disconnect();
+});
+
+test("握手明确拒绝时不通知连接成功", async t => {
+  const {NetManager:net, sockets, eventBus} = await createConnectionFixture(t);
+  let connected = 0;
+  eventBus.on("connectSucc",()=>connected++);
+  net.connect(endpoints);
+  sockets[0].open();
+  sockets[0].receive({proto:"MsgSecret",result:false});
+  assert.equal(connected,0);
+  assert.notEqual(net.state,"connected");
+  net.disconnect();
+});
+
+test("解析和分发故障只记录阶段和长度，不打印原始正文", async t => {
+  const log = [];
+  const {NetManager:net, sockets, eventBus} = await createConnectionFixture(t, (...line)=>log.push(JSON.stringify(line)));
+  net.connect(endpoints);
+  const socket = sockets[0];
+  socket.open();
+  socket.receive({proto:"MsgSecret",result:true});
+  socket.onmessage({data:"测试正文"});
+  socket.receive({proto:"MsgGameState",tick:1});
+  socket.receive({proto:"MsgGameStateDelta",baseTick:1,tick:2,changes:null,text:"测试正文"});
+  eventBus.on("message", () => { throw Error("测试正文"); });
+  socket.receive({proto:"MsgFriendChat", text:"测试正文"});
+  assert.match(log.join(" "),/解析.*还原快照.*分发/);
+  assert.doesNotMatch(log.join(" "),/测试正文/);
+  net.disconnect();
 });

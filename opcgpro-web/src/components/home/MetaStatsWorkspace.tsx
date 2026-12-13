@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { loadAllCards } from "@/data/CardLoader";
 import { HomeRequest } from "@/net/HomeProtocol";
@@ -54,7 +55,18 @@ const minimums = {
 function valid<T extends Record<string, string>>(v: string | null, options: T, fallback: keyof T): keyof T {
   return v != null && Object.prototype.hasOwnProperty.call(options, v) ? v : fallback;
 }
-export default function MetaStatsWorkspace({
+const TierStudio = dynamic(() => import("../collection/TierStudio"));
+
+export default function MetaStatsWorkspace(props: Parameters<typeof StatsContent>[0]) {
+  const params = useSearchParams();
+  if (params.get("tab") === "tiers") {
+    const shared = params.get("sub");
+    return <TierStudio key={shared} shared={shared} />;
+  }
+  return <StatsContent {...props} />;
+}
+
+function StatsContent({
   initialLeader,
   initialMatchups,
   playerRankings,
@@ -292,6 +304,8 @@ export default function MetaStatsWorkspace({
             className="w-fit"
           >
             {Object.entries(canViewPlayers ? playerTabs : tabs).map(([k, v]) => tabButton(k, v))}
+            <button type="button" className={TAB_BASE + " " + TAB_IDLE}
+              onClick={() => go({ tab: "tiers", sub: null })}>自制强度榜</button>
           </PillTabList>
         </div>
       </header>

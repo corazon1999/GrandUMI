@@ -9,13 +9,15 @@ namespace GrandUMI.Effects.Scripted;
 /// 【咚!!×1】【我方的回合中】我方手牌不多于 3 张的场合，此角色的力量 +4000。
 ///   → 持续条件力量加成，用 ContinuousEffect 注册（贴咚≥1 且我方回合中 且手牌≤3 时生效）。
 /// </summary>
-public class P_050_Sanji : IScriptedEffect
+public class P_050_Sanji : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-050";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

@@ -12,13 +12,15 @@ namespace GrandUMI.Effects.Scripted;
 ///   - 条件：我方 CostArea 中处于"被赋予中"(DonState.Attached)的咚合计≥2。
 ///   - Predicate 仅授予自身。
 /// </summary>
-public class OP13_112_Vegapunk : IScriptedEffect
+public class OP13_112_Vegapunk : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP13-112";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

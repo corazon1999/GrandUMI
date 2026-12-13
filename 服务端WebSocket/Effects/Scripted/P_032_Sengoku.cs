@@ -11,13 +11,15 @@ namespace GrandUMI.Effects.Scripted;
 ///   - 持续费用修正用 ContinuousEffect.CostDelta=-2，Scope=对方角色。
 ///   - 条件谓词：本卡被赋予中的咚!! ≥1（【咚!!×1】）且当前为我方回合。
 /// </summary>
-public class P_032_Sengoku : IScriptedEffect
+public class P_032_Sengoku : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-032";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

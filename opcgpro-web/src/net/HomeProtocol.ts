@@ -1,3 +1,4 @@
+import { matchRecorder } from "@/data/matchRecorder";
 import { browserRoute, UI_BASE_PATH } from "@/lib/uiRelease";
 import { tournamentHref } from "@/lib/tournamentHref";
 import { authErrorText } from "@/i18n/authMessages";
@@ -845,7 +846,8 @@ function handleActiveGameRecovery(msg: MsgEnterMatch | MsgEnterBotMatch): boolea
 function handleEnterBotMatch(msg: MsgEnterBotMatch) {
   if (msg.result === false) {
     if (handleActiveGameRecovery(msg)) return;
-    showMessage(msg.logStr ?? "单人测试开局失败", "error");
+    useNetStore.getState().setMatchState("idle");
+    showMessage(msg.logStr ?? "人机对战开局失败", "error");
   }
 }
 
@@ -1079,6 +1081,7 @@ function handleGameStart(msg: MsgGameStart) {
   // MsgGameStart 是新对局的生命周期边界。必须在首份权威快照到达前清掉上一局终局状态，
   // 否则连续匹配时会先用旧的 isGameOver/牌桌镜像渲染新对局。
   gameStore.resetGame();
+  matchRecorder.reset();
   NetManager.resetGameStateBaseline();
   // 先后手信息由服务端 MsgGameState 决定，这里仅切换为对战模式。
   gameStore.setMode("Player");
@@ -1774,6 +1777,22 @@ export const HomeRequest = {
     } else {
       store.setMatchState("idle");
     }
+    return sent;
+  },
+
+  startSparring(deck: string, deckName: string, difficulty: NonNullable<MsgEnterBotMatch["difficulty"]>,
+      timed: boolean, goFirst?: boolean, opponentDeck?: string, opponentDeckName?: string) {
+    const store = useNetStore.getState();
+    if (store.matchState !== "idle") return false;
+    void preloadDeckCards(deck).catch(() => {});
+    if (opponentDeck) void preloadDeckCards(opponentDeck).catch(() => {});
+    cacheGameEntry("isBotMatch", "0");
+    store.setMatchState("submitting");
+    const sent = NetManager.send({
+      proto: "MsgEnterBotMatch", deck, deckName, opponentDeck, opponentDeckName,
+      goFirst: goFirst ?? Math.random() < 0.5, difficulty, timed,
+    } as MsgEnterBotMatch);
+    if (!sent) store.setMatchState("idle");
     return sent;
   },
 

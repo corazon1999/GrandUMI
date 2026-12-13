@@ -21,7 +21,8 @@ public static class TournamentRuntime
     {
         try
         {
-            await Task.WhenAll(RunMaintenanceAsync(cancellationToken), RunRoomStartsAsync(cancellationToken));
+            await Task.WhenAll(RunMaintenanceAsync(cancellationToken), RunRoomStartsAsync(cancellationToken),
+                WebSocketBridge.RunEventRemindersAsync(cancellationToken));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }
@@ -29,7 +30,13 @@ public static class TournamentRuntime
     internal static void RequestRoomStarts() => RoomStartSignals.Writer.TryWrite(true);
 
     internal static bool CanWaitForTableReconnect(TournamentTable table, DateTimeOffset now, DateTimeOffset reconnectUntil)
-        => now < reconnectUntil || table.StartedAt > (now - TableReconnectGrace).ToUnixTimeMilliseconds();
+        => now < reconnectUntil || (table.Games.LastOrDefault()?.CompletedAt ?? table.StartedAt)
+            > (now - TableReconnectGrace).ToUnixTimeMilliseconds();
+
+    // 给双方留出查看本局终局的时间。上局仍在持久化时不能提前占用同一账号。
+    internal static bool CanStartNextGame(TournamentTable table, DateTimeOffset now)
+        => table.Games.LastOrDefault() is not { } last
+            || now.ToUnixTimeMilliseconds() >= last.CompletedAt + 4_000 && GameRoomManager.GetRoom(last.RoomId) is null;
 
     private static async Task RunRoomStartsAsync(CancellationToken cancellationToken)
     {
@@ -70,8 +77,8 @@ public static class TournamentRuntime
                 var pendingTables = round.Tables.Where(table => table.Status == "starting").ToArray();
                 pending += pendingTables.Length;
                 // 启动初期和双方刚落座时暂留等待重连的桌，其他桌可以继续建房。
-                var starts = pendingTables.Where(table => !CanWaitForTableReconnect(table, now, reconnectUntil)
-                    || WebSocketBridge.CanResumeTournamentTable(table)).ToArray();
+                var starts = pendingTables.Where(table => CanStartNextGame(table, now)
+                    && (!CanWaitForTableReconnect(table, now, reconnectUntil) || WebSocketBridge.CanResumeTournamentTable(table))).ToArray();
                 ready += starts.Length;
                 var count = Math.Min(budget, starts.Length);
                 if (count == 0) continue;
@@ -121,6 +128,7 @@ public static class TournamentRuntime
                 {
                     if (now >= tournament.StartsAt - 300_000)
                         store.SystemUpdate(tournament.Id, t => TournamentStore.ReconcileCheckins(t, now));
+                    WebSocketBridge.ProcessScheduledStart(store, tournament, now);
                     continue;
                 }
 
@@ -201,15 +209,31 @@ public static class TournamentRuntime
     {
         var tournament = store.FindByRoom(roomId);
         if (tournament is null) return;
-        store.SystemUpdate(tournament.Id, t =>
+        TournamentTable? recorded = null;
+        var committed = store.SystemUpdate(tournament.Id, t =>
         {
-            var round = t.Rounds.First(r => r.Tables.Any(m => m.RoomId == roomId));
-            var table = round.Tables.First(m => m.RoomId == roomId);
-            // 主动结束后的迟到终局只保留参考，不得替代逐桌人工确认。
-            if (table.Confirmed || round.Status == "manual" || table.Status == "manual") return false;
-            TournamentStore.Finish(table, winner == 0 ? "p0" : winner == 1 ? "p1" : "doubleLoss", reason ?? "对局结束", "system", new DateTimeOffset(completedAt).ToUnixTimeMilliseconds());
+            // 事务内重查当前房间，忽略上局重试、人工裁定与主动结束后的迟到终局。
+            if (t.CurrentRound is not { Status: "live" } round
+                || round.Tables.FirstOrDefault(m => m.RoomId == roomId) is not { Confirmed: false, Player1: not null } table
+                || table.Status == "manual" || table.Games.Any(game => game.RoomId == roomId)) return false;
+            var at = new DateTimeOffset(completedAt).ToUnixTimeMilliseconds();
+            var outcome = winner switch { 0 => "p0", 1 => "p1", _ => "draw" };
+            table.Games.Add(new(roomId, outcome, reason ?? "对局结束", at));
+            recorded = table;
+            var winsRequired = t.BestOf == 3 ? 2 : 1;
+            // 单局瑞士轮沿用平局双败。系列赛和淘汰赛的平局不计胜场，原桌重开。
+            if (table.Wins0 < winsRequired && table.Wins1 < winsRequired && (t.BestOf == 3 || round.Stage == "cut"))
+            {
+                table.Status = "starting";
+                table.RoomId = Guid.NewGuid().ToString("N")[..12];
+                table.Reason = outcome == "draw" ? "本局平局，原桌重新投骰。" : "原桌续局，由上局败者选择先后手。";
+                return true;
+            }
+            TournamentStore.Finish(table, outcome == "draw" ? "doubleLoss" : outcome, reason ?? "对局结束", "system", at);
             TournamentStore.RefreshRound(t); return true;
         });
+        if (committed && recorded is not null && (tournament.BestOf == 3 || recorded.Games.Count > 1 || !recorded.Confirmed))
+            WebSocketBridge.SendTournamentSeriesResult(recorded);
     }
 
 }

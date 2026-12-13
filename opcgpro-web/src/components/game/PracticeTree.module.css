@@ -1,0 +1,79 @@
+.tree {
+  width: min(40rem, 94vw);
+  max-height: 88dvh;
+  margin: auto;
+  padding: 1rem 1.2rem;
+  background: #21192e;
+  color: #f7f5fa;
+  border: 1px solid #685878;
+  border-radius: .8rem;
+  text-align: left;
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 18px 60px #0006;
+}
+.tree[open] { display: flex; flex-direction: column; gap: .6rem; }
+.tree::backdrop { background: #100c1bbd; }
+.tree :is(input,button):focus-visible { outline: 3px solid #e7cdff; outline-offset: 1px; }
+.tree header, .stats { display: flex; align-items: center; gap: .7rem; }
+.tree h2 { font-size: 1.25rem; font-weight: 900; }
+.tree header button {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: .35rem;
+}
+.tree p, .stats { font-size: .82rem; color: #d8cde5; }
+.tree p[role=status] { color: #ffe5a7; }
+.stats { flex-wrap: wrap; }
+.stats input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .4rem .7rem;
+  background: #16111d;
+  color: white;
+  border: 1px solid #78608f;
+  border-radius: .4rem;
+}
+.list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .25rem;
+  min-height: 3.5rem;
+  max-height: 57dvh;
+  scrollbar-color: #755e8a transparent;
+  list-style: none;
+}
+.list button {
+  display: grid;
+  grid-template-columns: 4rem 4.2rem 1fr auto;
+  align-items: center;
+  min-height: 2.85rem;
+  padding: .4rem .6rem;
+  width: 100%;
+  gap: .25rem;
+  text-align: left;
+  border-left: 2px solid #685878;
+  border-bottom: 1px solid #ffffff15;
+}
+.list button[data-route=true] { background: #463455; border-left-color: #ce99ff; }
+.tree button:hover:enabled { background: #6c4390; }
+.node, .list small { color: #dbcbf0; font-size: .78rem; }
+.label { font-weight: 700; overflow-wrap: anywhere; }
+.list button[aria-current] {
+  background: #ffe5a7;
+  border-radius: .35rem;
+  border-color: transparent;
+  color: #221931;
+  cursor: default;
+}
+.list button[aria-current] :is(.node, small) { color: inherit; }
+@media (max-width: 600px) {
+  .tree { padding: .65rem; }
+  .tree .list li { padding-left: 0 !important; }
+  .list button { grid-template-columns: 3.6rem 4rem 1fr; }
+  .list small { grid-column: 3; }
+}

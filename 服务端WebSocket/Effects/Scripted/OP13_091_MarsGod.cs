@@ -15,7 +15,7 @@ namespace GrandUMI.Effects.Scripted;
 ///   - 效果：将对方最多 1 张"原本的费用不高于 5"（Info.Cost ≤ 5）的角色 KO（min=0，可不选）。
 ///
 /// 持续光环（登场时注册 ContinuousEffect）：
-///   "废弃区≥7 时此角色获得【阻挡者】，且不会因效果离场" 由 GrantKeyword="阻挡者"+LeaveGuard="effect"
+///   "废弃区≥7 时此角色获得【阻挡者】，且不会因对方效果离场" 由 GrantKeyword="阻挡者"+LeaveGuard="effect"
 ///   实现（引擎粒度为"任意效果"，略宽于卡面"对方的效果"），按废弃区张数动态评估。
 /// </summary>
 public class OP13_091_MarsGod : IScriptedEffect, IFieldStaticEffect
@@ -29,7 +29,7 @@ public class OP13_091_MarsGod : IScriptedEffect, IFieldStaticEffect
         var s = ctx.State;
         int owner = ctx.OwnerIndex;
 
-        // ── 持续光环：我方废弃区≥7 → 此角色获得【阻挡者】，且不会因效果离场（登场时无条件注册）──
+        // ── 持续光环：我方废弃区≥7 → 此角色获得【阻挡者】，且不会因对方效果离场（登场时无条件注册）──
         var selfId0 = ctx.Source.Id;
         s.ContinuousEffects.RemoveAll(e => e.SourceCardId == selfId0.ToString());
         s.ContinuousEffects.Add(new ContinuousEffect
@@ -37,7 +37,8 @@ public class OP13_091_MarsGod : IScriptedEffect, IFieldStaticEffect
             SourceCardId = selfId0.ToString(),
             Scope = new ContinuousScope { Side = 0, IncludeLeader = false, IncludeCharacters = true },
             GrantKeyword = "阻挡者",
-            LeaveGuard = "effect",   // 引擎粒度为"任意效果离场"，略宽于卡面"对方的效果"
+            LeaveGuard = "effect",
+            OpposingLeaveEffectsOnly = true,
             Predicate = (st, side, card) => card.Id == selfId0 && st.Players[owner].Trash.Count >= 7,
         });
 

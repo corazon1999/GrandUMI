@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { GitFork, X } from "lucide-react";
 import { useGamePortrait } from "@/components/ui/ResponsiveScope";
 import { GameRequest } from "@/net/GameRequest";
 import type { PracticeSnapshot } from "@/types/net";
+import { practiceRows } from "./practiceTree";
+import styles from "./PracticeTree.module.css";
 
 const button = "min-h-11 rounded border border-white/20 px-2.5 text-xs font-bold text-white hover:bg-white/15 disabled:opacity-45";
 
@@ -78,7 +81,84 @@ export default function PracticeControls({ practice, disabled, onExit }: {
         />
         <button type="submit" className={button} disabled={disabled || !canRewind}>回溯</button>
       </form>
+      {practice.tree && (
+        <BranchTree tree={practice.tree} disabled={disabled} onSwitch={(id) => {
+          if (!GameRequest.practiceControl("switchNode", id)) return false;
+          setStepInput("");
+          return true;
+        }} />
+      )}
       <button type="button" className={button} onClick={onExit}>退出练习</button>
     </aside>
+  );
+}
+
+function BranchTree({ tree, disabled, onSwitch }: {
+  tree: NonNullable<PracticeSnapshot["tree"]>;
+  disabled: boolean;
+  onSwitch: (node: number) => boolean;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const current = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState("");
+  const rows = useMemo(() => practiceRows(tree), [tree]);
+  if (!rows.length) return <span className="px-2 text-xs">分支树版本不兼容，请刷新</span>;
+  const routes = rows.filter(row => row.leaf).length;
+  const full = rows.length >= tree.maxNodes || tree.bytes >= tree.maxBytes;
+  const query = filter.trim();
+  const visible = rows.filter(({ node }) => !query || node.label.includes(query) ||
+    String(node.id) === query.replace(/^#/, "") || `第${node.step}步` === query);
+
+  return (
+    <>
+      <button type="button" className={button + " flex items-center gap-1"} aria-haspopup="dialog"
+        onClick={() => {
+          setOpen(true);
+          dialog.current?.showModal();
+          requestAnimationFrame(() => current.current?.scrollIntoView({ block: "center" }));
+        }}>
+        <GitFork size={15} aria-hidden />分支树 · {routes} 条{full && "（已满）"}
+      </button>
+      <dialog ref={dialog} className={styles.tree} aria-label="练习分支树"
+        onClose={() => { setOpen(false); setFilter(""); }}>
+        <header>
+          <h2>练习分支树</h2>
+          <span>{routes} 条路线</span>
+          <button type="button" aria-label="关闭分支树" onClick={() => dialog.current?.close()}><X size={20} /></button>
+        </header>
+        <p>点击任意节点切换局面，继续操作就能走出新路线。退出练习后记录清空。</p>
+        <div className={styles.stats}>
+          <input aria-label="查找练习节点" placeholder="节点编号、动作或卡名" type="search"
+            value={filter} onChange={event => setFilter(event.target.value)} />
+          <span>节点 {rows.length} / {tree.maxNodes}</span>
+          <span>记录 {Math.ceil(tree.bytes / 1024)} / {tree.maxBytes / 1024} KB</span>
+        </div>
+        {full && <p role="status">记录已满，可切换已有节点。重新开局后可尝试更多路线。</p>}
+        <ol className={styles.list} aria-label="历史节点">
+          {open && visible.map(({ node, level, fork, onRoute, leaf }) => (
+            <li key={node.id} style={{ paddingLeft: `${Math.min(level, 5) * 1.1}rem` }}>
+              <button type="button" ref={node.id === tree.current ? current : undefined}
+                data-route={onRoute} data-node={node.id}
+                aria-current={node.id === tree.current ? "step" : undefined}
+                disabled={disabled || node.id === tree.current}
+                onClick={() => { if (onSwitch(node.id)) dialog.current?.close(); }}>
+                <span className={styles.node}>{fork ? "↳" : "·"} #{node.id}</span>
+                <span>第 {node.step} 步</span>
+                <span className={styles.label}>
+                  {node.seat !== null && (node.seat === 0 ? "一号位 · " : "二号位 · ")}{node.label}
+                  {node.terminal && "（终局）"}
+                </span>
+                <small>
+                  {fork && `从 #${node.parent} 分出　`}
+                  {node.id === tree.current ? "当前" : leaf ? "末步" : "切换"}
+                </small>
+              </button>
+            </li>
+          ))}
+          {open && !visible.length && <li>没有符合条件的节点</li>}
+        </ol>
+      </dialog>
+    </>
   );
 }

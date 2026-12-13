@@ -102,6 +102,8 @@ export default function FirstPlayerOverlay() {
   const isGameOver = useGameStore((s) => s.isGameOver);
   const preparationDeadline = useGameStore((s) => s.openingPreparationDeadlineUtc);
   const roomId = useGameStore((s) => s.roomId);
+  const tournament = useGameStore((s) => s.matchKind === "Tournament");
+  const loserChoice = tournament && openingStage === "WaitingFirstPlayerChoice" && startingDiceRolls.length === 0;
   const connState = useNetStore((s) => s.connState);
   const [roundIndex, setRoundIndex] = useState(0);
   const [settled, setSettled] = useState(false);
@@ -109,7 +111,7 @@ export default function FirstPlayerOverlay() {
   const [openingRecoveryAvailable, setOpeningRecoveryAvailable] = useState(false);
   const [recoveringOpening, setRecoveringOpening] = useState(false);
   const waitingForOpeningState = Boolean(my && !firstPlayerChosen && !isGameOver
-    && !preparationDeadline && !pendingPrompt && startingDiceRolls.length === 0);
+    && !preparationDeadline && !pendingPrompt && !loserChoice && startingDiceRolls.length === 0);
   const remainingSeconds = useServerCountdown(
     startingPlayerChoiceDeadlineUtc,
     serverNowUtc,
@@ -208,7 +210,7 @@ export default function FirstPlayerOverlay() {
   }, [firstPlayerChosen, skipRollAnimation, startingDiceRolls]);
 
   // 开局卡效选择优先于骰子遮罩；重连快照同时带回 PendingPrompt 时必须让选择框接管画面。
-  if (!my || firstPlayerChosen || pendingPrompt) return null;
+  if (!my || firstPlayerChosen || pendingPrompt || isGameOver) return null;
 
   const currentRoll = startingDiceRolls[roundIndex];
   const isTie = settled && currentRoll?.tie;
@@ -235,10 +237,12 @@ export default function FirstPlayerOverlay() {
         <div className="text-center">
           <p className="text-2xl font-black tracking-wide text-white">
             {waitingForOpponentOpening ? "等待对手处理开局效果"
-              : resolvingOpeningEffects ? "正在处理开局效果" : "投骰决定选择权"}
+              : resolvingOpeningEffects ? "正在处理开局效果" : loserChoice ? "上局败者选择先后手" : "投骰决定选择权"}
           </p>
           <p className="mt-2 text-sm text-slate-400">
-            {resolvingOpeningEffects
+            {loserChoice ? "原桌续局 · 本局无需投骰"
+              : tournament && resolvingOpeningEffects ? "完成开局效果后确定先后手"
+              : resolvingOpeningEffects
               ? waitingForOpponentOpening ? "对手完成卡牌选择后将自动投骰" : "完成卡牌效果后将自动投骰"
               : startingDiceRolls.length > 0 ? `第 ${roundIndex + 1} 次投掷` : "正在准备骰子..."}
           </p>
@@ -287,10 +291,10 @@ export default function FirstPlayerOverlay() {
               点数相同，即将重新投掷
             </motion.p>
           )}
-          {((!isPractice && canChooseFirstPlayer) || (animationComplete && !isTie)) && (
+          {(loserChoice || (!isPractice && canChooseFirstPlayer) || (animationComplete && !isTie)) && (
             <>
               <p className={`text-lg font-black ${diceWinnerIsMe ? "text-emerald-300" : "text-orange-300"}`}>
-                {isPractice
+                {loserChoice ? canChooseFirstPlayer ? "请选择本局先手或后手" : "对手拥有本局选择权" : isPractice
                   ? `${diceWinnerIsMe ? my.name : opponent?.name ?? "另一方"}点数更大，请选择先后手`
                   : diceWinnerIsMe ? "你的点数更大，请选择先后手" : "对手点数更大，获得先后手选择权"}
               </p>
@@ -330,7 +334,7 @@ export default function FirstPlayerOverlay() {
               )}
               {startingPlayerChoiceDeadlineUtc && (
                 <p className="text-xs text-slate-500">
-                  {timedOut ? "服务器正在确认超时结果，完成前仍可选择" : "超时后将默认由骰点胜者先手"}
+                  {timedOut ? "服务器正在确认超时结果，完成前仍可选择" : loserChoice ? "超时后将默认由上局败者先手" : "超时后将默认由骰点胜者先手"}
                 </p>
               )}
             </>

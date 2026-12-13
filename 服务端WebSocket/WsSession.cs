@@ -21,6 +21,7 @@ public class WsSession
     public WebSocket Socket     { get; init; } = null!;
 
     public string?   Account    { get; set; }
+    internal volatile bool Invisible;
     /// <summary>
     /// 白名单从未导入时，经账号密码认证且在首次迁移快照中的管理员账号。
     /// 此字段不代表完整登录，不计在线，也不能访问白名单状态/导入之外的业务协议。
@@ -69,6 +70,9 @@ public class WsSession
     private int _qqRevokedCloseMonitorStarted;
 
     /// <summary>由握手能力协商决定；旧客户端保持完整快照。</summary>
+    public bool SupportsFriendReceipt { get; set; }
+    internal readonly object FriendDeliveryGate = new();
+    internal (string Key, string[] Ids, long SentAt)? FriendDelivery;
     public bool SupportsDeltaSnapshots { get; set; }
     /// <summary>新客户端在资料和开场动画就绪后确认；旧客户端无需这个协议。</summary>
     public bool SupportsOpeningPreparation { get; set; }

@@ -327,6 +327,7 @@ public sealed partial class PlayerDataStore
             PRAGMA user_version=5;
             """;
         command.ExecuteNonQuery();
+        InitializePlayerPrivacy(connection);
         EnsureColumn(connection, "players", "card_back_id", "TEXT NOT NULL DEFAULT 'classic'");
         EnsureColumn(connection, "players", "display_name_change_used", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(connection, "players", "display_name_revision", "INTEGER NOT NULL DEFAULT 0");
@@ -550,6 +551,30 @@ public sealed partial class PlayerDataStore
 
     /// <summary>原子取出并删除玩家的全部待收好友消息，避免重复投递。</summary>
     public IReadOnlyList<QueuedFriendMessage> TakeQueuedFriendMessages(string account)
+        => ReadQueuedFriendMessages(account, true);
+
+    public IReadOnlyList<QueuedFriendMessage> PendingFriendMessages(string account)
+        => ReadQueuedFriendMessages(account, false);
+
+    public void ConfirmFriendMessages(string account, IReadOnlyList<string> ids)
+    {
+        if (ids.Count is 0 or > 32) return;
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using var delete = connection.CreateCommand();
+        delete.Transaction = transaction;
+        delete.CommandText = "DELETE FROM friend_message_queue WHERE receiver_id=$receiver AND message_id=$message";
+        delete.Parameters.AddWithValue("$receiver", RequirePlayerId(connection, transaction, account));
+        var message = delete.Parameters.Add("$message", Microsoft.Data.Sqlite.SqliteType.Text);
+        foreach (var id in ids)
+        {
+            message.Value = id;
+            delete.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
+    private IReadOnlyList<QueuedFriendMessage> ReadQueuedFriendMessages(string account, bool consume)
     {
         using var connection = OpenConnection();
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -568,9 +593,10 @@ public sealed partial class PlayerDataStore
                 JOIN players sender ON sender.id=queue.sender_id
                 JOIN players receiver ON receiver.id=queue.receiver_id
                 WHERE queue.receiver_id=$receiverId
-                ORDER BY queue.sent_at, queue.id;
+                ORDER BY queue.sent_at, queue.id LIMIT $limit;
                 """;
             select.Parameters.AddWithValue("$receiverId", receiverId);
+            select.Parameters.AddWithValue("$limit", consume ? -1 : 32);
             using var reader = select.ExecuteReader();
             while (reader.Read())
             {
@@ -585,7 +611,7 @@ public sealed partial class PlayerDataStore
             }
         }
 
-        if (messages.Count > 0)
+        if (consume && messages.Count > 0)
         {
             using var delete = connection.CreateCommand();
             delete.Transaction = transaction;
@@ -1245,10 +1271,17 @@ public sealed partial class PlayerDataStore
         using var transaction = connection.BeginTransaction();
         var playerId = RequirePlayerId(connection, transaction, account);
 
-        var exists = DeckExists(connection, transaction, playerId, validated.Name);
-        if (!exists && CountDecks(connection, transaction, playerId) >= MaxDecksPerPlayer)
+        var existing = LoadStoredDeck(connection, transaction, playerId, validated.Name);
+        if (existing is null && CountDecks(connection, transaction, playerId) >= MaxDecksPerPlayer)
             throw new PlayerDataValidationException($"每个账号最多保存 {MaxDecksPerPlayer} 副卡组。");
 
+        // 修改卡表不改变已绑定的咚卡。解除绑定由单独的外观请求处理。
+        if (existing is not null)
+        {
+            validated.SpriteMap.Remove(DonLineupKey);
+            if (ReadDonLineup(existing.SpriteMap) is { } lineup)
+                validated.SpriteMap[DonLineupKey] = DonPrefix + lineup;
+        }
         UpsertDeck(connection, transaction, playerId, validated);
         var snapshot = LoadSnapshot(connection, transaction, playerId);
         transaction.Commit();
@@ -2482,9 +2515,12 @@ public sealed partial class PlayerDataStore
             var path = (sprite ?? "").Trim();
             if (cardNumber.Length is < 3 or > 24 || path.Length is < 1 or > MaxSpritePathLength) continue;
             if (!path.StartsWith("/", StringComparison.Ordinal)) continue;
+            if (cardNumber == DonLineupKey) continue;
             spriteMap[cardNumber] = path;
             if (spriteMap.Count >= 51) break;
         }
+        if (deck.SpriteMap is not null && ReadDonLineup(deck.SpriteMap) is { } lineup)
+            spriteMap[DonLineupKey] = DonPrefix + lineup;
 
         return deck with
         {

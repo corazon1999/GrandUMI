@@ -184,9 +184,7 @@
     "cost": "5",
     "keyWords": "草帽一伙",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",
@@ -248,9 +246,7 @@
     "cost": "8",
     "keyWords": "草帽一伙",
     "counter": "",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",

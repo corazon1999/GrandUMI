@@ -123,9 +123,7 @@
     "cost": "4",
     "keyWords": "德莱斯罗兹,俊美海盗团",
     "counter": "反击+2000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "UC",
@@ -1116,9 +1114,7 @@
     "cost": "3",
     "keyWords": "德莱斯罗兹,摩迦罗王国",
     "counter": "反击+1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",
@@ -1515,9 +1511,7 @@
     "cost": "1",
     "keyWords": "空岛",
     "counter": "反击+1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",

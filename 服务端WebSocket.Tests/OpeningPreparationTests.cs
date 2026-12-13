@@ -265,8 +265,37 @@ public sealed class OpeningPreparationTests
         finally { GameRoomManager.CleanupRoom(room.RoomId); }
     }
 
+    [Theory]
+    [InlineData("normal", false, true)]
+    [InlineData("normal", true, false)]
+    [InlineData("hard", true, true)]
+    [InlineData("hard", true, false)]
+    [InlineData("expert", true, true)]
+    [InlineData("expert", true, false)]
+    public async Task 三档练习真实房间开局(string level, bool timed, bool humanFirst)
+    {
+        var room = CreateRoom(1, broadcast: false, vsBot: true, botMatchFirst: humanFirst, level: level, timed: timed);
+        try
+        {
+            var state = room.Engine.State;
+            Assert.Equal(level, room.BotLevel);
+            Assert.Equal(timed, state.OperationClockEnabled);
+            GameRoomManager.BroadcastInitialState(room);
+            GameRoomManager.HandleClientPrepared(room.PlayerSessionIds[0], room.RoomId);
+            await WaitUntil(() => state.MulliganDeadlineUtc is not null);
+            Assert.Equal(humanFirst ? 0 : 1, state.FirstPlayer);
+            GameRoomManager.HandleAction(room.PlayerSessionIds[0], "Mulligan",
+                JsonSerializer.SerializeToElement(new { redraw = false }), "local-start");
+            await WaitUntil(() => state.MulliganBothDone);
+            if (!humanFirst)
+                await WaitUntil(() => state.TurnCount >= 2 && state.CurrentTurnPlayer == 0, timeoutSeconds: 12);
+            Assert.False(state.IsGameOver);
+        }
+        finally { GameRoomManager.CleanupRoom(room.RoomId); }
+    }
+
     private static GameRoomManager.RoomEntry CreateRoom(int mask, bool broadcast = true, bool vsBot = false,
-        int? imuOwner = null, bool? botMatchFirst = null)
+        int? imuOwner = null, bool? botMatchFirst = null, string? level = null, bool timed = false)
     {
         TestScene.New();
         var suffix = Guid.NewGuid().ToString("N");
@@ -285,12 +314,12 @@ public sealed class OpeningPreparationTests
             $"prepared-s0-{suffix}", $"prepared-a0-{suffix}", imuOwner == 0 ? imuDeck : deck,
             $"prepared-s1-{suffix}", $"prepared-a1-{suffix}", imuOwner == 1 || (vsBot && imuOwner == 0) ? imuDeck : deck,
             p0First: botMatchFirst ?? (imuOwner is null ? true : null), openingReadinessMask: mask,
-            broadcastInitialState: broadcast, vsBot: vsBot);
+            broadcastInitialState: broadcast, vsBot: vsBot, botLevel: level, botClock: timed);
     }
 
-    private static async Task WaitUntil(Func<bool> predicate)
+    private static async Task WaitUntil(Func<bool> predicate, int timeoutSeconds = 3)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(3);
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
         while (!predicate() && DateTime.UtcNow < deadline) await Task.Delay(5);
         Assert.True(predicate(), "开局准备未在预期时间内结束");
     }

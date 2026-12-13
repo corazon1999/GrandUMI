@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import path from "node:path";
 
 /** 通过真实对局页与WebSocket回包检查贴咚后的连续攻击操作。 */
-export async function verifyDonAttack(page, baseUrl, viewport) {
+export async function verifyDonAttack(page, baseUrl, viewport, lifecycle = false) {
   // 专项检查按钮和请求链，关闭演出以免回合横幅遮住截图。
-  await page.addInitScript(() => localStorage.setItem("grandumi_settings", JSON.stringify({
-    animationSpeed: "off", visualEffectsEnabled: false, visualEffectsDefaultsVersion: 1,
-  })));
+  await page.addInitScript((confirmAttachDon) => localStorage.setItem("grandumi_settings", JSON.stringify({
+    confirmAttachDon, animationSpeed: "off", visualEffectsEnabled: false, visualEffectsDefaultsVersion: 1,
+  })), lifecycle);
   const player = (id) => ({ name: "贴咚验证玩家", cardBackId: "classic", spriteMap: {},
     leaderId: id, leaderNumber: "OP01-001", leaderPower: 5000, leaderAttachedDon: 0,
     leaderCanAttack: true, leaderTapped: false, leaderGainedKeywords: [],
@@ -33,9 +33,11 @@ export async function verifyDonAttack(page, baseUrl, viewport) {
       if (message.proto === "MsgSecret") {
         connection.send(JSON.stringify({ proto: "MsgSecret", result: true }));
         connection.send(JSON.stringify({ proto: "MsgLogin", result: true, account: "don-fixture",
-          name: "贴咚验证玩家", decks: [], authToken: "don-fixture-token" }));
+          name: "贴咚验证玩家", selectedDeckName: lifecycle ? "验证卡组" : undefined,
+          decks: lifecycle ? [{name:"验证卡组",leader:"OP15-001",cards:Array(50).fill("OP15-003")}] : [], authToken: "don-fixture-token" }));
       } else if (message.proto === "MsgPing") connection.send(JSON.stringify(message));
       else if (message.proto === "MsgRequestState") send("RequestState");
+      else if (lifecycle && (message.proto === "MsgGameAction" || message.proto === "MsgBugReport" || message.proto === "MsgEnterBotMatch")) actions.push(message);
       else if (message.proto === "MsgGameAction" && message.action === "AttachDon") {
         actions.push(message);
         const { count, targetId } = message.data;
@@ -76,11 +78,29 @@ export async function verifyDonAttack(page, baseUrl, viewport) {
   try {
     await page.goto(`${baseUrl}/home`, { waitUntil: "domcontentloaded" });
     await page.getByRole("heading", { name: "对战大厅", exact: true }).waitFor();
+    if (lifecycle) {
+      await page.locator('button[data-mode="practice"]').click();
+      await page.getByRole("button",{name:"AI 对战",exact:true}).click();
+      const timer = page.getByRole("checkbox",{name:"启用对局计时"});
+      assert.equal(await timer.isChecked(), false);
+      await page.getByRole("button",{name:"专家",exact:true}).click();
+      assert.ok(await timer.isChecked() && await timer.isDisabled());
+      await page.getByRole("button",{name:"开始 AI 对战",exact:true}).click();
+      for (let retry=0;retry<40 && !actions.length;retry++) await page.waitForTimeout(50);
+      assert.equal(actions[0]?.difficulty,"expert");
+      assert.ok(actions[0].timed);
+    }
     socket.send(JSON.stringify({ proto: "MsgMatchFound", queueKind: "casual", opponentName: "贴咚验证对手" }));
     socket.send(JSON.stringify({ proto: "MsgGameStart", MainDeck: "OP01-001" }));
     send("GameStart");
     await page.waitForURL(`${baseUrl}/game`);
     if (viewport.width < 600) await page.locator('[data-layout-preview="mobile-portrait"][data-layout-rotated="false"]').waitFor();
+    if (lifecycle) {
+      await verifyPendingAndDialogs(page, viewport, state, send, socket, actions);
+      assert.deepEqual(errors, []);
+      console.log("人机开局、操作回执和弹窗边界通过", viewport.width);
+      return;
+    }
     if (viewport.width < 600) await verifyPortraitBoard(page, viewport, state, character, send, checkButton);
     for (const target of ["don-leader", "don-character"]) {
       actions.length = 0;
@@ -263,4 +283,58 @@ async function verifyPortraitBoard(page, viewport, state, character, send, check
   Object.assign(state, original);
   send("RequestState");
   await lastCard.waitFor({ state: "detached" });
+}
+
+async function verifyPendingAndDialogs(page, viewport, state, send, socket, actions) {
+  const openFeedback = async () => {
+    await page.getByRole("button", {name:"打开更多对局工具"}).click();
+    await page.getByText("反馈 Bug / 建议", {exact:true}).click();
+    await page.locator("[aria-modal=true] textarea").waitFor();
+  };
+  const close = async () => {
+    await page.getByRole("button",{name:"关闭弹窗",exact:true}).click();
+    await page.locator("[aria-modal=true] textarea").waitFor({state:"hidden"});
+  };
+  await openFeedback();
+  const text = page.locator("[aria-modal=true] textarea");
+  await text.fill("第一条测试反馈");
+  await page.locator("[aria-modal=true]").getByRole("button",{name:"发送",exact:true}).click();
+  await text.fill("回执之前补写的内容");
+  await close();
+  await openFeedback();
+  const feedback = actions.find(m=>m.proto==="MsgBugReport");
+  assert.ok(feedback.requestId);
+  socket.send(JSON.stringify({proto:"MsgBugReport",requestId:feedback.requestId,result:true,feedbackId:"fixture"}));
+  await page.waitForFunction(() => [...document.querySelectorAll("[aria-modal=true] button")].some(el => el.textContent.trim() === "发送" && !el.disabled), null, {timeout:5000});
+  assert.equal(await text.inputValue(),"回执之前补写的内容");
+  await text.focus();
+  for (const key of ["Tab","Tab","Shift+Tab"]) {
+    await page.keyboard.press(key);
+    assert.ok(await page.evaluate(()=>!!document.activeElement.closest("[aria-modal=true]")));
+  }
+  await close();
+
+  const dialog = page.locator('[aria-labelledby="attach-don-confirm-title"]');
+  const attach = async () => {
+    await page.locator('[data-battle-card-id="don-leader"]').click();
+    if (viewport.width < 600) await page.getByRole("button",{name:"贴咚",exact:true}).click();
+    await page.locator('button[title="赋予 1 张咚!!"]').click();
+    await dialog.waitFor();
+  };
+  await attach();
+  await page.keyboard.press("Tab");
+  assert.ok(await page.evaluate(()=>!!document.activeElement.closest("[aria-modal=true]")));
+  await dialog.getByRole("button",{name:"确认",exact:true}).click();
+  const waiting = page.locator(".cursor-wait.fixed");
+  await waiting.waitFor();
+  send("PlayerDisconnected");
+  await page.waitForTimeout(350);
+  assert.ok(await waiting.isVisible(),"无关快照不能解锁已发送的动作");
+  send("AttachDon",actions.find(m=>m.action==="AttachDon").requestId);
+  await waiting.waitFor({state:"hidden"});
+  await attach();
+  Object.assign(state,{isGameOver:true,winnerIsMe:true,gameOverReason:"验证结束",currentTurn:false});
+  send("GameOver");
+  await dialog.waitFor({state:"hidden"});
+  assert.equal(actions.filter(m=>m.action==="AttachDon").length,1);
 }

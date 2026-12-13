@@ -8,12 +8,14 @@ namespace GrandUMI.Effects.Scripted;
 /// 【咚!!×1】此角色的力量+1000。（持续：自身被赋予≥1张咚!! 时生效）
 /// 实现：登场时注册自身持续力量修正。effectTags 已补 OnEnterField 以触发注册。
 /// </summary>
-public class ST01_013_Zoro : IScriptedEffect
+public class ST01_013_Zoro : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST01-013";
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var selfId = ctx.Source.Id;
         int owner = ctx.OwnerIndex;

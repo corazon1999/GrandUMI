@@ -48,6 +48,8 @@ public class ContinuousEffect
     /// <summary>持续"不会离开场上"保护（含KO/退回手牌/放回卡组/置入生命等离场）；非空时 Predicate 成立期间
     /// scope 内卡牌不会因相应来源离场。"effect"=仅因效果离场, "any"=任何离场。比 KoGuard 范围更广。</summary>
     public string? LeaveGuard { get; init; }
+    /// <summary>仅保护免受另一方发动的效果，不影响己方结算。</summary>
+    public bool OpposingLeaveEffectsOnly { get; init; }
 
     /// <summary>持续"效果无效"；true 时 Predicate 成立期间 scope 内卡牌效果被无效化。</summary>
     public bool NullifyEffect { get; init; }

@@ -75,7 +75,8 @@ public static class MatchReplay
         int hexRulesRevision = Hex.HexRules.CurrentRulesRevision,
         Hex.HexCatalogConfiguration? hexCatalogConfiguration = null,
         string? p0DisplayName = null,
-        string? p1DisplayName = null)
+        string? p1DisplayName = null,
+        int? tournamentChooser = null)
     {
         var engine = new GameEngine(
             roomId,
@@ -89,6 +90,7 @@ public static class MatchReplay
             ruleset: ruleset,
             matchKind: matchKind,
             hexMode: hexMode);
+        engine.TournamentChooser = tournamentChooser;
         // 昵称会进入投降等权威终局原因；必须在动作重放前恢复，不能等重放结束后再补。
         engine.State.Players[0].DisplayName = p0DisplayName ?? p0.account;
         engine.State.Players[1].DisplayName = p1DisplayName ?? p1.account;
@@ -140,7 +142,8 @@ public static class MatchReplay
         bool p0AlwaysPrompt = false,
         bool p1AlwaysPrompt = false,
         bool openingSetupAfterFirstPlayerChoice = false,
-        CardRuleset? ruleset = null)
+        CardRuleset? ruleset = null,
+        int? tournamentChooser = null)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(onSettled);
@@ -161,6 +164,7 @@ public static class MatchReplay
             deferInitialSetupUntilStart: openingSetupAfterFirstPlayerChoice,
             ruleset: ruleset);
 
+        engine.TournamentChooser = tournamentChooser;
         configureEngine?.Invoke(engine);
         engine.State.Players[0].AlwaysPromptOnLifeReveal = p0AlwaysPrompt;
         engine.State.Players[1].AlwaysPromptOnLifeReveal = p1AlwaysPrompt;

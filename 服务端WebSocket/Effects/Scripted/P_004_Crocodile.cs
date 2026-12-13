@@ -9,13 +9,15 @@ namespace GrandUMI.Effects.Scripted;
 ///
 /// 实现：被赋予中的咚!! ≥1 时，自身获得【阻挡者】，用 ContinuousEffect.GrantKeyword 注册（OnEnterField）。
 /// </summary>
-public class P_004_Crocodile : IScriptedEffect
+public class P_004_Crocodile : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-004";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

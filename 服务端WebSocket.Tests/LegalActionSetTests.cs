@@ -165,8 +165,11 @@ public sealed class LegalActionSetTests
         Assert.True(LegalActionService.Validate(state, 0, timeout.Action, timeout.Data).Ok);
     }
 
-    [Fact(Timeout = 120_000)]
-    public async Task Synthetic模型_双方只走LegalActionSet可完整结束一局()
+    [Theory(Timeout = 120_000)]
+    [InlineData("normal")]
+    [InlineData("hard")]
+    [InlineData("expert")]
+    public async Task Synthetic模型_双方只走LegalActionSet可完整结束一局(string level)
     {
         TestScene.New();
         var deck = BuildLegalDeck("OP15-001");
@@ -176,7 +179,7 @@ public sealed class LegalActionSetTests
             ("s1", "synthetic-p1", deck),
             firstPlayer: 0,
             rngSeed: 20260829);
-        var policy = new SyntheticBaselinePolicy();
+        var policy = BotDriver.ForLevel(level);
         var fallback = new DeterministicSafePolicy();
         var decisions = 0;
 
@@ -192,6 +195,8 @@ public sealed class LegalActionSetTests
                 fallback,
                 TimeSpan.FromMilliseconds(200));
             Assert.NotNull(decision);
+            Assert.False(decision.UsedFallback, decision.FallbackReason);
+            Assert.Equal(policy.PolicyId, decision.PolicyId);
             Assert.True(LegalActionService.Validate(engine.State, actor, decision.Action, decision.Data).Ok);
             Assert.True(engine.HandleAction(
                 actor,

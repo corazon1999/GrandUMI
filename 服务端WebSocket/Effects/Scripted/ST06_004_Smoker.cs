@@ -7,12 +7,14 @@ namespace GrandUMI.Effects.Scripted;
 /// ST06-004 斯摩格（角色）
 /// 此角色不会因效果而被KO。【咚!!×1】场上存在费用为0的角色的场合，此角色获得【双重攻击】效果。（持续）
 /// </summary>
-public class ST06_004_Smoker : IScriptedEffect
+public class ST06_004_Smoker : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST06-004";
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var selfId = ctx.Source.Id;
         int owner = ctx.OwnerIndex;

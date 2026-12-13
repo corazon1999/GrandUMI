@@ -117,6 +117,8 @@ public sealed class ArtifactReplayProcessWorkerTests
             var pendingLog = Path.Combine(logs, "03-pending.jsonl");
             await WriteVerifiedLogAsync(pendingLog, archive.Manifest.RuntimeIdentity, firstPlayer: -1);
 
+            // 当版正样本独立于历史兼容性统计，覆盖实际贴咚、换回合和终局。
+            await WriteVerifiedLogAsync(Path.Combine(logs, "04-turn.jsonl"), archive.Manifest.RuntimeIdentity, playTurn: true);
             var executionOptions = ReplayCoverageExecutionOptions.Default with
             {
                 MaximumConcurrency = 2,
@@ -132,7 +134,7 @@ public sealed class ArtifactReplayProcessWorkerTests
                 "dotnet",
                 executionOptions);
 
-            Assert.Equal(2, first.Count(ReplayCoverageStatus.ReplayVerified));
+            Assert.Equal(3, first.Count(ReplayCoverageStatus.ReplayVerified));
             Assert.Equal(1, first.Count(ReplayCoverageStatus.ReplayDiverged));
             Assert.Equal(0, first.Count(ReplayCoverageStatus.LegacyOpeningUnsupported));
             Assert.Equal(0, first.Count(ReplayCoverageStatus.ReplayWorkerFailed));
@@ -338,7 +340,7 @@ public sealed class ArtifactReplayProcessWorkerTests
     private static async Task WriteVerifiedLogAsync(
         string path,
         ReplayRuntimeIdentity identity,
-        int firstPlayer = 0)
+        int firstPlayer = 0, bool playTurn = false)
     {
         var current = CardRulesetManager.Current;
         var ruleset = new CardRuleset(
@@ -400,6 +402,12 @@ public sealed class ArtifactReplayProcessWorkerTests
                     new { goFirst = true }, "e2e-choose-first");
             await ApplySystemMulligan(engine, coordinator);
             await ApplyPlayer(engine, coordinator, 1, "Mulligan", new { redraw = false }, "e2e-mulligan-1");
+            if (playTurn)
+            {
+                await ApplyPlayer(engine, coordinator, 0, "AttachDon", new { targetId = "leader", count = 1 }, "e2e-don");
+                await ApplyPlayer(engine, coordinator, 0, "EndTurn", new { }, "e2e-turn");
+                Assert.Equal(1, engine.State.CurrentTurnPlayer);
+            }
             await ApplyPlayer(engine, coordinator, 0, "Surrender", new { }, "e2e-surrender-1");
             Assert.True(engine.State.IsGameOver);
             Assert.True(coordinator.WriteTerminal(engine));

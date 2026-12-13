@@ -1,5 +1,6 @@
 using GrandUMI.Cards;
 using GrandUMI.Effects;
+using GrandUMI.Effects.Rules;
 using GrandUMI.Game;
 using GrandUMI.Game.Validation;
 using Xunit;
@@ -14,6 +15,9 @@ public class CardEffectCompletionAuditTests
     public void 明确缺失与断连卡牌_全部具备所需触发标签()
     {
         _ = TestScene.New().Build();
+        // 泽法的战斗加成独立登记，仍保留主动支付咚的能力。
+        Assert.DoesNotContain("OnEnterField", CardDatabase.Get("ST05-010")!.EffectTags);
+        Assert.IsAssignableFrom<IFieldStaticEffect>(CardRulesetManager.Current.TryGetScriptedEffect("ST05-010"));
         var expected = new Dictionary<string, string[]>
         {
             ["OP12-021"] = ["OnEnterField"], ["OP12-036"] = ["OnEnterField"],
@@ -30,7 +34,7 @@ public class CardEffectCompletionAuditTests
             ["OP15-041"] = ["OnKO", "ActivatedMain"], ["OP15-056"] = ["EventMain"],
             ["OP15-057"] = ["OnEnterField", "OnOppAttackDeclare"], ["OP15-084"] = ["OnEnterField", "OnKO"],
             ["OP15-115"] = ["EventMain"], ["OP16-057"] = ["EventCounter"],
-            ["OP16-068"] = ["OnEnterField", "OnAttackDeclare"], ["ST05-010"] = ["OnEnterField", "ActivatedMain"],
+            ["OP16-068"] = ["OnEnterField", "OnAttackDeclare"], ["ST05-010"] = ["ActivatedMain"],
             ["OP03-001"] = ["OnAttackDeclare", "OnOppAttackDeclare"],
             ["OP04-021"] = ["OnOppAttackDeclare"], ["OP04-025"] = ["OnOppAttackDeclare"],
             ["OP04-030"] = ["OnOppAttackDeclare"], ["OP04-059"] = ["OnOppAttackDeclare"],

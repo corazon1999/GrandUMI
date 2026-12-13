@@ -17,6 +17,7 @@ import HunterSeasonPanel from "./HunterSeasonPanel";
 import VolumeCoverCarousel from "./VolumeCoverCarousel";
 import CopyCodeButton from "./CopyCodeButton";
 import SpectateSettingsPanel from "./SpectateSettingsPanel";
+import LearnEntry from "./LearnEntry";
 import { FriendRoomRuleModal, MatchRuleModal, PracticeRuleModal } from "./LobbyRuleModals";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import { formatRankBounty } from "@/lib/rankBounty";
@@ -159,6 +160,9 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const [friendHexMode, setFriendHexMode] = useState(false);
   const [opponentDeckName, setOpponentDeckName] = useState("");
   const [savedDecks, setSavedDecks] = useState<ReturnType<typeof loadAllDecks>>({});
+  const [computer, setComputer] = useState(initialMode === "bot");
+  const [difficulty, setDifficulty] = useState<"normal" | "hard" | "expert">("normal");
+  const [timed, setTimed] = useState(false);
   const [practiceGoFirst, setPracticeGoFirst] = useState<boolean | undefined>(undefined);
   const [pendingFaction, setPendingFaction] = useState<RankFaction | null>(null);
   const [factionEditorOpen, setFactionEditorOpen] = useState(false);
@@ -267,7 +271,10 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
     if (!selectedDeck) return;
     const opponentDeck = opponentDeckName ? savedDecks[opponentDeckName] : undefined;
     const opponentCards = opponentDeck ? [opponentDeck.leader, ...opponentDeck.cards].join("\n") : undefined;
-    const sent = HomeRequest.enterPractice(selectedDeck.cards, practiceGoFirst, opponentCards);
+    const sent = computer
+      ? HomeRequest.startSparring(selectedDeck.cards, selectedDeck.name, difficulty, timed || difficulty !== "normal",
+          practiceGoFirst, opponentCards, opponentDeckName || undefined)
+      : HomeRequest.enterPractice(selectedDeck.cards, practiceGoFirst, opponentCards);
     if (!sent) {
       showMessage("服务器未连接，请稍后重试", "error");
     }
@@ -481,6 +488,24 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
       {playMode === "practice" && (
         <div className="flex flex-col gap-4">
           <ModeHeading title="单人练习" helpLabel="单人练习说明" onClick={() => setPracticeRuleOpen(true)} />
+          <LearnEntry />
+          <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="练习方式">
+            <button type="button" className="min-h-11 rounded-lg text-sm font-bold" aria-pressed={!computer} onClick={() => setComputer(false)}>双控练习</button>
+            <button type="button" className="min-h-11 rounded-lg text-sm font-bold" aria-pressed={computer} onClick={() => setComputer(true)}>AI 对战</button>
+          </div>
+          {computer && <fieldset className="grid min-w-0 gap-2">
+            <legend className="mb-2 text-sm text-on-surface-muted">电脑难度</legend>
+            <div className={styles.choices + " grid grid-cols-3"}>
+              {(["normal", "hard", "expert"] as const).map((id,index) =>
+                <button key={id} type="button" className="min-h-11 rounded-lg text-sm font-bold"
+                  aria-pressed={difficulty === id} onClick={() => setDifficulty(id)}>{["普通", "困难", "专家"][index]}</button>)}
+            </div>
+            <p className="text-xs leading-5 text-on-surface-muted">{difficulty === "normal" ? "适合熟悉出牌和攻击流程，可关闭计时。" : difficulty === "hard" ? "电脑会选择阻挡时机并使用反击牌。" : "电脑会组合反击、保留手牌并优先争取终局。"}</p>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" className="size-5" checked={timed || difficulty !== "normal"} disabled={difficulty !== "normal"}
+                onChange={event => setTimed(event.target.checked)} />启用对局计时
+            </label>
+          </fieldset>}
           <div>
             <p className="mb-2 text-sm text-on-surface-muted">先手方</p>
             <div className={styles.choices + " grid grid-cols-3"} role="group" aria-label="练习先手方">
@@ -490,7 +515,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
             </div>
           </div>
           <label className="grid gap-2 text-sm text-on-surface-muted">
-            二号位卡组
+            {computer ? "电脑卡组" : "二号位卡组"}
             <select
               className="min-h-11 rounded-lg border border-outline bg-surface px-3 text-on-surface"
               value={opponentDeckName}
@@ -502,7 +527,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
             </select>
           </label>
           <button type="button" onClick={handlePractice} disabled={!canEnter || matchState !== "idle"} className={styles.primary + " h-12 w-full"}>
-            开始练习
+            {computer ? "开始 AI 对战" : <>开始练习</>}
           </button>
         </div>
       )}
@@ -673,7 +698,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                       <span className={styles.modeIcon}><Icon size={25} aria-hidden="true" /></span>
                       <span className={styles.modeContent}>
                         <span className={styles.modeName}>{label}</span>
-                        {selected && id === "practice" && <span className={styles.activity}>一人控制双方 · 可回溯到任意一步</span>}
+                        {selected && id === "practice" && <span className={styles.activity}>AI 对战 / 一人控制双方 · 可回溯到任意一步</span>}
                         {selected && id !== "friend" && id !== "practice" &&
                           <ActivityLine mode={id} activity={connState === "connected" ? activity?.[id] : undefined} />}
                       </span>

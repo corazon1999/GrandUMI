@@ -184,9 +184,7 @@
     "cost": "1",
     "keyWords": "山贼",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",
@@ -2460,9 +2458,7 @@
     "cost": "1",
     "keyWords": "艾格赫德/科学家",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",

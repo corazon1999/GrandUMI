@@ -4,6 +4,7 @@ namespace GrandUMI.Game.Tournaments;
 
 public sealed class Tournament
 {
+    public TournamentEventRules EventRules { get; set; } = new();
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public long Revision { get; set; }
     public string Name { get; set; } = "";
@@ -32,14 +33,20 @@ public sealed class Tournament
     public List<TournamentAppeal> Appeals { get; set; } = [];
     public string DrawSeed { get; set; } = Guid.NewGuid().ToString("N");
     public string? Champion { get; set; }
+    // 历史赛事未记录公开意向，必须由主办方在完赛后主动发布。
+    public string ResultVisibility { get; set; } = "private";
     public int StartedEntrantCount { get; set; }
     public long? ActualStartedAt { get; set; }
     public int? ConfiguredSwissRounds { get; set; }
     public int? ConfiguredCutSize { get; set; }
+    public int BestOf { get; set; } = 1;
     // 已配置的轮次保持不变；缺少配置的旧赛事沿用原来的实际人数规则。
     public int SwissRounds => ConfiguredSwissRounds ?? (int)Math.Ceiling(Math.Log2(StartedEntrantCount > 0 ? StartedEntrantCount : Capacity));
-    public int CutSize => Math.Min(ConfiguredCutSize ?? RecommendedCutSize(Capacity),
-        1 << System.Numerics.BitOperations.Log2((uint)(StartedEntrantCount > 0 ? StartedEntrantCount : Capacity)));
+    private uint ScheduleSize => (uint)(StartedEntrantCount > 0 ? StartedEntrantCount : Capacity);
+    // 纯单败的签位必须容纳全部签到选手，空签在首轮自动结算。
+    public int CutSize => ConfiguredSwissRounds == 0
+        ? (int)System.Numerics.BitOperations.RoundUpToPowerOf2(ScheduleSize)
+        : Math.Min(ConfiguredCutSize ?? RecommendedCutSize(Capacity), 1 << System.Numerics.BitOperations.Log2(ScheduleSize));
     public static int RecommendedCutSize(int capacity) => capacity <= 16 ? 4 : capacity <= 128 ? 8 : 16;
     public TournamentRound? CurrentRound => Rounds.LastOrDefault();
 }
@@ -57,6 +64,7 @@ public sealed class TournamentEntrant
     public long? LeftAt { get; set; }
     public StoredDeck Deck { get; set; } = new();
     public string DeckRaw { get; set; } = "";
+    public bool ShareAwardDeck { get; set; }
 }
 
 public sealed class TournamentRound
@@ -69,6 +77,8 @@ public sealed class TournamentRound
     public List<TournamentTable> Tables { get; set; } = [];
 }
 
+public sealed record TournamentGame(string RoomId, string Outcome, string Reason, long CompletedAt);
+
 public sealed class TournamentTable
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -79,6 +89,10 @@ public sealed class TournamentTable
     public bool Seated1 { get; set; }
     public string Status { get; set; } = "waiting";
     public string? RoomId { get; set; }
+    public List<TournamentGame> Games { get; set; } = [];
+    public int Wins0 => Games.Count(game => game.Outcome == "p0");
+    public int Wins1 => Games.Count(game => game.Outcome == "p1");
+    internal int? NextChooser => Games.LastOrDefault()?.Outcome switch { "p0" => 1, "p1" => 0, _ => null };
     public long? StartedAt { get; set; }
     // 未设置时使用轮次默认值；0表示不限时，单桌调整后的截止时间单独持久化。
     public long? TimeLimitMs { get; set; }
@@ -107,7 +121,7 @@ public sealed class TournamentAppeal
     public long At { get; set; }
 }
 
-public sealed class TournamentCommand
+public sealed partial class TournamentCommand
 {
     public string Action { get; set; } = "list";
     public string Id { get; set; } = "";
@@ -121,6 +135,8 @@ public sealed class TournamentCommand
     public int Capacity { get; set; }
     public int? SwissRounds { get; set; }
     public int? CutSize { get; set; }
+    public int? BestOf { get; set; }
+    public int? GameNumber { get; set; }
     public string Format { get; set; } = "standard";
     public long RegistrationOpensAt { get; set; }
     public long RegistrationClosesAt { get; set; }

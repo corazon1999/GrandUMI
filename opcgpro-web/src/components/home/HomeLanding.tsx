@@ -10,6 +10,7 @@ import { CLIENT_BUILD_COMMIT } from "@/lib/clientBuild";
 import homeCatalog from "@/data/homeCatalog.generated.json";
 import { useContentVersion } from "@/hooks/useCardArtVersion";
 import HomeCardImage, { type HomeCardPreview } from "./HomeCardImage";
+import NewCardPreview from "./NewCardPreview";
 import VolumeCoverCarousel from "./VolumeCoverCarousel";
 import HomeMarketPreview from "./HomeMarketPreview";
 import { builderHref, HOME_COLORS, type HomeLocation } from "./homeLocation";
@@ -154,7 +155,7 @@ export default function HomeLanding({ restoring, updates, playLabel, onNavigate,
   const [batchIndex, setBatchIndex] = useState(0);
   const batch = homeCatalog.batches[batchIndex];
   const contentVersion = useContentVersion();
-  const [loadedBatch, setLoadedBatch] = useState<{ id: string; count: number; cards: HomeCardPreview[] }>();
+  const [loadedBatch, setLoadedBatch] = useState<{ id: string; count: number; cards: HomeCardPreview[]; counts: Record<string, number> }>();
   const recent = loadedBatch?.id === batch.id ? loadedBatch : batch;
 
   useEffect(() => {
@@ -165,6 +166,8 @@ export default function HomeLanding({ restoring, updates, playLabel, onNavigate,
       setLoadedBatch({
         id: batch.id,
         count,
+        counts: Object.fromEntries(batch.sets.map((set, index) =>
+          [set, selectHomeBatchCards({ sets: [set] }, sets[index]).count])),
         cards: cards.map((card) => ({
           number: card.number,
           name: card.name,
@@ -274,6 +277,12 @@ export default function HomeLanding({ restoring, updates, playLabel, onNavigate,
               <button type="button" onClick={() => onNavigate({ view: "catalog", catalog: { sets: batch.sets } })} className={SECONDARY_BUTTON}>
                 查看该批次全部卡牌 ↗
               </button>
+            </div>
+
+            {/* 新卡预告与批次切换共用同一次卡表加载。 */}
+            <div className="grid gap-2">
+              {batch.sets.map(set => <NewCardPreview key={set} set={set}
+                count={loadedBatch?.id === batch.id ? loadedBatch.counts[set] : batch.sets.length === 1 ? batch.count : undefined}/>)}
             </div>
 
             {/* 移动端横向卡带（scrollW 由自身溢出滚动吸收）；480 起恢复多列网格，间距与倾斜也随之回来。 */}

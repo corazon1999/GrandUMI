@@ -109,6 +109,8 @@ export function saveDeck(
   const decks = loadAllDecks();
   // 收集所有卡牌的异画选择（只记录非默认第一个版本的）
   const spriteMap: Record<string, string> = {};
+  const donLineup = decks[name]?.spriteMap?.["DON!!"];
+  if (donLineup) spriteMap["DON!!"] = donLineup;
   const allCards = [leader, ...cards];
   for (const c of allCards) {
     if (c.sprites && c.sprites.length > 1 && c.sprite && c.sprite !== c.sprites[0]) {

@@ -3,9 +3,11 @@ import { showMessage } from "@/components/ui/MessageBox";
 import { NetManager } from "./NetManager";
 import { eventBus } from "./eventBus";
 import type { MsgBase } from "@/types/net";
+import type { TournamentSeriesResult } from "@/types/tournament";
 import type { TournamentClock, TournamentDetail, TournamentParticipantUpdate, TournamentResponse } from "@/types/tournament";
 
 export const useTournamentClock = create<{ clock: TournamentClock | null; offset: number }>(() => ({ clock: null, offset: 0 }));
+export const useTournamentSeries = create<{ result: TournamentSeriesResult | null }>(() => ({ result: null }));
 export class TournamentAccessDeniedError extends Error {}
 type PendingRequest = {
   resolve: (response: TournamentResponse) => void;
@@ -50,6 +52,10 @@ export function registerTournamentProtocols() {
         }
         break;
       }
+      case "MsgTournamentSeries": {
+        useTournamentSeries.setState({ result: message as TournamentSeriesResult });
+        break;
+      }
       case "MsgTournamentClock": {
         const clock = message as TournamentClock;
         useTournamentClock.setState({ clock, offset: clock.serverNow - Date.now() });
@@ -69,7 +75,10 @@ export function registerTournamentProtocols() {
   });
 }
 
-export function clearTournamentClock() { useTournamentClock.setState({ clock: null, offset: 0 }); }
+export function clearTournamentClock() {
+  useTournamentClock.setState({ clock: null, offset: 0 });
+  useTournamentSeries.setState({ result: null });
+}
 
 export function mergeTournamentRounds(current: TournamentDetail | null, update: TournamentDetail, roundsFrom: number): TournamentDetail | null {
   if (roundsFrom === 0) return update;

@@ -51,9 +51,7 @@
     "cost": "2",
     "keyWords": "超新星/破戒僧海盗团",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",
@@ -289,9 +287,7 @@
     "cost": "4",
     "keyWords": "海军/超新星/德雷克海盗团",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",

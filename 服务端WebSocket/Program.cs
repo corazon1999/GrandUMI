@@ -153,6 +153,9 @@ if (writerLease is not null)
     Console.WriteLine($"[单写者] 已锁定正式数据目录：{writerLease.LeasePath}");
 var playerDataStore = new PlayerDataStore(playerDatabasePath, deferLoginWrites: true);
 var accountDatabasePath = SharedAccountDatabase.ResolveDefaultPath(playerDataStore.DatabasePath);
+// 仅独立环境持有写入租约时，才允许在连接池、榜单及对局恢复启动前处理到期申请。
+var localDeletion = AccountDeletionService.ForStandalone(playerDatabasePath, accountDatabasePath, writerLease);
+localDeletion?.ProcessDueBeforeStartup();
 playerDataStore.Initialize();
 var sharedAccountDatabase = new SharedAccountDatabase(accountDatabasePath);
 var usesIndependentSharedAccountDatabase = !string.Equals(
@@ -166,6 +169,8 @@ var sharedAccountSummary = sharedAccountDatabase.Initialize(
     AdministratorPolicy.GetAuthorizedAccounts(),
     requirePreparedMigration: usesIndependentSharedAccountDatabase);
 var fixedTestAccounts = FixedTestAccounts.FromEnvironment(playerDataStore, sharedAccountDatabase);
+using var accountDeletion = localDeletion ?? AccountDeletionService.ForRehearsal(fixedTestAccounts);
+WebSocketBridge.ConfigureAccountDeletion(accountDeletion);
 var internationalAuth = InternationalAuthOptions.Read();
 var accountAuthenticationStore = new AccountAuthenticationStore(playerDataStore, sharedAccountDatabase, fixedTestAccounts);
 var qqAccessStore = new QqAccessStore(sharedAccountDatabase, fixedTestAccounts: fixedTestAccounts,
@@ -385,6 +390,7 @@ app.MapGet("/card-assets/{name}", (HttpContext context, string name) =>
 });
 
 app.MapGet("/meta-stats", (HttpRequest request) => LeaderStatsStore.Default.ReadMetaReport(request.Query));
+app.MapGet("/tournament-results", WebSocketBridge.PublicTournamentResults);
 app.MapGet("/meta-decks", (string leader, string? signature) =>
 {
     if (leader.Length > 32 || (signature is not null && signature.Length != 64)) return Results.BadRequest();

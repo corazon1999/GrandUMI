@@ -13,6 +13,7 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import type { BattlePhase, GameMode } from "@/types/game";
+import type { LogCardReference } from "@/types/net";
 import type { EffectActivationSnapshot, GameCinematicPhraseEvent, GameCinematicTerminalEvent, HexModeSnapshot, MsgGameState, PlayerRankIdentitySnapshot, PlayerSnapshot, RevealSnapshot, StageSnapshot } from "@/types/net";
 import {
   advanceGameCinematic,
@@ -52,6 +53,7 @@ export interface PlayerView {
   equippedSeasonTitle?: string | null;
   cardBackId?: string;         // 旧回放缺失时由卡背组件回退经典款
   spriteMap: Record<string, string>;
+  donFaces?: PlayerSnapshot["donFaces"];
   handCardIds: string[];       // 仅己方有内容；用于本地展示顺序，不改变服务端手牌顺序
   handCardNumbers: string[];   // 仅己方有内容；对手为空数组
   handCardCosts: number[];     // 每张手牌的有效费用（含静态减费）；仅己方有内容
@@ -273,7 +275,7 @@ interface GameStore {
   lastEffectActivationTick: number;
 
   // 操作日志（按 tick 去重累积）
-  logLines: { id: string; text: string }[];
+  logLines: { id: string; text: string; tick: number; turn: number; cards?: LogCardReference[] }[];
   lastLogTick: number;
 
   // 检索/公开牌瞬时展示（nonce 递增以便重复触发；由 RevealOverlay 计时清除）
@@ -284,6 +286,7 @@ interface GameStore {
 
   // UI 暂态
   isPending: boolean;
+  pendingRequestId: string | null;
   isGameOver: boolean;
   isDraw: boolean;
   winnerIsMe: boolean;
@@ -319,7 +322,7 @@ interface GameStore {
   rollbackOptimistic: () => void;
 
   // 纯本地 UI 状态
-  setPending: (v: boolean) => void;
+  setPending: (v: boolean, requestId?: string) => void;
   setSelectedHand: (idx: number | null) => void;
   setSelectedField: (id: string | null) => void;
   setSelectedDon: (idx: number | null) => void;
@@ -399,6 +402,7 @@ export const useGameStore = create<GameStore>()(
     reveal: null,
     promptFlash: 0,
     isPending: false,
+    pendingRequestId: null,
     isGameOver: false,
     isDraw: false,
     winnerIsMe: false,
@@ -432,6 +436,16 @@ export const useGameStore = create<GameStore>()(
             msg.my?.fieldCards.some((card) => card.id === selectedFieldBefore) === true);
         const previousTick = s.tick;
         const incomingTick = msg.tick ?? previousTick + 1;
+        if (msg.practice && s.practice && s.roomId === msg.roomId) {
+          if (msg.practice.revision <= s.practice.revision) return;
+          // 练习允许从终局回到任一分支，切换后不能保留旧路线的结算和公开信息。
+          if (!msg.requestId && msg.practice.tree?.current !== s.practice.tree?.current) {
+            s.cinematic = createInitialGameCinematicState() as GameCinematicPresentationState;
+            s.effectActivationQueue = [];
+            s.logLines = [];
+            s.reveal = null;
+          }
+        }
         // 回放主动倒退后要重建本地演出游标，才能在再次越过触发帧时重播；
         // 在线模式绝不能走这条路径，否则迟到快照会造成重复演出。
         if (s.mode === "Playback" && incomingTick < previousTick) {
@@ -570,12 +584,29 @@ export const useGameStore = create<GameStore>()(
         }
         // 操作日志：同一快照可携带多条效果选择记录；仍按 tick 去重，避免重连重复追加。
         {
+          if (s.mode === "Playback" && s.tick < s.lastLogTick) {
+            s.logLines = s.logLines.filter((line) => line.tick < s.tick);
+            s.lastLogTick = s.tick - 1;
+          }
           const lines = msg.logLines?.length
             ? msg.logLines
             : (msg.logLine ? [msg.logLine] : []);
           if (s.tick > s.lastLogTick) {
+            // 本地导入的录像也只采纳这一帧中能在公开场区核对的引用。
+            const visible = (ref: LogCardReference) => {
+              if (!ref?.id || !ref.number || !Number.isInteger(ref.slot) || ref.slot < 0) return false;
+              const matches = (item: { id: string; number: string }) => item.id === ref.id && item.number === ref.number;
+              return [my, opponent].some((player) => player && (
+                (player.leaderId === ref.id && player.leaderNumber === ref.number)
+                || player.fieldCards.some(matches) || player.stages.some(matches)
+              ));
+            };
             lines.forEach((text, index) => {
-              if (text) s.logLines.push({ id: `${s.tick}:${index}`, text });
+              const cards = msg.logCardRefs?.[index];
+              if (text) s.logLines.push({
+                id: `${s.tick}:${index}`, text, tick: s.tick, turn: s.turnCount,
+                cards: Array.isArray(cards) ? cards.filter(visible) : undefined,
+              });
             });
             if (s.logLines.length > 200) {
               s.logLines.splice(0, s.logLines.length - 200);
@@ -588,7 +619,12 @@ export const useGameStore = create<GameStore>()(
         if (msg.reveal) {
           s.reveal = { ...msg.reveal, nonce: (s.reveal?.nonce ?? 0) + 1 };
         }
-        s.isPending = false;
+        if (!s.pendingRequestId || msg.requestId === s.pendingRequestId ||
+            msg.isGameOver || msg.lastAction === "Resync" ||
+            (previousMatchId && incomingMatchId && previousMatchId !== incomingMatchId)) {
+          s.isPending = false;
+          s.pendingRequestId = null;
+        }
         s.myName = my?.name ?? "";
         s.opponentName = opponent?.name ?? "";
         // 除贴咚后的合法场上目标外，收到新快照后清掉选中。
@@ -652,7 +688,10 @@ export const useGameStore = create<GameStore>()(
       s.battle = s.authoritativeBattle ? { ...s.authoritativeBattle } : null;
     }),
 
-    setPending: (v) => set((s) => { s.isPending = v; }),
+    setPending: (v, requestId) => set((s) => {
+      s.isPending = v;
+      s.pendingRequestId = v ? requestId ?? null : null;
+    }),
     setSelectedHand: (idx) => set((s) => {
       s.selectedHandIndex = idx;
       s.selectedFieldId = null;
@@ -692,6 +731,7 @@ export const useGameStore = create<GameStore>()(
     }),
     finishFromDuelOver: (isWin, description) => set((s) => {
       s.isPending = false;
+      s.pendingRequestId = null;
       s.pendingPrompt = null;
       s.localOverflowHandIndex = null;
       s.selectedHandIndex = null;
@@ -764,6 +804,7 @@ export const useGameStore = create<GameStore>()(
       s.lastLogTick = -1;
       s.reveal = null;
       s.isPending = false;
+      s.pendingRequestId = null;
       s.isGameOver = false;
       s.isDraw = false;
       s.winnerIsMe = false;

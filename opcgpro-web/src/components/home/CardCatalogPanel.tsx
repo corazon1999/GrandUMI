@@ -1,6 +1,8 @@
 "use client";
 
 import { SlidersHorizontal, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { useCardArtVersion, useContentVersion } from "@/hooks/useCardArtVersion";
 import port from "./Campaign.module.css";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -11,6 +13,8 @@ import { fetchCardData } from "@/data/fetchCardData";
 import { useVirtualList } from "@/hooks/useVirtualList";
 import { CARD_BACK_SRC, catalogImageSrcSet, nextCardImageSrc, displaySrc, withContentArtwork } from "@/lib/sprite";
 import { parseCardColors } from "@/lib/colorMap";
+import { advancedChips, advancedOptions, type AdvancedFilters } from "@/lib/advancedCardSearch";
+import { cardSearchSources } from "@/lib/cardSearchSources";
 import CardInfoPanel from "@/components/game/CardInfoPanel";
 import { SelectField, SearchField } from "@/components/ui/FormControls";
 import { BTN_INLINE, CHIP_IDLE } from "@/components/ui/SiteChrome";
@@ -97,6 +101,8 @@ function getSortComparator(sortMode: SortMode): (a: CardData, b: CardData) => nu
 }
 
 interface PersistedCatalogFilters {
+  advanced: AdvancedFilters;
+  filterHasTrigger: boolean;
   query: string;
   manualColumns: number | null;
   sortMode: SortMode;
@@ -112,10 +118,22 @@ interface PersistedCatalogFilters {
 // 同一会话内切出图鉴（例如去构筑页）再切回时保留上次筛选与列数，避免重复勾选条件。
 let persistedCatalogFilters: PersistedCatalogFilters | null = null;
 
-export default function CardCatalogPanel({ initialQuery = "", initialFilters }: { initialQuery?: string; initialFilters?: HomeCatalogFilters }) {
+const DonCollection = dynamic(() => import("../collection/DonCollection"), {
+  ssr: false,
+  loading: () => <p role="status" className="p-4">正在读取本机套装…</p>,
+});
+
+export default function CardCatalogPanel(props: { initialQuery?: string; initialFilters?: HomeCatalogFilters }) {
+  const params = useSearchParams();
+  if (params.get("don") === "1") return <DonCollection />;
+  return <CardCatalog {...props} />;
+}
+
+function CardCatalog({ initialQuery = "", initialFilters }: { initialQuery?: string; initialFilters?: HomeCatalogFilters }) {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [cards, setCards] = useState<CardData[]>([]);
   const contentVersion = useContentVersion();
+  const artVersion = useCardArtVersion();
   const [preview, setPreview] = useState<CardCatalogPreview>();
   const [selectedCard, setSelectedCard] = useState<CardData | null>(null);
 
@@ -143,9 +161,16 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   const [filterCost, setFilterCost] = useState<number | null>(restored?.filterCost ?? null);
   const [filterShowSub1, setFilterShowSub1] = useState(restored?.filterShowSub1 ?? false);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [advanced, setAdvanced] = useState<AdvancedFilters>(restored?.advanced ?? {});
+  const [filterHasTrigger, setFilterHasTrigger] = useState(restored?.filterHasTrigger ?? false);
+  const deferredAdvanced = useDeferredValue(advanced);
+  const choices = useMemo(() => advancedOptions(cards), [cards]);
+  const selectedAdvanced = advancedChips(advanced);
 
   useEffect(() => {
     persistedCatalogFilters = {
+      advanced,
+      filterHasTrigger,
       query,
       manualColumns,
       sortMode,
@@ -157,7 +182,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
       filterCost,
       filterShowSub1,
     };
-  }, [query, manualColumns, sortMode, filterSets, filterColors, filterType, filterProperty, filterRarity, filterCost, filterShowSub1]);
+  }, [query, manualColumns, sortMode, filterSets, filterColors, filterType, filterProperty, filterRarity, filterCost, filterShowSub1, advanced, filterHasTrigger]);
 
   const loadCards = useCallback(async () => {
     setLoadState("loading");
@@ -177,6 +202,8 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
       cards,
       {
         searchQuery: deferredQuery,
+        advanced: deferredAdvanced,
+        filterHasTrigger,
         filterColors,
         filterType,
         filterProperty,
@@ -186,6 +213,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
         filterShowSub1,
       },
       {
+        ...cardSearchSources,
         includeLeadersWhenAllTypes: true,
         sortComparator: getSortComparator(sortMode),
       },
@@ -193,6 +221,9 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   }, [
     cards,
     deferredQuery,
+    deferredAdvanced,
+    filterHasTrigger,
+    artVersion,
     filterColors,
     filterType,
     filterProperty,
@@ -205,6 +236,8 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
 
   const hasFilters = Boolean(
     query.trim() ||
+      selectedAdvanced.length ||
+      filterHasTrigger ||
       filterSets.length > 0 ||
       filterColors.length > 0 ||
       filterType ||
@@ -232,6 +265,8 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   const visibleCards = showPreview ? showPreview.cards : filteredCards;
 
   const resetFilters = () => {
+    setAdvanced({});
+    setFilterHasTrigger(false);
     setQuery("");
     setFilterSets([]);
     setFilterColors([]);
@@ -263,7 +298,16 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   };
 
   const activeChips: { key: string; label: string; onRemove: () => void }[] = [];
-  if (query.trim()) activeChips.push({ key: "q", label: `关键词：${query.trim()}`, onRemove: () => setQuery("") });
+  if (query.trim()) activeChips.push({ key: "q", label: `搜索：${query.trim()}`, onRemove: () => setQuery("") });
+  if (filterHasTrigger) activeChips.push({ key: "trigger", label: "拥有触发", onRemove: () => setFilterHasTrigger(false) });
+  for (const { key, label } of selectedAdvanced) {
+    activeChips.push({ key, label, onRemove: () => setAdvanced(current => {
+      const next = { ...current };
+      delete next[key];
+      if (key === "特征") delete next.特征匹配;
+      return next;
+    }) });
+  }
   for (const color of filterColors) activeChips.push({ key: `c-${color}`, label: `颜色：${color}`, onRemove: () => toggleFilterColor(color) });
   for (const setName of filterSets) activeChips.push({ key: `s-${setName}`, label: `弹数：${setName}`, onRemove: () => toggleFilterSet(setName) });
   if (filterType) activeChips.push({ key: "type", label: `类型：${TYPE_LABEL_MAP[filterType] ?? filterType}`, onRemove: () => setFilterType("") });
@@ -273,6 +317,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
   if (filterShowSub1) activeChips.push({ key: "sub1", label: "含角标 1 卡", onRemove: () => setFilterShowSub1(false) });
 
   const secondaryFilterCount =
+    selectedAdvanced.length + Number(filterHasTrigger) +
     Number(Boolean(filterType)) +
     Number(Boolean(filterProperty)) +
     Number(Boolean(filterRarity)) +
@@ -304,6 +349,12 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
         </div>
 
         <div className="flex items-center gap-2 @[1024px]:gap-2">
+          <button type="button" className="min-h-11 rounded-[8px] bg-white px-3 text-label-md font-bold text-[#241b32] hover:bg-white/90 @[1024px]:min-h-9"
+            onClick={() => {
+              const url = new URL(location.href);
+              url.searchParams.set("don", "1");
+              history.pushState(null, "", url);
+            }}>DON!! 收藏</button>
           <button
             type="button"
             onClick={() => setFilterModalOpen(true)}
@@ -341,7 +392,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
             <SearchField
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索卡名、卡号或关键词"
+              placeholder="搜索卡名、卡号、特征或效果"
               aria-label="搜索卡名、卡号或关键词"
               className="pr-11 @[1024px]:h-9"
             />
@@ -461,7 +512,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
                 key={chip.key}
                 type="button"
                 onClick={chip.onRemove}
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--brand)]/35 bg-[var(--brand-tint)] px-2 py-1 text-xs font-medium text-[var(--brand)] transition-colors hover:border-[var(--brand)]"
+                className="inline-flex max-w-full items-center gap-1 break-all rounded-md border border-[var(--brand)]/35 bg-[var(--brand-tint)] px-2 py-1 text-xs font-medium text-[var(--brand)] transition-colors hover:border-[var(--brand)]"
               >
                 <span>{chip.label}</span>
                 <X size={12} aria-hidden="true" />
@@ -492,6 +543,8 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
         onReset={resetFilters}
         resetSignal={[
           deferredQuery,
+          JSON.stringify(deferredAdvanced),
+          String(filterHasTrigger),
           filterSets.join(","),
           filterColors.join(","),
           filterType,
@@ -511,6 +564,7 @@ export default function CardCatalogPanel({ initialQuery = "", initialFilters }: 
       />
 
       <CatalogFilterModal
+        advanced={{ filters: advanced, options: choices, onChange: setAdvanced, trigger: filterHasTrigger, onTriggerChange: setFilterHasTrigger }}
         open={filterModalOpen}
         onClose={() => setFilterModalOpen(false)}
         onReset={resetFilters}

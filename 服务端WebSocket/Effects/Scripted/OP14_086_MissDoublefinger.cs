@@ -14,13 +14,15 @@ namespace GrandUMI.Effects.Scripted;
 ///     2) CostDelta=+2，限定我方〈巴洛克工作室〉角色，废弃≥7 时生效。
 ///   - 废弃区张数用 s.Players[owner].Trash.Count 判断。
 /// </summary>
-public class OP14_086_MissDoublefinger : IScriptedEffect
+public class OP14_086_MissDoublefinger : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP14-086";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

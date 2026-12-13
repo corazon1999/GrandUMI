@@ -9,13 +9,15 @@ namespace GrandUMI.Effects.Scripted;
 /// 【咚!!×2】我方生命卡牌为 0 张的场合，此角色的力量 +2000。
 ///   → 持续条件力量加成，用 ContinuousEffect 注册（贴咚≥2 且我方生命=0 时生效）。
 /// </summary>
-public class P_039_Bellamy : IScriptedEffect
+public class P_039_Bellamy : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-039";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

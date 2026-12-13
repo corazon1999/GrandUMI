@@ -1161,9 +1161,7 @@
     "cost": "1",
     "keyWords": "东踏踏族/德莱斯罗兹",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",
@@ -2070,9 +2068,7 @@
     "cost": "4",
     "keyWords": "和之国/恐怖之船海盗团",
     "counter": "",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "UC",
@@ -2377,9 +2373,7 @@
     "cost": "1",
     "keyWords": "超新星/广播海盗团",
     "counter": "1000",
-    "effectTags": [
-      "OnEnterField"
-    ],
+    "effectTags": [],
     "abilities": [],
     "effectEvent": "",
     "rarity": "C",

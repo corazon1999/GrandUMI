@@ -324,6 +324,22 @@ export async function verifyTournamentSchedule(page, baseUrl, viewport) {
   const capacity = dialog.getByLabel("人数规格");
   const rounds = dialog.getByLabel("瑞士轮轮次");
   const cut = dialog.getByLabel("出轮人数");
+  const format = dialog.getByLabel("比赛赛制");
+  const bestOf = dialog.getByLabel("每桌局制");
+  assert.match(await bestOf.innerText(), /^BO1/);
+  await selectTournamentOption(page, format, /^纯单败/);
+  await selectTournamentOption(page, bestOf, /^BO3/);
+  assert.equal(await rounds.count(), 0);
+  assert.equal(await cut.count(), 0);
+  assert.match(await dialog.innerText(), /纯单败 · BO3/);
+  assert.match(await dialog.innerText(), /上局败者选择先后手/);
+  await selectTournamentOption(page, capacity, /^16人/);
+  assert.match(await format.innerText(), /^纯单败/);
+  assert.match(await bestOf.innerText(), /^BO3/);
+  await selectTournamentOption(page, capacity, /^8人/);
+  for (const control of [format, bestOf]) await accessibleControl(page, control);
+  await selectTournamentOption(page, format, /^瑞士轮/);
+  await selectTournamentOption(page, bestOf, /^BO1/);
   for (const [trigger, expected] of [
     [capacity, [8, 16, 32, 64, 128, 256]],
     [rounds, [3, 4, 5, 6, 7, 8, 9]],

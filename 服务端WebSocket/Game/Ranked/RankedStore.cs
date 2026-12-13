@@ -1772,6 +1772,8 @@ public sealed partial class RankedStore
 
                     CREATE INDEX IF NOT EXISTS ix_rank_profiles_leaderboard
                         ON rank_profiles(season_id, placement_games, rank_points DESC);
+                    CREATE INDEX IF NOT EXISTS ix_rank_events_player_day
+                        ON rank_rating_events(account_key, season_id, created_at_utc);
                     CREATE INDEX IF NOT EXISTS ix_ranked_matches_season_player0_ended
                         ON ranked_matches(season_id, player0_key, ended_at_utc DESC);
                     CREATE INDEX IF NOT EXISTS ix_ranked_matches_season_player1_ended

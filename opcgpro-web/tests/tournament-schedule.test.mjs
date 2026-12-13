@@ -12,6 +12,13 @@ test("人数档位保持不变，每档提供原有推荐值以及全部可选�
   ]);
 });
 
+test("纯单败按全部有效签到人数补足首轮轮空，既不漏人也不受出轮推荐值限制", () => {
+  for (const [signed, size] of [[2, 2], [3, 4], [4, 4], [5, 8], [6, 8], [17, 32], [129, 256], [256, 256]]) {
+    assert.deepEqual(tournamentStartSchedule({ capacity: 256, configuredSwissRounds: 0 }, signed), { rounds: 0, cut: size });
+  }
+  assert.deepEqual(tournamentStartSchedule({ capacity: 8, swissRounds: 0 }, 13), { rounds: 0, cut: 8 });
+});
+
 test("未满员预览保留自定义轮次，晋级名额依实际人数缩减但保留单人夺冠", () => {
   const tournament = { capacity: 64, configuredSwissRounds: 9, configuredCutSize: 32 };
   assert.deepEqual(tournamentStartSchedule(tournament, 12), { rounds: 9, cut: 8 });

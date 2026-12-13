@@ -11,6 +11,8 @@ public enum DonState
 public class DonCard
 {
     public Guid Id { get; } = DeterministicId.Next();
+    /// <summary>初始咚卡组中的位置。额外生成的咚卡沿用默认外观。</summary>
+    public int ArtSlot { get; init; } = -1;
     public DonState State { get; set; } = DonState.InDeck;
     /// <summary>仅 Attached 时有效：被赋予的目标</summary>
     public Guid? AttachedToCardId { get; set; }

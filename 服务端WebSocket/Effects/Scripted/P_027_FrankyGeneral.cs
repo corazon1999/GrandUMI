@@ -13,13 +13,15 @@ namespace GrandUMI.Effects.Scripted;
 ///   - 持续力量：ContinuousEffect(PowerDelta=1000)，Scope=我方角色，
 ///     Predicate=对方回合中 && 该角色"原本力量"(c.Info.Power)≤3000。
 /// </summary>
-public class P_027_FrankyGeneral : IScriptedEffect
+public class P_027_FrankyGeneral : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "P-027";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

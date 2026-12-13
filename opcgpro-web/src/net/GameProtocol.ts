@@ -1,3 +1,4 @@
+import { NetManager } from "./NetManager";
 /**
  * GameProtocol.ts — 游戏协议接收层
  *
@@ -29,6 +30,7 @@ import { useGameStore } from "@/store/gameStore";
 import { useNetStore } from "@/store/netStore";
 import { matchRecorder } from "@/data/matchRecorder";
 import {
+  clearPendingAttachDonState,
   completePendingActionLatency,
   completeRejectedActionLatency,
 } from "./GameRequest";
@@ -55,6 +57,11 @@ export function registerGameProtocols() {
     switch (msg.proto) {
       case "MsgGameState": {
         const gs = msg as MsgGameState;
+        const before = useGameStore.getState();
+        if (!gs.practice && before.roomId === gs.roomId && before.cinematic?.matchId === gs.cinematic?.matchId && gs.tick < before.tick) break;
+        if (gs.isGameOver || !gs.currentTurn || gs.pendingPrompt || gs.battle || gs.phase !== "Main" ||
+            gs.turnCount !== before.turnCount || gs.roomId !== before.roomId ||
+            gs.cinematic?.matchId !== before.cinematic?.matchId || gs.viewerKind !== "player") clearPendingAttachDonState();
         completePendingActionLatency(gs.requestId, gs.tick ?? 0);
         useGameStore.getState().syncFromServer(
           gs,
@@ -86,6 +93,7 @@ export function registerGameProtocols() {
 
       case "MsgActionRejected":
         completeRejectedActionLatency((msg as MsgActionRejected).requestId);
+        if (useGameStore.getState().pendingRequestId && useGameStore.getState().pendingRequestId !== (msg as MsgActionRejected).requestId) break;
         useGameStore.getState().rollbackOptimistic();
         useGameStore.getState().setPending(false);
         eventBus.emit("actionRejected", { reason: (msg as MsgActionRejected).reason });
@@ -186,6 +194,7 @@ export function registerGameProtocols() {
           toName: m.toName ?? m.toAccount,
           sentAt: m.sentAt ?? Date.now(),
         });
+        if (m.receipt) NetManager.send({ proto: "MsgFriendChat", receipt: m.receipt } as MsgFriendChat);
         break;
       }
 

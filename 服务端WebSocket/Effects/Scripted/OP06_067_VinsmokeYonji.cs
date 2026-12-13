@@ -13,13 +13,15 @@ namespace GrandUMI.Effects.Scripted;
 ///  - 注册无条件 GrantKeyword="阻挡者"（始终生效）。
 /// 「场上咚!!张数」取 TotalDonInCostArea（费用区内全部咚卡，含活跃/休息/被赋予）。
 /// </summary>
-public class OP06_067_VinsmokeYonji : IScriptedEffect
+public class OP06_067_VinsmokeYonji : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP06-067";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;

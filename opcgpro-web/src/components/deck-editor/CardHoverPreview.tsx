@@ -1,19 +1,19 @@
 "use client";
 
-import { useCardArtVersion } from "@/hooks/useCardArtVersion";
-import { useState, useEffect, useRef } from "react";
+import { useReadingImage } from "@/hooks/useCardReading";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import NextImage from "next/image";
 import type { CardData } from "@/types/card";
 import { toDisplayColor, primaryDisplayColor, COLOR_STYLES } from "@/lib/colorMap";
-import { CARD_BACK_SRC, displaySrc, nextCardImageSrc, thumbSrc } from "@/lib/sprite";
+import { CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import {
   calculateCardHoverPlacement,
   DESKTOP_CARD_HOVER_PREVIEW_HEIGHT_APPROX,
   DESKTOP_CARD_HOVER_PREVIEW_WIDTH,
 } from "@/lib/cardHoverPlacement";
 import { useLayoutQuarterTurn } from "@/components/ui/ResponsiveScope";
-import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
+import { CardEffectOverlay } from "@/components/ui/CardEffectText";
 
 export const PREVIEW_W = DESKTOP_CARD_HOVER_PREVIEW_WIDTH;
 const PREVIEW_H_APPROX = DESKTOP_CARD_HOVER_PREVIEW_HEIGHT_APPROX;
@@ -44,25 +44,19 @@ const TYPE_LABELS: Record<string, string> = {
 export default function CardHoverPreview({
   info,
   counterValue,
+  inGame = false,
 }: {
   info: HoverInfo;
   counterValue?: number;
+  inGame?: boolean;
 }) {
-  const artVersion = useCardArtVersion();
   const { card, rect, currentSprite, placeholderSrc } = info;
   const rotateQuarterTurn = useLayoutQuarterTurn();
   const displayCounter = counterValue ?? card.counter;
   const rawSprite = currentSprite ?? card.sprite ?? CARD_BACK_SRC;
   // 先显示 128px 小图，再由高质量 WebP 平滑覆盖；派生图缺失时才回退原图。
-  const [imgSrc, setImgSrc] = useState(displaySrc(rawSprite));
+  const { src: imgSrc, ref: imageRef, onError } = useReadingImage(card, rawSprite, inGame);
   const [loadedImageSrc, setLoadedImageSrc] = useState<string | null>(null);
-  const imageRef = useRef<HTMLImageElement>(null);
-  useSlowImageFallback(imageRef, imgSrc, setImgSrc);
-
-  useEffect(() => {
-    setImgSrc(displaySrc(rawSprite));
-    setLoadedImageSrc(null);
-  }, [rawSprite, artVersion]);
 
   const placement = calculateCardHoverPlacement({
     rect,
@@ -121,6 +115,7 @@ export default function CardHoverPreview({
           key={imgSrc}
           ref={imageRef}
           src={imgSrc}
+          referrerPolicy="no-referrer"
           alt={card.name}
           fill
           sizes="480px"
@@ -129,9 +124,10 @@ export default function CardHoverPreview({
           onLoad={() => setLoadedImageSrc(imgSrc)}
           onError={() => {
             setLoadedImageSrc(null);
-            setImgSrc((prev) => nextCardImageSrc(prev, rawSprite, card.image, "display"));
+            onError();
           }}
         />
+        {inGame && <CardEffectOverlay card={card} compact />}
         {colorStyle && (
           <div className={`absolute bottom-0 left-0 right-0 h-1.5 ${colorStyle.bg}`} />
         )}

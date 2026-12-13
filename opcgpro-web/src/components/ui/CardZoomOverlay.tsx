@@ -1,16 +1,17 @@
 "use client";
 
-import { useCardArtVersion } from "@/hooks/useCardArtVersion";
-import { useState, useEffect, useRef } from "react";
+import { useEffect } from "react";
+import { useReadingImage } from "@/hooks/useCardReading";
 import { motion } from "framer-motion";
 import NextImage from "next/image";
 import type { CardData } from "@/types/card";
 import { toDisplayColor, primaryDisplayColor, COLOR_STYLES } from "@/lib/colorMap";
 import { RARITY_STYLES } from "@/components/deck-editor/CardHoverPreview";
-import { CARD_BACK_SRC, displaySrc, nextCardImageSrc } from "@/lib/sprite";
+import { CARD_BACK_SRC, withContentArtwork } from "@/lib/sprite";
 import { useSettingsStore } from "@/store/settingsStore";
-import { useSlowImageFallback } from "@/hooks/useSlowImageFallback";
-import CardEffectText from "@/components/ui/CardEffectText";
+import CardEffectText, { CardEffectOverlay, gameReadingTheme } from "@/components/ui/CardEffectText";
+import CardRulings from "@/components/ui/CardRulings";
+import CardReadingControls from "@/components/ui/CardReadingControls";
 
 const TYPE_LABELS: Record<string, string> = {
   Leader: "领航", Character: "角色", Stage: "舞台", Event: "事件",
@@ -32,19 +33,10 @@ export default function CardZoomOverlay({
   counterValue?: number;
   onClose: () => void;
 }) {
-  const artVersion = useCardArtVersion();
   const rawSprite = sprite ?? card.sprite ?? CARD_BACK_SRC;
   const displayCounter = counterValue ?? card.counter;
-  const [imgSrc, setImgSrc] = useState(displaySrc(rawSprite));
-  const [imageFailed, setImageFailed] = useState(false);
-  const imageRef = useRef<HTMLImageElement>(null);
-  useSlowImageFallback(imageRef, imgSrc, setImgSrc, !imageFailed);
+  const image = useReadingImage(card, rawSprite);
   const cardSize = useSettingsStore((state) => state.cardSize);
-
-  useEffect(() => {
-    setImgSrc(displaySrc(rawSprite));
-    setImageFailed(false);
-  }, [rawSprite, artVersion]);
 
   // Esc 关闭
   useEffect(() => {
@@ -61,7 +53,8 @@ export default function CardZoomOverlay({
 
   return (
     <motion.div
-      className="pointer-events-auto fixed inset-0 z-[10001] flex items-center justify-center bg-black/75 px-[calc(1rem+var(--layout-safe-left,env(safe-area-inset-left)))] py-[calc(1rem+var(--layout-safe-top,env(safe-area-inset-top)))] [padding-bottom:calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] [padding-right:calc(1rem+var(--layout-safe-right,env(safe-area-inset-right)))] backdrop-blur-sm"
+      data-stage="game"
+      className={`pointer-events-auto fixed inset-0 z-[10001] flex items-center justify-center bg-black/75 px-[calc(1rem+var(--layout-safe-left,env(safe-area-inset-left)))] py-[calc(1rem+var(--layout-safe-top,env(safe-area-inset-top)))] [padding-bottom:calc(1rem+var(--layout-safe-bottom,env(safe-area-inset-bottom)))] [padding-right:calc(1rem+var(--layout-safe-right,env(safe-area-inset-right)))] backdrop-blur-sm ${gameReadingTheme}`}
       // React 事件会沿组件树传回打开详情的卡牌，避免触发手牌长按、拖动或反击。
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
@@ -106,20 +99,18 @@ export default function CardZoomOverlay({
             aspectRatio: "0.717",
           }}
         >
-          {!imageFailed ? (
+          {!image.failed ? (
             <NextImage
-              ref={imageRef}
-              src={imgSrc}
+              key={image.src}
+              ref={image.ref}
+              src={image.src}
+              referrerPolicy="no-referrer"
               alt={card.name}
               fill
               sizes="480px"
               className="object-cover"
               priority
-              onError={() => setImgSrc((prev) => {
-                const next = nextCardImageSrc(prev, rawSprite, card.image, "display");
-                if (next === prev || next.includes(CARD_BACK_SRC)) setImageFailed(true);
-                return next;
-              })}
+              onError={image.onError}
             />
           ) : (
             <div className="absolute inset-0 flex flex-col bg-gradient-to-b from-slate-800 to-slate-950 p-5 text-slate-100">
@@ -127,6 +118,7 @@ export default function CardZoomOverlay({
               <p className="mt-1 text-xs text-slate-400">{card.number} · 卡图暂不可用</p>
             </div>
           )}
+          <CardEffectOverlay card={card} />
         </div>
 
         {/* 信息条 */}
@@ -186,6 +178,8 @@ export default function CardZoomOverlay({
             </div>
           )}
 
+          <CardRulings number={card.number} />
+          <CardReadingControls key={card.number} card={withContentArtwork(card)} sprite={rawSprite} localFallback={image.localFallback} failed={image.failed} />
           <CardEffectText card={card} />
         </div>
       </motion.div>

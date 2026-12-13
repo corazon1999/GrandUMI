@@ -8,12 +8,14 @@ namespace GrandUMI.Effects.Scripted;
 /// 我方领袖拥有《FILM》特征，且我方场上存在6张或更多处于休息状态的卡牌的场合，此角色的力量+2000。（持续）
 /// 休息卡牌 = 休息角色 + 休息咚 + 休息舞台。
 /// </summary>
-public class ST16_003_Katakuri : IScriptedEffect
+public class ST16_003_Katakuri : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "ST16-003";
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var selfId = ctx.Source.Id;
         int owner = ctx.OwnerIndex;

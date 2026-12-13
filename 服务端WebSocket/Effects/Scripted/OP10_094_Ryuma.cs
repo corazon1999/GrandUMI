@@ -7,16 +7,18 @@ namespace GrandUMI.Effects.Scripted;
 /// OP10-094 龙马（角色 / 地 4 费 6000，和之国·恐怖之船海盗团）
 /// 【咚!!×1】此角色获得【双重攻击】效果。
 ///
-/// 实现：条件持续 GrantKeyword="双重攻击"（规范 13.1），在 OnEnterField 注册。
+/// 实现：条件持续 GrantKeyword="双重攻击"（规范 13.1），在 独立静态入口注册。
 ///   Predicate：本卡自身、被赋予中的咚!! ≥1 时生效。
 /// </summary>
-public class OP10_094_Ryuma : IScriptedEffect
+public class OP10_094_Ryuma : IScriptedEffect, IFieldStaticEffect
 {
     public string CardNumber => "OP10-094";
 
-    public bool HandlesTrigger(EffectTrigger t) => t == EffectTrigger.OnEnterField;
+    public bool HandlesTrigger(EffectTrigger t) => false;
 
-    public Task Resolve(EffectContext ctx)
+    public Task Resolve(EffectContext ctx) => Task.CompletedTask;
+
+    public Task RegisterFieldStatic(EffectContext ctx)
     {
         var self = ctx.Source;
         var selfId = self.Id;
