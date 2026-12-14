@@ -173,6 +173,74 @@ test("对局心跳超时立即换线恢复，旧连接迟迟未关闭也不会�
   assert.equal(losses, 1);
 });
 
+test("心跳超时后只在原账号恢复时补报一次，保留原线路且不发送账号", async (t) => {
+  const { NetManager, sockets } = await createConnectionFixture(t);
+  const login = { proto: "MsgLogin", result: true, account: "测试玩家" };
+  NetManager.connect(endpoints);
+  const primary = sockets[0];
+  primary.pongDelay = null;
+  primary.open();
+  primary.receive({ proto: "MsgSecret", result: true });
+  primary.receive(login);
+  t.mock.timers.tick(8_000);
+  const backup = sockets[1];
+  backup.open();
+  backup.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(50);
+  const reports = () => backup.sent.filter(m => m.disconnectReason);
+  assert.equal(reports().length, 0);
+  backup.receive(login);
+  backup.receive(login);
+  assert.equal(reports().length, 1);
+  const [report] = reports();
+  assert.equal(report.proto, "MsgNetworkDiagnostics");
+  assert.equal(report.disconnectReason, "心跳超时");
+  assert.equal(report.disconnectCode, 4000);
+  assert.equal(report.disconnectHost, "direct.grand-umi.com");
+  assert.equal(report.endpointHost, "grand-umi.com");
+  assert.equal(report.foreground, true);
+  assert.equal(report.recoveryMs, 50);
+  assert.equal(report.retryFailures, 0);
+  assert.ok(!JSON.stringify(report).includes(login.account));
+});
+
+test("后台异常关闭后握手重试失败仍记录最初的关闭码，不上传关闭帧原文", async (t) => {
+  const { NetManager, sockets, document } = await createConnectionFixture(t);
+  const login = { proto: "MsgLogin", result: true, account: "测试玩家" };
+  NetManager.connect(endpoints);
+  sockets[0].open();
+  sockets[0].receive({ proto: "MsgSecret", result: true });
+  sockets[0].receive(login);
+  document.visibilityState = "hidden";
+  sockets[0].onclose({ code: 1006, reason: "敏感文本" });
+  document.visibilityState = "visible";
+  sockets[1].open();
+  t.mock.timers.tick(8_000);
+  t.mock.timers.tick(2_000);
+  sockets[2].open();
+  sockets[2].receive({ proto: "MsgSecret", result: true });
+  sockets[2].receive(login);
+  const report = sockets[2].sent.find(m => m.disconnectReason);
+  assert.equal(report.disconnectReason, "连接关闭");
+  assert.equal(report.disconnectCode, 1006);
+  assert.equal(report.foreground, false);
+  assert.equal(report.retryFailures, 1);
+  assert.ok(!JSON.stringify(sockets[2].sent).includes("敏感文本"));
+});
+
+test("切换账号后不补报其他玩家的掉线", async (t) => {
+  const { NetManager, sockets } = await createConnectionFixture(t);
+  NetManager.connect(endpoints);
+  sockets[0].open();
+  sockets[0].receive({ proto: "MsgSecret", result: true });
+  sockets[0].receive({ proto: "MsgLogin", result: true, account: "甲" });
+  sockets[0].close(1006);
+  sockets[1].open();
+  sockets[1].receive({ proto: "MsgSecret", result: true });
+  sockets[1].receive({ proto: "MsgLogin", result: true, account: "乙" });
+  assert.ok(sockets[1].sent.every(m => !m.disconnectReason));
+});
+
 test("已建立的连接给慢心跳完整的回包时间", async (t) => {
   const { NetManager, sockets } = await createConnectionFixture(t);
   NetManager.connect(endpoints);

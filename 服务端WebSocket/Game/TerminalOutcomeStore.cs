@@ -81,39 +81,37 @@ internal static class TerminalOutcomeStore
                 return existing;
             }
 
-            var temporaryPath = Path.Combine(
-                GetDirectory(),
-                $".{roomId}.{Guid.NewGuid():N}.tmp");
             try
             {
-                var bytes = JsonSerializer.SerializeToUtf8Bytes(record, JsonOptions);
-                using (var stream = new FileStream(
-                           temporaryPath,
-                           FileMode.CreateNew,
-                           FileAccess.Write,
-                           FileShare.None,
-                           bufferSize: 16 * 1024,
-                           FileOptions.WriteThrough))
-                {
-                    stream.Write(bytes);
-                    stream.Flush(flushToDisk: true);
-                }
-                try
-                {
-                    File.Move(temporaryPath, path, overwrite: false);
-                }
-                catch (IOException) when (File.Exists(path))
-                {
-                    var existing = ReadRequired(path);
-                    EnsureSameOutcome(existing, record);
-                    return existing;
-                }
+                WriteAtomic(path, record, overwrite: false);
                 return record;
             }
-            finally
+            catch (IOException) when (File.Exists(path))
             {
-                TryDeleteFile(temporaryPath);
+                var existing = ReadRequired(path);
+                EnsureSameOutcome(existing, record);
+                return existing;
             }
+        }
+    }
+
+    private static void WriteAtomic(string path, TerminalOutcomeRecord record, bool overwrite)
+    {
+        var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(record, JsonOptions);
+            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write,
+                       FileShare.None, bufferSize: 16 * 1024, FileOptions.WriteThrough))
+            {
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temporaryPath, path, overwrite);
+        }
+        finally
+        {
+            TryDeleteFile(temporaryPath);
         }
     }
 
@@ -144,8 +142,8 @@ internal static class TerminalOutcomeStore
                 candidate => string.Equals(candidate, account, StringComparison.OrdinalIgnoreCase)),
             out snapshot);
 
-    /// <summary>账号进入新对局后，旧局终局不再是可恢复状态，避免恢复登录误取过期对局。</summary>
-    internal static void DeleteForAccounts(IEnumerable<string> accounts)
+    /// <summary>只撤销已开新局一方的恢复资格，保留另一方的结算及原始身份用于幂等校验。</summary>
+    internal static void InvalidateForAccounts(IEnumerable<string> accounts)
     {
         var normalized = accounts
             .Where(account => !string.IsNullOrWhiteSpace(account))
@@ -161,7 +159,13 @@ internal static class TerminalOutcomeStore
                 try
                 {
                     var record = ReadRequired(path);
-                    if (record.Accounts.Any(normalized.Contains)) TryDeleteFile(path);
+                    var mask = record.InvalidatedSeats;
+                    for (var i = 0; i < 2; i++)
+                        if (normalized.Contains(record.Accounts[i])) mask |= 1 << i;
+                    if (mask == 3 || DateTime.UtcNow - record.CompletedAtUtc.ToUniversalTime() > Retention)
+                        TryDeleteFile(path);
+                    else if (mask != record.InvalidatedSeats)
+                        WriteAtomic(path, record with { InvalidatedSeats = mask }, overwrite: true);
                 }
                 catch (Exception ex)
                 {
@@ -193,6 +197,7 @@ internal static class TerminalOutcomeStore
                     }
                     var playerIndex = selectPlayer(record);
                     if (playerIndex is not (0 or 1)) continue;
+                    if ((record.InvalidatedSeats & (1 << playerIndex)) != 0) continue;
                     if (selected is not null && selected.CompletedAtUtc >= record.CompletedAtUtc) continue;
                     selected = record;
                     selectedIndex = playerIndex;
@@ -214,6 +219,7 @@ internal static class TerminalOutcomeStore
             ?? throw new InvalidDataException("终局快照内容为空");
         if (record.SchemaVersion != SchemaVersion
             || !IsSafeRoomId(record.RoomId)
+            || record.InvalidatedSeats is < 0 or > 3
             || record.Accounts.Length != 2
             || record.SessionIds.Length != 2
             || record.PlayerSnapshots.Length != 2)
@@ -243,7 +249,7 @@ internal static class TerminalOutcomeStore
         }
         catch
         {
-            // 到期清理是尽力而为；写入的权威快照本身不会被覆盖。
+            // 到期文件和临时文件均按尽力清理处理。
         }
     }
 }
@@ -258,4 +264,8 @@ internal sealed record TerminalOutcomeRecord(
     string Reason,
     string[] Accounts,
     string[] SessionIds,
-    JsonElement[] PlayerSnapshots);
+    JsonElement[] PlayerSnapshots)
+{
+    // 第 0、1 位分别表示对应座位已开新局。旧版文件缺省为 0，双方都能恢复。
+    public int InvalidatedSeats { get; init; }
+}

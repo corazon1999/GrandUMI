@@ -598,6 +598,57 @@ public sealed class InactivityTerminalRecoveryTests
         }
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task 对手先开下一局_离线玩家仍能按账号和旧会话恢复自己的结算(int nextPlayer)
+    {
+        GrandUMI.Tests.TestScene.New();
+        var root = TestDirectory("terminal-per-seat");
+        var previousPersist = Environment.GetEnvironmentVariable("GRANDUMI_PERSIST_DIR");
+        var previousMatchLogs = Environment.GetEnvironmentVariable("GRANDUMI_MATCH_LOG_DIR");
+        ConfigureDirectories(root);
+        GameRoomManager.RoomEntry? room = null;
+        GameRoomManager.RoomEntry? next = null;
+        try
+        {
+            room = CreateRoom();
+            var accounts = room.PlayerAccounts.ToArray();
+            var sessions = room.PlayerSessionIds.ToArray();
+            Assert.True(GameRoomManager.FinishByInactivityTimeout(room, 0));
+            GameRoomManager.CleanupRoom(room.RoomId);
+            await WaitUntilAsync(() => GameRoomManager.GetRoom(room.RoomId) is null);
+            var path = TerminalOutcomeStore.PathOf(room.RoomId);
+            // 模拟更新前落盘的双人快照。
+            var legacy = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(File.ReadAllBytes(path))!;
+            legacy.Remove("invalidatedSeats");
+            File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(legacy));
+
+            next = CreateRoomWithAccounts($"new-{Guid.NewGuid():N}", accounts[nextPlayer]);
+            Assert.True(TerminalOutcomeStore.ContainsRequired(room.RoomId));
+            Assert.False(TerminalOutcomeStore.TryGetByAccount(accounts[nextPlayer], out _));
+            Assert.False(TerminalOutcomeStore.TryGetBySession(sessions[nextPlayer], out _));
+            TerminalOutcomeStore.InvalidateForAccounts([accounts[nextPlayer].ToUpperInvariant()]);
+            var offline = 1 - nextPlayer;
+            Assert.True(TerminalOutcomeStore.TryGetByAccount(accounts[offline], out var result));
+            Assert.True(TerminalOutcomeStore.TryGetBySession(sessions[offline], out var bySession));
+            Assert.Equal(room.RoomId, result.GetProperty("roomId").GetString());
+            Assert.Equal(offline == 1, result.GetProperty("winnerIsMe").GetBoolean());
+            Assert.Equal(result.GetRawText(), bySession.GetRawText());
+            TerminalOutcomeStore.InvalidateForAccounts([accounts[offline]]);
+            Assert.False(File.Exists(path));
+            Assert.False(TerminalOutcomeStore.TryGetBySession(sessions[offline], out _));
+        }
+        finally
+        {
+            if (next is not null) await ForceCleanupAsync(next);
+            if (room is not null) await ForceCleanupAsync(room);
+            GameRoomManager.ConfigureCloudReplays(null);
+            RestoreDirectories(previousPersist, previousMatchLogs);
+            TryDelete(root);
+        }
+    }
+
     private static GameRoomManager.RoomEntry CreateRoom()
     {
         GameRoomManager.ConfigureCloudReplays(null);

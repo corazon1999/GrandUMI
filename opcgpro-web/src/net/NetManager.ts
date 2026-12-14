@@ -1,6 +1,6 @@
 import { eventBus, type ConnectionState } from "./eventBus";
 import { EndpointPreferences } from "./endpointPreference";
-import type { MsgBase, MsgGameState, MsgGameStateDelta, MsgPing, MsgRequestState, MsgSecret } from "@/types/net";
+import type { MsgBase, MsgGameState, MsgGameStateDelta, MsgLogin, MsgPing, MsgRequestState, MsgSecret } from "@/types/net";
 import {
   DEFAULT_SESSION_REPLACED_NOTICE,
   SESSION_REPLACED_CLOSE_CODE,
@@ -46,6 +46,17 @@ export interface NetworkDiagnostics {
   fullStateCount: number;
 }
 
+interface PendingDisconnect {
+  account: string;
+  startedAt: number;
+  disconnectReason: string;
+  disconnectCode: number;
+  disconnectHost: string;
+  foreground: boolean;
+  offline: boolean;
+  retryFailures: number;
+}
+
 interface EndpointHealth {
   consecutiveFailures: number;
   totalFailures: number;
@@ -79,6 +90,8 @@ class NetManagerClass {
   private handshakeMs: number | null = null;
   private reconnectCount = 0;
   private lastDisconnectReason: string | null = null;
+  private authenticatedAccount: string | null = null;
+  private pendingDisconnect: PendingDisconnect | null = null;
   private rttReportedGeneration = 0;
 
   // 重连参数
@@ -240,7 +253,7 @@ class NetManagerClass {
     this.socketGeneration++;
     this.resetGameStateBaseline();
     this.pendingPings.clear();
-    this.lastDisconnectReason = closeReason;
+    this.recordDisconnect(closeReason, 4002);
     this.notifyConnectionLoss();
     try {
       socket?.close(4002, closeReason);
@@ -289,8 +302,8 @@ class NetManagerClass {
       this.stopHeartbeat();
       this.resetGameStateBaseline();
       this.pendingPings.clear();
-      this.lastDisconnectReason = event.reason || `WebSocket ${event.code}`;
       if (event.code === SESSION_REPLACED_CLOSE_CODE) {
+        this.lastDisconnectReason = `WebSocket ${event.code}`;
         this.stopForSessionReplacement(event.reason);
         return;
       }
@@ -299,6 +312,8 @@ class NetManagerClass {
         return;
       }
 
+      // 关闭帧原文由对端提供，诊断中只保留关闭码。
+      this.recordDisconnect("连接关闭", event.code);
       this.notifyConnectionLoss();
       this.onConnectionFailed();
     };
@@ -385,6 +400,13 @@ class NetManagerClass {
         if (isReconnect) eventBus.emit("reconnected");
         this.reportNetworkDiagnostics();
       }
+    }
+
+    if (msg.proto === "MsgLogin" && (msg as MsgLogin).result === true) {
+      this.authenticatedAccount = (msg as MsgLogin).account || null;
+      if (this.pendingDisconnect && this.pendingDisconnect.account !== this.authenticatedAccount)
+        this.pendingDisconnect = null;
+      if (this.pendingDisconnect) this.reportNetworkDiagnostics();
     }
 
     // 所有消息（含 MsgSecret）推入队列分发给协议处理器
@@ -480,6 +502,8 @@ class NetManagerClass {
   }
 
   disconnect() {
+    this.authenticatedAccount = null;
+    this.pendingDisconnect = null;
     this.clearTimers();
     this.manualClose = true;
     this.reconnectAttempts = 0;
@@ -495,6 +519,8 @@ class NetManagerClass {
   }
 
   private stopForSessionReplacement(reason?: string | null) {
+    this.authenticatedAccount = null;
+    this.pendingDisconnect = null;
     const notice = reason?.trim() || DEFAULT_SESSION_REPLACED_NOTICE;
     this.clearTimers();
     this.manualClose = true;
@@ -530,6 +556,26 @@ class NetManagerClass {
     this.scheduleReconnect();
   }
 
+  private recordDisconnect(reason: string, code: number) {
+    this.lastDisconnectReason = reason === "连接关闭" ? `WebSocket ${code}` : reason;
+    // 同一次掉线后握手、登录可能反复失败，保留首次失联的线路和原因。
+    if (this.pendingDisconnect) {
+      this.pendingDisconnect.retryFailures++;
+    } else if (this.authenticatedAccount) {
+      this.pendingDisconnect = {
+        account: this.authenticatedAccount,
+        startedAt: now(),
+        disconnectReason: reason,
+        disconnectCode: code,
+        disconnectHost: endpointHost(this.url),
+        foreground: isForeground(),
+        offline: typeof navigator !== "undefined" && navigator.onLine === false,
+        retryFailures: 0,
+      };
+    }
+    this.authenticatedAccount = null;
+  }
+
   private notifyConnectionLoss() {
     if (this.wasConnectedBefore && !this.lossNotified) {
       this.lossNotified = true;
@@ -558,7 +604,7 @@ class NetManagerClass {
     this.stopHeartbeat();
     this.resetGameStateBaseline();
     this.pendingPings.clear();
-    this.lastDisconnectReason = reason;
+    this.recordDisconnect(reason, code);
     this.notifyConnectionLoss();
     try {
       // 已经握手的备用线路可以立即发送原账号恢复请求，尽量缩短服务端感知的离线时间。
@@ -796,6 +842,7 @@ class NetManagerClass {
 
   private reportNetworkDiagnostics() {
     const diagnostics = this.getDiagnostics();
+    const loss = this.authenticatedAccount ? this.pendingDisconnect : null;
     const sent = this.send({
       proto: "MsgNetworkDiagnostics",
       endpointHost: diagnostics.endpointHost,
@@ -806,9 +853,19 @@ class NetManagerClass {
       rttP95Ms: diagnostics.rttP95Ms,
       reconnectCount: diagnostics.reconnectCount,
       endpointFailureCount: diagnostics.endpointFailureCount,
-      lastDisconnectReason: diagnostics.lastDisconnectReason?.slice(0, 120) ?? null,
+      // 显式选择字段，不发送本地账号或关闭帧文本。账号由服务端从当前会话确定。
+      ...(loss && {
+        disconnectReason: loss.disconnectReason,
+        disconnectCode: loss.disconnectCode,
+        disconnectHost: loss.disconnectHost,
+        foreground: loss.foreground,
+        offline: loss.offline,
+        retryFailures: loss.retryFailures,
+        recoveryMs: Math.max(0, Math.round(now() - loss.startedAt)),
+      }),
     } as MsgBase);
     if (sent) {
+      if (loss) this.pendingDisconnect = null;
       this.lastDiagnosticsAt = now();
       this.unsentActionSamples = [];
     }

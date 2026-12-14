@@ -314,7 +314,10 @@ public static partial class WebSocketBridge
         if (session.Account is not null && wasCurrentAccountSession)
             HandleFriendlyDisconnect(session.Account);
         GameRoomManager.OnPlayerDisconnect(session.SessionId);
-        Log($"断开 {session.SessionId} ({session.Account ?? "未登录"})");
+        var closeCode = session.Socket.CloseStatus is { } status ? ((int)status).ToString() : "未收到";
+        var reason = KnownDisconnectReason(session.Socket.CloseStatusDescription);
+        var detail = reason is null ? "" : $" 客户端原因={reason}";
+        Log($"断开 {session.SessionId} ({session.Account ?? "未登录"}) 关闭码={closeCode}{detail}");
         // 被替代旧会话的迟到清理不会改变权威在线人数，也不应放大广播风暴。
         if (wasCurrentAccountSession)
             BroadcastOnlineCount();
@@ -506,9 +509,51 @@ public static partial class WebSocketBridge
     private static void OnPing(WsSession s, IReadOnlyDictionary<string, JsonElement> msg)
         => Send(s.SessionId, new { proto = "MsgPing", id = Str(msg, "id") });
 
-    /// <summary>接收不含账号隐私的线路质量摘要，用于区分入口波动、握手慢和服务端排队。</summary>
+    private static string DiagnosticHost(string? host) => host?.Trim().ToLowerInvariant() switch
+    {
+        "ygo.grand-umi.com" => "ygo.grand-umi.com",
+        "grand-umi.com" => "grand-umi.com",
+        "direct.grand-umi.com" => "direct.grand-umi.com",
+        "test.grand-umi.com" => "test.grand-umi.com",
+        "103.146.230.37" => "103.146.230.37",
+        "localhost:8080" => "localhost",
+        _ => "other",
+    };
+
+    internal static string? KnownDisconnectReason(string? reason) => reason switch
+    {
+        "连接关闭" or "心跳超时" or "心跳发送失败" or "对局完整状态恢复超时"
+            or "连接握手超时" or "恢复登录超时" or "服务器拒绝协议握手" or "网络持续高延迟"
+            or "操作发送失败，立即切换线路重连" or "立即切换线路重连" or "主动断开"
+            or "会话已被新登录替代" or "备用线路探测结束" => reason,
+        _ => null,
+    };
+
+    /// <summary>仅使用已登录会话身份和固定分类，不把客户端自由文本、网址或凭据写入日志。</summary>
+    internal static string? TakeDisconnectReport(WsSession s, IReadOnlyDictionary<string, JsonElement> msg)
+    {
+        if (!s.IsLoggedIn || s.IsSuperseded) return null;
+        var reason = KnownDisconnectReason(Str(msg, "disconnectReason"));
+        if (reason is null) return null;
+        var code = Int(msg, "disconnectCode");
+        if (code is < 1000 or > 4999) return null;
+        // 每个新连接只接收一次补报，独立于握手和心跳统计的限流。
+        if (!s.TryConsumeRateLimit("disconnect-report", capacity: 1, refillPerSecond: 0)) return null;
+        var from = DiagnosticHost(Str(msg, "disconnectHost"));
+        var to = DiagnosticHost(Str(msg, "endpointHost"));
+        var retries = Math.Clamp(Int(msg, "retryFailures"), 0, 999);
+        var recoveryMs = Math.Clamp(Int(msg, "recoveryMs"), 0, 86_400_000);
+        var foreground = Bool(msg, "foreground") ? "前台" : "后台";
+        var network = Bool(msg, "offline") ? "离线" : "未提示离线";
+        return $"客户端断线补报 {s.Account} 会话={s.SessionId[..8]} 原因={reason} 关闭码={code} "
+            + $"线路={from}→{to} 页面={foreground} 浏览器={network} 重试失败={retries} 恢复耗时={recoveryMs}ms";
+    }
+
+    /// <summary>接收线路质量摘要和重连后一次性发送的断线诊断。</summary>
     private static void OnNetworkDiagnostics(WsSession s, IReadOnlyDictionary<string, JsonElement> msg)
     {
+        if (msg.ContainsKey("disconnectReason") && IsCurrentAccountSession(s)
+            && TakeDisconnectReport(s, msg) is { } report) Log(report);
         if (!s.TryConsumeRateLimit("network-diagnostics", capacity: 3, refillPerSecond: 1d / 60d)) return;
 
         static double Number(IReadOnlyDictionary<string, JsonElement> values, string key)
@@ -518,18 +563,7 @@ public static partial class WebSocketBridge
                 ? Math.Clamp(parsed, 0, 60_000)
                 : 0;
 
-        var endpointHost = (Str(msg, "endpointHost") ?? "unknown").Trim();
-        if (endpointHost.Length > 100) endpointHost = endpointHost[..100];
-        endpointHost = endpointHost.ToLowerInvariant() switch
-        {
-            "ygo.grand-umi.com" => "ygo.grand-umi.com",
-            "grand-umi.com" => "grand-umi.com",
-            "direct.grand-umi.com" => "direct.grand-umi.com",
-            "test.grand-umi.com" => "test.grand-umi.com",
-            "103.146.230.37" => "103.146.230.37",
-            "localhost:8080" => "localhost",
-            _ => "other",
-        };
+        var endpointHost = DiagnosticHost(Str(msg, "endpointHost"));
         LatencyDiagnostics.RecordMetric($"客户端握手:{endpointHost}", Number(msg, "handshakeMs"), "ms");
         var rtt = Number(msg, "rttMs");
         if (rtt > 0) LatencyDiagnostics.RecordMetric($"客户端RTT:{endpointHost}", rtt, "ms");

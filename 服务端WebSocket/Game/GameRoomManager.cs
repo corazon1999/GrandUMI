@@ -565,7 +565,7 @@ public static partial class GameRoomManager
         // 骰点对局先等待胜者选择先后手；单人测试沿用预设先后手并直接进入 mulligan。
         if (broadcastInitialState)
             BroadcastInitialState(entry);
-        TerminalOutcomeStore.DeleteForAccounts(entry.PlayerAccounts);
+        TerminalOutcomeStore.InvalidateForAccounts(entry.PlayerAccounts);
         return entry;
     }
 
