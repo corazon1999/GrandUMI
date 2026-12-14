@@ -229,6 +229,40 @@ public sealed class RecoveryReliabilityTests
     }
 
     [Fact]
+    public async Task 多房间并行追加与终局落盘保持逐房间连续序号()
+    {
+        var root = TestDirectory("parallel-close");
+        Directory.CreateDirectory(root);
+        var state = GrandUMI.Tests.TestScene.New().Build();
+        try
+        {
+            await Task.WhenAll(Enumerable.Range(0, 16).Select(async _ =>
+            {
+                var id = Guid.NewGuid().ToString("N");
+                var path = MatchLogRecorder.OpenAt(id, Path.Combine(root, id + ".jsonl"));
+                try
+                {
+                    await Task.WhenAll(Enumerable.Range(0, 4).Select(worker => Task.Run(() =>
+                    {
+                        for (var i = 0; i < 32; i++)
+                            Assert.True(MatchLogRecorder.AppendRequired(id, state, "event", worker, i).Queued);
+                    })));
+                    var receipt = MatchLogRecorder.AppendDurableRequired(id, state, "match_end", null, null);
+                    Assert.Equal(129, receipt.Seq);
+                    Assert.True(receipt.Queued);
+                }
+                finally { await MatchLogRecorder.CloseDeferred(id); }
+                var entries = File.ReadLines(path).Select(line => JsonElement.Parse(line)).ToArray();
+                Assert.Equal(Enumerable.Range(1, 129), entries.Select(row => row.GetProperty("seq").GetInt32()));
+                Assert.All(entries, row => Assert.Equal(id, row.GetProperty("matchId").GetString()));
+                Assert.Equal("match_end", entries[^1].GetProperty("kind").GetString());
+                Assert.False(MatchLogRecorder.Append(id, state, "late", null, null).Queued);
+            }));
+        }
+        finally { TryDelete(root); }
+    }
+
+    [Fact]
     public async Task 恢复日志队列满时关键追加施加背压且零丢弃()
     {
         var root = TestDirectory("queue-pressure");

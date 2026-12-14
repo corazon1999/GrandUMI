@@ -54,6 +54,9 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
   let reconnects = 0;
   let restored = 0;
   let spectatorFrames = 0;
+  let lobbyReplies = 0;
+  let deltaFrames = 0;
+  let completed = false;
   let generation = 0;
   let minimumRooms = Infinity;
   let ticks = 0;
@@ -68,21 +71,35 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
     let rejectLogin;
     const ready = new Promise((resolve, reject) => { loggedIn = resolve; rejectLogin = reject; });
     const timeout = setTimeout(() => rejectLogin(new Error("测试账号握手或登录超时")), 30_000);
-    socket.onopen = () => send(c, { proto: "MsgSecret", vesion: "0.999", supportsStateDelta: false });
+    socket.onopen = () => send(c, { proto: "MsgSecret", vesion: "0.999", supportsStateDelta: c.supportsDelta });
     socket.onerror = () => rejectLogin(new Error("测试连接建立失败"));
     socket.onclose = () => {
       if (!stopping && c.socket === socket && !c.replacing) failure ??= new Error("意外断线：" + c.role);
     };
     socket.onmessage = event => {
       if (stopping || c.socket !== socket) return;
-      const m = JSON.parse(event.data);
+      let m = JSON.parse(event.data);
+      if (m.proto === "MsgGameStateDelta") {
+        const base = c.latest;
+        if (!c.supportsDelta || !base || base.tick !== m.baseTick || m.tick <= base.tick) {
+          failure ??= new Error("收到无法按上一条快照重建的增量");
+          return;
+        }
+        const { changes, tick } = m;
+        m = { ...base, ...changes, proto: "MsgGameState", tick,
+          my: { ...base.my, ...changes.my }, opponent: { ...base.opponent, ...changes.opponent } };
+        deltaFrames++;
+      }
       if (m.proto === "MsgSecret") send(c, { proto: "MsgLogin", account: c.account,
-        ...(resume ? { authToken: c.token, resume: true } : { password: "load-test", intent: "register" }) });
+        ...(resume ? { authToken: c.token, resume: true } : { password: "load-test", intent: "signIn" }) });
       else if (m.proto === "MsgLogin") {
         if (!m.result) { rejectLogin(new Error(m.logStr)); return; }
         c.token = m.authToken ?? c.token;
         loggedIn();
         if (resume) send(c, { proto: "MsgRequestState" });
+      } else if (m.proto === "MsgLobbyActivity" && m.modes?.casual) {
+        lobbyReplies++;
+        c.waitingForLobby = 0;
       } else if (m.proto === "MsgGameState") {
         if (c.role === "观战") {
           if (m.my.handCardNumbers.length || m.opponent.handCardNumbers.length) {
@@ -118,7 +135,15 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
   function update(c, time) {
     if (c.replacing || c.socket.readyState !== WebSocket.OPEN) return;
     if (time >= c.nextPing) { send(c, { proto: "MsgPing", id: "soak" }); c.nextPing = time + 15_000; }
-    if (c.role === "大厅") return;
+    if (c.role === "大厅") {
+      if (c.waitingForLobby && time - c.waitingForLobby > 10_000) throw new Error("大厅统计响应超时");
+      if (!c.waitingForLobby && time >= (c.nextLobby ?? 0)) {
+        send(c, { proto: "MsgLobbyActivity" });
+        c.waitingForLobby = time;
+        c.nextLobby = time + 5_000;
+      }
+      return;
+    }
     const state = c.latest;
     if (!state || state.isGameOver) {
       if (time < c.matchAfter || c.resumeRoom || (c.joinedAt && time - c.joinedAt < 60_000)) return;
@@ -145,8 +170,8 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
     send(c, { ...msg, requestId: id });
   }
 
-  async function stats() {
-    const response = await fetch(metrics, { signal: AbortSignal.timeout(5000) });
+  async function stats(timeout = 5000) {
+    const response = await fetch(metrics, { signal: AbortSignal.timeout(timeout) });
     if (!response.ok) throw new Error("隔离实例指标不可用");
     const output = await response.text();
     const values = {};
@@ -176,6 +201,7 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
       await Promise.all(Array.from({ length: Math.min(16, total - offset) }, (_, index) => {
         const i = offset + index;
         const c = { account: "soak_" + runId + "_" + i, role: i < players ? "对局" : i < players + spectators ? "观战" : "大厅",
+          supportsDelta: i >= players || i % 2 === 0,
           target: (i - players) * 2, joinedAt: 0, nextAction: 0, nextPing: performance.now() + Math.random() * 15_000 };
         clients.push(c);
         return connect(c, false);
@@ -227,11 +253,16 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
     let cumulative = 0;
     const p95 = buckets[timings.findIndex(n => (cumulative += n) >= sampleCount * 0.95)];
     console.log(JSON.stringify({ 完成秒数: duration, 玩家: players, 总连接: total, 采样次数: ticks, 最少同时房间: ticks ? minimumRooms : final.grandumi_rooms, 发送排队P99上界毫秒: final.sendQueueP99UpperMs, 样本: sampleCount, 动作P95上界毫秒: p95,
-      操作: Object.fromEntries(counts), 恢复: [restored,reconnects], 观战帧: spectatorFrames }));
+      操作: Object.fromEntries(counts), 恢复: [restored,reconnects], 观战帧: spectatorFrames, 大厅回包: lobbyReplies, 增量帧: deltaFrames }));
+    if (failure) throw failure;
+    if (!deltaFrames) throw new Error("没有收到增量快照");
+    if (clients.some(c => c.role === "大厅") && !lobbyReplies) throw new Error("没有收到大厅统计");
     if (!sampleCount || !spectatorFrames || !reconnects || restored !== reconnects) throw new Error("动作、观战或重连恢复样本不完整");
+    completed = true;
   } finally {
     clearInterval(keepAlive);
     stopping = true;
+    const cleanupStarted = performance.now();
     const endedRooms = new Set();
     for (const c of clients) {
       const state = c.latest;
@@ -244,6 +275,20 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
     for (let i = 0; i < clients.length; i += 32) {
       for (const c of clients.slice(i, i + 32)) c.socket?.close();
       await delay(100);
+    }
+    if (completed) {
+      for (;;) {
+        const current = await stats(60_000);
+        const elapsed = performance.now() - cleanupStarted;
+        if (elapsed > 60_000) throw new Error("集中结算后房间或连接未清空");
+        if (current.grandumi_connections === 0 && current.grandumi_rooms === 0) {
+          console.log(JSON.stringify({ 清理房间: endedRooms.size, 清理毫秒: Math.round(elapsed), ...current }));
+          if (current.grandumi_ready !== 1 || current.grandumi_room_journal_dropped_total ||
+              current.grandumi_matchlog_dropped_total) throw new Error("集中结算后服务未就绪或发生日志丢弃");
+          break;
+        }
+        await delay(250);
+      }
     }
   }
 }

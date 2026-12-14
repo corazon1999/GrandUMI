@@ -54,7 +54,9 @@ public static partial class WebSocketBridge
         "MsgSurrender", "MsgEndByDisconnect", "MsgGameChat", "MsgChatDecorationSend", "MsgBugReport", "MsgUpdateSettings",
     };
     // ── 会话注册表 ────────────────────────────────────────────────────────
-    private static readonly ConcurrentDictionary<string, WsSession> Sessions    = new();
+    // 每次握手的准入检查都会读取 Count。固定分片数，避免字典扩容后每次都需获取上千把锁。
+    private static readonly ConcurrentDictionary<string, WsSession> Sessions =
+        new(Environment.ProcessorCount, 1024, StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, string>    AccountIndex = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, DateTime>  SupersededClientInstances = new(StringComparer.Ordinal);
     private static readonly object                                  AccountIndexGate = new();
@@ -182,6 +184,7 @@ public static partial class WebSocketBridge
         _cloudReplayStore = cloudReplayStore;
         _operationsCenterStore = operationsCenterStore;
         _consistencyDoctor = consistencyDoctor;
+        Volatile.Write(ref _lobbyActivity, null);
         _recordDailyActivePlayers = recordDailyActivePlayers;
         _cts.Cancel();
         _cts.Dispose();
@@ -247,46 +250,70 @@ public static partial class WebSocketBridge
         Sessions[session.SessionId] = session;
         Log($"连接 {session.SessionId}");
 
-        await ReceiveLoop(session, linked.Token);
-        await session.StopSenderAsync();
-        CloseSession(session);
+        try { await ReceiveLoop(session, linked.Token); }
+        finally
+        {
+            try { await session.StopSenderAsync(); }
+            finally { CloseSession(session); }
+        }
     }
 
-    private static async Task ReceiveLoop(WsSession session, CancellationToken ct)
+    internal static async Task ReceiveLoop(WsSession session, CancellationToken ct)
     {
-        var buffer = new byte[16384];
-        var ws     = session.Socket;
+        // 心跳和普通操作直接落在小缓冲中。只有长消息才租用大数组，处理完立即归还。
+        var small = new byte[256];
+        var buffer = small;
+        var ws = session.Socket;
         try
         {
             while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
             {
-                var payload = new ArrayBufferWriter<byte>(16_384);
-                WebSocketReceiveResult result;
+                var length = 0;
+                ValueWebSocketReceiveResult result;
                 do
                 {
-                    result = await ws.ReceiveAsync(buffer, ct);
+                    if (length == buffer.Length && length < MaxInboundMessageBytes)
+                    {
+                        var larger = ArrayPool<byte>.Shared.Rent(Math.Max(4096, length * 2));
+                        buffer.AsSpan(0, length).CopyTo(larger);
+                        if (buffer != small) ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+                        buffer = larger;
+                    }
+                    // 刚好触及上限仍允许一个空结束帧；多出一个字节即关闭。
+                    var target = length == MaxInboundMessageBytes
+                        ? small.AsMemory(0, 1)
+                        : buffer.AsMemory(length, Math.Min(buffer.Length, MaxInboundMessageBytes) - length);
+                    result = await ws.ReceiveAsync(target, ct);
                     if (result.MessageType == WebSocketMessageType.Close)
                     {
                         if (ws.State is WebSocketState.Open or WebSocketState.CloseReceived)
                             await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
                         return;
                     }
-                    buffer.AsSpan(0, result.Count).CopyTo(payload.GetSpan(result.Count));
-                    payload.Advance(result.Count);
-                    if (payload.WrittenCount > MaxInboundMessageBytes)
+                    length += result.Count;
+                    if (length > MaxInboundMessageBytes)
                     {
-                        await ws.CloseAsync(WebSocketCloseStatus.MessageTooBig, "消息体过大", CancellationToken.None);
+                        await ws.CloseOutputAsync(WebSocketCloseStatus.MessageTooBig, "消息体过大", ct);
                         return;
                     }
                 } while (!result.EndOfMessage);
 
                 // 单连接按接收顺序路由；游戏动作进入房间队列后会立即返回，
                 // 无需再为每条消息创建可能乱序的独立线程池任务。
-                Route(session.SessionId, Encoding.UTF8.GetString(payload.WrittenSpan));
+                Route(session, buffer.AsSpan(0, length));
+                if (buffer != small)
+                {
+                    ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+                    buffer = small;
+                }
             }
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { LogErr($"接收 {session.SessionId}: {ex.Message}"); }
+        finally
+        {
+            if (buffer != small) ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
     }
 
     private static void CloseSession(WsSession session)
@@ -326,14 +353,23 @@ public static partial class WebSocketBridge
     }
 
     // ── 消息路由 ──────────────────────────────────────────────────────────
-    private static void Route(string sessionId, string json)
+    internal static void Route(WsSession session, ReadOnlySpan<byte> json)
     {
-        if (!Sessions.TryGetValue(sessionId, out var session) || session.IsSuperseded) return;
+        if (session.IsSuperseded) return;
         session.MarkSeen();
 
         Dictionary<string, JsonElement>? msg;
-        try { msg = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json, JsonOpts); }
-        catch { LogErr($"JSON 解析失败，长度 {json.Length}"); return; }
+        try
+        {
+            // 客户端心跳是高频固定格式。额外字段、重复键和旧格式仍走原有路由。
+            if (TryReadPing(json, out var id))
+            {
+                OnPing(session, id);
+                return;
+            }
+            msg = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json, JsonOpts);
+        }
+        catch (JsonException) { LogErr($"JSON 解析失败，长度 {json.Length}"); return; }
 
         if (msg is null) return;
         var proto = Str(msg, "proto");
@@ -351,23 +387,24 @@ public static partial class WebSocketBridge
             return;
         }
 
-        var allowed = proto == "MsgPing"
-            ? session.TryConsumeRateLimit("ping", capacity: 6, refillPerSecond: 0.5)
-            : session.TryConsumeRateLimit("messages", capacity: 120, refillPerSecond: 40);
-        if (!allowed)
+        if (proto == "MsgPing")
+        {
+            OnPing(session, Str(msg, "id"));
+            return;
+        }
+        if (!session.TryConsumeRateLimit("messages", capacity: 120, refillPerSecond: 40))
         {
             LatencyDiagnostics.RecordMetric("WebSocket 入口限流", 1, "条");
             return;
         }
 
-        if (ProtocolLogEnabled && proto != "MsgPing")
+        if (ProtocolLogEnabled)
             Log($"← {proto,-20} ({session.Account ?? session.SessionId[..8]})");
 
         switch (proto)
         {
             case "MsgTournament": _ = OnTournamentAsync(session, msg); break;
             case "MsgSecret":      OnSecret(session, msg);      break;
-            case "MsgPing":        OnPing(session, msg);         break;
             case "MsgNetworkDiagnostics": OnNetworkDiagnostics(session, msg); break;
             case "MsgLogin":       OnLogin(session, msg);        break;
             case "MsgAddAccount":  OnAddAccount(session, msg);   break;
@@ -490,24 +527,45 @@ public static partial class WebSocketBridge
 
     // ── 协议处理器 ────────────────────────────────────────────────────────
 
+    private static readonly object LegacySecret = CreateSecretReply(false);
+    private static readonly object DeltaSecret = CreateSecretReply(true);
+    private static object CreateSecretReply(bool stateDeltaEnabled)
+        => new { proto = "MsgSecret", Secret = "", result = true, vesion = "0.999", stateDeltaEnabled };
+
     private static void OnSecret(WsSession s, Dictionary<string, JsonElement> msg)
     {
         // 版本校验（目前全部放行，可在此处比对版本号）
         s.SupportsFriendReceipt = Bool(msg, "supportsFriendReceipt");
         s.SupportsDeltaSnapshots = Bool(msg, "supportsStateDelta");
         s.SupportsOpeningPreparation = Bool(msg, "supportsOpeningPreparation");
-        Send(s.SessionId, new
-        {
-            proto = "MsgSecret",
-            Secret = "",
-            result = true,
-            vesion = "0.999",
-            stateDeltaEnabled = s.SupportsDeltaSnapshots,
-        });
+        EnqueueForSession(s, s.SupportsDeltaSnapshots ? DeltaSecret : LegacySecret);
     }
 
-    private static void OnPing(WsSession s, IReadOnlyDictionary<string, JsonElement> msg)
-        => Send(s.SessionId, new { proto = "MsgPing", id = Str(msg, "id") });
+    private static bool TryReadPing(ReadOnlySpan<byte> json, out string? id)
+    {
+        id = null;
+        if (!json.StartsWith("{\"proto\":\"MsgPing\",\"id\":"u8)) return false;
+        var reader = new Utf8JsonReader(json);
+        // 前缀已限定开头的对象、两个键名和协议名，仍需验证整个 JSON 和字符串转义。
+        for (var i = 0; i < 5; i++)
+            if (!reader.Read()) return false;
+        if (reader.TokenType != JsonTokenType.String) return false;
+        id = reader.GetString();
+        return reader.Read() && reader.TokenType == JsonTokenType.EndObject && !reader.Read();
+    }
+
+    private sealed record PingReply(string proto, string? id);
+
+    private static void OnPing(WsSession session, string? id)
+    {
+        if (!session.TryConsumeRateLimit("ping", capacity: 6, refillPerSecond: 0.5))
+        {
+            LatencyDiagnostics.RecordMetric("WebSocket 入口限流", 1, "条");
+            return;
+        }
+        if (!session.Enqueue(new PingReply("MsgPing", id), null, WsSession.OutboundPriority.Critical))
+            session.Socket.Abort();
+    }
 
     private static string DiagnosticHost(string? host) => host?.Trim().ToLowerInvariant() switch
     {
@@ -1260,13 +1318,38 @@ public static partial class WebSocketBridge
             || !session.TryConsumeRateLimit("lobby-activity", capacity: 3, refillPerSecond: 0.5))
             return;
 
+        Send(session.SessionId, GetLobbyActivity());
+    }
+
+    // 大厅每五秒轮询一次，统计只含各模式人数。短时间内共享一次全服扫描和编码，
+    // 登录权限及限流仍逐连接检查，匹配和建房决策始终读取实时状态。
+    private sealed record LobbyActivity(long CreatedAt, object Packet);
+    private static LobbyActivity? _lobbyActivity;
+    private static readonly object LobbyActivityGate = new();
+
+    internal static object GetLobbyActivity()
+    {
+        var cached = Volatile.Read(ref _lobbyActivity);
+        if (cached is not null && Environment.TickCount64 - cached.CreatedAt < 250) return cached.Packet;
+        lock (LobbyActivityGate)
+        {
+            cached = _lobbyActivity;
+            if (cached is not null && Environment.TickCount64 - cached.CreatedAt < 250) return cached.Packet;
+            var packet = BuildLobbyActivity();
+            Volatile.Write(ref _lobbyActivity, new LobbyActivity(Environment.TickCount64, packet));
+            return packet;
+        }
+    }
+
+    private static object BuildLobbyActivity()
+    {
         var rooms = GameRoomManager.CountActiveRoomsByMatchKind();
         var waiting = SnapshotCurrentAccountSessions()
             .Where(player => player.IsMatching && player.Socket.State == WebSocketState.Open)
             .GroupBy(player => player.MatchQueueKind)
             .ToDictionary(group => group.Key, group => group.Count());
 
-        Send(session.SessionId, new
+        return new
         {
             proto = "MsgLobbyActivity",
             modes = new
@@ -1293,7 +1376,7 @@ public static partial class WebSocketBridge
                     matching = waiting.GetValueOrDefault("hex"),
                 },
             },
-        });
+        };
     }
 
     private static void OnEnterMatch(WsSession s, Dictionary<string, JsonElement> msg)
@@ -6709,20 +6792,21 @@ public static partial class WebSocketBridge
         if (s.Socket.State != WebSocketState.Open) return;
         var totalStartedAt = LatencyDiagnostics.Start();
         var serializeStartedAt = totalStartedAt;
-        var encoded = SnapshotWireCodec.Encode(
-            message.Data,
-            s.SupportsDeltaSnapshots,
-            s.SnapshotBaseline,
-            s.SnapshotBaselineTick,
-            s.SnapshotDeltasSinceFull);
-        var bytes = encoded.Bytes;
-        LatencyDiagnostics.Observe("WebSocket 序列化", serializeStartedAt, $"会话={s.SessionId[..8]}，字节={bytes.Length}");
+        var encoded = message.IsStateSnapshot
+            ? SnapshotWireCodec.Encode(message.Data, s.SupportsDeltaSnapshots, s.SnapshotBaseline,
+                s.SnapshotBaselineTick, s.SnapshotDeltasSinceFull)
+            : null;
+        // 带请求编号的心跳回包不会被第二个连接复用，无需写入全局弱表。
+        var bytes = encoded?.Bytes ?? (message.Data is PingReply reply
+            ? JsonSerializer.SerializeToUtf8Bytes(reply)
+            : SnapshotWireCodec.EncodeNotification(message.Data));
+        LatencyDiagnostics.ObserveSocket("WebSocket 序列化", serializeStartedAt, s.SessionId, bytes.Length);
         LatencyDiagnostics.RecordMetric("WebSocket 消息大小", bytes.Length / 1024d, "KB");
         try
         {
             using var sendTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await s.Socket.SendAsync(bytes, WebSocketMessageType.Text, true, sendTimeout.Token);
-            s.CommitSnapshotBaseline(encoded);
+            await s.Socket.SendAsync(bytes.AsMemory(), WebSocketMessageType.Text, true, sendTimeout.Token);
+            if (encoded is not null) s.CommitSnapshotBaseline(encoded);
         }
         catch (OperationCanceledException)
         {
@@ -6730,7 +6814,7 @@ public static partial class WebSocketBridge
             s.Socket.Abort();
         }
         catch (Exception ex) { LogErr($"Send {s.SessionId}: {ex.Message}"); }
-        LatencyDiagnostics.Observe("WebSocket 发送总耗时", totalStartedAt, $"会话={s.SessionId[..8]}，字节={bytes.Length}");
+        LatencyDiagnostics.ObserveSocket("WebSocket 发送总耗时", totalStartedAt, s.SessionId, bytes.Length);
     }
 
     private static bool ReadBooleanEnvironment(string name)

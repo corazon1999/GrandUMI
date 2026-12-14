@@ -7,8 +7,13 @@ public readonly record struct MatchLogAppendReceipt(long Seq, bool Queued);
 
 public static class MatchLogRecorder
 {
-    private static readonly Dictionary<string, long> Sequences = new();
-    private static readonly object LockObj = new();
+    // 同一房间从分配序号到入队始终持有同一把锁。终局等待物理刷新时，
+    // 其余分片的房间仍能提交快照，不必争抢全服唯一的日志锁。
+    private static readonly Dictionary<string, long>[] SequenceShards =
+        Enumerable.Range(0, 256).Select(_ => new Dictionary<string, long>(StringComparer.Ordinal)).ToArray();
+
+    private static Dictionary<string, long> GetSequences(string matchId)
+        => SequenceShards[(uint)StringComparer.Ordinal.GetHashCode(matchId) % SequenceShards.Length];
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -47,10 +52,11 @@ public static class MatchLogRecorder
 
     internal static string OpenAt(string matchId, string path)
     {
-        lock (LockObj)
+        var sequences = GetSequences(matchId);
+        lock (sequences)
         {
             Writer.Open(matchId, path, append: false);
-            Sequences[matchId] = 0;
+            sequences[matchId] = 0;
         }
         return path;
     }
@@ -68,10 +74,11 @@ public static class MatchLogRecorder
             try { startSeq = File.ReadLines(existing).LongCount(); } catch { }
         }
 
-        lock (LockObj)
+        var sequences = GetSequences(matchId);
+        lock (sequences)
         {
             Writer.Open(matchId, path, append: true);
-            Sequences[matchId] = startSeq;
+            sequences[matchId] = startSeq;
         }
         return path;
     }
@@ -119,12 +126,13 @@ public static class MatchLogRecorder
         int? actor,
         object? payload)
     {
-        lock (LockObj)
+        var sequences = GetSequences(matchId);
+        lock (sequences)
         {
-            if (!Sequences.TryGetValue(matchId, out var current))
+            if (!sequences.TryGetValue(matchId, out var current))
                 return new MatchLogAppendReceipt(0, false);
             var seq = current + 1;
-            Sequences[matchId] = seq;
+            sequences[matchId] = seq;
 
             // 在游戏线程只捕获标量与不可变快照；JSON 序列化和文件 I/O 留给后台线程。
             var entry = new
@@ -142,13 +150,13 @@ public static class MatchLogRecorder
             };
 
             // 序号分配与入队必须处于同一临界区；否则并发的开局续延可能让 seq=2
-            // 比 seq=1 更早进入 Channel，破坏 append-only 日志的物理顺序。
+            // 比 seq=1 更早进入队列，破坏只追加日志的物理顺序。
             var queued = Writer.Append(matchId, entry);
             return new MatchLogAppendReceipt(seq, queued);
         }
     }
 
-    /// <summary>checkpoint 等关键行在容量饱和时等待入队，并保持与普通事件同一序号/Channel 顺序。</summary>
+    /// <summary>检查点等关键行在容量饱和时等待入队，并保持与普通事件相同的序号和队列顺序。</summary>
     public static MatchLogAppendReceipt AppendRequired(
         string matchId,
         GameState state,
@@ -156,9 +164,10 @@ public static class MatchLogRecorder
         int? actor,
         object? payload)
     {
-        lock (LockObj)
+        var sequences = GetSequences(matchId);
+        lock (sequences)
         {
-            if (!Sequences.TryGetValue(matchId, out var current))
+            if (!sequences.TryGetValue(matchId, out var current))
                 return new MatchLogAppendReceipt(0, false);
             var seq = current + 1;
             var entry = new
@@ -175,7 +184,7 @@ public static class MatchLogRecorder
                 payload = payload ?? new { },
             };
             Writer.AppendRequired(matchId, entry);
-            Sequences[matchId] = seq;
+            sequences[matchId] = seq;
             return new MatchLogAppendReceipt(seq, true);
         }
     }
@@ -191,9 +200,10 @@ public static class MatchLogRecorder
         int? actor,
         object? payload)
     {
-        lock (LockObj)
+        var sequences = GetSequences(matchId);
+        lock (sequences)
         {
-            if (!Sequences.TryGetValue(matchId, out var current))
+            if (!sequences.TryGetValue(matchId, out var current))
                 return new MatchLogAppendReceipt(0, false);
             var seq = current + 1;
             var entry = new
@@ -212,29 +222,22 @@ public static class MatchLogRecorder
             if (DurableFailureInjector?.Invoke(matchId, kind) is { } injected)
                 throw injected;
             Writer.AppendDurable(matchId, entry);
-            Sequences[matchId] = seq;
+            sequences[matchId] = seq;
             return new MatchLogAppendReceipt(seq, true);
         }
     }
 
     /// <summary>关闭前会等待该房间已经入队的日志全部落盘。</summary>
     public static void Close(string matchId)
-    {
-        Task completion;
-        lock (LockObj)
-        {
-            completion = Writer.CloseDeferred(matchId);
-            Sequences.Remove(matchId);
-        }
-        completion.GetAwaiter().GetResult();
-    }
+        => CloseDeferred(matchId).GetAwaiter().GetResult();
 
     public static Task CloseDeferred(string matchId)
     {
-        lock (LockObj)
+        var sequences = GetSequences(matchId);
+        lock (sequences)
         {
             var completion = Writer.CloseDeferred(matchId);
-            Sequences.Remove(matchId);
+            sequences.Remove(matchId);
             return completion;
         }
     }

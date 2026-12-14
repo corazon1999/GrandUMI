@@ -1,5 +1,5 @@
 using System.Text.Json;
-using System.Threading.Channels;
+using System.Collections.Concurrent;
 using GrandUMI.Diagnostics;
 
 namespace GrandUMI.Game.Logging;
@@ -14,7 +14,7 @@ internal sealed class AsyncJsonlWriter
     private const int MaxBatchSize = 256;
     private const int DefaultCapacity = 16_384;
 
-    private readonly Channel<Command> _queue;
+    private readonly BlockingCollection<Command> _queue;
     private readonly Dictionary<string, StreamWriter> _writers = new();
     private readonly JsonSerializerOptions? _jsonOptions;
     private readonly Task _worker;
@@ -27,14 +27,11 @@ internal sealed class AsyncJsonlWriter
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, MaxBatchSize);
         _jsonOptions = jsonOptions;
-        _queue = Channel.CreateBounded<Command>(new BoundedChannelOptions(capacity)
-        {
-            SingleReader = true,
-            SingleWriter = false,
-            AllowSynchronousContinuations = false,
-            FullMode = BoundedChannelFullMode.Wait,
-        });
-        _worker = Task.Run(ProcessLoopAsync);
+        // 房间必须同步等待关键写入确认。单写者独占一个后台线程，避免大量结算同时
+        // 占住线程池时，写盘任务也在同一线程池排队。所有房间共享这一条有界 FIFO。
+        _queue = new BlockingCollection<Command>(capacity);
+        _worker = Task.Factory.StartNew(ProcessLoop, CancellationToken.None,
+            TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     public int QueueDepth => Math.Max(0, Volatile.Read(ref _queueDepth));
@@ -45,7 +42,7 @@ internal sealed class AsyncJsonlWriter
     {
         ThrowIfStopped();
         EnqueueRequired(new OpenCommand(key, path, append));
-        // 打开命令与后续 Append 由同一 Channel 保序；房间创建线程无需等待磁盘真正打开。
+        // 打开命令与后续 Append 由同一队列保序；房间创建线程无需等待磁盘真正打开。
         // 否则数百房间同时创建时会占满线程池，连健康检查也无法及时执行。
     }
 
@@ -74,11 +71,15 @@ internal sealed class AsyncJsonlWriter
         if (Volatile.Read(ref _stopped) != 0) return false;
         var depth = Interlocked.Increment(ref _queueDepth);
         RecordQueueDepth(depth);
-        if (_queue.Writer.TryWrite(new AppendCommand(key, entry)))
+        try
         {
-            LatencyDiagnostics.RecordMetric("JSONL 日志队列深度", depth, "条");
-            return true;
+            if (_queue.TryAdd(new AppendCommand(key, entry)))
+            {
+                LatencyDiagnostics.RecordMetric("JSONL 日志队列深度", depth, "条");
+                return true;
+            }
         }
+        catch (InvalidOperationException) when (Volatile.Read(ref _stopped) != 0) { }
 
         Interlocked.Decrement(ref _queueDepth);
         Interlocked.Increment(ref _droppedEntries);
@@ -125,7 +126,7 @@ internal sealed class AsyncJsonlWriter
     public void Shutdown()
     {
         if (Interlocked.Exchange(ref _stopped, 1) != 0) return;
-        _queue.Writer.TryComplete();
+        _queue.CompleteAdding();
         _worker.GetAwaiter().GetResult();
     }
 
@@ -136,7 +137,7 @@ internal sealed class AsyncJsonlWriter
         RecordQueueDepth(Volatile.Read(ref _queueDepth));
         try
         {
-            _queue.Writer.WriteAsync(command).AsTask().GetAwaiter().GetResult();
+            _queue.Add(command);
         }
         catch
         {
@@ -145,28 +146,29 @@ internal sealed class AsyncJsonlWriter
         }
     }
 
-    private async Task ProcessLoopAsync()
+    private void ProcessLoop()
     {
         try
         {
-            while (await _queue.Reader.WaitToReadAsync())
+            var batch = new List<Command>(MaxBatchSize);
+            foreach (var first in _queue.GetConsumingEnumerable())
             {
-                var batch = new List<Command>(MaxBatchSize);
-                if (!_queue.Reader.TryRead(out var first)) continue;
                 Interlocked.Decrement(ref _queueDepth);
                 batch.Add(first);
 
-                // 只有普通追加才等待合并；打开/关闭文件不人为增加房间创建和清理延迟。
-                if (first is AppendCommand)
-                    await Task.Delay(BatchDelayMs);
-
-                while (batch.Count < MaxBatchSize && _queue.Reader.TryRead(out var command))
+                // 普通记录最多等待一个批次。关键写入、打开和关闭到达时立即结束等待。
+                var deadline = Environment.TickCount64 + BatchDelayMs;
+                var wait = first is AppendCommand ? BatchDelayMs : 0;
+                while (batch.Count < MaxBatchSize && _queue.TryTake(out var command, wait))
                 {
                     Interlocked.Decrement(ref _queueDepth);
                     batch.Add(command);
+                    wait = wait > 0 && command is AppendCommand
+                        ? (int)Math.Max(0, deadline - Environment.TickCount64) : 0;
                 }
 
                 ProcessBatch(batch);
+                batch.Clear();
             }
         }
         catch (Exception ex)
@@ -175,7 +177,7 @@ internal sealed class AsyncJsonlWriter
         }
         finally
         {
-            while (_queue.Reader.TryRead(out var command))
+            while (_queue.TryTake(out var command))
             {
                 Interlocked.Decrement(ref _queueDepth);
                 ProcessBatch(new[] { command });

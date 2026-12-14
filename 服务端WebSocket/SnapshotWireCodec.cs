@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -13,7 +14,9 @@ public static class SnapshotWireCodec
 {
     private const int FullSnapshotInterval = 32;
     private const double MinimumSavingRatio = 0.90;
-    private static readonly ConditionalWeakTable<object, PreparedPayload> PayloadCache = new();
+    // 同一视角的观战广播会同时命中多个发送线程。弱表的工厂可能并发调用，只让胜出的项执行编码。
+    private static readonly ConditionalWeakTable<object, Lazy<PreparedPayload>> PayloadCache = new();
+    private static readonly ConditionalWeakTable<object, Lazy<byte[]>> NotificationCache = new();
     private static readonly HashSet<string> ForceFullActions = new(StringComparer.Ordinal)
     {
         "GameStart", "Resync", "SpectateJoin",
@@ -27,6 +30,10 @@ public static class SnapshotWireCodec
         int Tick,
         int DeltasSinceFull);
 
+    // 入队时已区分对局快照和普通通知。广播通知只需要线上的字节，不必再解析为 JSON 树。
+    internal static byte[] EncodeNotification(object data)
+        => NotificationCache.GetValue(data, static value => new(() => JsonSerializer.SerializeToUtf8Bytes(value))).Value;
+
     /// <summary>编码一条消息；调用方只应在 SendAsync 成功后提交返回的新基线。</summary>
     public static EncodedPayload Encode(
         object data,
@@ -35,31 +42,21 @@ public static class SnapshotWireCodec
         int baselineTick,
         int deltasSinceFull)
     {
-        var prepared = PayloadCache.GetValue(data, static value => Prepare(value));
-        if (!prepared.IsStateSnapshot)
-            return new EncodedPayload(prepared.FullBytes, false, false, null, -1, deltasSinceFull);
+        var prepared = PayloadCache.GetValue(data, static value => new(() => Prepare(value))).Value;
+        if (!prepared.Full.IsStateSnapshot)
+            return prepared.Full with { DeltasSinceFull = deltasSinceFull };
 
         var mustSendFull = !supportsDelta
             || baseline is null
             || baselineTick < 0
-            || prepared.Tick <= baselineTick
+            || prepared.Full.Tick <= baselineTick
             || deltasSinceFull >= FullSnapshotInterval
-            || ForceFullActions.Contains(prepared.LastAction);
+            || prepared.ForceFull;
 
         if (mustSendFull)
-            return Full(prepared);
+            return prepared.Full;
 
-        var deltaBytes = BuildDelta(baseline.GetValueOrDefault(), baselineTick, prepared.Root, prepared.Tick);
-        if (deltaBytes.Length >= prepared.FullBytes.Length * MinimumSavingRatio)
-            return Full(prepared);
-
-        return new EncodedPayload(
-            deltaBytes,
-            true,
-            true,
-            prepared.Root,
-            prepared.Tick,
-            deltasSinceFull + 1);
+        return prepared.GetDelta(baseline.GetValueOrDefault(), baselineTick, deltasSinceFull + 1);
     }
 
     /// <summary>按与前端相同的规则重建增量，供跨协议回归测试验证逐字段等价。</summary>
@@ -87,19 +84,15 @@ public static class SnapshotWireCodec
         return JsonSerializer.SerializeToElement(root);
     }
 
-    private static EncodedPayload Full(PreparedPayload prepared)
-        => new(prepared.FullBytes, true, false, prepared.Root, prepared.Tick, 0);
-
     private static PreparedPayload Prepare(object data)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(data);
-        using var document = JsonDocument.Parse(bytes);
-        var root = document.RootElement.Clone();
+        var root = JsonElement.Parse(bytes);
         var isState = root.ValueKind == JsonValueKind.Object
             && root.TryGetProperty("proto", out var proto)
             && string.Equals(proto.GetString(), "MsgGameState", StringComparison.Ordinal);
         if (!isState)
-            return new PreparedPayload(bytes, root, false, -1, "");
+            return new PreparedPayload(new EncodedPayload(bytes, false, false, null, -1, 0), true);
 
         var tick = root.TryGetProperty("tick", out var tickElement) && tickElement.TryGetInt32(out var parsedTick)
             ? parsedTick
@@ -107,7 +100,8 @@ public static class SnapshotWireCodec
         var lastAction = root.TryGetProperty("lastAction", out var actionElement)
             ? actionElement.GetString() ?? ""
             : "";
-        return new PreparedPayload(bytes, root, true, tick, lastAction);
+        return new PreparedPayload(new EncodedPayload(bytes, true, false, root, tick, 0),
+            ForceFullActions.Contains(lastAction));
     }
 
     private static byte[] BuildDelta(JsonElement baseline, int baselineTick, JsonElement current, int currentTick)
@@ -133,7 +127,7 @@ public static class SnapshotWireCodec
             {
                 var changedPlayerProperties = property.Value.EnumerateObject()
                     .Where(item => !previous.TryGetProperty(item.Name, out var oldValue)
-                        || !JsonElement.DeepEquals(item.Value, oldValue))
+                        || !SameValue(item.Value, oldValue))
                     .ToArray();
                 if (changedPlayerProperties.Length == 0) continue;
 
@@ -148,7 +142,7 @@ public static class SnapshotWireCodec
                 continue;
             }
 
-            if (hadPrevious && JsonElement.DeepEquals(property.Value, previous)) continue;
+            if (hadPrevious && SameValue(property.Value, previous)) continue;
             writer.WritePropertyName(property.Name);
             property.Value.WriteTo(writer);
         }
@@ -159,10 +153,53 @@ public static class SnapshotWireCodec
         return buffer.WrittenSpan.ToArray();
     }
 
-    private sealed record PreparedPayload(
-        byte[] FullBytes,
-        JsonElement Root,
-        bool IsStateSnapshot,
-        int Tick,
-        string LastAction);
+    // 未变化的牌组、场面和历史通常逐字节相同。字节不同仍需按 JSON 语义比较。
+    private static bool SameValue(JsonElement left, JsonElement right)
+        => (left.ValueKind is JsonValueKind.Array or JsonValueKind.Object &&
+            JsonMarshal.GetRawUtf8Value(left).SequenceEqual(JsonMarshal.GetRawUtf8Value(right)))
+            || JsonElement.DeepEquals(left, right);
+
+    private sealed class PreparedPayload(EncodedPayload full, bool forceFull)
+    {
+        public EncodedPayload Full { get; } = full;
+        public bool ForceFull { get; } = forceFull;
+
+        // 每个目标帧只保留最近一种基线，不按连接累积，也不持有上一个 PreparedPayload。
+        // Span 的 == 要求底层地址和长度相同。仅 tick 相同不足以复用，尤其是切换观战视角时。
+        private sealed record Delta(JsonElement Baseline, int Tick, EncodedPayload Result)
+        {
+            public bool Matches(JsonElement baseline, int tick)
+                => Tick == tick && JsonMarshal.GetRawUtf8Value(Baseline) == JsonMarshal.GetRawUtf8Value(baseline);
+        }
+        private Delta? _delta;
+
+        public EncodedPayload GetDelta(JsonElement baseline, int baselineTick, int count)
+        {
+            var cached = Volatile.Read(ref _delta);
+            if (cached is null || !cached.Matches(baseline, baselineTick))
+                cached = PrepareDelta(baseline, baselineTick, count);
+
+            // 断线恢复或周期性全量帧可能令同基线的连接计数不同。只复用字节，不覆盖各自的计数。
+            var result = cached.Result;
+            return !result.IsDelta || result.DeltasSinceFull == count
+                ? result : result with { DeltasSinceFull = count };
+        }
+
+        private Delta PrepareDelta(JsonElement baseline, int baselineTick, int count)
+        {
+            lock (this)
+            {
+                if (_delta is { } existing && existing.Matches(baseline, baselineTick))
+                    return existing;
+
+                var bytes = BuildDelta(baseline, baselineTick, Full.NewBaseline!.Value, Full.Tick);
+                var result = bytes.Length >= Full.Bytes.Length * MinimumSavingRatio
+                    ? Full : Full with { Bytes = bytes, IsDelta = true, DeltasSinceFull = count };
+                // Parse 返回的独立元素调用 Clone 不复制；外部临时文档则需独立保存。
+                var delta = new Delta(baseline.Clone(), baselineTick, result);
+                Volatile.Write(ref _delta, delta);
+                return delta;
+            }
+        }
+    }
 }

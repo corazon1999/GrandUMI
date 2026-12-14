@@ -27,12 +27,24 @@ public static class LatencyDiagnostics
 
     public static void Observe(string stage, long startedAt, string detail = "")
     {
-        var elapsedMs = ElapsedMs(startedAt);
-        var series = RecordValue(stage, elapsedMs, "ms");
-        if (elapsedMs < SlowThresholdMs || !series.TryTakeSlowSample()) return;
-
+        if (!ObserveSlowSample(stage, startedAt, out var elapsedMs)) return;
         var suffix = string.IsNullOrWhiteSpace(detail) ? "" : $"，{detail}";
         Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [延迟] {stage} {elapsedMs:F1}ms{suffix}");
+    }
+
+    // 所有消息都计入直方图，仅慢样本分配诊断字符串。
+    internal static void ObserveSocket(string stage, long startedAt, string sessionId, int size, long? merged = null)
+    {
+        if (!ObserveSlowSample(stage, startedAt, out var elapsedMs)) return;
+        var detail = merged.HasValue ? $"入队深度={size}，已合并={merged}" : $"字节={size}";
+        Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [延迟] {stage} {elapsedMs:F1}ms，会话={sessionId[..8]}，{detail}");
+    }
+
+    private static bool ObserveSlowSample(string stage, long startedAt, out double elapsedMs)
+    {
+        elapsedMs = ElapsedMs(startedAt);
+        var series = RecordValue(stage, elapsedMs, "ms");
+        return elapsedMs >= SlowThresholdMs && series.TryTakeSlowSample();
     }
 
     /// <summary>记录队列深度、消息体积等非耗时指标，并纳入周期分位数摘要。</summary>

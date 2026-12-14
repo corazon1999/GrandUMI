@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Reflection;
+using System.Text.Json;
 using Xunit;
 
 namespace GrandUMI.Tests;
@@ -41,6 +42,33 @@ public sealed class AuthoritativeOnlineSessionTests : IDisposable
     private readonly List<WsSession> _sessions = [];
     private readonly HashSet<string> _clientInstanceIds = new(StringComparer.Ordinal);
     private readonly long _initialSupersededSessionTotal = WebSocketBridge.SupersededSessionTotal;
+
+    [Fact]
+    public async Task 大厅轮询复用公开统计_下一周期排除已被替换的匹配会话()
+    {
+        var account = Unique("activity");
+        var player = AddSession();
+        player.MatchQueueKind = "hex";
+        player.IsMatching = true;
+        Assert.True(Bind(player, account, Unique("client"), false, out _));
+        await Task.Delay(300);
+        var report = WebSocketBridge.GetLobbyActivity();
+        var copies = new byte[100][];
+        Parallel.For(0, copies.Length, i => copies[i] = SnapshotWireCodec.EncodeNotification(report));
+        Assert.All(copies, bytes => Assert.Same(copies[0], bytes));
+        Assert.DoesNotContain(account, JsonElement.Parse(copies[0]).ToString());
+        int Matching(object data) => JsonSerializer.SerializeToElement(data)
+            .GetProperty("modes").GetProperty("hex").GetProperty("matching").GetInt32();
+        var before = Matching(report);
+        Assert.True(before >= 1);
+
+        Assert.True(Bind(AddSession(), account, Unique("new-client"), false, out var old));
+        Assert.Same(player, old);
+        await Task.Delay(300);
+        var refreshed = WebSocketBridge.GetLobbyActivity();
+        Assert.Same(refreshed, WebSocketBridge.GetLobbyActivity());
+        Assert.Equal(before - 1, Matching(refreshed));
+    }
 
     [Fact]
     public void 同账号重复登录_旧会话立即失权且在线人数只统计唯一账号()

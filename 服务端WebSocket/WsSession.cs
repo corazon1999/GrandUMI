@@ -122,7 +122,7 @@ public class WsSession
         {
             if (_sender is not null) return;
             _sender = sender;
-            _senderLoop = Task.Run(SenderLoopAsync);
+            _senderLoop = SenderLoopAsync();
         }
     }
 
@@ -260,8 +260,8 @@ public class WsSession
             var sent = true;
             try
             {
-                LatencyDiagnostics.Observe("WebSocket 发送队列", message.EnqueuedAt,
-                    $"会话={SessionId[..8]}，入队深度={message.QueueDepth}，已合并={MergedStateCount}");
+                LatencyDiagnostics.ObserveSocket("WebSocket 发送队列", message.EnqueuedAt,
+                    SessionId, message.QueueDepth, MergedStateCount);
                 LatencyDiagnostics.RecordMetric("WebSocket 发送队列深度", message.QueueDepth, "条");
                 await _sender!(message);
             }

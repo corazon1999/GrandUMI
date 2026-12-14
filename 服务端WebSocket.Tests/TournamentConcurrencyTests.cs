@@ -43,8 +43,6 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
         var sessions = (ConcurrentDictionary<string, WsSession>)BridgeField("Sessions").GetValue(null)!;
         var accounts = (ConcurrentDictionary<string, string>)BridgeField("AccountIndex").GetValue(null)!;
         var opponents = (ConcurrentDictionary<string, string>)BridgeField("GameOpponent").GetValue(null)!;
-        var route = typeof(WebSocketBridge).GetMethod("Route", BindingFlags.NonPublic | BindingFlags.Static)!
-            .CreateDelegate<Action<string, string>>();
         var captures = new Dictionary<string, WsSession>(StringComparer.Ordinal);
         var responses = new ConcurrentDictionary<string, TaskCompletionSource<JsonElement>>();
         var openingNotices = new ConcurrentDictionary<string, byte>();
@@ -124,12 +122,12 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
                 var key = requestId ?? Guid.NewGuid().ToString("N");
                 var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
                 Assert.True(responses.TryAdd(key, completion));
-                var message = JsonSerializer.Serialize(new
+                var message = JsonSerializer.SerializeToUtf8Bytes(new
                 {
                     proto = "MsgTournament", action, id = tournamentId, revision, tableId, requestId = key,
                     compactResponse = compact, knownRoundCount, deckName = deck.Name, confirmCheckin = true, confirmStart = true,
                 });
-                route(captures[account].SessionId, message);
+                WebSocketBridge.Route(captures[account], message);
                 return completion.Task.WaitAsync(TimeSpan.FromSeconds(20));
             }
 
