@@ -40,7 +40,7 @@ public sealed class HexExpansionEffectsTests
         var eligible = Card("HEX-COST-3", CardKind.Character, cost: 3);
         state.Players[1].Characters.AddRange([below, eligible]);
 
-        var resolving = HexRules.OnLifeAddedAsync(engine, 0, 1, allowCriticalHeal: false);
+        var resolving = TestScene.Track(engine, HexRules.OnLifeAddedAsync(engine, 0, 1, allowCriticalHeal: false));
         var prompt = await WaitForPrompt(engine, "HexDeathOrLifeKO");
 
         Assert.Equal([eligible.Id.ToString()], prompt.ValidChoices);
@@ -76,11 +76,11 @@ public sealed class HexExpansionEffectsTests
         var target = Card("HEX-ONIGASHIMA-TARGET", CardKind.Character, power: 5000);
         state.Players[1].Characters.Add(target);
 
-        var resolving = HexRules.OnGameEventAsync(
+        var resolving = TestScene.Track(engine, HexRules.OnGameEventAsync(
             state,
             EffectTrigger.OnDonReturnedToDeck,
             engine.Prompts,
-            new Dictionary<string, object?> { ["owner"] = 0, ["count"] = 2 });
+            new Dictionary<string, object?> { ["owner"] = 0, ["count"] = 2 }));
         var prompt = await WaitForPrompt(engine, "HexOnigashimaTarget");
         Respond(engine, prompt, target.Id.ToString());
         await resolving;
@@ -279,7 +279,7 @@ public sealed class HexExpansionEffectsTests
         var untouched = Card("HEX-SIT-UP-2", CardKind.Character);
         state.Players[0].Hand.AddRange([selected, untouched]);
 
-        var declined = HexRules.OnLifeMovedToHandByEffectAsync(engine, 0);
+        var declined = TestScene.Track(engine, HexRules.OnLifeMovedToHandByEffectAsync(engine, 0));
         var declinePrompt = await WaitForPrompt(engine, "HexSitUpLife");
         Assert.Equal(0, declinePrompt.MinChoose);
         Assert.Equal(1, declinePrompt.MaxChoose);
@@ -288,7 +288,7 @@ public sealed class HexExpansionEffectsTests
         Assert.False(state.HexState.Runtime[0].SitUpUsedThisTurn);
         Assert.Equal(2, state.Players[0].Hand.Count);
 
-        var resolving = HexRules.OnLifeMovedToHandByEffectAsync(engine, 0);
+        var resolving = TestScene.Track(engine, HexRules.OnLifeMovedToHandByEffectAsync(engine, 0));
         var prompt = await WaitForPrompt(engine, "HexSitUpLife");
         Respond(engine, prompt, selected.Id.ToString());
         await resolving;
@@ -406,6 +406,7 @@ public sealed class HexExpansionEffectsTests
         state.Players[0].Trash.AddRange(trash);
 
         var drawing = TurnEngine.DrawCardAsync(state, 0, 3, engine.Prompts);
+        var settled = TestScene.Track(engine, drawing);
         var prompt = await WaitForPrompt(engine, "HexEndlessVoidOrder");
         Assert.Equal(10, prompt.MinChoose);
         Assert.Equal(10, prompt.MaxChoose);
@@ -430,6 +431,7 @@ public sealed class HexExpansionEffectsTests
 
         var ordered = prompt.ValidChoices.Take(10).Reverse().ToArray();
         Respond(engine, prompt, ordered);
+        await settled;
         Assert.Equal(3, await drawing);
         await engine.WaitSettledAsync();
 
@@ -560,14 +562,14 @@ public sealed class HexExpansionEffectsTests
         };
         state.Players[0].CostArea.AddRange([first, second, attached]);
 
-        var resolving = HexRules.AfterEffectResolvedAsync(
+        var resolving = TestScene.Track(engine, HexRules.AfterEffectResolvedAsync(
             state,
             0,
             state.Players[0].Leader,
             EffectTrigger.ActivatedMain,
             engine.Prompts,
             alreadyCopied: false,
-            actuallyActivated: true);
+            actuallyActivated: true));
         var prompt = await WaitForPrompt(engine, "HexSwordDonRefresh");
         Assert.Equal(0, prompt.MinChoose);
         Assert.Equal(2, prompt.MaxChoose);

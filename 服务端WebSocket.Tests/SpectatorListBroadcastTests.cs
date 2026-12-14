@@ -15,6 +15,35 @@ public sealed class SpectatorListBroadcastTests
     private static readonly FieldInfo SessionsField = typeof(WebSocketBridge).GetField(
         "Sessions", BindingFlags.NonPublic | BindingFlags.Static)!;
 
+    [Fact]
+    public void 同一批入场只刷新一次名单_后续观众与其他房间独立刷新()
+    {
+        static GameRoomManager.RoomEntry CreateRoom() => new()
+        {
+            RoomId = Guid.NewGuid().ToString("N"),
+            Engine = null!,
+            PlayerSessionIds = [Guid.NewGuid().ToString(), Guid.NewGuid().ToString()],
+            PlayerAccounts = ["player-a", "player-b"],
+            PlayerDisplayNames = ["玩家甲", "玩家乙"],
+        };
+        var first = CreateRoom();
+        var second = CreateRoom();
+        var scheduled = 0;
+        Parallel.For(0, 158, _ =>
+        {
+            if (first.MarkSpectatorJoined()) Interlocked.Increment(ref scheduled);
+        });
+        Assert.Equal(1, scheduled);
+        Assert.False(second.FlushSpectatorJoins());
+        Assert.True(second.MarkSpectatorJoined());
+        Assert.True(first.FlushSpectatorJoins());
+        Assert.False(first.FlushSpectatorJoins());
+        Assert.True(second.FlushSpectatorJoins());
+        Assert.True(first.MarkSpectatorJoined());
+        Assert.True(first.FlushSpectatorJoins());
+        Assert.False(first.FlushSpectatorJoins());
+    }
+
     [Theory]
     [InlineData("secret-observer-a", true)]
     [InlineData("释迦", false)]

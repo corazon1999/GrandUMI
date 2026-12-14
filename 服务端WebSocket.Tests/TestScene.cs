@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GrandUMI.Cards;
 using GrandUMI.Effects.Dsl;
 using GrandUMI.Game;
@@ -12,6 +13,11 @@ public class TestScene
     private readonly GameState _state;
     private static bool _dbLoaded;
     private static bool _dslLoaded;
+
+    // 测试直接发起效果或抽牌时，补上实际出牌流程的任务登记。
+    // 响应选择后的普通快照要等卡牌移动结束，避免读取正在修改的牌区。
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Track")]
+    internal static extern Task Track(GameEngine engine, Task operation);
 
     public static TestScene New(string? myLeaderNumber = null, string? oppLeaderNumber = null)
     {

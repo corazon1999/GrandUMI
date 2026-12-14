@@ -164,6 +164,19 @@ public static partial class GameRoomManager
         public string?[] SpectateCodes { get; init; } = [null, null];
         public ConcurrentDictionary<string, byte> KickedSpectatorAccounts { get; } = new(StringComparer.OrdinalIgnoreCase);
         internal object SpectatorGate { get; } = new();
+        private int _spectatorJoinListPending;
+
+        // 每个房间最多挂起一次入场名单刷新。入场回执、初始快照和手牌授权仍单独发送。
+        internal bool MarkSpectatorJoined() => Interlocked.Exchange(ref _spectatorJoinListPending, 1) == 0;
+
+        internal bool FlushSpectatorJoins()
+        {
+            // 先取走标记，再读取名单。广播期间新到的观众会留下下一次刷新标记。
+            if (Interlocked.Exchange(ref _spectatorJoinListPending, 0) == 0) return false;
+            WebSocketBridge.BroadcastSpectatorList(this);
+            return true;
+        }
+
         internal Dictionary<string, SpectatorHandRequest> PendingHandRequests { get; } = new(StringComparer.Ordinal);
         public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
         internal bool TournamentOpeningPending { get; set; }
@@ -2744,7 +2757,7 @@ public static partial class GameRoomManager
             roomId,
             spectatorHandVisible = spectator.HandVisible,
         });
-        WebSocketBridge.BroadcastSpectatorList(r);
+        if (r.MarkSpectatorJoined()) _ = RefreshSpectatorJoinsAsync(r);
         EnqueueWork(r, new RoomWork("SpectateJoin", LatencyDiagnostics.Start(), () =>
         {
             if (r.Spectators.TryGetValue(sessionId, out var storedSpectator))
@@ -2755,6 +2768,20 @@ public static partial class GameRoomManager
                     spectatorPlayerIndex: storedSpectator.ViewPlayerIndex,
                     revealSpectatorMainHand: storedSpectator.HandVisible,
                     cinematic: r.Engine.CinematicSnapshotProvider?.Invoke(storedSpectator.ViewPlayerIndex)));
+            return Task.CompletedTask;
+        }));
+    }
+
+    private static async Task RefreshSpectatorJoinsAsync(RoomEntry room)
+    {
+        // 从首人入场起算，持续入场不会推迟刷新。由房间队列串行读取最新名单，
+        // 关闭或同名重建后的房间不能再给原来的会话发名单。
+        await Task.Delay(50).ConfigureAwait(false);
+        if (!_rooms.TryGetValue(room.RoomId, out var current) || !ReferenceEquals(current, room)) return;
+        EnqueueRecoveryWork(room, new RoomWork("SpectatorList", LatencyDiagnostics.Start(), () =>
+        {
+            if (_rooms.TryGetValue(room.RoomId, out var active) && ReferenceEquals(active, room))
+                room.FlushSpectatorJoins();
             return Task.CompletedTask;
         }));
     }

@@ -40,11 +40,14 @@ export function retryMatchAdmission(client, errorCode, now) {
   return true;
 }
 
-export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duration, runId }) {
+export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duration, runId,
+  singleRoomSpectators = Number(process.env.SINGLE_ROOM_SPECTATORS ?? 0) }) {
   const endpoint = localEndpoint(wsUrl);
   const metrics = localEndpoint(metricsUrl);
   if (endpoint.host !== metrics.host) throw new Error("指标与对局需要来自同一个隔离实例。");
-  const spectators = Math.min(Math.floor(players / 2), Math.max(1, Math.floor(players * 0.3)));
+  if (!Number.isSafeInteger(singleRoomSpectators) || singleRoomSpectators < 0 || (singleRoomSpectators && players !== 2))
+    throw new Error("单房间压测需要两名对局玩家和正整数名观众");
+  const spectators = singleRoomSpectators || Math.min(Math.floor(players / 2), Math.max(1, Math.floor(players * 0.3)));
   const clients = [];
   const counts = new Map();
   const buckets = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, Infinity];
@@ -89,6 +92,7 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
         m = { ...base, ...changes, proto: "MsgGameState", tick,
           my: { ...base.my, ...changes.my }, opponent: { ...base.opponent, ...changes.opponent } };
         deltaFrames++;
+        if (c.role === "观战") c.deltas = (c.deltas ?? 0) + 1;
       }
       if (m.proto === "MsgSecret") send(c, { proto: "MsgLogin", account: c.account,
         ...(resume ? { authToken: c.token, resume: true } : { password: "load-test", intent: "signIn" }) });
@@ -100,12 +104,17 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
       } else if (m.proto === "MsgLobbyActivity" && m.modes?.casual) {
         lobbyReplies++;
         c.waitingForLobby = 0;
+      } else if (m.proto === "MsgSpectatorList" && c.role === "观战") {
+        if ("details" in m) failure ??= new Error("公开观战名单包含权限详情");
+        c.viewerCount = m.spectators?.length;
+        c.listUpdates = (c.listUpdates ?? 0) + 1;
       } else if (m.proto === "MsgGameState") {
         if (c.role === "观战") {
           if (m.my.handCardNumbers.length || m.opponent.handCardNumbers.length) {
             if (!m.isGameOver) failure ??= new Error("公开观战快照包含手牌");
           }
           spectatorFrames++;
+          c.frames = (c.frames ?? 0) + 1;
         }
         if (c.resumeRoom && m.roomId === c.resumeRoom) { c.resumeRoom = null; restored++; }
         if (c.inFlight && m.requestId === c.inFlight.id) {
@@ -202,7 +211,7 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
         const i = offset + index;
         const c = { account: "soak_" + runId + "_" + i, role: i < players ? "对局" : i < players + spectators ? "观战" : "大厅",
           supportsDelta: i >= players || i % 2 === 0,
-          target: (i - players) * 2, joinedAt: 0, nextAction: 0, nextPing: performance.now() + Math.random() * 15_000 };
+          target: singleRoomSpectators ? 0 : (i - players) * 2, joinedAt: 0, nextAction: 0, nextPing: performance.now() + Math.random() * 15_000 };
         clients.push(c);
         return connect(c, false);
       }));
@@ -258,6 +267,15 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
     if (!deltaFrames) throw new Error("没有收到增量快照");
     if (clients.some(c => c.role === "大厅") && !lobbyReplies) throw new Error("没有收到大厅统计");
     if (!sampleCount || !spectatorFrames || !reconnects || restored !== reconnects) throw new Error("动作、观战或重连恢复样本不完整");
+    if (singleRoomSpectators) {
+      const viewers = clients.filter(c => c.role === "观战");
+      if (viewers.some(c => !c.frames || !c.deltas || c.viewerCount !== spectators))
+        throw new Error("部分观众未得到公开快照、增量或完整观战名单");
+      console.log(JSON.stringify({ 收到完整名单的观众: viewers.length,
+        名单消息总数: viewers.reduce((n, c) => n + c.listUpdates, 0),
+        每人最少增量帧: Math.min(...viewers.map(c => c.deltas)),
+        每人最少公开帧: Math.min(...viewers.map(c => c.frames)) }));
+    }
     completed = true;
   } finally {
     clearInterval(keepAlive);
