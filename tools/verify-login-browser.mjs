@@ -25,12 +25,19 @@ async function verifyBuilderRecovery(page) {
   const search = page.getByRole("searchbox", { name: "搜索构筑牌池" });
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem("grandumi_builder_v1_guest")));
   const at = y => page.waitForFunction(top => document.querySelector("[data-pool-scroll]")?.scrollTop === top, y);
+  // 验证副本没有派生卡图。只固定本次选画所需的 WebP 响应，保留真实地址及 AVIF 失败回退流程。
+  const leaderArt = /\/cards-webp\/op01\/OP01-001(?:P|SP)?\.webp(?:\?.*)?$/;
+  await page.route(leaderArt, route => route.fulfill({
+    path: fileURLToPath(new URL("../opcgpro-web/public/sprites-thumb/OP01/OP01-001.webp", import.meta.url)),
+    contentType: "image/webp",
+  }));
   await page.getByRole("button", { name: "超限", exact: true }).tap();
   await search.fill("OP01-001");
   const leader = pool.getByRole("button", { name: /选择领航 .*OP01-001/ });
   const art = leader.locator("img");
   await art.waitFor();
   const originalArt = await art.getAttribute("src");
+  assert.match(originalArt, /\/op01\/OP01-001\.webp(?:\?.*)?$/);
   assert.equal(await pool.getByRole("button", { name: /版本卡面$/ }).count(), 0, "触屏牌池不应有透明的切画热区");
   // 用触摸长按进入异画选择，再点卡图边缘选择领袖。
   await leader.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
@@ -38,7 +45,12 @@ async function verifyBuilderRecovery(page) {
   await details.getByRole("button", { name: "下一张异画" }).tap();
   await details.getByRole("button", { name: "在牌池使用此卡面" }).tap();
   await details.waitFor({ state: "hidden" });
-  await page.waitForFunction(src => document.querySelector("[data-pool-card-art] img")?.getAttribute("src") !== src, originalArt);
+  await page.waitForFunction(src => {
+    const img = document.querySelector("[data-pool-card-art] img");
+    return img?.naturalWidth > 0 && img.getAttribute("src") !== src;
+  }, originalArt);
+  assert.match(await art.getAttribute("src"), /\/op01\/OP01-001(?:P|SP)\.webp(?:\?.*)?$/);
+  await page.unroute(leaderArt);
   await page.waitForTimeout(750);
   const rect = await leader.boundingBox();
   await page.touchscreen.tap(rect.x + 7, rect.y + rect.height / 2);
