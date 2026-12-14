@@ -387,24 +387,21 @@ public static partial class WebSocketBridge
             return;
         }
 
-        if (proto == "MsgPing")
-        {
-            OnPing(session, Str(msg, "id"));
-            return;
-        }
-        if (!session.TryConsumeRateLimit("messages", capacity: 120, refillPerSecond: 40))
+        // 两种心跳入口都由 OnPing 统一消耗心跳令牌。
+        if (proto != "MsgPing" && !session.TryConsumeRateLimit("messages", capacity: 120, refillPerSecond: 40))
         {
             LatencyDiagnostics.RecordMetric("WebSocket 入口限流", 1, "条");
             return;
         }
 
-        if (ProtocolLogEnabled)
+        if (ProtocolLogEnabled && proto != "MsgPing")
             Log($"← {proto,-20} ({session.Account ?? session.SessionId[..8]})");
 
         switch (proto)
         {
             case "MsgTournament": _ = OnTournamentAsync(session, msg); break;
             case "MsgSecret":      OnSecret(session, msg);      break;
+            case "MsgPing":        OnPing(session, Str(msg, "id")); break;
             case "MsgNetworkDiagnostics": OnNetworkDiagnostics(session, msg); break;
             case "MsgLogin":       OnLogin(session, msg);        break;
             case "MsgAddAccount":  OnAddAccount(session, msg);   break;
@@ -554,7 +551,7 @@ public static partial class WebSocketBridge
         return reader.Read() && reader.TokenType == JsonTokenType.EndObject && !reader.Read();
     }
 
-    private sealed record PingReply(string proto, string? id);
+    private sealed record PingReply(string proto = "MsgPing", string? id = null);
 
     private static void OnPing(WsSession session, string? id)
     {
@@ -563,7 +560,7 @@ public static partial class WebSocketBridge
             LatencyDiagnostics.RecordMetric("WebSocket 入口限流", 1, "条");
             return;
         }
-        if (!session.Enqueue(new PingReply("MsgPing", id), null, WsSession.OutboundPriority.Critical))
+        if (!session.Enqueue(new PingReply(id: id), null, WsSession.OutboundPriority.Critical))
             session.Socket.Abort();
     }
 
