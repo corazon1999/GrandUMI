@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using GrandUMI.Cards;
 using GrandUMI.Effects;
@@ -24,8 +25,13 @@ public sealed class QqFeedback20261030Tests
         return engine;
     }
     private static void Reply(GameEngine engine, int owner, params string[] chosen)
-        => engine.HandleAction(owner, "PromptResponse", JsonSerializer.SerializeToElement(
-            new { promptId = engine.State.PendingPrompt!.PromptId, chosen }));
+        => Assert.True(engine.HandleAction(owner, "PromptResponse", JsonSerializer.SerializeToElement(
+            new { promptId = engine.State.PendingPrompt!.PromptId, chosen })));
+
+    // 这里直接调用效果，绕过了正常出牌时的任务登记。按对局引擎的方式追踪到结算结束，
+    // 避免响应选择时一边生成快照，一边把被选角色移回手牌。
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Track")]
+    private static extern Task Track(GameEngine engine, Task effect);
     private static CardInstance Law(int cost) => new() { Info = new CardInfo
     {
         Number = "测试罗" + cost, Name = "特拉法尔加·罗", Kind = CardKind.Character,
@@ -53,7 +59,7 @@ public sealed class QqFeedback20261030Tests
         var engine = Engine(owner); var state = engine.State; var opponent = state.Players[1 - owner];
         var valid = Law(7); valid.CostModThisTurn = -1;
         var invalid = Law(7); opponent.Characters.AddRange([valid, invalid]);
-        var task = EffectRuntime.Resolve(state, owner, Card("OP09-058"), EffectTrigger.EventMain, engine.Prompts);
+        var task = Track(engine, EffectRuntime.Resolve(state, owner, Card("OP09-058"), EffectTrigger.EventMain, engine.Prompts));
         var prompt = state.PendingPrompt;
         Assert.NotNull(prompt); Assert.Equal(1 - owner, prompt!.PlayerIndex);
         Assert.Contains(valid.Id.ToString(), prompt.ValidChoices); Assert.DoesNotContain(invalid.Id.ToString(), prompt.ValidChoices);
@@ -70,7 +76,7 @@ public sealed class QqFeedback20261030Tests
         var engine = Engine(owner); var state = engine.State;
         var own = Law(3); var opposing = Law(3);
         state.Players[owner].Characters.Add(own); state.Players[1 - owner].Characters.Add(opposing);
-        var task = EffectRuntime.Resolve(state, owner, Card("OP09-058"), EffectTrigger.OnLifeRevealTrigger, engine.Prompts);
+        var task = Track(engine, EffectRuntime.Resolve(state, owner, Card("OP09-058"), EffectTrigger.OnLifeRevealTrigger, engine.Prompts));
         Assert.Equal(owner, state.PendingPrompt!.PlayerIndex);
         Assert.Contains(own.Id.ToString(), state.PendingPrompt.ValidChoices);
         Assert.Contains(opposing.Id.ToString(), state.PendingPrompt.ValidChoices);
