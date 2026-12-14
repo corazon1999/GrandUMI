@@ -523,7 +523,7 @@ public static partial class WebSocketBridge
     internal static string? KnownDisconnectReason(string? reason) => reason switch
     {
         "连接关闭" or "心跳超时" or "心跳发送失败" or "对局完整状态恢复超时"
-            or "连接握手超时" or "恢复登录超时" or "服务器拒绝协议握手" or "网络持续高延迟"
+            or "连接握手超时" or "备用线路先完成握手" or "恢复登录超时" or "服务器拒绝协议握手" or "网络持续高延迟"
             or "操作发送失败，立即切换线路重连" or "立即切换线路重连" or "主动断开"
             or "会话已被新登录替代" or "备用线路探测结束" => reason,
         _ => null,

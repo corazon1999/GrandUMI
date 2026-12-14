@@ -23,7 +23,7 @@ interface StandbyConnection {
   socket: WebSocket;
   url: string;
   startedAt: number;
-  purpose: "silence" | "latency";
+  purpose: "silence" | "latency" | "handshake";
   handshake?: { reply: MsgSecret; elapsedMs: number };
 }
 
@@ -77,6 +77,7 @@ class NetManagerClass {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectCountdownTimer: ReturnType<typeof setInterval> | null = null;
   private connectionTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+  private handshakeRaceTimer: ReturnType<typeof setTimeout> | null = null;
   private msgQueue: MsgBase[] = [];
   private isProcessing = false;
   private _state: ConnectionState = "disconnected";
@@ -99,11 +100,13 @@ class NetManagerClass {
   private readonly RECONNECT_BASE_DELAY = 1500; // ms
   private readonly RECONNECT_MAX_DELAY = 5000; // 赛前房保留 30 秒，重试间隔不能膨胀到窗口之外
   private readonly HANDSHAKE_TIMEOUT_MS = 8_000;
+  private readonly HANDSHAKE_RACE_MS = 3_000;
   private readonly LOGIN_RECOVERY_TIMEOUT_MS = 10_000;
   private readonly HEARTBEAT_INTERVAL_MS = 5_000;
   private readonly HEARTBEAT_TIMEOUT_MS = 8_000;
   private readonly STANDBY_LEAD_MS = 2_500;
   private readonly SLOW_RTT_MS = 1_500;
+  private readonly PROBE_RTT_MS = 350;
   private readonly FAST_RTT_MS = 500;
   private readonly CIRCUIT_FAILURE_THRESHOLD = 2;
   private readonly CIRCUIT_OPEN_MS = 45_000;
@@ -358,6 +361,7 @@ class NetManagerClass {
     };
 
     // 预连接只缓存握手回包。接管后才允许正常分发，沿用原有登录和房间恢复流程。
+    if (!isReconnectAttempt && standby?.socket.readyState === WebSocket.OPEN) this.setState("handshaking");
     if (standby?.handshake) this.onMessage(standby.handshake.reply, standby.handshake.elapsedMs);
   }
 
@@ -385,6 +389,7 @@ class NetManagerClass {
           return;
         }
         this.clearConnectionTimeout();
+        if (this.standby?.purpose === "handshake") this.discardStandby();
         this.endpointFailuresInCycle = 0;
         const isReconnect = this.wasConnectedBefore;
         this.handshakeMs = handshakeMs ?? Math.max(0, now() - this.connectionStartedAt);
@@ -588,6 +593,12 @@ class NetManagerClass {
     const waitingForLogin = phase === "login";
     const timeoutMs = waitingForLogin ? this.LOGIN_RECOVERY_TIMEOUT_MS : this.HANDSHAKE_TIMEOUT_MS;
     const reason = waitingForLogin ? "恢复登录超时" : "连接握手超时";
+    // 直连先行。握手迟迟没有响应时才并行探测，不在两条线路上重复登录。
+    if (!waitingForLogin && this.endpoints.length > 1 && this.endpointFailuresInCycle === 0) {
+      this.handshakeRaceTimer = setTimeout(() => {
+        if (this.isCurrentSocket(socket, generation) && isForeground()) this.prepareStandby("handshake");
+      }, this.HANDSHAKE_RACE_MS);
+    }
     this.connectionTimeoutTimer = setTimeout(() => {
       if (!this.isCurrentSocket(socket, generation)) return;
       this.failOver(socket, waitingForLogin ? 4004 : 4001, reason);
@@ -717,7 +728,7 @@ class NetManagerClass {
   private shouldProbeLatency(): boolean {
     return this.endpoints.length > 1 && this.isConnected && isForeground() && !this.deltaResyncRequested
       && this.endpointRttSamples.length >= 3
-      && this.endpointRttSamples.slice(-3).every(rtt => rtt >= this.SLOW_RTT_MS)
+      && this.endpointRttSamples.slice(-3).every(rtt => rtt >= this.PROBE_RTT_MS)
       && this.canSwitchForLatency?.() === true;
   }
 
@@ -728,7 +739,7 @@ class NetManagerClass {
     const startedAt = now();
     // 连续慢回包时，限制探测次数，避免重复建连进一步占用弱网带宽。
     if (purpose === "latency") this.nextProbeAt = startedAt + 60_000;
-    else this.nextWarmupAt = startedAt + 30_000;
+    else if (purpose === "silence") this.nextWarmupAt = startedAt + 30_000;
     let socket: WebSocket;
     try { socket = new WebSocket(url); } catch { return; }
     const standby: StandbyConnection = { socket, url, startedAt, purpose };
@@ -753,14 +764,26 @@ class NetManagerClass {
         if (msg.result !== true) return cancel();
         standby.handshake = { reply: msg, elapsedMs: now() - startedAt };
         if (purpose === "silence") return;
+        if (purpose === "handshake") {
+          const current = this.ws;
+          if (!current || !isForeground() || this.endpoints[this.findNextEndpointIndex()] !== url
+            || !["connecting", "handshaking", "reconnecting"].includes(this._state)) return cancel();
+          // 仅接管已完成协议校验的连接。主线路的迟到回包由连接代际过滤。
+          this.failOver(current, 4001, "备用线路先完成握手");
+          return;
+        }
       } else if (purpose === "latency" && standby.handshake && msg?.proto === "MsgPing" && msg.id === `probe-${count}`) {
-        if (now() - pingAt > this.FAST_RTT_MS || !this.shouldProbeLatency()) return cancel();
+        // 要求每次试探都比当前线路最近三次中最快的一次至少快一倍，避免小幅波动触发重登。
+        const limit = Math.min(this.FAST_RTT_MS, Math.min(...this.endpointRttSamples.slice(-3)) / 2);
+        if (now() - pingAt > limit || !this.shouldProbeLatency()) return cancel();
         if (++count === 3) {
           // 三次往返均明显更快才接管。若清单顺序在探测中改变，不能切到未测量的线路。
           const primary = this.ws;
           if (!primary || primary.readyState !== WebSocket.OPEN || socket.readyState !== WebSocket.OPEN
             || this.endpoints[this.findNextEndpointIndex()] !== url) return cancel();
           this.failOver(primary, 4005, "网络持续高延迟");
+          // 接管会重置连接测量状态，切换后仍需要冷却，避免来回换线。
+          this.nextProbeAt = now() + 60_000;
           return;
         }
       } else return;
@@ -888,6 +911,8 @@ class NetManagerClass {
   }
 
   private clearConnectionTimeout() {
+    if (this.handshakeRaceTimer !== null) clearTimeout(this.handshakeRaceTimer);
+    this.handshakeRaceTimer = null;
     if (this.connectionTimeoutTimer) {
       clearTimeout(this.connectionTimeoutTimer);
       this.connectionTimeoutTimer = null;

@@ -129,6 +129,52 @@ test("弱网握手可在首选线路完成，握手完全无回包仍会切换�
   assert.equal(sockets[2].url, endpoints[0]);
 });
 
+test("直连握手停滞三秒后并行探测，先握手成功的备用连接只登录一次", async t => {
+  const { NetManager, eventBus, sockets } = await createConnectionFixture(t);
+  eventBus.on("message", m => {
+    if (m.proto === "MsgSecret") NetManager.send({ proto: "MsgLogin", resume: true });
+  });
+  NetManager.connect(endpoints);
+  t.mock.timers.tick(2_999);
+  assert.equal(sockets.length, 1);
+  t.mock.timers.tick(1);
+  const [primary, backup] = sockets;
+  backup.open();
+  assert.deepEqual(backup.sent.map(m => m.proto), ["MsgSecret"]);
+  backup.receive({ proto: "MsgSecret", result: true });
+  assert.equal(primary.closeCode, 4001);
+  assert.equal(NetManager.state, "connected");
+  assert.equal(NetManager.getDiagnostics().endpointHost, "grand-umi.com");
+  primary.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(5_100);
+  assert.equal(sockets.length, 2);
+  assert.equal(backup.sent.filter(m => m.proto === "MsgLogin").length, 1);
+});
+
+test("直连先握手成功时撤销探测，备用迟到消息无效", async t => {
+  const { NetManager, sockets } = await createConnectionFixture(t);
+  NetManager.connect(endpoints);
+  sockets[0].open();
+  t.mock.timers.tick(3_000);
+  sockets[1].open();
+  sockets[0].receive({ proto: "MsgSecret", result: true });
+  sockets[1].receive({ proto: "MsgSecret", result: true });
+  assert.equal(sockets[1].readyState, 3);
+  assert.equal(NetManager.getDiagnostics().endpointHost, "direct.grand-umi.com");
+  assert.equal(NetManager.state, "connected");
+});
+
+test("主连接先关闭时接管已发握手的探测连接，不重复发送握手", async t => {
+  const { NetManager, sockets } = await createConnectionFixture(t);
+  NetManager.connect(endpoints);
+  t.mock.timers.tick(3_000);
+  sockets[1].open();
+  sockets[0].close(1006);
+  sockets[1].receive({ proto: "MsgSecret", result: true });
+  assert.equal(NetManager.state, "connected");
+  assert.equal(sockets[1].sent.filter(m => m.proto === "MsgSecret").length, 1);
+});
+
 test("对局心跳超时立即换线恢复，旧连接迟迟未关闭也不会卡住或重复重连", async (t) => {
   const { NetManager, eventBus, sockets } = await createConnectionFixture(t);
   let losses = 0;
@@ -341,7 +387,7 @@ test("页面切回前台先验证原连接，重复唤醒不会中断握手或�
   assert.equal(NetManager.state, "connected");
 });
 
-async function slowGame(t) {
+async function slowGame(t, rtt = 1_600, routes = endpoints) {
   const fixture = await createConnectionFixture(t);
   const { NetManager, sockets } = fixture;
   const game = {
@@ -361,19 +407,53 @@ async function slowGame(t) {
     exports: {}, require: name => deps[name] ?? {},
   });
   NetManager.setLatencySwitchGuard(guard);
-  NetManager.connect(endpoints);
+  NetManager.connect(routes);
   const primary = sockets[0];
-  primary.pongDelay = 1_600;
+  primary.pongDelay = rtt;
   primary.open();
   primary.receive({ proto: "MsgSecret", result: true });
-  t.mock.timers.tick(1_600);
-  t.mock.timers.tick(3_400);
-  t.mock.timers.tick(1_600);
+  t.mock.timers.tick(rtt);
+  t.mock.timers.tick(5_000 - rtt);
+  t.mock.timers.tick(rtt);
   assert.equal(sockets.length, 1, "一两次卡顿不应触发探测");
-  t.mock.timers.tick(3_400);
-  t.mock.timers.tick(1_600);
+  t.mock.timers.tick(5_000 - rtt);
+  t.mock.timers.tick(rtt);
   return { ...fixture, primary, game, net, guard };
 }
+
+test("持续 450 毫秒时可切回实测 60 毫秒的直连，接管后保留冷却期", async t => {
+  const { NetManager, sockets, primary } = await slowGame(t, 450, [...endpoints].reverse());
+  const direct = sockets[1];
+  direct.pongDelay = 60;
+  direct.open();
+  direct.receive({ proto: "MsgSecret", result: true });
+  for (let i = 0; i < 3; i++) t.mock.timers.tick(60);
+  assert.equal(primary.closeCode, 4005);
+  assert.equal(NetManager.getDiagnostics().endpointHost, "direct.grand-umi.com");
+  NetManager.finishRecovery();
+  direct.pongDelay = 500;
+  for (let i = 0; i < 5; i++) {
+    t.mock.timers.tick(500);
+    t.mock.timers.tick(4_500);
+  }
+  assert.equal(sockets.length, 2);
+});
+
+test("450 毫秒与 300 毫秒的差距不足以切线，稳定直连不额外建连", async t => {
+  const { sockets, primary } = await slowGame(t, 450);
+  sockets[1].pongDelay = 300;
+  sockets[1].open();
+  sockets[1].receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(300);
+  assert.equal(sockets[1].readyState, 3);
+  assert.equal(primary.closeCode, undefined);
+  primary.pongDelay = 60;
+  for (let i = 0; i < 15; i++) {
+    t.mock.timers.tick(4_940);
+    t.mock.timers.tick(60);
+  }
+  assert.equal(sockets.length, 2);
+});
 
 test("持续高延迟且正在等待对手，备用线路实测三次明显更快才接管", async (t) => {
   const { NetManager, eventBus, sockets, primary } = await slowGame(t);

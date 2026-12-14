@@ -1,4 +1,4 @@
-import { DATA_VERSION } from "@/data/dataVersion";
+import { DATA_VERSION, WEBP_ONLY_CATALOG_PATHS } from "@/data/dataVersion";
 import type { CardData } from "@/types/card";
 import { CARD_IMAGE_BASE_VERSION, CARD_IMAGE_REVISIONS } from "@/data/cardImageVersions";
 import { CATALOG_IMAGE_VARIANTS } from "./catalogImageVariants.mjs";
@@ -16,6 +16,7 @@ const CONFIGURED_ASSET_ORIGIN = (process.env.NEXT_PUBLIC_ASSET_ORIGIN ?? "").rep
 // 保留已上线图片的缓存地址；以后只对内容变化的图片追加独立修订。
 
 const CARD_SOURCE_RE = /^\/cards\/(.+?)\.(png|jpe?g)([?#].*)?$/i;
+const webpOnlyCatalogPaths = new Set(WEBP_ONLY_CATALOG_PATHS);
 const SPRITE_SOURCE_RE = /^\/sprites\/(.+?)\.(png|jpe?g)([?#].*)?$/i;
 
 type ArtVariants = Record<"thumb" | "display" | "original" | "192" | "256" | "384", string>;
@@ -136,6 +137,8 @@ export function catalogImageSrcSet(src: string, options?: { direct?: boolean }):
   const hot = hotImage(src, "192");
   if (hot) return CATALOG_IMAGE_VARIANTS.map(({ width }) =>
     `${resolveUrl(hotImage(src, String(width) as keyof ArtVariants)!)} ${width}w`).join(", ");
+  // 热更新图集优先。旧卡没有内置 AVIF 时，让 picture 直接使用现有的 WebP。
+  if (webpOnlyCatalogPaths.has(path)) return undefined;
   const version = withCardAssetVersion(path, suffix);
   return CATALOG_IMAGE_VARIANTS.map(({ directory, width }) =>
     `${resolveUrl(assetSrc(`/${directory}/${path}.avif${version}`))} ${width}w`,

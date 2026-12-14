@@ -71,9 +71,13 @@ const version = createHash("sha256").update(payload).digest("hex").slice(0, 12);
 const bundle = JSON.stringify({ version, manifest, playability, cards });
 writeFileSync(join(dataDir, "allCards.json"), bundle);
 
+// 未登记原图的旧卡仅保留 WebP。与 cardArtPaths 的默认正画路径一致。
+const webpOnlyPaths = [...knownNumbers].filter(number => !manifest[number]?.length)
+  .map(number => `${number.split("-")[0].toLowerCase()}/${number}`).sort();
 const versionTs =
   "// 此文件由 scripts/build-card-bundle.mjs 自动生成，请勿手动修改。\n" +
-  `export const DATA_VERSION = "${version}";\n`;
+  `export const DATA_VERSION = "${version}";\n` +
+  `export const WEBP_ONLY_CATALOG_PATHS: readonly string[] = ${JSON.stringify(webpOnlyPaths, null, 2)};\n`;
 writeFileSync(join(root, "src", "data", "dataVersion.ts"), versionTs);
 
 console.log(

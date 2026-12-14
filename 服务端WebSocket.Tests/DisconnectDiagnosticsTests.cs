@@ -21,6 +21,7 @@ public sealed class DisconnectDiagnosticsTests
     {
         Assert.Equal("心跳发送失败", WebSocketBridge.KnownDisconnectReason("心跳发送失败"));
         Assert.Equal("主动断开", WebSocketBridge.KnownDisconnectReason("主动断开"));
+        Assert.Equal("备用线路先完成握手", WebSocketBridge.KnownDisconnectReason("备用线路先完成握手"));
         Assert.Null(WebSocketBridge.KnownDisconnectReason(null));
         Assert.Null(WebSocketBridge.KnownDisconnectReason("心跳超时\n恶意内容"));
     }
