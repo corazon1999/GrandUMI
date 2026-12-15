@@ -3,17 +3,20 @@
 set -Eeuo pipefail
 die() { echo "$*" >&2; exit 1; }
 domain=backup.grand-umi.com
-source_config="$(dirname "$(realpath "$0")")/grandumi-backup.nginx"
+source_dir="$(dirname "$(realpath "$0")")"
+source_config="$source_dir/grandumi-backup.nginx"
+auth_config="$source_dir/grandumi-backup-auth.nginx"
+auth_snippet=/etc/nginx/snippets/grandumi-backup-auth.conf
 available=/etc/nginx/sites-available/grandumi-backup
 enabled=/etc/nginx/sites-enabled/grandumi-backup
 webroot=/var/www/certbot
 
-[[ "$EUID" == 0 && -f "$source_config" ]] || die "请在服务器上以管理员身份运行，保留同目录站点模板"
+[[ "$EUID" == 0 && -f "$source_config" && -f "$auth_config" ]] || die "请在服务器上以管理员身份运行，保留同目录站点模板"
 [[ "$(cat /etc/grandumi/primary-domain-mode)" == root ]] || die "仅支持当前正式服主域模式"
 exec 9>/var/lib/grandumi-ha/switch.lock
 flock -n 9 || die "正在切换正式服版本，请稍后重试"
 [[ ! -e "$enabled" && ! -L "$enabled" || "$(readlink "$enabled")" == "$available" ]] || die "已有其他备用站配置"
-[[ ! -L "$available" ]] || die "站点文件不能是符号链接"
+[[ ! -L "$available" && ! -L "$auth_snippet" ]] || die "站点文件不能是符号链接"
 nginx -t
 systemctl is-active --quiet certbot.timer || die "证书自动续期未启用"
 
@@ -43,15 +46,22 @@ cleanup() {
             rm -f "$available"
         fi
         [[ -f "$previous/enabled" ]] || rm -f "$enabled"
+        if [[ -f "$previous/auth" ]]; then
+            install -m 0644 "$previous/auth" "$auth_snippet"
+        else
+            rm -f "$auth_snippet"
+        fi
         nginx -t && systemctl reload nginx
     fi
-    rm -f "$previous/site" "$previous/enabled"
+    rm -f "$previous/site" "$previous/enabled" "$previous/auth"
     rmdir "$previous"
 }
 trap cleanup EXIT
 if [[ -f "$available" ]]; then cp "$available" "$previous/site"; fi
+if [[ -f "$auth_snippet" ]]; then cp "$auth_snippet" "$previous/auth"; fi
 if [[ -L "$enabled" ]]; then touch "$previous/enabled"; fi
 restore=1
+install -m 0644 "$auth_config" "$auth_snippet"
 install -m 0644 "$source_config" "$available"
 if [[ ! -L "$enabled" ]]; then ln -s "$available" "$enabled"; fi
 nginx -t

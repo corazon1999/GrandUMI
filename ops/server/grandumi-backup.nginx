@@ -57,5 +57,12 @@ server {
         gzip_types application/javascript text/javascript;
     }
 
+    # 仅将明确列出的同源账号操作转交现有后端，不改变其他接口的来源校验。
+    location = /backend/auth/logout { include /etc/nginx/snippets/grandumi-backup-auth.conf; }
+    location = /backend/auth/email/start { include /etc/nginx/snippets/grandumi-backup-auth.conf; }
+    location = /backend/auth/email/complete { include /etc/nginx/snippets/grandumi-backup-auth.conf; }
+    location = /backend/auth/recovery/start { include /etc/nginx/snippets/grandumi-backup-auth.conf; }
+    location = /backend/auth/recovery/complete { include /etc/nginx/snippets/grandumi-backup-auth.conf; }
+
     include /etc/nginx/snippets/grandumi-production-proxy.conf;
 }

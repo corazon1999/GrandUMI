@@ -67,6 +67,15 @@ async function verify() {
     const asset = await page.request.get(origin + "/sprites-thumb/CardBack.webp", { maxRedirects: 0 });
     assert.equal(asset.status(), 200);
     assert.match(asset.headers()["content-type"], /^image\/webp/);
+    if (!primary) {
+      // 空对象会在凭据格式检查处终止，不撤销会话。不允许其他来源代为提交。
+      for (const [source, expected] of [[origin, 400], ["https://grand-umi.com", 403], [null, 403]]) {
+        const result = await page.request.post(origin + "/backend/auth/logout", {
+          headers: source ? { Origin: source } : {}, data: {}, maxRedirects: 0,
+        });
+        assert.equal(result.status(), expected, "备用站退出登录请求来源校验异常");
+      }
+    }
     assert.deepEqual([...failed], [], "存在失败的路径或依赖被屏蔽的域名");
     console.log("通过网页、登录框、卡图、卡背和游戏握手检查", page.url(), imageHost, sockets[0], "首个心跳往返毫秒", rtts[0]);
   } finally {

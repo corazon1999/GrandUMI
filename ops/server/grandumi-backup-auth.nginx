@@ -1,0 +1,12 @@
+# 只允许备用网页自身提交。后端使用唯一的正式服来源配置，邮件链接仍指向主站。
+if ($http_origin != "https://backup.grand-umi.com") { return 403; }
+if ($request_method != POST) { return 405; }
+client_max_body_size 8k;
+access_log off;
+include /etc/nginx/snippets/grandumi-active-backend.conf;
+proxy_set_header Host grand-umi.com;
+proxy_set_header Origin https://grand-umi.com;
+proxy_set_header X-GrandUMI-Proxy-Peer $realip_remote_addr;
+proxy_set_header X-GrandUMI-Client-IP "";
+proxy_connect_timeout 3s;
+proxy_read_timeout 25s;
