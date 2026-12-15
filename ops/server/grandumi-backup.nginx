@@ -41,18 +41,25 @@ server {
         sub_filter '"grand-umi.com"' '"backup.grand-umi.com"';
     }
 
-    # 主站把静态域编译成字符串常量。只对备用站的公开脚本分块替换该常量，
-    # 避免依赖同一组 CDN 节点，不修改磁盘上的构建、页面数据或玩家输入。
-    location ~ "^/(?:ui/[a-f0-9]{40}/)?_next/static/chunks/[^/]+\.js$" {
+    # 浏览器解析首页时就会请求预渲染的卡图。首页和公开脚本分块必须同时
+    # 使用备用静态地址，不修改磁盘上的构建、账号接口或对局通信。
+    location ~ "^/(?:ui/[a-f0-9]{40}/)?(?:home/?|_next/static/chunks/[^/]+\.js)$" {
         limit_except GET { deny all; }
         include /etc/nginx/snippets/grandumi-active-frontend.conf;
+        proxy_http_version 1.1;
         proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
         proxy_set_header Accept-Encoding "";
         proxy_set_header Range "";
         proxy_hide_header Accept-Ranges;
-        sub_filter_types application/javascript text/javascript;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 30s;
+        sub_filter_types application/javascript text/javascript text/x-component;
         sub_filter_once off;
         sub_filter '"https://assets.grand-umi.com"' '"https://backup.grand-umi.com"';
+        sub_filter 'https://assets.grand-umi.com/' 'https://backup.grand-umi.com/';
         gzip on;
         gzip_types application/javascript text/javascript;
     }
