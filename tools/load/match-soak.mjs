@@ -176,7 +176,7 @@ async function main() {
   if (closedUnexpectedly > 0) process.exitCode = 1;
 }
 
-const run = process.argv.includes("--active-local")
+const run = process.argv.includes("--active-local") || process.argv.includes("--active-shard-lab")
   ? import("./active-room-soak.mjs").then(({ runActiveRooms }) => runActiveRooms({
     wsUrl: WS_URL, metricsUrl: METRICS_URL, deck, players: CLIENTS, duration: DURATION_SECONDS, runId: RUN_ID,
   }))

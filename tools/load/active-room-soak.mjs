@@ -42,8 +42,13 @@ export function retryMatchAdmission(client, errorCode, now) {
 
 export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duration, runId,
   singleRoomSpectators = Number(process.env.SINGLE_ROOM_SPECTATORS ?? 0) }) {
-  const endpoint = localEndpoint(wsUrl);
-  const metrics = localEndpoint(metricsUrl);
+  const remote = process.argv.includes("--active-shard-lab");
+  const endpoint = remote ? new URL(wsUrl) : localEndpoint(wsUrl);
+  const metrics = remote ? new URL(metricsUrl) : localEndpoint(metricsUrl);
+  if (remote && (!/^wss:\/\/154\.94\.235\.179:28641\/[a-f0-9]{32}\/(edge|direct)\/ws$/.test(endpoint.href)
+      || metrics.href !== endpoint.href.replace("wss:", "https:").replace(/\/ws$/, "/metrics")
+      || !process.env.NODE_EXTRA_CA_CERTS || process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0"))
+    throw new Error("跨机压测只允许本轮隔离实例的加密入口");
   if (endpoint.host !== metrics.host) throw new Error("指标与对局需要来自同一个隔离实例。");
   if (!Number.isSafeInteger(singleRoomSpectators) || singleRoomSpectators < 0 || (singleRoomSpectators && players !== 2))
     throw new Error("单房间压测需要两名对局玩家和正整数名观众");
@@ -52,6 +57,11 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
   const counts = new Map();
   const buckets = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, Infinity];
   const timings = buckets.map(() => 0);
+  const samples = [];
+  const steady = [];
+  let steadySince = Infinity;
+  let initialFailures;
+  let setup = 0;
   let stopping = false;
   let failure;
   let reconnects = 0;
@@ -120,6 +130,8 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
         if (c.inFlight && m.requestId === c.inFlight.id) {
           const ms = performance.now() - c.inFlight.at;
           timings[buckets.findIndex(b => ms <= b)]++;
+          samples.push(ms);
+          if (c.inFlight.at >= steadySince) steady.push(ms);
           counts.set(c.inFlight.action, (counts.get(c.inFlight.action) ?? 0) + 1);
           c.inFlight = null;
         }
@@ -185,6 +197,12 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
     const output = await response.text();
     const values = {};
     for (const match of output.matchAll(/^(grandumi_(?:rooms|connections|ready|room_action_queue_depth|websocket_dropped_messages_total|room_journal_dropped_total|matchlog_dropped_total)) ([\d.eE+-]+)$/gm)) values[match[1]] = Number(match[2]);
+    const rooms = [...output.matchAll(/^shard_lab_rooms\{shard="(\d+)"\} (\d+)$/gm)];
+    if (rooms.length) {
+      values.分片房间 = rooms.map(m => Number(m[2]));
+      for (const match of output.matchAll(/^shard_lab_(routes|online|failures|backend_connections|spectates|reclaims) (\d+)$/gm))
+        values[match[1]] = Number(match[2]);
+    }
     const queueBuckets = [...output.matchAll(/^grandumi_observation_value_bucket\{stage="WebSocket 发送队列",unit="ms",le="([^"]+)"\} (\d+)$/gm)];
     const total = Number(queueBuckets.at(-1)?.[2] || 0);
     if (total) values.sendQueueP99UpperMs = queueBuckets.find(([, , count]) => Number(count) >= total * 0.99)?.[1];
@@ -194,10 +212,12 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
   let keepAlive;
   try {
     const baseline = await stats();
+    initialFailures = baseline.failures;
     if (baseline.grandumi_ready !== 1) throw new Error("隔离实例尚未就绪，请查看 /ready 的原因。");
     if (baseline.grandumi_connections || baseline.grandumi_rooms) throw new Error("请使用空闲的隔离实例。");
     // 预留与对局人数相适应的观战及大厅连接，分批建连。
     const total = players + spectators + Math.floor(players * 0.3);
+    const setupStarted = performance.now();
     keepAlive = setInterval(() => {
       for (const c of clients) {
         if (c.socket?.readyState === WebSocket.OPEN && performance.now() >= c.nextPing) {
@@ -226,6 +246,9 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
       for (const c of clients) update(c, now);
       if (!start && clients.slice(0, players).every(c => c.latest?.mulliganBothDone || c.everReady)) {
         start = now;
+        setup = Math.round(now - setupStarted);
+        steadySince = now;
+        nextReport = now;
         nextReconnect = now + Math.min(300_000, duration * 500);
       }
       for (const c of clients) if (c.latest?.mulliganBothDone) c.everReady = true;
@@ -258,10 +281,20 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
     for (const key of ["grandumi_websocket_dropped_messages_total", "grandumi_room_journal_dropped_total", "grandumi_matchlog_dropped_total"]) {
       if (final[key] > baseline[key]) throw new Error("压测中出现丢弃：" + key);
     }
+    if (final.分片房间) {
+      if (final.failures !== baseline.failures || final.reclaims - baseline.reclaims !== restored ||
+          final.routes !== final.grandumi_rooms || clients.some(c => c.role === "观战" && !c.frames))
+        throw new Error("网关连接、重连、观战或房间归属未通过校验");
+    }
+    samples.sort((a, b) => a - b);
+    steady.sort((a, b) => a - b);
+    const quantile = (p, values = samples) => values.length ? Number(values[Math.ceil(values.length * p) - 1].toFixed(2)) : null;
     const sampleCount = timings.reduce((a,b) => a+b,0);
     let cumulative = 0;
     const p95 = buckets[timings.findIndex(n => (cumulative += n) >= sampleCount * 0.95)];
-    console.log(JSON.stringify({ 完成秒数: duration, 玩家: players, 总连接: total, 采样次数: ticks, 最少同时房间: ticks ? minimumRooms : final.grandumi_rooms, 发送排队P99上界毫秒: final.sendQueueP99UpperMs, 样本: sampleCount, 动作P95上界毫秒: p95,
+    console.log(JSON.stringify({ 完成秒数: duration, 全部开局毫秒: setup, 分片房间: final.分片房间,
+      开局后样本: steady.length, 开局后P95毫秒: quantile(0.95, steady), 开局后P99毫秒: quantile(0.99, steady),
+      动作P50毫秒: quantile(0.50), 动作P95毫秒: quantile(0.95), 动作P99毫秒: quantile(0.99), 玩家: players, 总连接: total, 采样次数: ticks, 最少同时房间: ticks ? minimumRooms : final.grandumi_rooms, 发送排队P99上界毫秒: final.sendQueueP99UpperMs, 样本: sampleCount, 动作P95上界毫秒: p95,
       操作: Object.fromEntries(counts), 恢复: [restored,reconnects], 观战帧: spectatorFrames, 大厅回包: lobbyReplies, 增量帧: deltaFrames }));
     if (failure) throw failure;
     if (!deltaFrames) throw new Error("没有收到增量快照");
@@ -299,9 +332,11 @@ export async function runActiveRooms({ wsUrl, metricsUrl, deck, players, duratio
         const current = await stats(60_000);
         const elapsed = performance.now() - cleanupStarted;
         if (elapsed > 60_000) throw new Error("集中结算后房间或连接未清空");
-        if (current.grandumi_connections === 0 && current.grandumi_rooms === 0) {
+        if (current.grandumi_connections === 0 && current.grandumi_rooms === 0 &&
+            !current.backend_connections && !current.online && !current.routes) {
           console.log(JSON.stringify({ 清理房间: endedRooms.size, 清理毫秒: Math.round(elapsed), ...current }));
-          if (current.grandumi_ready !== 1 || current.grandumi_room_journal_dropped_total ||
+          if (current.grandumi_ready !== 1 || current.failures !== initialFailures || current.grandumi_websocket_dropped_messages_total ||
+              current.grandumi_room_journal_dropped_total ||
               current.grandumi_matchlog_dropped_total) throw new Error("集中结算后服务未就绪或发生日志丢弃");
           break;
         }
