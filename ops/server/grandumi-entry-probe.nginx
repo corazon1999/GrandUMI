@@ -1,0 +1,17 @@
+# 探测活动网页版本。仅读取公开信息，不传递账号、请求体、查询参数或 Cookie。
+location = /entry-check.json {
+    limit_except GET { deny all; }
+    rewrite ^ /ui-version.json? break;
+    include /etc/nginx/snippets/grandumi-active-frontend.conf;
+    proxy_pass_request_headers off;
+    proxy_pass_request_body off;
+    proxy_set_header Host $host;
+    proxy_set_header Content-Length "";
+    proxy_hide_header Set-Cookie;
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 3s;
+    access_log off;
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options nosniff always;
+}

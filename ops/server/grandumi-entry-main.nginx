@@ -1,0 +1,6 @@
+# 只接管主站裸根地址，分享参数、版本化页面和邮件回调不参与跨域选线。
+location = / {
+    if ($args != "") { return 307 /home$is_args$args; }
+    if ($http_accept !~* "text/html") { return 307 /home; }
+    include /etc/nginx/snippets/grandumi-entry-page.conf;
+}

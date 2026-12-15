@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>选择线路 · GrandUMI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 18px;color:#122945;font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif;background:radial-gradient(circle at 50% 28%,#224d79,transparent 65%),#0d2341}
+main{width:min(100%,420px);padding:32px clamp(18px,5vw,36px);border-radius:16px;border:2px solid #0b1c32;box-shadow:0 5px #091b33;background:#fffaf0}
+header{display:flex;align-items:center;gap:10px;font:900 22px Georgia,serif;letter-spacing:-.6px}
+svg{color:#ab421c}
+h1{margin:24px 0 4px;font-size:clamp(23px,5vw,28px)}
+p{margin:0 0 22px;font-size:14px;color:#506076}
+a,button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;padding:10px 14px;border:1.5px solid #112846;border-radius:8px;text-decoration:none;color:inherit;background:#fff;cursor:pointer;font:inherit;font-weight:700}
+a+a,button{margin-top:12px}
+a:first-of-type{background:#163a64;color:#fff}
+a:hover,button:hover{box-shadow:0 2px #112846}
+:focus-visible{outline:3px solid #dd672c;outline-offset:3px}
+small{font-size:13px;font-weight:500}
+button{justify-content:center;min-height:46px;background:#ffcb61}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg width="34" height="34" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="20" cy="20" r="16"/><path d="M20 0v7m0 26v7M0 20h7m26 0h7M10 30l6-14 14-6-6 14z"/><path d="M16 16l14-6-6 14z" fill="currentColor"/>
+    </svg>
+    GrandUMI
+  </header>
+  <div role="status">
+    <h1 id="title">正在选择线路…</h1>
+    <p id="note">即将自动进入网咖，也可以手动选择。</p>
+  </div>
+  <a href="https://grand-umi.com/home">主站 <small id="main"></small></a>
+  <a href="https://backup.grand-umi.com/home">备用站 <small id="backup"></small></a>
+  <button type="button" hidden>重新检测</button>
+  <noscript>浏览器未启用 JavaScript，请手动选择线路。</noscript>
+</main>
+<script>
+(() => {
+  "use strict";
+  const primary = "https://grand-umi.com";
+  const backup = "https://backup.grand-umi.com";
+  // 邮件令牌和站内锚点只留在主站。选线地址上的任何参数都不转发。
+  if (location.origin === primary && (location.search || location.hash)) {
+    location.replace("/home" + location.search + location.hash);
+    return;
+  }
+  const controller = new AbortController();
+  const options = { cache: "no-store", credentials: "omit", redirect: "error", signal: controller.signal };
+  const label = id => document.getElementById(id);
+  const retry = document.querySelector("button");
+  let complete = false;
+  let grace;
+  let readyBackup;
+  let mainFailed = false;
+  let backupFailed = false;
+
+  // 两条线路同时检查。主站正常时不等待备用站，短暂抖动不触发跨域重新登录。
+  const deadline = setTimeout(() => finish(readyBackup), 4500);
+  function finish(url) {
+    if (complete) return;
+    complete = true;
+    clearTimeout(deadline);
+    clearTimeout(grace);
+    controller.abort();
+    if (url) {
+      location.replace(url);
+      return;
+    }
+    label("title").textContent = "暂时无法确认线路";
+    label("note").textContent = "请检查网络后重试，或直接打开下方入口。";
+    for (const id of ["main", "backup"]) {
+      if (label(id).textContent === "检测中") label(id).textContent = "超时";
+    }
+    retry.hidden = false;
+  }
+  retry.onclick = () => location.reload();
+  for (const link of document.links) {
+    link.addEventListener("click", event => {
+      if (complete || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      finish(link.href);
+    });
+  }
+
+  async function check(site, images, id) {
+    label(id).textContent = "检测中";
+    const [version, image] = await Promise.all([
+      fetch(site + "/entry-check.json", options).then(r => {
+        if (!r.ok || !r.headers.get("content-type")?.includes("application/json")) throw Error("网页不可用");
+        return r.json();
+      }),
+      fetch(images + "/sprites-thumb/CardBack.webp", { ...options, method: "HEAD" }),
+    ]);
+    if (!/^[a-f0-9]{40}$/.test(version.active) || !image.ok || !image.headers.get("content-type")?.startsWith("image/webp")) {
+      throw Error("网页版本或卡图不可用");
+    }
+    if (!complete) label(id).textContent = "可用";
+    return site + "/ui/" + version.active + "/home";
+  }
+  check(primary, "https://assets.grand-umi.com", "main").then(finish, () => {
+    if (complete) return;
+    label("main").textContent = "未连通";
+    mainFailed = true;
+    if (readyBackup || backupFailed) finish(readyBackup);
+  });
+  check(backup, backup, "backup").then(url => {
+    if (complete) return;
+    readyBackup = url;
+    if (mainFailed) finish(url);
+    else grace = setTimeout(() => finish(url), 1200);
+  }, () => {
+    if (complete) return;
+    label("backup").textContent = "未连通";
+    backupFailed = true;
+    if (mainFailed) finish();
+  });
+})();
+</script>
+</body>
+</html>

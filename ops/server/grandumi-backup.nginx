@@ -71,5 +71,6 @@ server {
     location = /backend/auth/recovery/start { include /etc/nginx/snippets/grandumi-backup-auth.conf; }
     location = /backend/auth/recovery/complete { include /etc/nginx/snippets/grandumi-backup-auth.conf; }
 
+    include /etc/nginx/snippets/grandumi-entry-probe*.conf;
     include /etc/nginx/snippets/grandumi-production-proxy.conf;
 }

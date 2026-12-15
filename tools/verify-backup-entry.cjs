@@ -45,7 +45,8 @@ async function verify() {
       if (url.origin === origin && response.status() >= 400) failed.add(url.pathname);
     });
     const manifest = page.waitForResponse(r => new URL(r.url()).pathname === "/network-endpoints.json");
-    const response = await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
+    // 主站根地址会自动选线。对照检查固定进入主站，避免测到备用线路。
+    const response = await page.goto(origin + (primary ? "/home" : "/"), { waitUntil: "domcontentloaded" });
     assert.equal(response.status(), 200);
     assert.equal(new URL(page.url()).origin, origin);
     assert.match(new URL(page.url()).pathname, /^\/ui\/[a-f0-9]{40}\/home$/);
