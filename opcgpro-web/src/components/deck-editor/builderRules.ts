@@ -13,13 +13,13 @@ const bannedPairs = [
 export function formatIssues(leader: CardData | null, entries: DeckEntry[], extended: boolean) {
   const cards = [...(leader ? [leader] : []), ...entries.map(entry => entry.card)];
   const numbers = new Set(cards.map(card => card.number));
-  const issues: string[] = [];
+  const issues: { message: string; cards: string[] }[] = [];
   for (const card of cards) {
-    if (banned.has(card.number)) issues.push(`${card.name}（${card.number}）仅限私人对战`);
-    else if (!extended && isSubscriptOneHiddenByDefault(card)) issues.push(`${card.number} 已轮出标准环境`);
+    if (banned.has(card.number)) issues.push({ message: `${card.name}（${card.number}）仅限私人对战`, cards: [card.number] });
+    else if (!extended && isSubscriptOneHiddenByDefault(card)) issues.push({ message: `${card.number} 已轮出标准环境`, cards: [card.number] });
   }
   for (const [a, b] of bannedPairs) {
-    if (numbers.has(a) && numbers.has(b)) issues.push(`${a} 与 ${b} 不能同时用于公开对战`);
+    if (numbers.has(a) && numbers.has(b)) issues.push({ message: `${a} 与 ${b} 不能同时用于公开对战`, cards: [a, b] });
   }
   return issues;
 }

@@ -38,7 +38,7 @@ export default function SimulatePanel() {
 
   return (
     <div className="flex flex-col h-full p-4 gap-4">
-      <h2 className="text-white font-bold text-sm">模拟抽卡</h2>
+      <h2 className="text-on-surface font-bold text-sm">模拟抽卡</h2>
 
       <div className="flex gap-2">
         <button
@@ -64,13 +64,13 @@ export default function SimulatePanel() {
 
       {leader && (
         <div className="flex items-center gap-2">
-          <span className="text-gray-400 text-xs">领航</span>
+          <span className="text-on-surface-muted text-xs">领航</span>
           <CardItem card={leader} size="sm" />
         </div>
       )}
 
       <div>
-        <p className="text-gray-400 text-xs mb-2">
+        <p className="text-on-surface-muted text-xs mb-2">
           手牌 ({hand.length}) · 剩余 {drawPile.length} 张
         </p>
         <div className="flex flex-wrap gap-2">
@@ -78,7 +78,7 @@ export default function SimulatePanel() {
             <CardItem key={`${card.number}-${i}`} card={card} size="sm" />
           ))}
           {hand.length === 0 && (
-            <p className="text-gray-600 text-xs">点击"开始模拟"洗牌抽手</p>
+            <p className="text-on-surface-muted text-xs">点击"开始模拟"洗牌抽手</p>
           )}
         </div>
       </div>

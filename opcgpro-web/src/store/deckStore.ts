@@ -135,6 +135,7 @@ interface DeckStore {
   setFormat: (f: DeckFormat) => void;
   setLeader: (card: CardData | null) => void;
   addCard: (card: CardData) => void;
+  setCardCount: (number: string, count: number) => void;
   removeCard: (number: string) => void;
   clearNotice: () => void;
   setSearchQuery: (q: string) => void;
@@ -169,6 +170,25 @@ function isCardAllowedInFormat(card: CardData, format: DeckFormat, isLeader: boo
     return { ok: false, reason: `${rule.label}：${isLeader ? "领航" : "卡牌"}必须来自 ${whitelist.join("/")} 卡集（当前 ${set}）` };
   }
   return { ok: true };
+}
+
+function checkAddition(s: DeckStore, card: CardData): { notice: DeckNotice } | undefined {
+  // 未选领航卡时禁止加卡：否则下方颜色校验因 `s.leader &&` 短路被跳过，
+  // 任意颜色的卡都会被塞进卡组（bug #184）。
+  if (!s.leader) {
+    return { notice: { message: "请先选择领航卡，再添加卡牌", type: "error" as const } };
+  }
+  const allowed = isCardAllowedInFormat(card, s.format, false);
+  if (!allowed.ok) {
+    return { notice: { message: allowed.reason!, type: "error" as const } };
+  }
+  if (s.leader && !colorMatch(s.leader.color, card.color)) {
+    return { notice: { message: "无法加入卡组：颜色与领航卡不符", type: "error" as const } };
+  }
+  const leaderRule = isCardAllowedByLeaderRule(s.leader, card);
+  if (!leaderRule.ok) {
+    return { notice: { message: leaderRule.reason!, type: "error" as const } };
+  }
 }
 
 export const useDeckStore = create<DeckStore>((set, get) => ({
@@ -270,22 +290,8 @@ export const useDeckStore = create<DeckStore>((set, get) => ({
 
   addCard: (card) =>
     set((s) => {
-      // 未选领航卡时禁止加卡：否则下方颜色校验因 `s.leader &&` 短路被跳过，
-      // 任意颜色的卡都会被塞进卡组（bug #184）。
-      if (!s.leader) {
-        return { notice: { message: "请先选择领航卡，再添加卡牌", type: "error" as const } };
-      }
-      const allowed = isCardAllowedInFormat(card, s.format, false);
-      if (!allowed.ok) {
-        return { notice: { message: allowed.reason!, type: "error" as const } };
-      }
-      if (s.leader && !colorMatch(s.leader.color, card.color)) {
-        return { notice: { message: "无法加入卡组：颜色与领航卡不符", type: "error" as const } };
-      }
-      const leaderRule = isCardAllowedByLeaderRule(s.leader, card);
-      if (!leaderRule.ok) {
-        return { notice: { message: leaderRule.reason!, type: "error" as const } };
-      }
+      const rejected = checkAddition(s, card);
+      if (rejected) return rejected;
       const existing = s.entries.find((e) => e.card.number === card.number);
       if (existing) {
         if (existing.count >= 4 && !UNLIMITED_COPY_CARDS.has(card.number)) return s;
@@ -298,6 +304,17 @@ export const useDeckStore = create<DeckStore>((set, get) => ({
       }
       return { entries: sortEntries([...s.entries, { card, count: 1 }]), notice: null };
     }),
+
+  setCardCount: (number, count) => set(s => {
+    const entry = s.entries.find(e => e.card.number === number);
+    if (!entry || !Number.isSafeInteger(count) || count < 1 || count === entry.count) return s;
+    if (count > entry.count) {
+      if (count > 4 && !UNLIMITED_COPY_CARDS.has(number)) return s;
+      const rejected = checkAddition(s, entry.card);
+      if (rejected) return rejected;
+    }
+    return { entries: s.entries.map(e => e === entry ? { ...e, count } : e), notice: null };
+  }),
 
   removeCard: (number) =>
     set((s) => {
@@ -356,6 +373,9 @@ export const useDeckStore = create<DeckStore>((set, get) => ({
       return { ok: false, reason: `主卡组应为 ${rule.mainSize} 张（当前 ${s.totalCards()}）` };
     // 颜色一致性 + 卡集白名单已在 add 时校验，这里二次复检
     for (const e of s.entries) {
+      if (e.count > 4 && !UNLIMITED_COPY_CARDS.has(e.card.number)) {
+        return { ok: false, reason: `${e.card.number} 最多投入 4 张` };
+      }
       const availability = isCardAllowedInFormat(e.card, s.format, false);
       if (!availability.ok) return availability;
       if (rule.mainSetWhitelist && !rule.mainSetWhitelist.includes(setCodeOf(e.card))) {

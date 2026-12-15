@@ -56,7 +56,7 @@ export function playDeckFlightAnimation(detail: {
   if (typeof window === "undefined" || !detail?.fromRect || !detail.src) return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
-  // 等待两次 rAF，确保首次加入的新卡已经在左侧卡组面板完成挂载与布局。
+  // 等待两次 rAF，确保首次加入的新卡已经在右侧卡组面板完成挂载与布局。
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       const targetEl = findFlightTarget(detail.number, detail.isLeader);

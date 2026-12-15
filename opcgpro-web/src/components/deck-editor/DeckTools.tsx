@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import { useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { useDeckStore, type DeckEntry } from "@/store/deckStore";
-import { parseCardColors } from "@/lib/colorMap";
+import { summarize } from "./deckMetrics";
+import { statLabel } from "./DeckSummary";
 import { advanceImageFallback, CARD_BACK_SRC, displaySrc, thumbSrc, withContentArtwork } from "@/lib/sprite";
 import type { CardData } from "@/types/card";
 import Modal from "@/components/ui/Modal";
@@ -46,20 +47,12 @@ export function ArtworkPicker({ leader, entries }: {
 }
 
 export function DeckBreakdown({ entries }: { entries: DeckEntry[] }) {
-  const groups = { 颜色: new Map<string, number>(), 类型: new Map<string, number>(), 反击: new Map<string, number>(), 特征: new Map<string, number>() };
-  const types = { Character: "角色", Event: "事件", Stage: "场地", Leader: "领袖" };
-  for (const { card, count } of entries) {
-    const values = { 颜色: parseCardColors(card.color), 类型: [types[card.type]], 反击: [card.counter ? "+" + card.counter : "无反击"], 特征: card.keyWords };
-    for (const key of Object.keys(groups) as (keyof typeof groups)[]) {
-      for (const value of values[key]) groups[key].set(value, (groups[key].get(value) ?? 0) + count);
-    }
-  }
-  const total = entries.reduce((n, e) => n + e.count, 0);
-  const cost = entries.reduce((n, e) => n + e.card.cost * e.count, 0);
-  return <div className={styles.breakdown}><strong>平均费用 {total ? (cost / total).toFixed(1) : "0"}</strong>
-    {Object.entries(groups).map(([key, group]) => <div key={key}><b>{key}</b>
-      {[...group].sort((a, b) => b[1] - a[1]).map(([label, n]) => <span key={label}>{label} {n}</span>)}
-    </div>)}</div>;
+  const { groups, average } = summarize(entries);
+  return <div className={styles.breakdown}><strong>平均费用 {average}</strong>
+    {(Object.keys(groups) as (keyof typeof groups)[]).map(key => <div key={key}><b>{key}</b>
+      {[...groups[key]].map(([label, n]) => <span key={label}>{statLabel(key, label)} {n}</span>)}
+    </div>)}
+  </div>;
 }
 
 /** 导出方式标签栏：文本代码 / 图片 / 打印（参考稿 35 / 36 / 39 三屏共用）。 */

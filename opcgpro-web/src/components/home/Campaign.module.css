@@ -479,3 +479,30 @@ noscript .artWindow[data-loaded="false"] .artLayer { opacity: 1; }
     color: #f5f1fb;
   }
 }
+
+/* 组卡页保持同一套导航与账号入口，只在工作区使用浅色顶栏。 */
+.builderHeader {
+  --color-on-primary: var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--rule);
+}
+.builderHeader .brandMark { color: var(--brand); }
+.builderHeader nav > :is(button, a) { color: var(--ink); }
+.builderHeader nav > :is(button, a):hover { background: var(--brand-tint); }
+.builderHeader nav [aria-current=page] {
+  color: var(--brand); font-weight: 750; background: transparent; border-radius: 0;
+  box-shadow: 0 3px var(--brand);
+}
+.builderHeader .headerActions > :is(button, a, div) {
+  color: var(--ink); background: var(--wash); border-color: var(--rule); box-shadow: none;
+}
+.builderHeader .headerActions > :is(button, a):hover { background: var(--brand-tint); }
+@container (min-width: 1200px) {
+  .builderHeader [aria-label="返回首页"] > span > span:first-child { font-size: 24px; font-weight: 800; }
+  .builderHeader nav { gap: 14px; }
+  .builderHeader nav span { font-size: 15px; }
+}
+@container (max-width: 767px) {
+  .builderHeader .headerActions > :is(button, a):not([aria-current="page"]):not([aria-expanded="true"]):not(:hover) { color: var(--ink); }
+}

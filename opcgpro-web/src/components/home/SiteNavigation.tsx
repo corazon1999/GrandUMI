@@ -163,7 +163,8 @@ export function SiteHeader({ active, actions, guest = false, children }: {
     <header
       data-site-header
       data-cover={active === "home"}
-      className="header-gradient sticky top-0 z-40 shrink-0 border-b border-primary-dark text-on-primary shadow-sm"
+      className={"sticky top-0 z-40 shrink-0 border-b shadow-sm " +
+        (active === "deck" ? styles.builderHeader : "header-gradient border-primary-dark text-on-primary")}
     >
       <div className={"relative flex h-14 min-w-0 items-center @[768px]:grid @[768px]:h-auto @[768px]:grid-cols-[minmax(0,1fr)_auto] @[768px]:py-1 @[1200px]:flex @[1200px]:h-16 @[1200px]:gap-6 @[1200px]:px-page-margin @[1200px]:py-0 " +
         (compactPlayer ? "gap-0 px-1 @[360px]:gap-1 @[496px]:gap-2 @[496px]:px-3" : "gap-1 px-1 @[496px]:gap-2 @[496px]:px-3")}>

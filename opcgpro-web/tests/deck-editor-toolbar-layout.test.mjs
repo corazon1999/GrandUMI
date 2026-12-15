@@ -23,8 +23,12 @@ test("全站顶栏内置设置入口，构筑工作区继承公告偏移", async
 test("卡组名、计数、校验和常用操作位于同一工具栏", async () => {
   const source = await readSource("../src/components/deck-editor/DeckInfoPanel.tsx");
   const toolbar = source.slice(source.indexOf("data-deck-toolbar-actions"), source.indexOf("{issues.length > 0"));
-  for (const label of ["卡组名称", "{total}/{mainSize}", "无效卡组", "卡面异画", "构筑统计", "导入/导出", "分享", "打印", "保存卡组"]) {
+  for (const label of ["卡组名称", "{total}/{mainSize}", "{status}", "卡面异画", "构筑统计", "导入/导出", "分享", "打印", "保存卡组"]) {
     assert.ok(toolbar.includes(label), label);
   }
+  assert.match(source, /还差 .*? 张/);
+  assert.match(source, /多出 .*? 张/);
+  assert.match(source, /仅限私人对战/);
+  assert.match(source, /onClick=\{\(\) => locate\(cards\[0\]\)\}/);
   assert.match(toolbar, /onClick=\{handleSave\} disabled=\{!valid \|\| saveState === "saving"\}/);
 });

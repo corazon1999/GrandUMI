@@ -27,7 +27,7 @@ const GAP = 8;
 /** 卡图下方单行卡名的高度。 */
 const TILE_CAPTION_HEIGHT = 24;
 function gridMetrics(width: number) {
-  const columns = width >= 480 ? 6 : width >= 380 ? 4 : 3;
+  const columns = width < 380 ? 3 : Math.max(4, Math.min(8, Math.floor((width + GAP) / 122)));
   const itemWidth = Math.max(1, (width - GAP * (columns - 1)) / columns);
   return { columns, itemWidth, itemHeight: Math.ceil(itemWidth * 1.4) + TILE_CAPTION_HEIGHT };
 }
@@ -48,7 +48,7 @@ function preloadSprite(src: string) {
 
 // ── 主组件 ────────────────────────────────────────────────────────────────
 export default function SearchResultPanel({
-  language, filters, setFilters, onAdded, poolRef, positions, onPoolScroll, draftStatus,
+  language, filters, setFilters, onAdded, poolRef, positions, onPoolScroll,
 }: {
   language: CardLanguage;
   filters: Filters;
@@ -57,7 +57,6 @@ export default function SearchResultPanel({
   poolRef: RefObject<HTMLDivElement | null>;
   positions: RefObject<{ poolTop: number }>;
   onPoolScroll: (top: number) => void;
-  draftStatus: string;
 }) {
   const format = useDeckStore((s) => s.format);
   const leader = useDeckStore((s) => s.leader);
@@ -199,20 +198,8 @@ export default function SearchResultPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div data-pool-heading className="flex flex-wrap items-center justify-between gap-2 border-b border-outline pb-3">
-        <div className="flex items-center gap-2">
-          <h2 className="font-headline text-headline-md text-on-surface">卡牌池</h2>
-          <span className="rounded-[6px] border border-outline bg-surface-background px-2 py-0.5 font-mono text-mono-sm text-on-surface-muted tabular-nums">
-            {results.length.toLocaleString("zh-CN")} 张卡牌
-          </span>
-        </div>
-        <span className="font-label text-label-sm text-on-surface-muted">
-          {isLeaderMode ? "点击卡牌设为领袖" : "点击卡牌加入卡组"}
-        </span>
-      </div>
-
       <div data-pool-controls className="flex flex-col gap-2">
-        <SearchPanel draftStatus={draftStatus} filters={filters} setFilters={setFilters} options={options} count={results.length} leaderMode={isLeaderMode} onLeaderMode={selectMode}/>
+        <SearchPanel filters={filters} setFilters={setFilters} options={options} count={results.length} leaderMode={isLeaderMode} onLeaderMode={selectMode}/>
         <AnimatePresence>
           {notice?.type === "error" && (
             <motion.div

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCardArtVersion } from "@/hooks/useCardArtVersion";
-import { memo, useState, useEffect, useRef, useCallback, type ReactNode } from "react";
+import { memo, useState, useLayoutEffect, useEffect, useRef, useCallback, type ReactNode } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useDeckStore, UNLIMITED_COPY_CARDS, type DeckEntry } from "@/store/deckStore";
 import { useNetStore } from "@/store/netStore";
@@ -9,12 +9,18 @@ import { saveDeck, waitForDeckSave, loadAllDecks, loadDeck, deleteDeck, nextDeck
 import { HomeRequest } from "@/net/HomeProtocol";
 import type { CardData } from "@/types/card";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
-import { parseCardColors, primaryDisplayColor, COLOR_STYLES } from "@/lib/colorMap";
+import { TYPE_NAMES } from "@/lib/advancedCardSearch";
+import { summarize, bucketLabel, type StatKey, type Composition } from "./deckMetrics";
+import { useDeckHistory } from "./useDeckHistory";
+import DeckSummary, { CostCurve } from "./DeckSummary";
+import type { Filters } from "./SearchPanel";
+import VersionComparison from "./VersionComparison";
+import work from "./Workbench.module.css";
 import { DECK_IMAGE_PORTRAIT_COLUMNS, downloadGeneratedDeckImage, generateDeckImage } from "@/lib/deckImageExport";
 import { MOBILE_VIEWPORT_QUERY } from "@/lib/layoutSettings";
 import CardHoverPreview, { type HoverInfo } from "./CardHoverPreview";
 import SimulatePanel from "./SimulatePanel";
-import { ArrowLeftRight, BarChart3, Bookmark, BookOpen, CheckCircle2, Copy, Download, Eye, Images, List, Printer, Save, Share2, ShieldCheck, ArrowDownUp, X } from "lucide-react";
+import { ArrowDownUp, BarChart3, Columns2, Copy, Dice5, Download, Ellipsis, Eye, Images, List, Pencil, Printer, Redo2, Save, Share2, Undo2, X } from "lucide-react";
 import { ArtworkPicker, DeckBreakdown, ExportTabs, ProxySheets, type ExportTab } from "./DeckTools";
 import CardArtImage from "./CardArtImage";
 import { playDeckFlightAnimation } from "./deckFlight";
@@ -58,8 +64,12 @@ export default function DeckInfoPanel({
   language,
   languageSlot,
   mobileHidden = false,
-  onPickLeader,
+  onPickLeader, filters, onFilter, positions, remember,
 }: {
+  filters: Filters;
+  onFilter: (key: StatKey, value: string) => void;
+  positions: React.RefObject<{ deckTop: number }>;
+  remember: (panel: "deck", position: number) => void;
   deckName: string;
   setDeckName: (name: string) => void;
   recent: string;
@@ -73,7 +83,7 @@ export default function DeckInfoPanel({
   onPickLeader: () => void;
 }) {
   useCardArtVersion();
-  const [tool, setTool] = useState<"art" | "io" | "stats" | "share" | "preview" | null>(null);
+  const [tool, setTool] = useState<"art" | "io" | "stats" | "share" | "compare" | "simulate" | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const [exportTab, setExportTab] = useState<ExportTab>("text");
   const [leaderPickerOpen, setLeaderPickerOpen] = useState(false);
@@ -114,8 +124,43 @@ export default function DeckInfoPanel({
   const [modal, setModal]           = useState<CardData | null>(null);
   const hoverTimer                  = useRef<ReturnType<typeof setTimeout> | null>(null);
   const total = totalCards();
+  const editor = useRef<HTMLDivElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
+  const history = useDeckHistory(editor);
+  const [pinned, setPinned] = useState<Composition | null>(null);
+  const [compact, setCompact] = useState(true);
+  const [sort, setSort] = useState("类型");
+  const stats = summarize(entries);
+  useLayoutEffect(() => {
+    if (scroll.current?.clientHeight) scroll.current.scrollTop = positions.current.deckTop;
+  }, [positions]);
+  useEffect(() => {
+    function close(event: Event) {
+      if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && menu.current?.open) {
+        menu.current.open = false;
+        menu.current.querySelector("summary")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+      if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    };
+  }, []);
 
-  // 监听卡池点击派发的飞入动画：将右栏卡面平滑飞入左侧卡组网格对应卡位。
+  function resetSession() {
+    setPinned(null);
+    history.reset();
+    scroll.current?.scrollTo(0, 0);
+  }
+
+  // 监听卡池点击派发的飞入动画：将左栏卡面平滑飞入右侧卡组网格对应卡位。
   useEffect(() => {
     const onFly = (event: Event) => {
       const detail = (event as CustomEvent<{ number: string; src: string; fromRect: DOMRect; isLeader?: boolean }>).detail;
@@ -170,6 +215,7 @@ export default function DeckInfoPanel({
     clearDeck();
     clearNotice();
     setDeckName(nextDeckName());
+    resetSession();
     setShowLoad(false);
     setTool(null);
   };
@@ -206,6 +252,7 @@ export default function DeckInfoPanel({
     // 把卡组里的卡片逐张加入 store
     const { addCard } = useDeckStore.getState();
     result.cards.forEach((c) => addCard(c));
+    resetSession();
     if (!loggedIn) setSelectedDeckName(name);
     setDeckName(name);
     setShowLoad(false);
@@ -307,12 +354,43 @@ export default function DeckInfoPanel({
 
   const mainSize = getMainSize();
   const issues = formatIssues(leader, entries, extended);
-  if (!leader) issues.unshift("请选择一位领袖。");
-  if (total !== mainSize) issues.push("主卡组有 " + total + "/" + mainSize + " 张牌。");
-  const valid = isValid() && issues.length === 0;
+  for (const { card, count } of entries) {
+    if (count > 4 && !UNLIMITED_COPY_CARDS.has(card.number))
+      issues.push({ message: `${card.name} 最多投入 4 张`, cards: [card.number] });
+  }
+  const validate = useDeckStore(s => s.validate);
+  const validation = validate();
+  if (leader && total === mainSize && !validation.ok && validation.reason && !issues.length) {
+    const reason = validation.reason;
+    issues.push({ message: reason, cards: [leader, ...entries.map(e => e.card)].filter(c => reason.includes(c.number)).map(c => c.number) });
+  }
+  const valid = validation.ok && !issues.length;
+  const flagged = new Set(issues.flatMap(issue => issue.cards));
+  const status = !leader ? "请选择领袖" : total < mainSize ? `还差 ${mainSize - total} 张` :
+    total > mainSize ? `多出 ${total - mainSize} 张` : valid ? "可对战" : validation.ok ? "仅限私人对战" : "请检查卡组";
+  function locate(number: string) {
+    const art = scroll.current?.querySelector<HTMLButtonElement>(`[data-deck-card-number="${CSS.escape(number)}"] button`);
+    art?.scrollIntoView({ block: "nearest" });
+    art?.focus({ preventScroll: true });
+  }
+  const ordered = [...entries];
+  if (sort === "费用") ordered.sort((a, b) => a.card.cost - b.card.cost);
+  if (sort === "加入顺序") ordered.sort((a,b) => history.order.indexOf(a.card.number) - history.order.indexOf(b.card.number));
+  function heading(index: number) {
+    const { card } = ordered[index];
+    const previous = ordered[index - 1]?.card;
+    if (sort === "加入顺序") return index ? "" : "主卡 · " + total;
+    if (sort === "费用") {
+      const cost = Math.min(10, card.cost);
+      return previous && Math.min(10, previous.cost) === cost ? "" : `${bucketLabel(cost)}费 · ${stats.curve[cost]}`;
+    }
+    const type = TYPE_NAMES[card.type];
+    return previous?.type === card.type ? "" : `${type === "场地" ? "舞台" : type} · ${stats.groups.类型.get(type)}`;
+  }
   const shareUrl = tool === "share" && leader ? shareDeckUrl(deckName, leader, entries, extended) : "";
   const toggle = (next: typeof tool) => {
     handleMouseLeave();
+    if (menu.current) menu.current.open = false;
     setTool(tool === next ? null : next);
     setCopied(false);
     setShowLoad(false);
@@ -321,340 +399,119 @@ export default function DeckInfoPanel({
   };
   const preview = useCallback((card: CardData) => { handleMouseLeave(); setModal(card); }, [handleMouseLeave]);
   const openLeaderPicker = () => { handleMouseLeave(); setLeaderPickerOpen(true); };
-  // 费用曲线（1..8+）与阵营/颜色统计，直接供左侧 Stitch 统计卡片实时展示
-  const costBuckets = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-  const bucketCounts = costBuckets.map((cost) => ({
-    label: cost === 8 ? "8+" : String(cost),
-    count: entries.reduce((sum, entry) => {
-      const c = entry.card.cost ?? 0;
-      return (cost === 8 ? c >= 8 : c === cost || (cost === 1 && c === 0)) ? sum + entry.count : sum;
-    }, 0),
-  }));
-  const peakBucket = Math.max(1, ...bucketCounts.map((b) => b.count));
-  const typeCounts = {
-    Character: entries.filter((e) => e.card.type === "Character").reduce((n, e) => n + e.count, 0),
-    Event: entries.filter((e) => e.card.type === "Event").reduce((n, e) => n + e.count, 0),
-    Stage: entries.filter((e) => e.card.type === "Stage").reduce((n, e) => n + e.count, 0),
-  };
-  const colorTotals = new Map<string, number>();
-  for (const entry of entries) {
-    const c = primaryDisplayColor(entry.card.color);
-    colorTotals.set(c, (colorTotals.get(c) ?? 0) + entry.count);
-  }
-  const colorBreakdown = Array.from(colorTotals.entries()).sort((a, b) => b[1] - a[1]);
-  const leaderColors = leader ? parseCardColors(leader.color) : [];
-
   return (
     <>
-      {/* 1) TOP DECK WORKSPACE BAR (col-span-12); hidden on mobile when viewing card pool */}
-      <section
-        aria-label="卡组状态与操作栏"
-        data-deck-toolbar-actions
-        className={`@[1024px]:col-span-12 rounded-[12px] border border-outline bg-surface p-3.5 @[768px]:p-5 shadow-sm ${mobileHidden ? "hidden @[1024px]:block" : ""}`}
-      >
-        <div className="flex flex-col justify-between gap-gutter-md @[1024px]:flex-row @[1024px]:items-end">
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="font-label text-label-sm uppercase tracking-widest text-on-surface-muted">DECK BUILDER · EDITOR</span>
-            <div className="flex flex-wrap items-baseline gap-3">
-              <label className="min-w-0">
-                <span className="sr-only">卡组名称</span>
-                <input
-                  type="text"
-                  maxLength={80}
-                  aria-label="卡组名称"
-                  placeholder="未命名卡组"
-                  value={deckName}
-                  onChange={(e) => {
+      <div data-deck-editor-panel aria-label="卡组" ref={editor} className={work.editor} data-mobile={!mobileHidden}>
+        <section aria-label="卡组状态与操作栏" data-deck-toolbar-actions className={work.top}>
+          <div className={work.nameBlock}>
+            <div className={work.titleRow}>
+              <label>
+                <input aria-label="卡组名称" type="text" maxLength={80} placeholder="未命名卡组"
+                  value={deckName} size={Math.max(5, deckName.length)}
+                  onChange={e => {
                     setDeckName(e.target.value);
                     setSaveState(s => s === "saving" ? s : "idle");
-                  }}
-                  className="w-full min-w-0 max-w-full border-0 border-b border-transparent bg-transparent p-0 font-display text-headline-lg font-extrabold tracking-tight text-on-surface outline-none transition-colors focus:border-primary"
-                />
+                  }}/>
+                <Pencil size={15}/>
               </label>
-              <span className="hidden font-mono text-mono-sm text-on-surface-muted tabular-nums @[1024px]:inline">
-                {leader ? `赛制 · ${extended ? "超限" : "标准"} · ${leader.number}` : `赛制 · ${extended ? "超限" : "标准"}`}
-              </span>
+              <b aria-live="polite">{total}/{mainSize}</b>
+              <span role="status" data-valid={valid} data-error={total > mainSize || !!issues.length}>{status}</span>
             </div>
+            <small>{draftStatus === "restored" ? "已恢复草稿" : draftStatus === "saved" ? "✓ 本机已暂存" :
+              draftStatus === "volatile" ? "未暂存" : saveState === "saved" ? "✓ 已保存" : leader ? leader.name + " · " + leader.number : "新建卡组"}</small>
           </div>
-
-          <div data-deck-actions className="flex flex-wrap items-center justify-end gap-2.5">
-            {languageSlot}
-            <div className="inline-flex items-center gap-2.5 rounded-[6px] border border-outline bg-surface-background px-3.5 py-1.5">
-              <b aria-live="polite" className="font-mono text-headline-md font-bold text-primary tabular-nums">
-                {total}/{mainSize}
-              </b>
-              <span
-                className={
-                  "inline-flex items-center gap-1 rounded-[4px] border bg-surface px-2 py-0.5 text-label-sm " +
-                  (valid ? "border-success/40 text-success" : "border-error/40 text-error")
-                }
-                data-valid={valid}
-              >
-                {valid && <CheckCircle2 size={14} aria-hidden="true" />}
-                {valid ? (extended ? "超限 · 可对战" : "已满编 · 可对战") : "× 无效卡组"}
-              </span>
-            </div>
-
-            <button type="button" onClick={() => toggle("stats")} aria-pressed={tool === "stats"} className={BTN_SECONDARY}>
-              <BarChart3 size={16} aria-hidden="true" className="text-on-surface-muted" />
-              构筑统计
+          <div data-deck-actions className={work.actions}>
+            <button type="button" onClick={() => toggle("io")}><ArrowDownUp/>导入/导出</button>
+            <button type="button" onClick={() => toggle("share")} disabled={!leader || !total || total > mainSize}><Share2/>分享</button>
+            <button type="button" onClick={handleImageExport} ref={previewButton} aria-haspopup="dialog"
+              disabled={!leader || !total || imageExportState === "exporting"}>
+              <Eye/>{imageExportState === "exporting" ? "生成中…" : imageExportState === "error" ? "生成失败" : "预览"}
             </button>
-            <button type="button" onClick={() => toggle("art")} aria-pressed={tool === "art"} className={BTN_SECONDARY}>
-              <Images size={16} aria-hidden="true" className="text-on-surface-muted" />
-              卡面异画
-            </button>
-
-            <button type="button" onClick={() => toggle("io")} aria-expanded={tool === "io"} className={BTN_SECONDARY}>
-              <ArrowDownUp size={16} aria-hidden="true" className="text-on-surface-muted" />
-              导入/导出
-            </button>
-            <button type="button" onClick={() => toggle("share")} disabled={!leader || total === 0 || total > mainSize} className={BTN_SECONDARY}>
-              <Share2 size={16} aria-hidden="true" className="text-on-surface-muted" />
-              分享
-            </button>
-            <button type="button" onClick={() => setPrintOpen(true)} disabled={!leader || total === 0 || total > mainSize} className={BTN_SECONDARY}>
-              <Printer size={16} aria-hidden="true" className="text-on-surface-muted" />打印</button>
-            <button
-              onClick={handleImageExport}
-              ref={previewButton}
-              type="button"
-              aria-haspopup="dialog"
-              aria-busy={imageExportState === "exporting"}
-              disabled={!leader || entries.length === 0 || imageExportState === "exporting"}
-              className={BTN_SECONDARY}
-            >
-              <Eye size={16} aria-hidden="true" className="text-on-surface-muted" />
-              {imageExportState === "exporting" ? "正在生成…" : imageExportState === "error" ? "生成失败" : "预览"}
-            </button>
-            <button
-              type="button"
-              aria-busy={saveState === "saving"}
-              onClick={handleSave} disabled={!valid || saveState === "saving"}
-              className={BTN_PRIMARY + " gap-1.5 px-5 " + ui.save}
-              title={loggedIn ? "保存到账号" : "保存到此浏览器"}
-            >
-              <Save size={16} aria-hidden="true" />
-              {saveState === "saving" ? "保存中…" : saveState === "saved" ? "已保存" : saveState === "error" ? "重试保存" : "保存卡组"}
-            </button>
-          </div>
-        </div>
-
-        {saveState === "error" && <p role="alert" className="mt-2 text-label-sm text-error">暂未确认保存成功，草稿仍保留，请稍后重试。</p>}
-        {issues.length > 0 && (
-          <div role="status" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-[8px] border border-error/25 bg-error/5 px-3 py-2 text-label-sm text-error">
-            {issues.map((issue) => <span key={issue}>{issue}</span>)}
-          </div>
-        )}
-        {notice?.type === "info" && (
-          <p role="status" className="mt-3 rounded-[8px] border border-primary/25 bg-primary-tint px-3 py-2 text-label-sm text-primary">
-            {notice.message}
-          </p>
-        )}
-      </section>
-
-      {/* 左栏展示领袖、构筑统计和主卡网格。 */}
-      <div
-        data-deck-editor-panel
-        aria-label="卡组"
-        className={`@[1024px]:col-span-5 flex-col gap-gutter-md ${mobileHidden ? "hidden @[1024px]:flex" : "flex"}`}
-      >
-        {/* (1) PROMINENT LEADER CARD */}
-        <section aria-label="已选定领袖" data-deck-leader-slot className="rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
-          {leader ? (
-            <div className="flex items-start gap-4">
-              <button
-                type="button"
-                data-deck-leader-art
-                onClick={() => preview(leader)}
-                title={leader.name}
-                className="physical-card relative w-28 shrink-0 overflow-hidden rounded-[8px] border border-primary bg-surface p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <div className="mb-1 flex h-1.5 w-full overflow-hidden rounded-[4px]">
-                  {(leaderColors.length > 0 ? leaderColors : [primaryDisplayColor(leader.color)]).map((c) => (
-                    <span key={c} className={`flex-1 ${(COLOR_STYLES[c] ?? COLOR_STYLES["紫"]).bg}`} />
-                  ))}
-                </div>
-                <div className="relative aspect-[5/7] overflow-hidden rounded-[4px] bg-surface-subtle">
-                  <CardArtImage card={leader} language={language} width={112} className="size-full object-cover" />
-                  <div className="foil-sheen pointer-events-none absolute inset-0" />
-                  <span className="absolute left-1 top-1 rounded-[4px] bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold text-on-primary">LEADER</span>
-                </div>
-              </button>
-
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <div className="hidden flex-wrap items-center gap-2 @[1024px]:flex">
-                  <span className="inline-flex items-center gap-1 rounded-[4px] border border-outline bg-surface-background px-2 py-0.5 font-label text-label-sm text-primary">
-                    <ShieldCheck size={14} aria-hidden="true" />
-                    领袖已选定
-                  </span>
-                  <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">卡号 {leader.number}</span>
-                </div>
-
-                <div>
-                  <h2 className="truncate font-display text-headline-md text-on-surface" title={leader.name}>{leader.name}</h2>
-                  <p className="mt-0.5 text-body-sm text-on-surface-muted">
-                    颜色：{leader.color} · 生命值 {leader.cost || 5} · 力量 {leader.power || "—"}
-                  </p>
-                </div>
-
-                <div className="hidden flex-wrap items-center gap-1.5 @[1024px]:flex">
-                  {leaderColors.map((c) => (
-                    <span key={c} className="inline-flex items-center gap-1 rounded-full border border-outline bg-surface-background px-2 py-0.5 font-label text-label-sm text-on-surface">
-                      <span className={`size-2 rounded-full ${(COLOR_STYLES[c] ?? COLOR_STYLES["紫"]).bg}`} />
-                      {c}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={openLeaderPicker}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-[8px] border border-outline bg-surface px-3 py-1.5 text-label-sm text-on-surface transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    <ArrowLeftRight size={15} className="text-on-surface-muted" aria-hidden="true" />
-                    更换领袖
-                  </button>
-                </div>
+            <details ref={menu} className={work.more}>
+              <summary><Ellipsis/>更多</summary>
+              <div>
+                <button type="button" onClick={() => toggle("stats")}><BarChart3/>构筑统计</button>
+                <button type="button" onClick={() => toggle("art")}><Images/>卡面异画</button>
+                <button type="button" onClick={() => { menu.current!.open = false; openLeaderPicker(); }}><Pencil/>更换领袖</button>
+                <button type="button" onClick={() => { menu.current!.open = false; setPrintOpen(true); }}
+                  disabled={!leader || !total || total > mainSize}><Printer/>打印</button>
+                {languageSlot}
               </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                data-deck-leader-placeholder
-                onClick={openLeaderPicker}
-                className="flex aspect-[5/7] w-28 shrink-0 flex-col items-center justify-center rounded-[8px] border border-dashed border-error/50 bg-error/5 p-2 text-center text-label-sm text-error transition-colors hover:bg-error/10"
-              >
-                选择一位领袖
-              </button>
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <h2 className="font-display text-headline-md text-on-surface">尚未选择领袖</h2>
-                <p className="text-body-sm text-on-surface-muted">点击左侧占位卡或从右侧牌池选择领袖开始构筑卡组。</p>
-                <div>
-                  <button type="button" onClick={openLeaderPicker} className={BTN_PRIMARY + " min-h-9 px-4"}>
-                    选择领袖
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+            </details>
+            <button type="button" onClick={handleSave} disabled={!valid || saveState === "saving"}
+              className={work.save} title={valid ? loggedIn ? "保存到账号" : "保存到此浏览器" : status}>
+              <Save/>{saveState === "saving" ? "保存中…" : saveState === "saved" ? "已保存" : saveState === "error" ? "重试保存" : "保存卡组"}
+            </button>
+          </div>
         </section>
 
-        {/* (2) COST CURVE + TYPE & COLOR BREAKDOWN */}
-        <section data-deck-statistics aria-label="构筑统计" className="flex flex-col gap-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-1.5 font-headline text-title-md text-on-surface">
-              <BarChart3 size={18} className="text-on-surface-muted" aria-hidden="true" />
-              费用曲线与构筑统计
-            </h2>
-            <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">总计 {total} 张</span>
-          </div>
+        {saveState === "error" && <p role="alert" className="text-label-sm text-error">暂未确认保存成功，草稿仍保留，请稍后重试。</p>}
+        {issues.length > 0 && <div role="status" className={work.issues}>
+          {issues.map(({ message, cards }) => cards.length ?
+            <button type="button" key={message} title="定位卡牌" onClick={() => locate(cards[0])}>{message}</button>
+            : <span key={message}>{message}</span>)}
+          {validation.ok && <button type="button" disabled={saveState === "saving"} onClick={handleSave}>保存私人对战卡组</button>}
+        </div>}
+        {notice?.type === "info" && <p role="status" className="py-1 text-label-sm text-primary">{notice.message}</p>}
 
-          <div className="rounded-[8px] border border-outline bg-surface-background p-3">
-            <div className="grid h-28 grid-cols-8 items-end gap-2 pt-5">
-              {bucketCounts.map((bucket) => {
-                const isPeak = bucket.count > 0 && bucket.count === peakBucket;
-                const barHeight = bucket.count > 0 ? Math.max(8, Math.round((bucket.count / peakBucket) * 72)) : 2;
-                return (
-                  <div key={bucket.label} className="flex h-full flex-col items-center justify-end gap-1">
-                    <span className={`font-mono text-mono-sm tabular-nums ${isPeak ? "font-bold text-primary" : "text-on-surface-muted"}`}>
-                      {bucket.count}
-                    </span>
-                    <div
-                      className={`w-full rounded-[4px] transition-[height,background-color] duration-state-change ${isPeak ? "bg-primary" : bucket.count > 0 ? "bg-outline-strong" : "bg-outline"}`}
-                      style={{ height: `${barHeight}px` }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-1.5 grid grid-cols-8 gap-2 border-t border-outline pt-1 text-center font-mono text-mono-sm text-on-surface-muted">
-              {bucketCounts.map((bucket) => {
-                const isPeak = bucket.count > 0 && bucket.count === peakBucket;
-                return (
-                  <span key={bucket.label} className={isPeak ? "font-bold text-primary" : ""}>
-                    {bucket.label}
-                  </span>
-                );
-              })}
+        <DeckSummary stats={stats} filters={filters} onFilter={leader ? onFilter : openLeaderPicker} details={() => toggle("stats")}/>
+        <section aria-label="卡组列表" data-deck-card-list className={work.list}>
+          <div className={work.listBar}>
+            <h2>卡组列表</h2>
+            <button type="button" aria-label="撤销" title="撤销 (Ctrl+Z)" disabled={!history.buttons.undo} onClick={() => history.move(false)}><Undo2/></button>
+            <button type="button" aria-label="重做" title="重做 (Ctrl+Y)" disabled={!history.buttons.redo} onClick={() => history.move(true)}><Redo2/></button>
+            <div className={work.actions}>
+              <select value={sort} aria-label="卡组排序" onChange={e => setSort(e.target.value)}>
+                <option value="类型">按类型</option><option value="费用">按费用</option><option value="加入顺序">按加入顺序</option>
+              </select>
+              <button type="button" aria-pressed={compact} onClick={() => setCompact(!compact)} title="切换卡号显示"><List/>紧凑</button>
+              <button type="button" onClick={() => toggle("compare")}><Columns2/>版本对比</button>
+              <button type="button" className={work.simulate} onClick={() => toggle("simulate")} disabled={!leader || !total}><Dice5/>试抽</button>
             </div>
           </div>
-
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-3 gap-2">
-              {([
-                ["Character", "角色"],
-                ["Event", "事件"],
-                ["Stage", "舞台"],
-              ] as const).map(([key, label]) => (
-                <div key={key} className="flex items-center justify-between rounded-[8px] border border-outline bg-surface-background px-3 py-2">
-                  <span className="font-label text-label-sm text-on-surface-muted">{label}</span>
-                  <span className="font-mono text-mono-md font-bold text-on-surface tabular-nums">{typeCounts[key]}</span>
-                </div>
+          <div className={work.scroll} data-deck-scroll ref={scroll} data-compact={compact} onScroll={e => {
+            handleMouseLeave();
+            if (e.currentTarget.clientHeight && e.currentTarget.scrollHeight > e.currentTarget.clientHeight)
+              remember("deck", e.currentTarget.scrollTop);
+          }}>
+            <div data-deck-card-grid className={ui.deckGrid}>
+              <div className={work.leader} data-deck-leader-slot data-deck-card-number={leader?.number}
+                data-flagged={!!leader && flagged.has(leader.number)}>
+                <h3>领袖</h3>
+                {leader ? <>
+                  <button type="button" data-deck-leader-art aria-label={"查看领袖 " + leader.name} onClick={() => preview(leader)}>
+                    <CardArtImage card={leader} language={language} width={128} className="size-full object-contain"/>
+                  </button>
+                  <button type="button" onClick={openLeaderPicker}>更换领袖</button>
+                </> : <button type="button" data-deck-leader-placeholder onClick={openLeaderPicker}>选择领袖</button>}
+              </div>
+              {ordered.map(({ card, count }, index) => (
+                <DeckCardGridItem
+                  key={card.number}
+                  heading={heading(index)}
+                  flagged={flagged.has(card.number)}
+                  recent={recent === card.number}
+                  card={card}
+                  count={count}
+                  language={language}
+                  onPreview={preview}
+                  onAdd={addCard}
+                  onRemove={removeCard}
+                  onMouseEnter={handleMouseEnter}
+                  onMouseLeave={handleMouseLeave}
+                />
               ))}
+              {!entries.length && <p className={work.empty}>{leader ? "点击卡牌池中的卡牌加入卡组。" : "先选择领袖，再为这副卡组挑选卡牌。"}</p>}
             </div>
-
-            {colorBreakdown.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-label-sm">
-                  {colorBreakdown.map(([colorName, count]) => (
-                    <span key={colorName} className="inline-flex items-center gap-1.5 font-label text-on-surface">
-                      <span className={`size-2.5 rounded-full ${(COLOR_STYLES[colorName] ?? COLOR_STYLES["紫"]).bg}`} />
-                      {colorName} <span className="font-mono font-bold text-primary tabular-nums">{count}</span>
-                    </span>
-                  ))}
-                </div>
-                <div className="flex h-3 w-full overflow-hidden rounded-full border border-outline bg-surface-background">
-                  {colorBreakdown.map(([colorName, count]) => (
-                    <div
-                      key={colorName}
-                      className={`h-full ${(COLOR_STYLES[colorName] ?? COLOR_STYLES["紫"]).bg}`}
-                      style={{ width: `${(count / Math.max(1, total)) * 100}%` }}
-                      title={`${colorName} ${count}张`}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section aria-label="卡组列表" data-deck-card-list className="flex flex-col gap-4 rounded-[12px] border border-outline bg-surface p-4 shadow-sm">
-          <div className="flex items-center justify-between border-b border-outline pb-2.5">
-            <h2 className="flex items-center gap-1.5 font-headline text-title-md text-on-surface">
-              <List size={18} className="text-on-surface-muted" aria-hidden="true" />
-              卡组列表
-              {(draftStatus === "saved" || draftStatus === "restored") && (
-                <span className="text-label-sm font-normal text-on-surface-muted">{draftStatus === "restored" ? "已恢复草稿" : "本机已暂存"}</span>
-              )}
-            </h2>
-            <span className="font-mono text-mono-sm font-bold text-primary tabular-nums">{total} / {mainSize}</span>
-          </div>
-
-          <div data-deck-card-grid className={ui.deckGrid}>
-            {entries.map(({ card, count }) => (
-              <DeckCardGridItem
-                key={card.number}
-                recent={recent === card.number}
-                card={card}
-                count={count}
-                language={language}
-                onPreview={preview}
-                onAdd={addCard}
-                onRemove={removeCard}
-                onMouseEnter={handleMouseEnter}
-                onMouseLeave={handleMouseLeave}
-              />
-            ))}
-            {!entries.length && (
-              <p className="col-span-full rounded-[8px] border border-dashed border-outline bg-surface-background/50 px-4 py-8 text-center text-body-sm text-on-surface-muted">
-                暂无卡牌，点击牌池中的卡牌即可添加。
-              </p>
-            )}
           </div>
         </section>
       </div>
+
+      {tool === "compare" && <VersionComparison name={deckName} saved={savedDecks} initial={history.start}
+        current={{leader, entries}} pinned={pinned} pin={setPinned} close={() => setTool(null)}/>}
+      <Modal open={tool === "simulate"} onClose={() => setTool(null)} title="试抽" size="w900" mobileSheet>
+        <SimulatePanel/>
+      </Modal>
 
       {/* 卡面异画（lg 档） */}
       <Modal
@@ -689,7 +546,7 @@ export default function DeckInfoPanel({
       {/* 构筑统计（xl 档） */}
       <Modal open={tool === "stats"} onClose={() => setTool(null)} eyebrow="DECK BUILDER · STATS" title="构筑统计" size="w900" mobileSheet>
         <div className="flex flex-col gap-6">
-          <CostCurve entries={entries} />
+          <CostCurve stats={stats} />
           <DeckBreakdown entries={entries} />
           {leader && total > 0 && (
             <details className="rounded-[8px] border border-outline bg-surface-background p-3">
@@ -967,95 +824,10 @@ export default function DeckInfoPanel({
   );
 }
 
-// ── 费用曲线（炉石风格柱状图） ────────────────────────────────────────────────
-
-const BAR_COLORS = [
-  "bg-gradient-to-t from-emerald-600 to-emerald-400",   // 0
-  "bg-gradient-to-t from-emerald-600 to-emerald-400",   // 1
-  "bg-gradient-to-t from-teal-600 to-teal-400",          // 2
-  "bg-gradient-to-t from-cyan-600 to-cyan-400",          // 3
-  "bg-gradient-to-t from-blue-600 to-blue-400",          // 4
-  "bg-gradient-to-t from-indigo-600 to-indigo-400",      // 5
-  "bg-gradient-to-t from-violet-600 to-violet-400",      // 6
-  "bg-gradient-to-t from-orange-600 to-orange-400",      // 7
-  "bg-gradient-to-t from-red-600 to-red-400",            // 8
-  "bg-gradient-to-t from-red-700 to-red-500",            // 9
-];
-
-function barColor(cost: number): string {
-  return BAR_COLORS[Math.min(cost, BAR_COLORS.length - 1)] ?? BAR_COLORS[BAR_COLORS.length - 1];
-}
-
-function CostCurve({ entries }: { entries: DeckEntry[] }) {
-  const costMap: Record<number, number> = {};
-  entries.forEach((e) => {
-    const c = Math.min(10, e.card.cost);
-    costMap[c] = (costMap[c] ?? 0) + e.count;
-  });
-
-  const costs     = Object.keys(costMap).map(Number).sort((a, b) => a - b);
-  const maxCost   = costs.length > 0 ? Math.max(10, costs[costs.length - 1]) : 10;
-  const maxCount  = Math.max(1, ...Object.values(costMap));
-  const allCosts  = Array.from({ length: maxCost + 1 }, (_, i) => i);
-
-  // 无卡牌时占位
-  if (costs.length === 0) {
-    return (
-      <div className="flex flex-col gap-1.5">
-        <span className="text-label-sm text-on-surface-muted">费用曲线</span>
-        <div className="flex h-12 items-center justify-center rounded-[8px] border border-outline bg-surface-subtle">
-          <span className="text-label-sm text-on-surface-muted">暂无卡牌</span>
-        </div>
-      </div>
-    );
-  }
-
-  const CHART_H = 64; // h-16 = 64px
-  const LABEL_H = 16; // x轴标签高度
-  const NUM_H   = 14; // 数量数字高度
-
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="text-label-sm text-on-surface-muted">费用曲线</span>
-      <div className="flex h-16 gap-px rounded-[8px] border border-outline bg-surface-subtle/60 px-1.5">
-        {allCosts.map((i) => {
-          const count   = costMap[i] ?? 0;
-          const ratio   = maxCount > 0 ? count / maxCount : 0;
-          const barMax  = CHART_H - LABEL_H - (count > 0 ? NUM_H : 0);
-          const barH    = count > 0 ? Math.max(4, Math.round(ratio * barMax)) : 0;
-          return (
-            <div key={i} className="flex-1 flex flex-col items-center" style={{ paddingTop: CHART_H - LABEL_H - barH - (count > 0 ? NUM_H : 0) }}>
-              {/* 数量 */}
-              <span className={`font-mono text-[9px] font-bold leading-none mb-0.5 tabular-nums ${
-                count > 0 ? "text-on-surface" : "text-transparent"
-              }`}>
-                {count > 0 ? count : " "}
-              </span>
-              {/* 柱体 */}
-              <div
-                className={`w-full rounded-t transition-[height,background-color] duration-state-change ${
-                  count > 0 ? barColor(i) : "bg-transparent"
-                }`}
-                style={{ height: barH, minHeight: count > 0 ? 4 : 0 }}
-              />
-              {/* X轴 */}
-              <span className={`font-mono text-[9px] leading-none mt-0.5 tabular-nums ${
-                count > 0 ? "text-on-surface-muted" : "text-on-surface-muted/40"
-              }`}>
-                {i === 10 ? "10+" : i}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 // ── 卡组卡面网格项 ────────────────────────────────────────────────────────
 
 const DeckCardGridItem = memo(function DeckCardGridItem({
-  language, card, count, recent,
+  language, card, count, recent, heading, flagged,
   onPreview,
   onAdd,
   onRemove,
@@ -1065,6 +837,8 @@ const DeckCardGridItem = memo(function DeckCardGridItem({
   language: CardLanguage;
   card: CardData;
   count: number;
+  heading: string;
+  flagged: boolean;
   recent: boolean;
   onPreview: (card: CardData) => void;
   onAdd: (card: CardData) => void;
@@ -1137,30 +911,41 @@ const DeckCardGridItem = memo(function DeckCardGridItem({
       data-recent={recent || undefined}
       data-deck-card-grid-item
       data-deck-card-number={card.number}
+      data-flagged={flagged}
     >
-      <button
-        type="button"
-        data-deck-card-art
-        className="relative block aspect-[5/7] w-full overflow-hidden rounded-[8px] border border-outline bg-surface-subtle shadow-sm outline-none transition-[transform,border-color,box-shadow] duration-card-lift hover:-translate-y-0.5 hover:border-primary hover:shadow-lg focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/60"
-        onClick={handleClick}
-        onContextMenu={handleContextMenu}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={clearLongPressTimer}
-        onPointerCancel={clearLongPressTimer}
-        title={card.name}
-        aria-label={`查看 ${card.name} ${card.number}，共 ${count} 张`}
-      >
-        {recent && <span className={ui.recent}>刚加入</span>}
-        <CardArtImage card={card} art={sprite} language={language} width={128} className="size-full object-contain" />
-      </button>
-
-      <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-1 font-bold tabular-nums">
+      {heading && <h3>{heading}</h3>}
+      <div className={work.stack}>
+        {Array.from({ length: Math.min(3, count - 1) }, (_, i) =>
+          <i aria-hidden="true" key={i} style={{ transform: `translate(${(i+1)*3}px, ${(i+1)*3}px)` }}/>)}
+        <button
+          type="button"
+          data-deck-card-art
+          className="relative block aspect-[5/7] w-full overflow-hidden rounded-[8px] border border-outline bg-surface-subtle shadow-sm outline-none transition-[transform,border-color,box-shadow] duration-card-lift hover:-translate-y-0.5 hover:border-primary hover:shadow-lg focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/60"
+          onClick={handleClick}
+          onContextMenu={handleContextMenu}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={clearLongPressTimer}
+          onPointerCancel={clearLongPressTimer}
+          title={card.name}
+          aria-label={`查看 ${card.name} ${card.number}，共 ${count} 张`}
+        >
+          {recent && <span className={ui.recent}>刚加入</span>}
+          <CardArtImage card={card} art={sprite} language={language} width={128} className="size-full object-contain" />
+        </button>
+        <span className={work.quantity}>×{count}</span>
+        <div className={work.quick} onPointerEnter={onMouseLeave} onFocus={onMouseLeave}>
+          {[1,2,3,4].map(n => <button type="button" key={n} aria-pressed={count === n}
+            aria-label={`将 ${card.name} ${card.number} 设为 ${n} 张`}
+            onClick={() => useDeckStore.getState().setCardCount(card.number, n)}>{n}</button>)}
+        </div>
+      </div>
+      <div className={work.caption}>
         <span className="w-full truncate text-left text-body-sm text-on-surface @[768px]:hidden" title={card.name}>{card.name}</span>
         <span className="text-[14px] text-on-surface">{card.number}</span>
         <span className="rounded-md bg-blue-50 px-1.5 text-[12px] text-tcg-blue">×{count}</span>
       </div>
-      <div className={ui.deckAdjustments}>
+      <div className={ui.deckAdjustments} onPointerEnter={onMouseLeave}>
         <button type="button" aria-label={`减少一张 ${card.name} ${card.number}`} onClick={() => onRemove(card.number)} className={ui.adjust}>−</button>
         <button type="button" aria-label={`增加一张 ${card.name} ${card.number}`} onClick={() => onAdd(card)} disabled={full} className={ui.adjust}>+</button>
       </div>

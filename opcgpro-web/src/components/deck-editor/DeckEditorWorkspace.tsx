@@ -20,6 +20,9 @@ import { useContentVersion } from "@/hooks/useCardArtVersion";
 import type { CardData } from "@/types/card";
 import { useNetStore } from "@/store/netStore";
 import ui from "./Builder.module.css";
+import work from "./Workbench.module.css";
+import ColumnDivider from "./ColumnDivider";
+import { linkFacet } from "./deckMetrics";
 import { readSharedDeck, type CardLanguage } from "./builderRules";
 import SearchResultPanel from "@/components/deck-editor/SearchResultPanel";
 import DeckInfoPanel from "@/components/deck-editor/DeckInfoPanel";
@@ -44,7 +47,6 @@ function DeckEditor({ draft, scope, reload }: { draft: DeckDraft; scope: string;
   const total = DEFAULT_SEARCH_SETS.length;
   const leaderNumber = useDeckStore(state => state.leader?.number);
   const [poolRevision, setPoolRevision] = useState(0);
-  const leader = useDeckStore((state) => state.leader);
   const mainSize = useDeckStore((state) => state.getMainSize());
   const cardCount = useDeckStore((state) => state.totalCards());
   const contentVersion = useContentVersion();
@@ -57,7 +59,7 @@ function DeckEditor({ draft, scope, reload }: { draft: DeckDraft; scope: string;
   const [canReturn, setCanReturn] = useState(false);
   const added = useCallback((number: string) => {
     setRecent(number);
-    remember("deck", 0);
+    if (!pageRef.current?.querySelector<HTMLElement>("[data-deck-editor-panel]")?.offsetWidth) remember("deck", 0);
   }, [setRecent, remember]);
   const onPoolScroll = useCallback((top: number) => {
     remember("cards", top);
@@ -258,7 +260,7 @@ function DeckEditor({ draft, scope, reload }: { draft: DeckDraft; scope: string;
         remember("deck", e.currentTarget.scrollTop);
         setCanReturn(e.currentTarget.scrollTop > 120);
       }}>
-      <div className="stitch-workbench mx-auto flex flex-col gap-3 px-3 py-3 @[768px]:gap-gutter-lg @[768px]:px-page-margin @[768px]:py-6">
+      <div className={"stitch-workbench " + work.frame}>
         <div className={ui.switchBar}>
         <PillTabList data-deck-mobile-nav className="grid min-w-0 flex-1 grid-cols-2" role="tablist" aria-label="卡组编辑视图">
           <button
@@ -287,9 +289,31 @@ function DeckEditor({ draft, scope, reload }: { draft: DeckDraft; scope: string;
         </div>
         {draftError && <p role="alert" className="rounded-[8px] border border-error/30 bg-error/10 px-4 py-2 text-body-sm text-error">{draftError}</p>}
         {status === "volatile" && <p role="alert" className="text-center text-label-sm text-error">本机暂存失败，仅当前页面可恢复。请勿刷新或关闭。</p>}
-        <div data-deck-workspace className="grid grid-cols-1 items-start gap-4 @[1024px]:grid-cols-12 @[1024px]:gap-gutter-lg">
+        <div data-deck-workspace className={work.workspace}>
+          <section
+            data-deck-card-pool
+            aria-label="卡牌池"
+            className={work.pool} data-mobile={mobilePanel === "cards"}
+          >
+            <SearchResultPanel key={JSON.stringify([leaderNumber, poolRevision])} language={language}
+              filters={recovery.filters} setFilters={recovery.setFilters} onAdded={added}
+              poolRef={poolRef} positions={positions} onPoolScroll={onPoolScroll} />
+          </section>
+          <ColumnDivider/>
           <DeckInfoPanel
             data-deck-editor-panel
+            filters={recovery.filters}
+            onFilter={(key, value) => {
+              if (useDeckStore.getState().filterType === "Leader") {
+                useDeckStore.setState({ filterType: "", searchQuery: "", filterHasTrigger: false });
+                setFilters(linkFacet({}, key, value));
+              } else {
+                setFilters(previous => linkFacet(previous, key, value));
+              }
+              setMobilePanel("cards");
+            }}
+            positions={positions}
+            remember={remember}
             deckName={draftName}
             setDeckName={setDraftName}
             recent={recovery.recent}
@@ -302,15 +326,6 @@ function DeckEditor({ draft, scope, reload }: { draft: DeckDraft; scope: string;
             mobileHidden={mobilePanel !== "deck"}
             onPickLeader={() => { setMobilePanel("cards"); recovery.setFilters({}); remember("cards", 0); setPoolRevision(n => n + 1); useDeckStore.setState({ filterType: "Leader", searchQuery: "", filterHasTrigger: false }); }}
           />
-          <section
-            data-deck-card-pool
-            aria-label="卡牌池"
-            className={`@[1024px]:col-span-7 @[1024px]:sticky @[1024px]:top-4 @[1024px]:max-h-[calc(100dvh-2rem)] flex-col gap-3 @[768px]:gap-4 rounded-[12px] border border-outline bg-surface p-3 @[768px]:p-4 shadow-sm ${mobilePanel === "cards" ? "flex" : "hidden @[1024px]:flex"}`}
-          >
-            <SearchResultPanel key={JSON.stringify([leaderNumber, poolRevision])} language={language}
-              filters={recovery.filters} setFilters={recovery.setFilters} onAdded={added}
-              draftStatus={status} poolRef={poolRef} positions={positions} onPoolScroll={onPoolScroll} />
-          </section>
         </div>
       </div>
     </div>

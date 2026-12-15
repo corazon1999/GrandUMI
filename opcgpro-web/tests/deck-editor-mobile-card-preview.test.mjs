@@ -49,11 +49,13 @@ test("卡面轻点或长按可查看详情，增减由独立按钮操作", async
   assert.match(source, /<CardInfoPanel card=\{modal\} onClose=\{\(\) => setModal\(null\)\} compactMobile \/>/);
 });
 
-test("领袖独立展示，主卡连续铺图，编号和张数位于卡图下方", async () => {
+test("领袖与主卡连续铺图，卡牌堆叠保留编号、数量和独立调整按钮", async () => {
   const source = await readSource("../src/components/deck-editor/DeckInfoPanel.tsx");
-  assert.match(source, /data-deck-leader-placeholder[\s\S]*?data-deck-card-list/);
+  assert.match(source, /data-deck-card-list[\s\S]*?data-deck-leader-slot[\s\S]*?data-deck-leader-placeholder/);
   const artwork = await readSource("../src/components/deck-editor/DeckTools.tsx");
   assert.doesNotMatch(source + artwork, /DON!!|\/deck-builder\/don-/);
-  assert.match(source, /<div data-deck-card-grid className=\{ui.deckGrid\}>\s*\{entries.map\([\s\S]*?<DeckCardGridItem\s/);
+  assert.match(source, /<div data-deck-card-grid className=\{ui.deckGrid\}>[\s\S]*?\{ordered.map\([\s\S]*?<DeckCardGridItem\s/);
+  assert.match(source, /Math\.min\(3, count - 1\)/);
+  assert.match(source, /work\.quick[\s\S]*?setCardCount\(card.number, n\)/);
   assert.match(source, /data-deck-card-grid-item[\s\S]*?<CardArtImage [^>]+\/>\s*<\/button>[\s\S]*?>\{card.number\}<\/span>[\s\S]*?>×\{count\}<\/span>/);
 });
