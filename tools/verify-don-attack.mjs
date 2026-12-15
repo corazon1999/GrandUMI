@@ -22,6 +22,8 @@ export async function verifyDonAttack(page, baseUrl, viewport, lifecycle = false
     firstPlayer: 0, firstPlayerChosen: true, openingStage: "Completed", mulliganBothDone: true,
     isGameOver: false, matchKind: "CasualStandard", pendingPrompt: null, battle: null };
   let socket;
+  // 模拟较慢的首份快照，让竖屏牌桌先以空玩家数据挂载。
+  let awaitingFirstState = !lifecycle && viewport.width < 600;
   const actions = [];
   const errors = [];
   const send = (lastAction, requestId) => socket.send(JSON.stringify({ ...state, tick: ++state.tick, lastAction, requestId }));
@@ -36,7 +38,7 @@ export async function verifyDonAttack(page, baseUrl, viewport, lifecycle = false
           name: "贴咚验证玩家", selectedDeckName: lifecycle ? "验证卡组" : undefined,
           decks: lifecycle ? [{name:"验证卡组",leader:"OP15-001",cards:Array(50).fill("OP15-003")}] : [], authToken: "don-fixture-token" }));
       } else if (message.proto === "MsgPing") connection.send(JSON.stringify(message));
-      else if (message.proto === "MsgRequestState") send("RequestState");
+      else if (message.proto === "MsgRequestState" && !awaitingFirstState) send("RequestState");
       else if (lifecycle && (message.proto === "MsgGameAction" || message.proto === "MsgBugReport" || message.proto === "MsgEnterBotMatch")) actions.push(message);
       else if (message.proto === "MsgGameAction" && message.action === "AttachDon") {
         actions.push(message);
@@ -96,6 +98,11 @@ export async function verifyDonAttack(page, baseUrl, viewport, lifecycle = false
     }
     socket.send(JSON.stringify({ proto: "MsgMatchFound", queueKind: "casual", opponentName: "贴咚验证对手" }));
     socket.send(JSON.stringify({ proto: "MsgGameStart", MainDeck: "OP01-001" }));
+    if (awaitingFirstState) {
+      await page.locator("[data-portrait-board]").waitFor();
+      await page.waitForFunction(() => !document.querySelector('[data-portrait-board] [data-zone="hand"]'));
+      awaitingFirstState = false;
+    }
     send("GameStart");
     await page.waitForURL(`${baseUrl}/game`);
     if (viewport.width < 600) await page.locator('[data-layout-preview="mobile-portrait"][data-layout-rotated="false"]').waitFor();
@@ -207,6 +214,36 @@ export async function verifyDonAttack(page, baseUrl, viewport, lifecycle = false
   }
 }
 
+/** 在卡面上真正触摸滑动，验证滚动范围、点击和牌序，不能用赋值 scrollLeft 代替。 */
+async function swipeHandToEdge(page, hand, count, toLast) {
+  const ids = () => hand.locator("[data-hand-order-id]").evaluateAll(cards => cards.map(c => c.dataset.handOrderId));
+  const before = await ids();
+  assert.equal(before.length, count);
+  const bounds = await hand.boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const point = t => ({
+        x: bounds.x + bounds.width * (toLast ? 0.82 - 0.66 * t : 0.16 + 0.66 * t),
+        y: bounds.y + bounds.height * 0.56,
+      });
+      for (let i = 0; i <= 10; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: i ? "touchMove" : "touchStart", touchPoints: [point(i / 10)] });
+        await page.waitForTimeout(20);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(250);
+      if (await hand.evaluate((el, last) => last ? el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 : el.scrollLeft <= 1, toLast)) break;
+    }
+  } finally {
+    await cdp.detach();
+  }
+  assert.deepEqual(await ids(), before, "横滑不应改变手牌顺序");
+  assert.equal(await hand.locator("[data-selected]").count(), 0, "横滑不得误选手牌");
+  const edge = await hand.locator("[data-hand-order-id]").nth(toLast ? count - 1 : 0).boundingBox();
+  assert.ok(edge.x >= bounds.x - 1 && edge.x + edge.width <= bounds.x + bounds.width + 1, "横滑后首尾手牌必须完整可见");
+}
+
 /** 真实路由同时摆满双方角色，验证牌桌几何位置和常驻控件的实际命中。 */
 async function verifyPortraitBoard(page, viewport, state, character, send, checkButton) {
   const board = page.locator("[data-portrait-board]");
@@ -221,6 +258,18 @@ async function verifyPortraitBoard(page, viewport, state, character, send, check
       })),
     };
   }
+  const hand = board.locator('[data-zone="hand"][data-zone-side="my"]').first();
+  const fullHand = state.my;
+  state.my = { ...fullHand, handCount: 9, handCardNumbers: fullHand.handCardNumbers.slice(0, 9),
+    handCardIds: fullHand.handCardIds.slice(0, 9), handCardCanPlay: fullHand.handCardCanPlay.slice(0, 9) };
+  state.currentTurn = false;
+  send("RequestState");
+  await hand.locator('[data-hand-order-id="portrait-hand-8"]').waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-scroll-hand]')?.scrollWidth > 0);
+  await swipeHandToEdge(page, hand, 9, true);
+  await swipeHandToEdge(page, hand, 9, false);
+  state.my = fullHand;
+  state.currentTurn = true;
   send("RequestState");
   const frame = page.locator("[data-layout-preview]");
   await frame.evaluate(element => {
@@ -270,8 +319,7 @@ async function verifyPortraitBoard(page, viewport, state, character, send, check
   await page.getByRole("dialog", { name: "对战日志" }).waitFor();
   await page.getByRole("button", { name: "关闭弹窗" }).tap();
   await page.getByRole("dialog", { name: "对战日志" }).waitFor({ state: "hidden" });
-  const hand = board.locator('[data-zone="hand"][data-zone-side="my"]').first();
-  await hand.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  await swipeHandToEdge(page, hand, 12, true);
   await board.locator('[data-hand-order-id="portrait-hand-11"]').tap();
   await checkButton(page.getByRole("button", { name: "出牌", exact: true }));
   await page.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `portrait-full-${viewport.width}.png`) });

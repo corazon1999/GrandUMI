@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGameStore } from "@/store/gameStore";
 import { useResponsive } from "@/hooks/useResponsive";
 import { useIsDefender } from "@/hooks/useIsDefender";
@@ -83,11 +83,12 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, portra
   }, [sortRequest, side, hidden, hasCompleteHandIds, player, serverHandIds]);
 
   // 测量手牌容器实际可用宽度（画布内为未缩放设计像素），用于动态计算重叠量
-  const wrapRef = useRef<HTMLDivElement>(null);
+  // 首份快照可能晚于牌桌挂载。只观察真正的手牌区，并在重连替换节点后重新测量。
+  const [handElement, setHandElement] = useState<HTMLDivElement | null>(null);
   const [wrapW, setWrapW] = useState(0);
   const [wrapH, setWrapH] = useState(0);
-  useEffect(() => {
-    const el = wrapRef.current;
+  useLayoutEffect(() => {
+    const el = handElement;
     if (!el) return;
     // rAF 包裹 + 阈值防抖：避免 ResizeObserver 自反馈循环与亚像素抖动导致手牌反复重排（#143/#161）
     const update = () => {
@@ -103,7 +104,7 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, portra
     });
     ro.observe(el);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [portrait]);
+  }, [handElement, portrait]);
 
   // 实时对局和观战按 handCount 生成卡背；回放合并终局时间线后，双方都会有完整牌号。
   // 旧回放缺少对手牌号时继续安全回退为卡背，不尝试推断隐藏信息。
@@ -138,7 +139,7 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, portra
     return `${base}#${occ}`;
   });
 
-  if (!player) return <div ref={wrapRef} className={desktop ? desktopCardRowHeights[cardSize] : "min-h-20"} />;
+  if (!player) return <div className={desktop ? desktopCardRowHeights[cardSize] : "min-h-20"} />;
 
   // 反击步骤：防守方可点击带反击值的手牌丢弃加反击；
   // 或点击「反击事件」（带 EventCounter 标签且费用可付）从手牌打出。
@@ -175,13 +176,16 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, portra
     step = Math.max(minStep, Math.min(cardW + GAP, fitStep));
   }
   step = desktop || portrait ? Math.floor(step) : Math.round(step);
+  const scrollHand = (desktop || portrait) && wrapW > 0 && n > 0 && cardW + (n - 1) * step > avail;
+  const swipeHand = portrait && side === "my" && scrollHand;
+  // 已需横滑时让每张牌完整露出，手势交给浏览器，不再同时触发换序。
+  if (swipeHand) step = cardW + 4;
   // 整数像素绝对定位（替代 flex 居中 + 负 marginLeft + framer-motion layout）：
   // 每张卡的 x 由整数公式算出，motion.div 用 animate={{x}} 平移到位，不挂 layout、
   // 不依赖浏览器 justify-center → 无亚像素居中、无 layout 反复测量 → 手牌再多也不漂移（#161）。
   const totalW = cardW + (n - 1) * step;
   const startX = Math.round(Math.max(PAD / 2 + countWidth, (wrapW - totalW) / 2)); // 居中起点；溢出则贴左内边距
   const xOf = (i: number) => startX + i * step;
-  const scrollHand = (desktop || portrait) && wrapW > 0 && totalW > avail;
 
   const handleClick = (i: number) => {
     if (suppressClickRef.current) {
@@ -243,13 +247,15 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, portra
         </div>
       )}
       <div
-      ref={wrapRef}
+      ref={setHandElement}
       style={portrait ? { "--hand-card-width": `${cardW}px` } as React.CSSProperties : undefined}
       className={`relative z-30 min-w-0 ${desktop ? `mx-auto w-[calc(100%-6.5rem)] ${desktopCardRowHeights[cardSize]}` : "h-full w-full"} ${scrollHand ? "overflow-x-auto" : "overflow-visible"}`}
-      data-scroll-hand={portrait && side === "my" && scrollHand || undefined}
+      data-scroll-hand={swipeHand || undefined}
       data-zone="hand"
       data-zone-side={side}
     >
+      {/* 动画用位移定位，显式保留末张右边距，避免浏览器只按未位移的卡片计算滚动范围。 */}
+      {swipeHand && <div aria-hidden className="pointer-events-none h-px" style={{ width: startX + totalW + PAD / 2 }} />}
       <AnimatePresence>
         {cards.map((card, i) => {
           const serverIndex = displayIndices[i];
@@ -264,10 +270,11 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, portra
               data-zone-side={side}
               data-zone-index={serverIndex}
               data-hand-order-id={handId ?? undefined}
-              draggable={side === "my" && !hidden && !!handId}
+              draggable={side === "my" && !hidden && !!handId && !swipeHand}
               aria-grabbed={draggedIdRef.current === handId}
-              title={side === "my" && !hidden && handId ? "可左右拖动调整手牌显示顺序" : undefined}
+              title={swipeHand ? "左右滑动查看手牌" : side === "my" && !hidden && handId ? "可左右拖动调整手牌显示顺序" : undefined}
               onDragStartCapture={(event) => {
+                if (swipeHand) { event.preventDefault(); return; }
                 if (!handId) return;
                 draggedIdRef.current = handId;
                 event.dataTransfer.effectAllowed = "move";
@@ -277,7 +284,7 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, portra
                 if (draggedIdRef.current && handId) event.preventDefault();
               }}
               onDragEnterCapture={() => {
-                if (draggedIdRef.current && handId) moveHandCard(draggedIdRef.current, handId);
+                if (!swipeHand && draggedIdRef.current && handId) moveHandCard(draggedIdRef.current, handId);
               }}
               onDragEndCapture={() => { draggedIdRef.current = null; }}
               onPointerDown={(event) => {
@@ -289,7 +296,7 @@ export default function HandArea({ side, hidden = false, sortRequest = 0, portra
               }}
               onPointerMove={(event) => {
                 const drag = touchDragRef.current;
-                if (!drag || event.pointerType === "mouse") return;
+                if (swipeHand || !drag || event.pointerType === "mouse") return;
                 if (!drag.moved && Math.abs(event.clientX - drag.startX) < 8) return;
                 drag.moved = true;
                 suppressClickRef.current = true;

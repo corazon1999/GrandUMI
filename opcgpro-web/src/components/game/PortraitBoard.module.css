@@ -138,6 +138,11 @@
 }
 .resources [data-don-state="active"] { background: #473416; border-color: #bd924c; }
 .player[data-side="opponent"] .resources [data-don-state="active"] { background: #30293a; border-color: #74664f; }
+.hand [data-scroll-hand] {
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  overflow-y: hidden;
+}
 .hand [data-scroll-hand] [data-hand-count]::after {
   content: "↔";
   position: absolute;
