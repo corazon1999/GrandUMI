@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, Copy, Trophy } from "lucide-react"
 import { publicSiteActions, SiteHeader } from "@/components/home/SiteNavigation";
 import { BTN_PRIMARY, BTN_SECONDARY, PageShell } from "@/components/ui/SiteChrome";
 import CardArtImage from "@/components/ui/CardArtImage";
+import PracticeLink, { makeDeck } from "@/components/study/PracticeLink";
 import Modal from "@/components/ui/Modal";
 import { getCard, getGameCard, loadAllCards } from "@/data/CardLoader";
 import { UI_BASE_PATH } from "@/lib/uiRelease";
@@ -167,6 +168,22 @@ function EventDetail({ data }: { data: ResultDetail }) {
   const [selected, setSelected] = useState<number>();
   const [feedback, setFeedback] = useState("");
   const player = standings.find(p => p.no === selected);
+  const leaders = new Map<string, number>();
+  for (const row of standings) if (row.leader) leaders.set(row.leader,(leaders.get(row.leader) || 0)+1);
+  const popular = [...leaders.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3)
+    .map(([code,count])=>leaderLabel(code)+" × "+count).join("、");
+  const champion = standings.find(row=>row.placement===1 && row.name===event.champion?.name);
+  const report = [event.name+" · "+date.format(event.startsAt)+" · "+resultFormat(event)+" · "+event.players+" 人",
+    event.champion ? "冠军 "+event.champion.name+" · "+leaderLabel(event.champion.leader) : "本届未产生冠军",
+    champion && event.swissRounds ? "冠军瑞士轮 "+champion.wins+" 胜 "+champion.losses+" 负（含 "+champion.byes+" 次轮空）" : "",
+    popular ? "已公开 "+leaders.size+" 种领航，出场较多的有 "+popular : "暂无公开领航资料",
+    "授权获奖牌表 "+standings.filter(p=>p.deck?.length).length+" 份"].filter(Boolean).join("\n");
+  async function copyReport() {
+    try {
+      await navigator.clipboard.writeText(report+"\n"+location.origin+resultsHref(event.id));
+      setFeedback("已复制战报与赛果链接");
+    } catch {setFeedback("请选中战报正文手动复制。");}
+  }
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(location.origin + resultsHref(event.id));
@@ -189,6 +206,16 @@ function EventDetail({ data }: { data: ResultDetail }) {
         <p role="status" className="text-body-sm">{feedback}</p>
       </div>
     </div>
+    <section className="space-y-3 rounded-2xl border border-outline bg-surface p-5">
+      <h2 className={styles.title}>赛事战报</h2>
+      <p className="whitespace-pre-line select-text leading-7">{report}</p>
+      <div className="flex flex-wrap gap-3">
+        <button className={BTN_SECONDARY} onClick={copyReport}>复制战报</button>
+        <Link className={BTN_PRIMARY} href="/study?tab=train">练习反击 · 通用规则题</Link>
+        {event.champion?.leader && <Link className={BTN_SECONDARY} href={"/card/"+event.champion.leader}>冠军领航</Link>}
+      </div>
+      <small>正文根据当前公开赛果生成。撤回后在线页面随刷新失效，已复制的文字无法收回。</small>
+    </section>
     <section aria-label="选手名次">
       <h2 className={styles.title}>选手名次</h2>
       <p className="mb-3 text-body-sm text-on-surface-muted">
@@ -222,6 +249,9 @@ function AwardDeck({ player, close }: { player: ResultPlayer; close: () => void 
   const cards = player.deck ?? [];
   return <Modal open title={player.name + " · 获奖牌表"} size="xl" onClose={close}>
     <p className="mb-4 text-body-sm">领航 {leaderLabel(player.leader)} · 主牌 {cards.reduce((sum, c) => sum + c.count, 0)} 张</p>
+    {player.leader && cards.reduce((sum,c)=>sum+c.count,0)===50 &&
+      <PracticeLink className={BTN_PRIMARY} plan={{deck:makeDeck(player.leader,"获奖牌表副本",
+        cards.flatMap(c=>Array<string>(c.count).fill(c.number)),leaderLabel(player.leader))}}>带这套练</PracticeLink>}
     <ul className={styles.deck}>
       {player.leader && <li><Card number={player.leader} className="w-full" />{player.leader}<strong>领航</strong></li>}
       {cards.map(card => <li key={card.number}>

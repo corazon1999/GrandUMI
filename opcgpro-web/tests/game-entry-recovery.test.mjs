@@ -129,11 +129,13 @@ test("离开入场阶段或卸载时取消所有恢复任务", () => {
 
 const providerSource = await readFile(new URL("../src/components/NetProvider.tsx", import.meta.url), "utf8");
 
-function providerFixture(pathname, navigateTo = "/game", search = "") {
+function providerFixture(pathname, navigateTo = "/game", search = "", restoring = false) {
+  let timeout;
+  const game = { roomId:null };
   const effects = [];
   const navigation = [];
   let recoveries = 0;
-  const net = { loggedIn: true, matchState: navigateTo === "/game" ? "matched" : "idle", navigateTo,
+  const net = { loggedIn: !restoring, matchState: navigateTo === "/game" ? "matched" : "idle", navigateTo,
     setNavigateTo(value) { this.navigateTo = value; } };
   const useNetStore = selector => selector(net);
   useNetStore.getState = () => net;
@@ -142,9 +144,11 @@ function providerFixture(pathname, navigateTo = "/game", search = "") {
     react: { useEffect: effect => effects.push(effect) },
     "react/jsx-runtime": { jsx() {}, jsxs() {} },
     "next/navigation": { usePathname: () => pathname, useRouter: () => ({
-      prefetch() {}, push: path => navigation.push(path), replace() {},
+      prefetch() {}, push: path => navigation.push(path), replace: path=>navigation.push(path),
     }) },
-    "@/lib/uiRelease": { UI_BASE_PATH: "/ui/fixture" },
+    "@/lib/uiRelease": { UI_BASE_PATH: "/ui/fixture", browserRoute:()=>pathname },
+    "@/net/HomeProtocol": {getSavedLoginAccount:()=>"原账号"},
+    "@/store/gameStore": {useGameStore:{getState:()=>game}},
     "@/hooks/useNet": { useNet() {}, useNetBootstrap() {} },
     "@/store/netStore": { useNetStore },
     "@/net/gameEntryRecovery": { startGameEntryRecovery() { recoveries++; return () => {}; } },
@@ -154,12 +158,23 @@ function providerFixture(pathname, navigateTo = "/game", search = "") {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, {
     module, exports: module.exports, require: name => dependencies[name] ?? {},
-    window: { location: { search }, history: { replaceState: (_state, _title, url) => navigation.push(url) } },
+    window: { setTimeout: callback=>{timeout=callback;}, location: { search }, history: { replaceState: (_state, _title, url) => navigation.push(url) } },
   });
   module.exports.default({ children: null });
   for (const effect of effects) effect();
-  return { net, navigation, recoveries };
+  return { net, navigation, recoveries, game, deadline:()=>timeout() };
 }
+
+test("整页重入等待原桌快照，不让首页跳转覆盖已经恢复的牌桌", () => {
+  for (const restored of [true,false]) {
+    const f=providerFixture("/game",null,"",true);
+    assert.deepEqual(f.navigation,[]);
+    f.net.loggedIn=true;
+    if (restored) f.game.roomId="恢复成功";
+    f.deadline();
+    assert.deepEqual(f.navigation,restored ? [] : ["/home"]);
+  }
+});
 
 test("发起异步路由后保留入场请求，并启动恢复而非立即消费", () => {
   const f = providerFixture("/home");

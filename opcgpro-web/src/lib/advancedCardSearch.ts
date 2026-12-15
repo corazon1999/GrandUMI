@@ -64,6 +64,26 @@ export function advancedChips(filters: AdvancedFilters) {
   });
 }
 
+// 名称片段与常用译名统一检索，避免依赖外部翻译或改变卡牌原名。
+const synonyms = [
+  ["棺船","coffinboat","cofinboat","棺舟","ひつぎ舟"], ["米霍克","鹰眼","mihawk","hawkeye","ミホーク"],
+  ["佐罗","索隆","zoro","ゾロ"], ["路飞","鲁夫","luffy","ルフィ"], ["佩罗娜","perona","ペローナ"],
+  ["香吉士","山治","sanji","サンジ"], ["娜美","奈美","nami","ナミ"], ["乌索普","骗人布","usopp","ウソップ"],
+  ["乔巴","chopper","チョッパー"], ["罗宾","robin","ロビン"], ["弗兰奇","franky","フランキー"],
+  ["布鲁克","brook","ブルック"], ["甚平","jinbe","ジンベエ"], ["艾斯","ace","エース"],
+  ["萨博","sabo","サボ"], ["汉库珂","汉库克","女帝","hancock","ハンコック"], ["多弗朗明哥","明哥","doflamingo","ドフラミンゴ"],
+  ["克洛克达尔","老沙","crocodile","クロコダイル"], ["纽盖特","白胡子","newgate","whitebeard","ニューゲート"],
+  ["卡塔库栗","卡二","katakuri","カタクリ"], ["凯多","kaido","カイドウ"], ["大和","yamato","ヤマト"],
+  ["特拉法尔加","罗","law","トラファルガー"], ["香克斯","红发","shanks","シャンクス"], ["波妮","bonney","ボニー"],
+  ["基德","kid","キッド"], ["强尼","johnny","ジョニー"], ["人类金刚钻","humandrill","ヒューマンドリル"],
+  ["卡普","garp","ガープ"], ["萨卡斯基","赤犬","sakazuki","サカズキ"], ["库赞","青雉","kuzan","クザン"],
+  ["波鲁萨利诺","黄猿","borsalino","ボルサリーノ"], ["罗杰","roger","ロジャー"], ["夏洛特·玲玲","大妈","bigmom","linlin","リンリン"],
+];
+const aliasMap = new Map(synonyms.flatMap(row => row.map(term => [term, row] as const)));
+export function matchesAlias(name: string, query: string) {
+  return aliasMap.get(normalize(query))?.some(part => part.length > 1 && name.includes(part)) ?? false;
+}
+
 function normalize(text: string) {
   return text.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 }
@@ -105,7 +125,7 @@ export function createCardMatcher(query: string, filters: AdvancedFilters = {}, 
     const body = card.effectEvent?.trim() || sources.effects?.[card.number] || "";
     const text = normalize(body) + "\n" + normalize(card.trigger);
     if (forbidden.some(value => text.includes(value)) || !required.every(value => text.includes(value))) return false;
-    return !term || text.includes(term) || normalize(card.name).includes(term) || normalize(card.number).includes(term)
+    return !term || text.includes(term) || normalize(card.name).includes(term) || normalize(card.number).includes(term) || matchesAlias(card.name, term)
       || card.keyWords.some(value => normalize(value).includes(term))
       || card.abilities?.some(value => normalize(value).includes(term)) === true;
   };

@@ -224,6 +224,56 @@ bilingual("【攻击时】可以弃掉己方1张手牌：对方从下列效果�
   "[When Attacking] You may discard 1 card. If you do, your opponent chooses one option.\n• You discard 1 card, then move up to 1 card from the top of your deck to the top of your Life.\n• Your opponent discards 1 card.",
   "【アタック時】手札を1枚捨ててもよい。そうした場合、相手が次のどちらかを選ぶ。\n・自分の手札を1枚捨て、山札の上から1枚までをライフの上に置く。\n・相手の手札を1枚捨てる。");
 
+// 起手教学中展示的领航及五张示例牌，卡文有变动时仍按原文精确匹配。
+register("【登场时】己方领袖为“杰拉基尔·米霍克”时，抽1张牌。", {
+  "zh-TW": "【登場時】若己方領袖為「喬拉可爾·密佛格」，抽1張牌。",
+  en: "[On Play] If your Leader is Dracule Mihawk, draw 1 card.",
+  ja: "【登場時】自分のリーダーが「ジュラキュール・ミホーク」の場合、カードを1枚引く。",
+  fr: "[En jeu] Si votre Leader est Dracule Mihawk, piochez 1 carte.",
+  ko: "【등장 시】자신의 리더가 ‘쥬라큘 미호크’라면 카드 1장을 뽑는다.",
+  th: "【เมื่อลงสนาม】หากลีดเดอร์ของคุณคือ ดราคูล มิฮอว์ค จั่วการ์ด 1 ใบ",
+});
+register("【我方的回合结束时】己方领袖为“杰拉基尔·米霍克”时，将己方至多1张咚!!转为活跃状态。", {
+  "zh-TW": "【己方回合結束時】若己方領袖為「喬拉可爾·密佛格」，將己方至多1張咚!!轉為活動狀態。",
+  en: "[End of Your Turn] If your Leader is Dracule Mihawk, set up to 1 of your DON!! cards as active.",
+  ja: "【自分のターン終了時】自分のリーダーが「ジュラキュール・ミホーク」の場合、自分のドン!!を1枚までアクティブにする。",
+  fr: "[Fin de votre tour] Si votre Leader est Dracule Mihawk, redressez jusqu’à 1 de vos cartes DON!!.",
+  ko: "【자신의 턴 종료 시】자신의 리더가 ‘쥬라큘 미호크’라면 자신의 동!!을 1장까지 액티브로 한다.",
+  th: "【เมื่อจบเทิร์นของคุณ】หากลีดเดอร์ของคุณคือ ดราคูล มิฮอว์ค เลือกดง!! ของคุณไม่เกิน 1 ใบให้เป็นแอคทีฟ",
+});
+register("对方领袖拥有属性（斩）时，此领袖力量增加1000。", {
+  en: "If the opposing Leader has the Slash attribute, this Leader gains 1000 power.",
+  ja: "相手のリーダーが属性(斬)を持つ場合、このリーダーのパワーを＋1000。",
+});
+register("【启动主要】【每回合1次】可以将己方的1张卡牌转为休息状态：场上存在费用为5或更高的角色时，将己方至多3张咚!!转为活跃状态。之后，本回合中，己方无法登场角色卡牌。", {
+  en: "[Activate: Main] [Once Per Turn] You may rest 1 of your cards: If there is a Character with a cost of 5 or more on the field, set up to 3 of your DON!! cards as active. Then, you cannot play Character cards for the rest of this turn.",
+  ja: "【起動メイン】【ターン1回】自分のカード1枚をレストにできる：場にコスト5以上のキャラがいる場合、自分のドン!!を3枚までアクティブにする。その後、このターン中、自分はキャラカードを登場させられない。",
+});
+register("【我方的回合中】当此角色转为休息状态时，将对方至多1张处于休息状态且费用不超过2的角色KO。",{
+  en: "[Your Turn] When this Character becomes rested, K.O. up to 1 rested opposing Character costing 2 or less.",
+  ja: "【自分のターン中】このキャラがレストになった時、相手のレストのコスト2以下のキャラ1枚までをKOする。",
+});
+register("【我方的回合中】当此角色转为休息状态时，将对方至多1张费用不超过4的角色转为休息状态。",{
+  en: "[Your Turn] When this Character becomes rested, rest up to 1 opposing Character costing 4 or less.",
+  ja: "【自分のターン中】このキャラがレストになった時、相手のコスト4以下のキャラ1枚までをレストにする。",
+});
+register("【登场时】直到下个对方的结束阶段结束时为止，对方至多2张费用不超过5的角色无法转为休息状态。",{
+  en: "[On Play] Up to 2 opposing Characters costing 5 or less cannot be rested until the end of your opponent's next End Phase.",
+  ja: "【登場時】相手のコスト5以下のキャラ2枚までは、次の相手のエンドフェイズ終了時までレストにできない。",
+});
+register("【KO时】可以将己方的1张卡牌转为休息状态：将己方手牌中至多1张费用不超过5的绿色角色卡牌登场。",{
+  en: "[On K.O.] You may rest 1 of your cards: Play up to 1 green Character card costing 5 or less from your hand.",
+  ja: "【KO時】自分のカード1枚をレストにできる：自分の手札からコスト5以下の緑のキャラカード1枚までを登場させる。",
+});
+register("【我方的回合中】当此角色转为休息状态时，直到下个对方的结束阶段结束时为止，对方至多1张费用不超过9的角色无法转为休息状态。",{
+  en: "[Your Turn] When this Character becomes rested, up to 1 opposing Character costing 9 or less cannot be rested until the end of your opponent's next End Phase.",
+  ja: "【自分のターン中】このキャラがレストになった時、相手のコスト9以下のキャラ1枚までは、次の相手のエンドフェイズ終了時までレストにできない。",
+});
+register("【对方的攻击时】【每回合1次】可以弃掉己方1张手牌：本次战斗中，己方至多1张领袖或角色力量+2000。",{
+  en: "[On Your Opponent's Attack] [Once Per Turn] You may trash 1 card from your hand: Up to 1 of your Leaders or Characters gains 2000 power for this battle.",
+  ja: "【相手のアタック時】【ターン1回】自分の手札1枚を捨てることができる：自分のリーダーかキャラ1枚までを、このバトル中、パワー＋2000。",
+});
+
 export function translateCardText(source: string | undefined, requested: CardTextLanguage) {
   if (requested !== "zh-CN" && source) {
     const whole = translations.get(source)?.[requested];

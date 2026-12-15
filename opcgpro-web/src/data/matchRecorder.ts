@@ -28,6 +28,7 @@ interface Session {
   roomId?: string;
   matchId?: string | null;
   failed: boolean;
+  available?: boolean;
   startedAt: number;
   pendingSnapshots: MsgGameState[];
   nextChunkIndex: number;
@@ -85,7 +86,7 @@ function finalize(s: Session, last: MsgGameState): void {
   // 任意块失败都撤销这次本地录制，避免残片被当成一局完整回放。
   enqueueWrite(s, async () => {
     if (s.failed) return deleteMatch(s.id);
-    try { await saveMatchMeta(meta); }
+    try { await saveMatchMeta(meta); s.available = true; }
     catch (error) { await deleteMatch(s.id); throw error; }
   });
 }
@@ -114,6 +115,12 @@ function discardIncomplete(s: Session) {
 }
 
 export const matchRecorder = {
+  async settled(roomId: string | null): Promise<string | null> {
+    const session = current;
+    if (!session?.saved || !roomId || session.roomId !== roomId) return null;
+    await session.writeChain;
+    return current===session && session.available && !session.failed ? session.id : null;
+  },
   onSnapshot(gs: MsgGameState): void {
     if (gs.viewerKind !== "player") return;
     const tick = gs.tick ?? 0;

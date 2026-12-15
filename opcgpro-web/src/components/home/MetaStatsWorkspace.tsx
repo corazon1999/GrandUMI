@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { loadAllCards } from "@/data/CardLoader";
@@ -359,6 +360,10 @@ function StatsContent({
                         swap={() => go({ tab, from: opponent, opponent: from })}
                         close={() => go({ tab, opponent: null, from: null })}
                       />
+                      <Link className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-bold text-on-primary"
+                        href={"/study?tab=pair&leader="+encodeURIComponent(from)+"&opponent="+encodeURIComponent(opponent)}>
+                        带这组对阵去练习 →
+                      </Link>
                     </div>
                   ) : (
                     <p className="text-body-sm text-on-surface-muted">正在读取对阵详情… {EMPTY}</p>

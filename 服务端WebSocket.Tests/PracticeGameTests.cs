@@ -122,6 +122,65 @@ public sealed class PracticeGameTests
         }
     }
 
+    [Fact]
+    public async Task 私有练习存档可重建并从原步骤分叉且分享不含对局身份()
+    {
+        TestScene.New();
+        var root = Environment.GetEnvironmentVariable("GRANDUMI_TEST_TEMP_ROOT")
+            ?? throw new InvalidOperationException("练习存档测试需要设置 GRANDUMI_TEST_TEMP_ROOT。");
+        var file = Path.Combine(root, $"study-{Guid.NewGuid():N}.db");
+        var deck = BuildDeck();
+        var rules = CardRulesetManager.Current;
+        var game = new PracticeGame(deck, deck, 0, rules);
+        PracticeGame? resumed = null;
+        try
+        {
+            var store = new StudyStore(file);
+            await game.StartAsync();
+            var first = game.Snapshot();
+            Assert.Null(await game.ApplyAsync((int)first["tick"]!, "Mulligan", JsonSerializer.SerializeToElement(new { redraw = false })));
+            var snapshot = game.Snapshot();
+            Assert.Throws<ArgumentException>(() => game.Save((int)first["tick"]!));
+            store.Save("私有账号",game.Save((int)snapshot["tick"]!));
+            Assert.Throws<ArgumentException>(() => store.Load("陌生人"));
+            var saved = store.Load("私有账号");
+            Assert.Throws<ArgumentException>(() => PracticeGame.FromArchive(saved with { Rules = "旧" },rules));
+            var corrupt = PracticeGame.FromArchive(saved,rules);
+            try
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => corrupt.RestoreAsync(saved with { Position = "无效" }));
+            }
+            finally { corrupt.Close(); }
+            resumed = PracticeGame.FromArchive(saved,rules);
+            await resumed.RestoreAsync(saved);
+            var restored = resumed.Snapshot();
+            Assert.Equal(1,(int)restored["practice"]!["step"]!);
+            Assert.True(JsonNode.DeepEquals(snapshot["my"]!["handCardNumbers"],restored["my"]!["handCardNumbers"]));
+            await resumed.RewindAsync(0);
+            Assert.Equal(1,(int)game.Snapshot()["practice"]!["step"]!);
+            Assert.Throws<ArgumentException>(() => store.Publish("私有账号",5000,8000,8000));
+            Assert.Throws<ArgumentException>(() => store.Publish("私有账号",5000,2000000000,2000000000));
+            var id = store.Publish("私有账号",5000,6000,7000);
+            Assert.DoesNotContain("私有账号",JsonSerializer.Serialize(store.Read(id)));
+            store.Withdraw("陌生人",id);
+            store.Solved("访客",id);
+            store.Solved("访客",id);
+            Assert.Equal(1,store.List("私有账号").Single().answers);
+            Assert.Empty(store.List("访客"));
+            store.Withdraw("私有账号",id);
+            Assert.Null(store.Read(id));
+            for (var i = 0; i < 20; i++) store.Publish("私有账号", 5000,5000,5000);
+            Assert.Single(store.List("私有账号").Select(row => row.author).Distinct());
+            Assert.Throws<ArgumentException>(() => store.Publish("私有账号", 5000,5000,5000));
+        }
+        finally
+        {
+            game.Close();
+            resumed?.Close();
+            File.Delete(file);
+        }
+    }
+
     private static string BuildDeck()
     {
         var leader = CardDatabase.Get("OP15-001")!;

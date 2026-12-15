@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useReadingImage } from "@/hooks/useCardReading";
 import type { CardData } from "@/types/card";
 import CardEffectText from "@/components/ui/CardEffectText";
@@ -153,7 +154,10 @@ function CardInfoContent({
           )}
           {/* 编号 + 颜色 + 类型 */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm font-bold tracking-tight text-primary">{card.number}</span>
+            <Link href={"/card/" + card.number} target="_blank" rel="noopener" prefetch={false}
+              title="新窗口打开独立卡页" className="font-mono text-sm font-bold tracking-tight text-primary hover:underline">
+              <span>{card.number}</span><span aria-hidden="true"> ↗</span>
+            </Link>
             <span className={`rounded-md px-2 py-0.5 text-xs font-bold shadow-xs ${colorStyle?.bg ?? "bg-gray-700"} text-white`}>
               {displayColor}
             </span>

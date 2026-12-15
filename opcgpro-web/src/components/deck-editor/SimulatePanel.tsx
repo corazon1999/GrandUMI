@@ -5,6 +5,7 @@ import { useDeckStore } from "@/store/deckStore";
 import CardItem from "@/components/ui/CardItem";
 import port from "@/components/home/Campaign.module.css";
 import type { CardData } from "@/types/card";
+import DeckLab from "@/components/study/DeckLab";
 
 export default function SimulatePanel() {
   const leader = useDeckStore((s) => s.leader);
@@ -37,8 +38,9 @@ export default function SimulatePanel() {
   };
 
   return (
-    <div className="flex flex-col h-full p-4 gap-4">
+    <div className="flex flex-col h-full overflow-y-auto p-4 gap-4">
       <h2 className="text-on-surface font-bold text-sm">模拟抽卡</h2>
+      {leader && entries.length>0 && <DeckLab leader={leader} entries={entries} />}
 
       <div className="flex gap-2">
         <button

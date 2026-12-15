@@ -19,6 +19,8 @@ import VolumeCoverCarousel from "./VolumeCoverCarousel";
 import CopyCodeButton from "./CopyCodeButton";
 import SpectateSettingsPanel from "./SpectateSettingsPanel";
 import LearnEntry from "./LearnEntry";
+import Link from "next/link";
+import { takePlan, type PracticePlan } from "@/components/study/PracticeLink";
 import { FriendRoomRuleModal, MatchRuleModal, PracticeRuleModal } from "./LobbyRuleModals";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import { formatRankBounty } from "@/lib/rankBounty";
@@ -138,7 +140,7 @@ function countMainCards(deckStr: string): number {
 export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGoToDeck: (mode: HomeBattleMode) => void; initialMode?: HomeBattleMode }) {
   useCardArtVersion();
   const matchState    = useNetStore((s) => s.matchState);
-  const selectedDeck  = useNetStore((s) => s.selectedDeck);
+  const regularDeck = useNetStore((s) => s.selectedDeck);
   const opponentName  = useNetStore((s) => s.opponentName);
   const matchQueueKind = useNetStore((s) => s.matchQueueKind);
   const environment = useNetStore((s) => s.matchQueueKind === "hex" || s.matchQueueKind === "expansion" ? null : s.matchEnvironment?.queues[s.matchQueueKind]);
@@ -165,6 +167,31 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const [difficulty, setDifficulty] = useState<"normal" | "hard" | "expert">("normal");
   const [timed, setTimed] = useState(false);
   const [practiceGoFirst, setPracticeGoFirst] = useState<boolean | undefined>(undefined);
+  const [plan, setPlan] = useState<PracticePlan>();
+  const selectedDeck = playMode==="practice" && plan ? plan.deck : regularDeck;
+  const plannedOpponent = plan?.opponent;
+  const opponentLabel = opponentDeckName===":copy:" ? plannedOpponent?.name : opponentDeckName;
+  useEffect(() => {
+    const url = new URL(location.href);
+    const queue = url.searchParams.get("queue");
+    const store = useNetStore.getState();
+    if (store.matchState !== "idle" || store.roomOperation !== "idle" || store.roomCode) return;
+    if (queue==="ranked" || queue==="casualStandard" || queue==="expansion" || queue==="hex")
+      store.setMatchQueueKind(queue);
+    if (url.searchParams.has("plan") && initialMode==="practice") {
+      const copy = takePlan();
+      if (copy) {
+        setPlan(copy);
+        setPracticeGoFirst(copy.goFirst);
+        if (copy.opponent) setOpponentDeckName(":copy:");
+      } else showMessage("练习副本已失效，请重新选择卡组", "error");
+    }
+    if (queue || url.searchParams.has("plan")) {
+      url.searchParams.delete("queue");
+      url.searchParams.delete("plan");
+      history.replaceState(history.state,"",url);
+    }
+  }, [initialMode]);
   const [pendingFaction, setPendingFaction] = useState<RankFaction | null>(null);
   const [factionEditorOpen, setFactionEditorOpen] = useState(false);
   const [rankRulesOpen, setRankRulesOpen] = useState(false);
@@ -271,10 +298,11 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const handlePractice = () => {
     if (!selectedDeck) return;
     const opponentDeck = opponentDeckName ? savedDecks[opponentDeckName] : undefined;
-    const opponentCards = opponentDeck ? [opponentDeck.leader, ...opponentDeck.cards].join("\n") : undefined;
+    const opponentCards = opponentDeckName===":copy:" ? plannedOpponent?.cards :
+      opponentDeck ? [opponentDeck.leader, ...opponentDeck.cards].join("\n") : undefined;
     const sent = computer
       ? HomeRequest.startSparring(selectedDeck.cards, selectedDeck.name, difficulty, timed || difficulty !== "normal",
-          practiceGoFirst, opponentCards, opponentDeckName || undefined)
+          practiceGoFirst, opponentCards, opponentLabel || undefined)
       : HomeRequest.enterPractice(selectedDeck.cards, practiceGoFirst, opponentCards);
     if (!sent) {
       showMessage("服务器未连接，请稍后重试", "error");
@@ -517,7 +545,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
               <strong>更多设置</strong>
               <span>{practiceGoFirst === undefined ? "投骰" : practiceGoFirst ? "一号位先手" : "二号位先手"}
                 {computer && (difficulty !== "normal" ? " · 强制计时" : timed ? " · 计时" : " · 不计时")}
-                {" · "}{opponentDeckName || "当前卡组"}</span>
+                {" · "}{opponentLabel || "当前卡组"}</span>
               <ChevronRight size={16} aria-hidden />
             </summary>
             {computer && <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -541,6 +569,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
                 onChange={(event) => setOpponentDeckName(event.target.value)}
               >
                 <option value="">使用当前卡组</option>
+                {plannedOpponent && <option value=":copy:">{plannedOpponent.name}（副本）</option>}
                 {Object.entries(savedDecks).filter(([, deck]) => deck.cards.length === 50).map(([name]) =>
                   <option key={name} value={name}>{name}</option>)}
               </select>
@@ -551,6 +580,11 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
               {computer ? "开始 AI 对战" : <>开始练习</>}
             </button>}
           </div>
+          {!computer && <button type="button" className={styles.secondary + " min-h-11 w-full"}
+            disabled={modeLocked || connState!=="connected" || maintenance.enabled}
+            onClick={() => { if (!HomeRequest.resumePractice()) showMessage("暂时无法恢复练习", "error"); }}>
+            从私人存档模拟续局
+          </button>}
           <div className={styles.learn}><LearnEntry /></div>
         </div>
       )}
@@ -690,6 +724,12 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
             </header>
           </div>
 
+          <div className="flex flex-wrap items-center gap-4 text-sm font-bold text-primary">
+            <Link href="/study">公开大厅</Link>
+            <Link href="/study?tab=train">决策训练</Link>
+            <Link href="/study?tab=author">我的题谱</Link>
+            {playMode==="practice" && plan && <span>练习副本 · {plan.deck.leader} · 不计战绩</span>}
+          </div>
           {deckIncomplete && (
             <p role="alert" className="rounded-xl border border-error/40 bg-error/5 px-3 py-2.5 text-body-sm text-error">
               卡组需正好 50 张，当前 {mainCount} 张。请补满后再开始对战。

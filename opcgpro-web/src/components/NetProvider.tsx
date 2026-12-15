@@ -10,6 +10,7 @@ import GlobalAnnouncementBanner from "@/components/ui/GlobalAnnouncementBanner";
 import MessageBox from "@/components/ui/MessageBox";
 import SeasonTitleNoticeModal from "@/components/home/SeasonTitleNoticeModal";
 import { GameRequest } from "@/net/GameRequest";
+import { getSavedLoginAccount } from "@/net/HomeProtocol";
 import { NetManager } from "@/net/NetManager";
 import { startGameEntryRecovery } from "@/net/gameEntryRecovery";
 import { currentContentVersion, selectCardContent } from "@/lib/sprite";
@@ -78,9 +79,21 @@ export default function NetProvider({ children }: { children: ReactNode }) {
   }, [loggedIn, matchState, connState]);
 
   useEffect(() => {
-    // 整页刷新时先回大厅，登录恢复成功后可由服务端重领原对局。
-    if (!loggedIn && requiresLogin) router.replace("/home");
-  }, [loggedIn, requiresLogin, router]);
+    if (!requiresLogin || loggedIn) return;
+    if (pathname !== "/game" || !getSavedLoginAccount()) router.replace("/home");
+  }, [loggedIn, requiresLogin, pathname, router]);
+
+  useEffect(() => {
+    // 路由停滞后的整页恢复会先挂载页面，再收到登录和原桌快照。此时抢先跳大厅
+    // 会与恢复并发，甚至在牌桌已显示后才完成跳转。等待窗口跨越登录成功这一帧。
+    if (pathname !== "/game" || useNetStore.getState().loggedIn || !getSavedLoginAccount()) return;
+    const deadline = window.setTimeout(() => {
+      const net = useNetStore.getState();
+      if (browserRoute() !== "/game" || net.navigateTo && net.navigateTo !== "/game") return;
+      if (!net.loggedIn || !useGameStore.getState().roomId) router.replace("/home");
+    }, 8000);
+    return () => window.clearTimeout(deadline);
+  }, [pathname, router]);
 
   useEffect(() => {
     if (navigateTo) {
@@ -118,6 +131,7 @@ export default function NetProvider({ children }: { children: ReactNode }) {
   return (
     <>
       {(loggedIn || !requiresLogin) && children}
+      {!loggedIn && pathname==="/game" && <div className="flex h-dvh items-center justify-center bg-slate-950 text-white" role="status">正在恢复原牌桌…</div>}
       <CardContentSubscription pathname={pathname} />
       <GlobalAnnouncementBanner />
       {loggedIn && pathname !== "/game" && navigateTo !== "/game" && <SeasonTitleNoticeModal />}

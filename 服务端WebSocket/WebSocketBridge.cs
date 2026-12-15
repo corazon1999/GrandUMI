@@ -437,6 +437,7 @@ public static partial class WebSocketBridge
             case "MsgCopyDeckPlaza": OnCopyDeckPlaza(session, msg); break;
             case "MsgDeleteDeckPlaza": OnDeleteDeckPlaza(session, msg); break;
             case "MsgLobbyActivity": OnLobbyActivity(session); break;
+            case "MsgStudy": OnStudy(session, msg); break;
             case "MsgEnterMatch":  OnEnterMatch(session, msg);   break;
             case "MsgRankSnapshot": SendRankSnapshot(session, RankedModeWire.Parse(Str(msg, "mode")), Str(msg, "requestId")); break;
             case "MsgSelectRankFaction": OnSelectRankFaction(session, msg); break;
@@ -1461,6 +1462,26 @@ public static partial class WebSocketBridge
 
         var firstDeck = Str(msg, "deck") ?? "";
         var secondDeck = Str(msg, "opponentDeck") ?? firstDeck;
+        PracticeGame.Archive? archive = null;
+        if (Str(msg, "study") == "resume")
+        {
+            try
+            {
+                if (!session.TryConsumeRateLimit("resume-practice", capacity: 3, refillPerSecond: 0.2))
+                {
+                    Send(session.SessionId, new { proto = "MsgEnterPractice", result = false, logStr = "恢复过于频繁，请稍后再试" });
+                    return;
+                }
+                archive = Studies.Load(session.Account!);
+                firstDeck = archive.First;
+                secondDeck = archive.Second;
+            }
+            catch
+            {
+                Send(session.SessionId, new { proto = "MsgEnterPractice", result = false, logStr = "没有可用存档，请在双控练习的操作步骤保存" });
+                return;
+            }
+        }
         var rules = CardContentReleases.ForNewRoom(null).Rules;
         var firstResult = DeckValidator.Validate(firstDeck, DeckValidator.FormatUnrestricted, DateTime.UtcNow, rules);
         var secondResult = DeckValidator.Validate(secondDeck, DeckValidator.FormatUnrestricted, DateTime.UtcNow, rules);
@@ -1477,17 +1498,30 @@ public static partial class WebSocketBridge
             JsonValueKind.False => 1,
             _ => -1,
         } : -1;
-        var practice = new PracticeGame(firstDeck, secondDeck, firstSeat, rules);
+        PracticeGame practice;
+        try
+        {
+            practice = archive is null ? new PracticeGame(firstDeck, secondDeck, firstSeat, rules)
+                : PracticeGame.FromArchive(archive, rules);
+        }
+        catch (Exception error)
+        {
+            Send(session.SessionId, new { proto = "MsgEnterPractice", result = false,
+                logStr = error is ArgumentException ? error.Message : "暂时无法读取练习存档" });
+            return;
+        }
         session.Practice = practice;
         practice.TryRun(async () =>
         {
-            await practice.StartAsync();
+            if (archive is null) await practice.StartAsync();
+            else await practice.RestoreAsync(archive);
             if (!ReferenceEquals(session.Practice, practice)) return;
             var snapshot = practice.Snapshot();
             Send(session.SessionId, new { proto = "MsgGameStart", MainDeck = firstDeck, EnemyDeck = secondDeck, practice = true });
             Send(session.SessionId, snapshot);
         }, error =>
         {
+            if (!ReferenceEquals(session.Practice, practice)) return;
             ClosePractice(session);
             LogWarn($"练习开局失败：{error.Message}");
             Send(session.SessionId, new { proto = "MsgEnterPractice", result = false, logStr = "练习开局失败，请重试" });

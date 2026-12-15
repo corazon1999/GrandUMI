@@ -391,6 +391,14 @@ app.MapGet("/card-assets/{name}", (HttpContext context, string name) =>
 
 app.MapGet("/meta-stats", (HttpRequest request) => LeaderStatsStore.Default.ReadMetaReport(request.Query));
 app.MapGet("/tournament-results", WebSocketBridge.PublicTournamentResults);
+WebSocketBridge.Studies = new StudyStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(playerDatabasePath))!, "study.db"));
+app.MapGet("/study-lobby", () => Results.Json(WebSocketBridge.GetLobbyActivity()));
+app.MapGet("/study-question", (string id, HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "private, no-store";
+    return id.Length == 32 && WebSocketBridge.Studies.Read(id) is { } item
+        ? Results.Json(item) : Results.NotFound();
+});
 app.MapGet("/meta-decks", (string leader, string? signature) =>
 {
     if (leader.Length > 32 || (signature is not null && signature.Length != 64)) return Results.BadRequest();

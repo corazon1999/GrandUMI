@@ -230,7 +230,9 @@ export default function HomeLanding({ restoring, updates, playLabel, onNavigate,
 
             {/* 移动端两列等宽，桌面回到自适应行。 */}
             <div className="grid grid-cols-2 gap-2 pt-1 @[768px]:flex @[768px]:flex-wrap @[768px]:items-center @[768px]:gap-3">
-              <Link href={builderHref()} className={PRIMARY_BUTTON}>构建卡组 ↗</Link>
+              <Link href="/study?tab=first" className={PRIMARY_BUTTON}>免登录试一手</Link>
+              <Link href="/study" className={GHOST_BUTTON}>公开大厅</Link>
+              <Link href={builderHref()} className={GHOST_BUTTON}>构建卡组 ↗</Link>
               <Link
                 href={publicSiteActions.lobby}
                 prefetch={false}

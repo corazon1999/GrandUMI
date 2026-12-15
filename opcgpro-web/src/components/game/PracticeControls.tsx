@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { GitFork, X } from "lucide-react";
 import { useGamePortrait } from "@/components/ui/ResponsiveScope";
 import { GameRequest } from "@/net/GameRequest";
+import { studyRequest } from "@/net/study";
 import type { PracticeSnapshot } from "@/types/net";
 import { practiceRows } from "./practiceTree";
 import styles from "./PracticeTree.module.css";
@@ -18,6 +19,17 @@ export default function PracticeControls({ practice, disabled, onExit }: {
   const portrait = useGamePortrait();
   const [expanded, setExpanded] = useState(false);
   const [stepInput, setStepInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  async function save() {
+    if (!window.confirm("仅保存当前线路，将替换本账号上一次存档。规则或引擎更新后可能无法恢复。")) return;
+    setSaving(true);
+    try {
+      await studyRequest({operation:"save",revision:practice.revision});
+      setNotice("已保存第 "+practice.step+" 步，可从大厅的双控练习继续");
+    } catch (e) { setNotice((e as Error).message); }
+    finally { setSaving(false); }
+  }
   const selectedStep = Number(stepInput);
   const canRewind = stepInput !== "" && Number.isInteger(selectedStep) &&
     selectedStep >= 0 && selectedStep < practice.step;
@@ -88,6 +100,8 @@ export default function PracticeControls({ practice, disabled, onExit }: {
           return true;
         }} />
       )}
+      <button type="button" disabled={disabled || saving} className={button} onClick={save}>{saving?"保存中…":"保存续局"}</button>
+      {notice && <p className="max-w-52 text-xs text-white" role="status">{notice}</p>}
       <button type="button" className={button} onClick={onExit}>退出练习</button>
     </aside>
   );

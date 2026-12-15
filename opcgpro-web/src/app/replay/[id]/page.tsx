@@ -10,6 +10,8 @@ import { useGameStore } from "@/store/gameStore";
 import { useGameInit } from "@/hooks/useGameInit";
 import { getSnapshots } from "@/data/matchHistoryDB";
 import { revealReplayHands } from "@/lib/replayHands";
+import Review from "@/components/study/Review";
+import { defensePoint } from "@/lib/study";
 import type { MsgGameState } from "@/types/net";
 import type { PlaybackSpeed } from "@/types/playback";
 import FeedbackOverlay from "@/components/game/FeedbackOverlay";
@@ -33,6 +35,8 @@ export default function ReplayPage() {
 
   const [snapshots, setSnapshots] = useState<MsgGameState[] | null>(null);
   const [idx, setIdx] = useState(0);
+  const [raw, setRaw] = useState<MsgGameState[]>([]);
+  const [review, setReview] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
 
@@ -56,11 +60,17 @@ export default function ReplayPage() {
     getSnapshots(decodeURIComponent(id))
       .then((s) => {
         if (!alive) return;
-        const replaySnapshots = revealReplayHands(s ?? []);
+        const focus = new URLSearchParams(location.search).get("review")==="1";
+        const frames = s ?? [];
+        const replaySnapshots = focus ? frames : revealReplayHands(frames);
+        const start = focus ? Math.max(0,frames.findIndex(frame=>!!defensePoint(frame))) : 0;
+        setReview(focus);
+        setRaw(frames);
+        setIdx(start);
         setSnapshots(replaySnapshots);
         if (replaySnapshots.length > 0) {
-          useGameStore.getState().syncFromServer(replaySnapshots[0]);
-          setPlaying(true);
+          useGameStore.getState().syncFromServer(replaySnapshots[start]);
+          setPlaying(!focus);
         }
       })
       .catch(() => alive && setSnapshots([]));
@@ -135,6 +145,8 @@ export default function ReplayPage() {
 
   return (
     <div className={styles.boardRoot + " relative h-full w-full overflow-hidden text-white select-none"}>
+      {raw[0]?.viewerKind==="player" && raw[0]?.matchKind!=="Tournament" &&
+        <Review frames={raw} index={idx} initialOpen={review} seek={n=>{setPlaying(false);setIdx(n);}}/>}
       {/* 顶部返回与标识 */}
       <button
         data-replay-exit

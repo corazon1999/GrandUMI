@@ -11,10 +11,11 @@ internal sealed class PracticeGame(
     string firstDeck,
     string secondDeck,
     int firstSeat,
-    CardRuleset ruleset)
+    CardRuleset ruleset,
+    int? savedSeed = null)
 {
     private readonly string _roomId = $"practice-{Guid.NewGuid():N}";
-    private readonly int _seed = RandomNumberGenerator.GetInt32(int.MaxValue);
+    private readonly int _seed = savedSeed ?? RandomNumberGenerator.GetInt32(int.MaxValue);
     private readonly CancellationTokenSource _closed = new();
     private readonly PracticeHistory _history = new();
     private GameEngine? _engine;
@@ -55,6 +56,65 @@ internal sealed class PracticeGame(
         _engine = await BuildAsync(_history.Current);
         FocusSeat(_engine.State, followTurn: true);
         _history.Select(_history.Current, Seat, terminal: false);
+    }
+
+    // 仅在独立双控桌内生成私有存档。客户端不能上传动作、种子或对局快照。
+    internal sealed record Archive(string Engine, string Rules, string First, string Second,
+        int FirstSeat, int Seed, int Seat, MatchReplay.ActionEntry[] Path, string Position);
+
+    // 不保存快照对象。对双方所有卡区的次序、咚和关键回合状态做摘要，复现偏差时拒绝开桌。
+    private static string PositionDigest(GameState state)
+    {
+        static object Describe(CardInstance card) => new {
+            card.Id, card.Info.Number, card.IsTapped, card.PowerModThisTurn,
+            card.PowerModThisBattle, card.PowerModPersistent
+        };
+        var position = new
+        {
+            state.TurnCount, state.CurrentTurnPlayer, state.Phase, state.OpeningStage, state.IsGameOver,
+            prompt = state.PendingPrompt?.PlayerIndex,
+            seats = state.Players.Select(p => new
+            {
+                leader = Describe(p.Leader), field = p.Characters.Select(Describe),
+                stage = p.StageCards.Select(Describe), life = p.LifeArea.Select(Describe),
+                deck = p.Deck.Select(Describe), hand = p.Hand.Select(Describe),
+                trash = p.Trash.Select(Describe), p.CostArea, p.DonDeck
+            })
+        };
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(position)));
+    }
+    internal Archive Save(int revision)
+    {
+        if (revision != _revision || _engine is null || _engine.State.IsGameOver)
+            throw new ArgumentException("请回到可操作的练习步骤再保存");
+        return new(typeof(GameEngine).Module.ModuleVersionId.ToString(), ruleset.ManifestHash,
+            firstDeck, secondDeck, firstSeat, _seed, Seat, _history.Current.Path().ToArray(), PositionDigest(_engine.State));
+    }
+
+    internal static PracticeGame FromArchive(Archive saved, CardRuleset rules)
+    {
+        if (saved.Engine != typeof(GameEngine).Module.ModuleVersionId.ToString()
+            || saved.Rules != rules.ManifestHash || saved.Path.Length > PracticeHistory.MaxNodes)
+            throw new ArgumentException("练习引擎或规则已变更，请重新建立存档");
+        return new(saved.First, saved.Second, saved.FirstSeat, rules, saved.Seed);
+    }
+
+    internal async Task RestoreAsync(Archive saved)
+    {
+        await StartAsync();
+        var started = Environment.TickCount64;
+        foreach (var entry in saved.Path)
+        {
+            _closed.Token.ThrowIfCancellationRequested();
+            if (Environment.TickCount64 - started > 20000)
+                throw new TimeoutException("续局重建超时");
+            SelectSeat(entry.PlayerIndex);
+            if (await ApplyAsync(_revision, entry.Action, entry.Data) is not null)
+                throw new InvalidOperationException("练习路线重放失败");
+        }
+        if (_engine is null || PositionDigest(_engine.State) != saved.Position)
+            throw new InvalidOperationException("恢复的练习局面校验失败");
+        SelectSeat(saved.Seat);
     }
 
     internal void SelectSeat(int seat)

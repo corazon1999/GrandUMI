@@ -1743,6 +1743,14 @@ export const HomeRequest = {
     return NetManager.send({ proto: "MsgDeleteDeckPlaza", publicationId } as MsgDeleteDeckPlaza);
   },
 
+  resumePractice() {
+    const store = useNetStore.getState();
+    if (store.matchState !== "idle") return false;
+    const sent = NetManager.send({ proto: "MsgEnterPractice", study: "resume" } as MsgBase);
+    if (sent) store.setMatchState("submitting");
+    return sent;
+  },
+
   enterPractice(deck: string, goFirst?: boolean, opponentDeck?: string) {
     const store = useNetStore.getState();
     if (store.matchState !== "idle") return true;

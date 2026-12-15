@@ -16,6 +16,10 @@ for(const mode of ['old','new','fail','clear','normal'])test('本地回放隔离
  if(mode==='new'){snap('B',19);snap('B',20,true)}
  if(mode==='fail'||mode==='normal'){snap('A',19,true)}
  if(mode==='clear'){snap('A',19,true);snap('B',25);snap('B',26,true)}
+ assert.equal(await r.settled("无关房间"),null)
+ const room = mode==="new" || mode==="clear" ? "B" : "A"
+ const saved=await r.settled(room)
+ assert.equal(saved,mode==="fail" ? null : meta.find(m=>m.opponentName===room).id)
  await new Promise(r=>setImmediate(r))
  const written=rows.reduce((n,r)=>n+r.length-1,0)
  if(mode==='fail'){assert.equal(meta.length,0);assert.equal(written,0);assert.equal(errors,1);return}

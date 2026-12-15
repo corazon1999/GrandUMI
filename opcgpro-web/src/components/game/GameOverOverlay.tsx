@@ -7,6 +7,9 @@ import SettlementFriendButton from "./SettlementFriendButton";
 import { useGameStore } from "@/store/gameStore";
 import { useNetStore } from "@/store/netStore";
 import { useTournamentSeries } from "@/net/TournamentClient";
+import { matchRecorder } from "@/data/matchRecorder";
+import { GameRequest } from "@/net/GameRequest";
+import { useRouter } from "next/navigation";
 
 interface Props {
   isObserver: boolean;
@@ -25,6 +28,24 @@ export default function GameOverOverlay({ isObserver, onReturnToHome }: Props) {
   const series = useTournamentSeries((state) => !isObserver && matchKind === "Tournament"
     && state.result?.roomId === roomId ? state.result : null);
   const rankResult = useNetStore((state) => state.lastRankResult);
+  const canReview = useGameStore(state=>state.mode==="Player" && !state.practice) &&
+    !isObserver && matchKind!=="Tournament" && isGameOver && settlementReady;
+  const router = useRouter();
+  const [replay, setReplay] = useState<string | null>();
+  const [retry, again] = useState(0);
+  useEffect(()=>{
+    let active = true;
+    setReplay(undefined);
+    if (canReview) void matchRecorder.settled(roomId).then(id=>{ if (active) setReplay(id); });
+    return ()=>{ active=false; };
+  },[canReview,roomId,retry]);
+  function review() {
+    if (!replay || !canReview || useGameStore.getState().roomId!==roomId) return;
+    GameRequest.leaveGameChat();
+    useNetStore.getState().setMatchState("idle");
+    useNetStore.getState().setOpponentName("");
+    router.push("/replay/"+encodeURIComponent(replay)+"?review=1");
+  }
 
   useEffect(() => {
     if (!isGameOver) setHidden(false);
@@ -96,6 +117,11 @@ export default function GameOverOverlay({ isObserver, onReturnToHome }: Props) {
               >
                 查看牌桌
               </button>
+              {canReview && <button type="button" disabled={replay===undefined}
+                onClick={replay ? review : ()=>again(x=>x+1)}
+                className="min-h-12 rounded-full bg-amber-200 px-5 font-bold text-slate-950 disabled:opacity-60">
+                {replay===undefined?"回放整理中…":replay?"复盘关键决策":"本机暂无回放 · 重查"}
+              </button>}
               {!isObserver && matchKind !== "Bot" && <SettlementFriendButton />}
               <button
                 type="button"
