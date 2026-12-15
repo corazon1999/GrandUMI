@@ -49,6 +49,7 @@ try {
   for (const [width,height] of [[1050,730],[1366,768],[1672,941]]) {
     await page.setViewportSize({width,height});
     await by("[data-deck-statistics]").waitFor();
+    assert.ok((await button("保存卡组").boundingBox()).height >= 36, "桌面保存按钮高度至少为 36 像素");
     const left = await pool.boundingBox();
     const right = await deck.boundingBox();
     assert.ok(left.x + left.width < right.x && right.x + right.width <= width, "左右栏不重叠");

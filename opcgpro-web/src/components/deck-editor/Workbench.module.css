@@ -54,7 +54,7 @@
 .actions { margin-left: auto; flex-wrap: wrap; gap: clamp(4px,.45vw,9px); }
 .actions button, .actions summary, .actions select {
   background: var(--paper); color: var(--ink); padding: 0 clamp(7px,.7vw,13px); cursor: pointer;
-  gap: 5px; border: 1px solid var(--rule); border-radius: 7px; min-height: 34px; font-size: 13px;
+  gap: 5px; border: 1px solid var(--rule); border-radius: 7px; min-height: 36px; font-size: 13px;
   display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 550;
 }
 .actions svg { width: 16px; height: 16px; }
