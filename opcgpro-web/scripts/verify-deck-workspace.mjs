@@ -38,6 +38,11 @@ try {
   url.searchParams.set("build", ["OP09-042.1.0", ...entries.map(([i,n]) => `OP09-0${i}.${n}.0`)].join(","));
   await page.goto(url.href, { waitUntil: "domcontentloaded" });
   await ready.waitFor({ timeout: 30000 });
+  const header = by("[data-site-header]");
+  assert.deepEqual(await header.evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.backgroundImage, style.backgroundColor];
+  }), ["none", "rgb(255, 255, 255)"], "默认日间配色应显示白色组卡顶栏");
   await total(46);
   assert.match(await ready.innerText(), /还差 4 张/);
   assert.equal(await by("[data-deck-card-grid] h3").count(), 4);
