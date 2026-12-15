@@ -1,0 +1,61 @@
+# 仅通过 DNS 直连。独立证书和站点，不更换主站、直连站点或活动槽位。
+server {
+    listen 80;
+    listen [::]:80;
+    server_name backup.grand-umi.com;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+    }
+    location / {
+        return 308 https://backup.grand-umi.com$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name backup.grand-umi.com;
+    client_max_body_size 1m;
+
+    ssl_certificate /etc/letsencrypt/live/backup.grand-umi.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/backup.grand-umi.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:GrandUmiBackupTls:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header X-Robots-Tag noindex always;
+
+    # 沿用活动版本的线路顺序。只替换清单内完整的主机名，不改含协议的连接地址。
+    location = /network-endpoints.json {
+        include /etc/nginx/snippets/grandumi-active-frontend.conf;
+        proxy_set_header Host $host;
+        proxy_set_header Accept-Encoding "";
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control no-store always;
+        sub_filter_types application/json;
+        sub_filter '"grand-umi.com"' '"backup.grand-umi.com"';
+    }
+
+    # 主站把静态域编译成字符串常量。只对备用站的公开脚本分块替换该常量，
+    # 避免依赖同一组 CDN 节点，不修改磁盘上的构建、页面数据或玩家输入。
+    location ~ "^/(?:ui/[a-f0-9]{40}/)?_next/static/chunks/[^/]+\.js$" {
+        limit_except GET { deny all; }
+        include /etc/nginx/snippets/grandumi-active-frontend.conf;
+        proxy_set_header Host $host;
+        proxy_set_header Accept-Encoding "";
+        proxy_set_header Range "";
+        proxy_hide_header Accept-Ranges;
+        sub_filter_types application/javascript text/javascript;
+        sub_filter_once off;
+        sub_filter '"https://assets.grand-umi.com"' '"https://backup.grand-umi.com"';
+        gzip on;
+        gzip_types application/javascript text/javascript;
+    }
+
+    include /etc/nginx/snippets/grandumi-production-proxy.conf;
+}
