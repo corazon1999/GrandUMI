@@ -20,6 +20,7 @@ export default function PracticeControls({ practice, disabled, onExit }: {
   const [expanded, setExpanded] = useState(false);
   const [stepInput, setStepInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showCoach, setShowCoach] = useState(false);
   const [notice, setNotice] = useState("");
   async function save() {
     if (!window.confirm("仅保存当前线路，将替换本账号上一次存档。规则或引擎更新后可能无法恢复。")) return;
@@ -100,6 +101,29 @@ export default function PracticeControls({ practice, disabled, onExit }: {
           return true;
         }} />
       )}
+      {practice.forkTick!=null && <span className="px-1 text-xs text-amber-200" title="暗牌已重新抽样，历史效果可能存在差异">录像模拟 · 暗牌抽样</span>}
+      <button type="button" className={button+" text-amber-200"} disabled={disabled}
+        onClick={()=>{
+          if(showCoach && practice.analysis) setShowCoach(false);
+          else if(practice.analysis || GameRequest.practiceControl("analyze",0)) setShowCoach(true);
+        }}>{showCoach && practice.analysis?"收起分析":"AI 战术分析"}</button>
+      {showCoach && practice.analysis && <section aria-label="战术分析"
+        className="absolute left-0 top-full mt-2 grid max-h-[62dvh] w-[min(390px,88vw)] gap-2 overflow-auto rounded-xl border border-white/20 bg-slate-950/95 p-3 text-sm shadow-xl">
+        <div className="flex items-center justify-between"><b className="text-amber-200">AI 战术分析 · {practice.seat+1} 号位</b>
+          <button className={button} onClick={()=>setShowCoach(false)}>关闭</button></div>
+        <p className="text-xs text-slate-300">陪练模型按当前可见信息比较合法走法。仅评估这一步，效果与对手应对会改变结果。试走后可回溯比较。</p>
+        {!!practice.trials?.length && <div className="grid gap-1 rounded-lg bg-teal-200/10 p-2">
+          <b className="text-xs text-teal-200">当前座位试走对照 · 仅计当前步骤</b>
+          {practice.trials.map(t=><button key={t.node} className="grid min-h-11 text-left text-xs" disabled={disabled}
+            onClick={()=>{if(GameRequest.practiceControl("switchNode",t.node)) setShowCoach(false);}}>
+            <b>{t.title} ↗</b><span>{t.changes}</span></button>)}
+        </div>}
+        {practice.analysis.map((line,i)=><button key={i} disabled={disabled}
+          className="grid gap-1 rounded-lg border border-white/15 p-3 text-left hover:bg-white/10 first-of-type:border-amber-300/60"
+          onClick={()=>{if(GameRequest.practiceControl("tryLine",i)) setShowCoach(false);}}>
+          <b><span className="float-right pl-2 text-amber-200">试走 →</span>{i===0?"建议 · ":""}{line.title}</b>
+          <span className="text-xs leading-5 text-slate-300">{line.reason}</span></button>)}
+      </section>}
       <button type="button" disabled={disabled || saving} className={button} onClick={save}>{saving?"保存中…":"保存续局"}</button>
       {notice && <p className="max-w-52 text-xs text-white" role="status">{notice}</p>}
       <button type="button" className={button} onClick={onExit}>退出练习</button>

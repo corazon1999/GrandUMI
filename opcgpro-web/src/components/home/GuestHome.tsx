@@ -60,7 +60,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
   const destination = useHomeLocation("home");
   const requestedView = destination.view === "deck" ? "builder" : destination.view;
   const view = requestedView === "catalog" || requestedView === "stats" || requestedView === "builder" ? requestedView : "home";
-  const needsLogin = destination.view === "lobby" || destination.view === "tournaments";
+  const needsLogin = destination.view === "lobby" || destination.view === "tournaments" || destination.view === "history";
   const [loginReady, setLoginReady] = useState(false);
   const [loginMode, setLoginMode] = useState<"signIn" | InternationalAuthView | null>(null);
   const [emailToken, setEmailToken] = useState("");
@@ -73,7 +73,7 @@ export default function GuestHome({ updates }: { updates: HomeUpdates }) {
 
   const openDestination = (next: HomeLocation) => {
     destination.open(next);
-    if (next.view === "lobby" || next.view === "tournaments") setLoginMode("signIn");
+    if (next.view === "lobby" || next.view === "tournaments" || next.view === "history") setLoginMode("signIn");
   };
 
   useEffect(() => {

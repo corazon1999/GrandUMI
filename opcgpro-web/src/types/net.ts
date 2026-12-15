@@ -599,12 +599,15 @@ export interface MsgGamePrepared extends MsgBase {
 
 export interface MsgPracticeControl extends MsgBase {
   proto: "MsgPracticeControl";
-  operation: "seat" | "rewind" | "switchNode" | "leave";
+  operation: "seat" | "rewind" | "switchNode" | "leave" | "analyze" | "tryLine";
   value?: number;
   practiceRevision: number;
 }
 
 export interface PracticeSnapshot {
+  forkTick?: number | null;
+  analysis?: {title:string; reason:string}[] | null;
+  trials?: {node:number; title:string; changes:string}[];
   seat: 0 | 1;
   step: number;
   revision: number;

@@ -1463,7 +1463,33 @@ public static partial class WebSocketBridge
         var firstDeck = Str(msg, "deck") ?? "";
         var secondDeck = Str(msg, "opponentDeck") ?? firstDeck;
         PracticeGame.Archive? archive = null;
-        if (Str(msg, "study") == "resume")
+        var rules = CardContentReleases.ForNewRoom(null).Rules;
+        ReplayFork? fork = null;
+        int? seed = null;
+        if (Str(msg, "study") == "fork")
+        {
+            if (!session.TryConsumeRateLimit("fork-replay", capacity: 3, refillPerSecond: 0.2))
+            {
+                Send(session.SessionId, new { proto = "MsgEnterPractice", result = false, logStr = "模拟续局过于频繁，请稍后再试" });
+                return;
+            }
+            try
+            {
+                // 只经本人云录像入口获取数据，不接受共享口令、客户端快照或指定种子。
+                var store = _cloudReplayStore ?? throw new InvalidOperationException();
+                var replay = store.Load(session.Account!, Str(msg,"replayId") ?? "");
+                seed = System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue);
+                (fork,firstDeck,secondDeck) = ReplayFork.Read(replay,Int(msg,"tick",-1),rules,seed.Value);
+            }
+            catch (Exception error)
+            {
+                LogWarn($"无法加载练习录像：{error.GetType().Name}");
+                Send(session.SessionId, new { proto = "MsgEnterPractice", result = false,
+                    logStr = "找不到本人已结束的兼容云录像或该帧无法还原，请在云回放中选择其他决策帧" });
+                return;
+            }
+        }
+        else if (Str(msg, "study") == "resume")
         {
             try
             {
@@ -1482,14 +1508,16 @@ public static partial class WebSocketBridge
                 return;
             }
         }
-        var rules = CardContentReleases.ForNewRoom(null).Rules;
-        var firstResult = DeckValidator.Validate(firstDeck, DeckValidator.FormatUnrestricted, DateTime.UtcNow, rules);
-        var secondResult = DeckValidator.Validate(secondDeck, DeckValidator.FormatUnrestricted, DateTime.UtcNow, rules);
-        if (!firstResult.Ok || !secondResult.Ok)
+        if (fork is null && archive?.Fork is null)
         {
-            var reason = !firstResult.Ok ? $"一号位卡组：{firstResult.Reason}" : $"二号位卡组：{secondResult.Reason}";
-            Send(session.SessionId, new { proto = "MsgEnterPractice", result = false, logStr = reason });
-            return;
+            var firstResult = DeckValidator.Validate(firstDeck, DeckValidator.FormatUnrestricted, DateTime.UtcNow, rules);
+            var secondResult = DeckValidator.Validate(secondDeck, DeckValidator.FormatUnrestricted, DateTime.UtcNow, rules);
+            if (!firstResult.Ok || !secondResult.Ok)
+            {
+                var reason = !firstResult.Ok ? $"一号位卡组：{firstResult.Reason}" : $"二号位卡组：{secondResult.Reason}";
+                Send(session.SessionId, new { proto = "MsgEnterPractice", result = false, logStr = reason });
+                return;
+            }
         }
 
         var firstSeat = msg.TryGetValue("goFirst", out var goFirst) ? goFirst.ValueKind switch
@@ -1501,7 +1529,7 @@ public static partial class WebSocketBridge
         PracticeGame practice;
         try
         {
-            practice = archive is null ? new PracticeGame(firstDeck, secondDeck, firstSeat, rules)
+            practice = archive is null ? new PracticeGame(firstDeck, secondDeck, fork?.First ?? firstSeat, rules, seed, fork)
                 : PracticeGame.FromArchive(archive, rules);
         }
         catch (Exception error)

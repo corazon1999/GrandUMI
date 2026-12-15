@@ -57,7 +57,8 @@ export default function HistoryPanel() {
   const [importing, setImporting] = useState(false);
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [source, setSource] = useState<"local" | "cloud">("local");
+  const [source, setSource] = useState<"local" | "cloud">(() =>
+    typeof window!=="undefined" && new URLSearchParams(location.search).get("source")==="cloud"?"cloud":"local");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {

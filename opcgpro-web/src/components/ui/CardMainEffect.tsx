@@ -5,6 +5,7 @@ import { useCardReading } from "@/hooks/useCardReading";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { cardLanguages } from "@/lib/cardReading";
 import { translateCardText } from "@/lib/cardEffectTranslation";
+import { useRegion } from "./ReferenceReading";
 import type { CardData } from "@/types/card";
 
 const effects: Readonly<Record<string, string | undefined>> = descriptions;
@@ -24,13 +25,21 @@ export default function CardMainEffect({ card, compact }: { card: CardData; comp
   const { locale } = useLanguage();
   const requested = useCardReading(state => state.effect);
   const text = labels[locale];
-  const main = translateCardText(card.effectEvent.trim() || effects[card.number], requested);
-  const trigger = translateCardText(card.trigger.trim().replace(/^【触发】\s*/, ""), requested);
+  const {value:reading}=useRegion(card.number,requested);
+  const localized=reading && reading.language===requested && !card.effectEvent.trim();
+  const main = localized ? {text:reading.effect,language:requested,fallback:false}
+    : translateCardText(card.effectEvent.trim() || effects[card.number], requested);
+  const trigger = localized ? {text:reading.trigger,language:requested,fallback:false}
+    : translateCardText(card.trigger.trim().replace(/^【触发】\s*/, ""), requested);
   const body = `whitespace-pre-wrap break-words leading-relaxed text-effect-fg ${compact ? "text-xs line-clamp-6" : "text-sm sm:text-base"}`;
+  const origin=localized && reading.source==="region" ?
+    {"zh-CN":"地区官方卡表",ja:"公式カードリスト",en:"Regional card list"}[locale] :
+    localized ? {"zh-CN":"站内译文 · 含机器翻译",ja:"非公式訳・機械翻訳を含む",en:"Unofficial · includes machine translation"}[locale] : text.translated;
   const note = (line: typeof main) => line.fallback ? text.fallback
-    : line.text && line.language !== "zh-CN" ? `${text.translated} · ${cardLanguages[line.language]}` : "";
+    : line.language !== "zh-CN" ? `${origin} · ${cardLanguages[line.language]}` : "";
   return (
     <div data-no-i18n className="flex min-w-0 flex-col gap-2">
+      {localized && reading.difference && <small>{{"zh-CN":"该地区栏目与站内记录不同，请对照简中。",ja:"地域差があります。簡体字の記録もご確認ください。",en:"Regional fields differ. Compare the original."}[locale]}</small>}
       {(main.text || !trigger.text) && (
         <div className="flex flex-col gap-1">
           <h4 className="text-[11px] font-semibold text-effect-muted">{[text.effect, note(main)].filter(Boolean).join(" · ")}</h4>

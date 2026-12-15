@@ -1743,6 +1743,14 @@ export const HomeRequest = {
     return NetManager.send({ proto: "MsgDeleteDeckPlaza", publicationId } as MsgDeleteDeckPlaza);
   },
 
+  forkPractice(replayId:string, tick:number) {
+    const store = useNetStore.getState();
+    if (store.matchState !== "idle" || !store.loggedIn) return false;
+    const sent = NetManager.send({proto:"MsgEnterPractice",study:"fork",replayId,tick} as MsgBase);
+    if (sent) store.setMatchState("submitting");
+    return sent;
+  },
+
   resumePractice() {
     const store = useNetStore.getState();
     if (store.matchState !== "idle") return false;

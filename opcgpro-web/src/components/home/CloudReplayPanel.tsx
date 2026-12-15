@@ -96,6 +96,7 @@ export default function CloudReplayPanel({ onShowLocal, previewItems }: Props) {
   const [sharedToken, setSharedToken] = useState("");
   const latestListRequest = useRef<string | null>(null);
   const latestLoadRequest = useRef<string | null>(null);
+  const reviewRequest = useRef<string | null>(null);
   const latestMutationRequest = useRef<PendingCloudMutation | null>(null);
 
   const refresh = useCallback(() => {
@@ -170,7 +171,8 @@ export default function CloudReplayPanel({ onShowLocal, previewItems }: Props) {
         try {
           const imported = await importReplayDocument(message.document);
           rememberCloudReplayLink(imported.id, message.replayId);
-          router.push(`/replay/${encodeURIComponent(imported.id)}`);
+          const query=message.sharedAccess?"?shared=1":message.requestId===reviewRequest.current?"?review=1":"";
+          router.push(`/replay/${encodeURIComponent(imported.id)}${query}`);
         } catch {
           setFeedback({ type: "error", text: "云回放内容校验失败，未写入本机历史。" });
         }
@@ -285,10 +287,11 @@ export default function CloudReplayPanel({ onShowLocal, previewItems }: Props) {
     return true;
   }
 
-  function loadReplay(replayId: string, shareToken?: string) {
+  function loadReplay(replayId: string, shareToken?: string, review=false) {
     if (pendingReplay) return;
     const id = requestId("load");
     latestLoadRequest.current = id;
+    reviewRequest.current = review ? id : null;
     setPendingReplay(replayId);
     setFeedback(null);
     if (!HomeRequest.loadCloudReplay(id, replayId, shareToken)) {
@@ -416,6 +419,11 @@ export default function CloudReplayPanel({ onShowLocal, previewItems }: Props) {
                   <button type="button" aria-label={item.bookmarked ? "取消书签" : "添加书签"} onClick={() => toggleBookmark(item)} disabled={pendingReplay !== null} className="flex h-11 min-w-11 items-center justify-center rounded-lg border border-outline text-lg text-warning disabled:opacity-50">{item.bookmarked ? "★" : "☆"}</button>
                   <button type="button" aria-label="永久删除云回放" onClick={() => deleteReplay(item)} disabled={pendingReplay !== null} className="flex h-11 min-w-11 items-center justify-center rounded-lg border border-outline text-error disabled:opacity-50">✕</button>
                 </div>
+                {!previewMode && !["Hex","Tournament"].includes(item.matchKind) && <button type="button"
+                  disabled={pendingReplay!==null} onClick={()=>loadReplay(item.replayId,undefined,true)}
+                  className="mt-2 min-h-11 w-full rounded-lg border border-primary px-3 text-sm font-bold text-primary disabled:opacity-50">
+                  关键决策 · 模拟续局与 AI 分析
+                </button>}
                 <div className="mt-2 grid grid-cols-1 gap-2 border-t border-outline pt-2 @[640px]:grid-cols-[minmax(0,1fr)_auto]">
                   <SelectField aria-label="分享手牌策略" value={sharePolicies[item.replayId] || item.sharePolicy} disabled={item.shared || pendingReplay !== null} onChange={(event) => setSharePolicies((current) => ({ ...current, [item.replayId]: event.target.value as CloudReplaySharePolicy }))} className="min-h-11 w-full min-w-0 px-0 py-2 text-sm disabled:opacity-60">
                     {(Object.keys(POLICY_LABELS) as CloudReplaySharePolicy[]).map((policy) => <option key={policy} value={policy}>{POLICY_LABELS[policy]}</option>)}

@@ -20,7 +20,7 @@ import CopyCodeButton from "./CopyCodeButton";
 import SpectateSettingsPanel from "./SpectateSettingsPanel";
 import LearnEntry from "./LearnEntry";
 import Link from "next/link";
-import { takePlan, type PracticePlan } from "@/components/study/PracticeLink";
+import { takePlan, takeReplayPlan, type PracticePlan } from "@/components/study/PracticeLink";
 import { FriendRoomRuleModal, MatchRuleModal, PracticeRuleModal } from "./LobbyRuleModals";
 import { advanceImageFallback, CARD_BACK_SRC, thumbSrc } from "@/lib/sprite";
 import { formatRankBounty } from "@/lib/rankBounty";
@@ -168,6 +168,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const [timed, setTimed] = useState(false);
   const [practiceGoFirst, setPracticeGoFirst] = useState<boolean | undefined>(undefined);
   const [plan, setPlan] = useState<PracticePlan>();
+  const [fork,setFork]=useState<ReturnType<typeof takeReplayPlan>>();
   const selectedDeck = playMode==="practice" && plan ? plan.deck : regularDeck;
   const plannedOpponent = plan?.opponent;
   const opponentLabel = opponentDeckName===":copy:" ? plannedOpponent?.name : opponentDeckName;
@@ -185,6 +186,11 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
         setPracticeGoFirst(copy.goFirst);
         if (copy.opponent) setOpponentDeckName(":copy:");
       } else showMessage("练习副本已失效，请重新选择卡组", "error");
+    }
+    if (url.searchParams.has("fork") && initialMode==="practice") {
+      setFork(takeReplayPlan());
+      url.searchParams.delete("fork");
+      history.replaceState(history.state,"",url);
     }
     if (queue || url.searchParams.has("plan")) {
       url.searchParams.delete("queue");
@@ -526,6 +532,13 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
       {playMode === "practice" && (
         <div className={styles.practice}>
           <ModeHeading title="练习方式" helpLabel="单人练习说明" onClick={() => setPracticeRuleOpen(true)} />
+          {fork && <section className="grid gap-2 rounded-xl border border-amber-300/50 bg-slate-950/90 p-3 text-sm text-white">
+            <b>录像续局 · 第 {fork.turn} 回合 · {fork.phase}</b>
+            <p>使用本人的云录像，一号位为自己。按当前规则模拟，未知手牌、生命和牌堆重新抽样。历史临时效果可能不同。独立练习不计战绩。</p>
+            <button type="button" className={styles.primary+" min-h-12"} disabled={modeLocked || connState!=="connected" || maintenance.enabled}
+              onClick={()=>{if(!HomeRequest.forkPractice(fork.replayId,fork.tick)) showMessage("请登录原参赛账号并确认连接正常","error");}}>进入模拟桌</button>
+            <button type="button" className="underline" onClick={()=>setFork(undefined)}>取消</button>
+          </section>}
           <div className={styles.choices + " grid grid-cols-2"} role="group" aria-label="练习方式">
             <button type="button" className="min-h-11 rounded-lg text-sm font-bold" aria-pressed={!computer} onClick={() => setComputer(false)}>双控练习</button>
             <button type="button" className="min-h-11 rounded-lg text-sm font-bold" aria-pressed={computer} onClick={() => setComputer(true)}>AI 对战</button>

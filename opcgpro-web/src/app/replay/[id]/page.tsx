@@ -12,6 +12,7 @@ import { getSnapshots } from "@/data/matchHistoryDB";
 import { revealReplayHands } from "@/lib/replayHands";
 import Review from "@/components/study/Review";
 import { defensePoint } from "@/lib/study";
+import { decisionFrame } from "@/lib/replayTactics";
 import type { MsgGameState } from "@/types/net";
 import type { PlaybackSpeed } from "@/types/playback";
 import FeedbackOverlay from "@/components/game/FeedbackOverlay";
@@ -63,7 +64,8 @@ export default function ReplayPage() {
         const focus = new URLSearchParams(location.search).get("review")==="1";
         const frames = s ?? [];
         const replaySnapshots = focus ? frames : revealReplayHands(frames);
-        const start = focus ? Math.max(0,frames.findIndex(frame=>!!defensePoint(frame))) : 0;
+        const defense = focus ? frames.findIndex(frame=>!!defensePoint(frame)) : -1;
+        const start = focus ? Math.max(0,defense>=0?defense:frames.findIndex(decisionFrame)) : 0;
         setReview(focus);
         setRaw(frames);
         setIdx(start);
@@ -145,8 +147,11 @@ export default function ReplayPage() {
 
   return (
     <div className={styles.boardRoot + " relative h-full w-full overflow-hidden text-white select-none"}>
-      {raw[0]?.viewerKind==="player" && raw[0]?.matchKind!=="Tournament" &&
-        <Review frames={raw} index={idx} initialOpen={review} seek={n=>{setPlaying(false);setIdx(n);}}/>}
+      {raw[0]?.viewerKind==="player" && raw[0]?.matchKind!=="Tournament" && raw.at(-1)?.isGameOver &&
+        !new URLSearchParams(location.search).has("shared") &&
+        <Review frames={raw} replayId={cloudReplayId} index={idx} initialOpen={review}
+          seek={n=>{setPlaying(false);setSnapshots(raw);setIdx(n);}}
+          close={()=>{if(!review) setSnapshots(revealReplayHands(raw));}}/>}
       {/* 顶部返回与标识 */}
       <button
         data-replay-exit

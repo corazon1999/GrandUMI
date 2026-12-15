@@ -123,7 +123,7 @@ public sealed class SyntheticBaselinePolicy : IAiPolicy
             ModelHash));
     }
 
-    private double Score(
+    internal double Score(
         TrainingObservation observation,
         LegalActionCandidate candidate,
         IReadOnlyList<string>? selectedChoices)
@@ -193,7 +193,7 @@ public sealed class SyntheticBaselinePolicy : IAiPolicy
         return chosen.Length == 0 ? 50 : 0;
     }
 
-    private static IReadOnlyList<string>? MaterializePromptChoices(
+    internal static IReadOnlyList<string>? MaterializePromptChoices(
         TrainingObservation observation,
         LegalActionCandidate candidate)
     {

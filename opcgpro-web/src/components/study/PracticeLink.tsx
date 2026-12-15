@@ -7,6 +7,20 @@ import { draftKey, onlyInMemory } from "@/data/deckDraft";
 export type PracticePlan = {deck:SelectedDeck; opponent?:SelectedDeck; goFirst?:boolean};
 type Transfer = {owner:string; expires:number; plan:PracticePlan};
 let pending: Transfer | undefined;
+type ReplayPlan = {replayId:string; tick:number; turn:number; phase:string};
+let fork: ReplayPlan | undefined;
+export function takeReplayPlan() {
+  const value = fork;
+  fork = undefined;
+  return value;
+}
+export function ReplayLink({plan,className}:{plan:ReplayPlan;className:string}) {
+  const router = useRouter();
+  return <button type="button" className={className} onClick={()=>{
+    fork=plan;
+    router.push("/home?view=lobby&mode=practice&fork=1");
+  }}>从此处模拟续局 →</button>;
+}
 
 // 仅在当前标签页内传递一次，私人牌表不进地址、不落盘、不替换原来的组卡草稿。
 export function takePlan() {

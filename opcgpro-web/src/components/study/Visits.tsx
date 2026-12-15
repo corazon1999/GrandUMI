@@ -70,6 +70,8 @@ export function Lobby({cards}:{cards:RefCard[]}) {
       <div className={s.stack}>
         <section className={s.panel}>
           <h2>先练一局</h2>
+          <Link className={s.btn} href="/home?view=history&source=cloud">从我的云录像续局 →</Link>
+          <small>选一场已结束的对局，从关键决策进入双控练习。暗牌会重新抽样，AI 建议可以试走和回退。</small>
           <div className={s.row}><Link className={s.primary} href="/home?view=lobby&mode=practice">双控练习与续局</Link>
             <Link className={s.btn} href="/home?view=lobby&mode=bot">AI 对战</Link></div>
           <LearnEntry/>

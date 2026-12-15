@@ -2,32 +2,47 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { defensePoint, passes } from "@/lib/study";
+import { decisionFrame, decisionNote } from "@/lib/replayTactics";
+import { ReplayLink } from "./PracticeLink";
 import type { MsgGameState } from "@/types/net";
 
 type Point = NonNullable<ReturnType<typeof defensePoint>>;
 const button = "min-h-11 rounded-lg border border-white/40 px-3 text-sm font-bold aria-pressed:bg-amber-200 aria-pressed:text-black hover:border-amber-300";
-export default function Review({frames,index,seek,initialOpen}:{
-  frames:MsgGameState[];index:number;seek:(n:number)=>void;initialOpen:boolean;
+export default function Review({frames,index,seek,initialOpen,replayId,close}:{
+  frames:MsgGameState[];index:number;seek:(n:number)=>void;initialOpen:boolean;replayId:string|null;close:()=>void;
 }) {
   const [open,toggle] = useState(initialOpen);
   const points = useMemo(()=>frames.flatMap((frame,i)=>{
     const data = defensePoint(frame);
-    return data ? [{i,data}] : [];
+    const phase = frame.phase==="Main"?"主要":frame.phase==="Block"?"阻挡":"反击";
+    return decisionFrame(frame) || data ? [{i,data,frame,phase}] : [];
   }),[frames]);
   const chosen = points.find(p=>p.i===index);
   return <aside className="absolute top-[max(1rem,var(--layout-safe-top,env(safe-area-inset-top)))] right-[max(1rem,var(--layout-safe-right,env(safe-area-inset-right)))] z-[75] max-h-[65dvh] max-w-[min(360px,80vw)] overflow-auto rounded-2xl bg-slate-950/95 p-2 text-sm text-white shadow-xl">
     <button type="button" className={button} onClick={()=>{
       if (!open) seek(chosen?.i ?? points.find(p=>p.i>=index)?.i ?? points[0]?.i ?? index);
+      if (open) close();
       toggle(!open);
     }}>{open?"收起复盘":"关键决策"} · {points.length}</button>
     {open && <div className="flex flex-col gap-3 p-2">
-      {!points.length ? <p>未找到可验证的本人领航反击帧。保留完整回放。</p> : <>
-        <select className="min-h-11 rounded-lg bg-slate-800 px-2" aria-label="选择反击步骤" value={chosen?.i ?? ""}
+      {!points.length ? <p>未找到可验证的本人决策帧。保留完整回放。</p> : <>
+        <select className="min-h-11 rounded-lg bg-slate-800 px-2" aria-label="选择决策步骤" value={chosen?.i ?? ""}
           onChange={e=>seek(Number(e.target.value))}>
-          <option disabled value="">选择反击步骤</option>
-          {points.map(({i,data})=><option value={i} key={i}>第 {data.turn} 回合 · 帧 {i+1} · {data.attack} 攻击</option>)}
+          <option disabled value="">选择决策步骤</option>
+          {points.map(({i,data,phase,frame})=><option value={i} key={i}>第 {frame.turnCount} 回合 · 帧 {i+1} · {phase}{data?" "+data.attack:""}</option>)}
         </select>
-        {chosen && <TryDefense key={chosen.i} data={chosen.data}/>}
+        {chosen && decisionFrame(chosen.frame) && <>
+          <section className="rounded-xl border border-teal-400/40 bg-teal-900/25 p-3 leading-relaxed">
+            <b className="text-teal-200">面板推演 · 当前可见信息</b>
+            <p>{decisionNote(chosen.frame)}</p>
+            <small>仅算常规力量与咚，不计连锁、额外效果或对手暗牌。</small>
+          </section>
+          {replayId ? <>
+            <ReplayLink className={button+" bg-amber-200 text-slate-950"} plan={{replayId,tick:chosen.frame.tick,turn:chosen.frame.turnCount,phase:chosen.phase}}/>
+            <small>需本人云录像。暗牌重新抽样，可在模拟桌中进行 AI 战术分析、试走和回退。</small>
+          </> : <small>本机录像未关联云录像，可继续面板推演。</small>}
+        </>}
+        {chosen?.data && <TryDefense key={chosen.i} data={chosen.data}/>}
       </>}
     </div>}
   </aside>;

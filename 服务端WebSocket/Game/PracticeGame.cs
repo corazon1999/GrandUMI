@@ -12,7 +12,8 @@ internal sealed class PracticeGame(
     string secondDeck,
     int firstSeat,
     CardRuleset ruleset,
-    int? savedSeed = null)
+    int? savedSeed = null,
+    ReplayFork? fork = null)
 {
     private readonly string _roomId = $"practice-{Guid.NewGuid():N}";
     private readonly int _seed = savedSeed ?? RandomNumberGenerator.GetInt32(int.MaxValue);
@@ -21,6 +22,24 @@ internal sealed class PracticeGame(
     private GameEngine? _engine;
     private int _busy;
     private int _revision;
+    private AI.PracticeCoach.Line[]? _lines;
+    private int _analysisVersion;
+    private sealed record Trial(int Parent,int Seat,string Title,string Changes);
+    private readonly Dictionary<int,Trial> _trials = new();
+
+    private static int[] Resources(GameState state, int seat)
+    {
+        var self = state.Players[seat];
+        return [self.Hand.Count,self.ActiveDonCount,self.Characters.Count,self.LifeCount,state.Players[1-seat].LifeCount];
+    }
+
+    private static string Delta(int[] before, int[] after)
+    {
+        string[] names = ["手牌","活跃咚","角色","生命","对方生命"];
+        var parts = names.Select((name,i) => before[i] == after[i] ? null : $"{name} {before[i]}→{after[i]}")
+            .Where(x => x is not null).ToArray();
+        return parts.Length == 0 ? "手牌、活跃咚、角色和生命数量未变" : string.Join(" · ",parts);
+    }
 
     internal int Seat { get; private set; }
 
@@ -60,7 +79,7 @@ internal sealed class PracticeGame(
 
     // 仅在独立双控桌内生成私有存档。客户端不能上传动作、种子或对局快照。
     internal sealed record Archive(string Engine, string Rules, string First, string Second,
-        int FirstSeat, int Seed, int Seat, MatchReplay.ActionEntry[] Path, string Position);
+        int FirstSeat, int Seed, int Seat, MatchReplay.ActionEntry[] Path, string Position, ReplayFork? Fork = null);
 
     // 不保存快照对象。对双方所有卡区的次序、咚和关键回合状态做摘要，复现偏差时拒绝开桌。
     private static string PositionDigest(GameState state)
@@ -88,7 +107,7 @@ internal sealed class PracticeGame(
         if (revision != _revision || _engine is null || _engine.State.IsGameOver)
             throw new ArgumentException("请回到可操作的练习步骤再保存");
         return new(typeof(GameEngine).Module.ModuleVersionId.ToString(), ruleset.ManifestHash,
-            firstDeck, secondDeck, firstSeat, _seed, Seat, _history.Current.Path().ToArray(), PositionDigest(_engine.State));
+            firstDeck, secondDeck, firstSeat, _seed, Seat, _history.Current.Path().ToArray(), PositionDigest(_engine.State), fork);
     }
 
     internal static PracticeGame FromArchive(Archive saved, CardRuleset rules)
@@ -96,7 +115,7 @@ internal sealed class PracticeGame(
         if (saved.Engine != typeof(GameEngine).Module.ModuleVersionId.ToString()
             || saved.Rules != rules.ManifestHash || saved.Path.Length > PracticeHistory.MaxNodes)
             throw new ArgumentException("练习引擎或规则已变更，请重新建立存档");
-        return new(saved.First, saved.Second, saved.FirstSeat, rules, saved.Seed);
+        return new(saved.First, saved.Second, saved.FirstSeat, rules, saved.Seed, saved.Fork);
     }
 
     internal async Task RestoreAsync(Archive saved)
@@ -128,6 +147,20 @@ internal sealed class PracticeGame(
         if (revision != _revision) throw new ArgumentException("练习牌桌已更新，请重新选择节点");
         switch (operation)
         {
+            case "analyze":
+                _lines = AI.PracticeCoach.Analyze(_engine!.State,Seat);
+                _analysisVersion = _revision+1;
+                break;
+            case "tryLine":
+                if (_analysisVersion != revision || _lines is null || value < 0 || value >= _lines.Length)
+                    throw new ArgumentException("局面已更新，请重新分析");
+                var move = _lines[value];
+                int actor = Seat, parent = _history.Current.Id;
+                var before = Resources(_engine!.State,actor);
+                if (await ApplyAsync(revision,move.Action,move.Data) is { } error)
+                    throw new ArgumentException(error);
+                _trials[_history.Current.Id] = new(parent,actor,move.Title,Delta(before,Resources(_engine.State,actor)));
+                break;
             case "seat": SelectSeat(value); break;
             case "rewind": await RewindAsync(value); break;
             case "switchNode": await SwitchAsync(_history.Lookup(value)); break;
@@ -187,6 +220,8 @@ internal sealed class PracticeGame(
             Seat = state.StartingPlayerChooser;
         else if (state.OpeningStage == OpeningStage.Mulligan && state.Players[Seat].MulliganDone)
             Seat = 1 - Seat;
+        else if (state.Phase is Phase.BattleBlock or Phase.BattleCounter && state.CurrentBattle is { } battle)
+            Seat = battle.DefenderPlayerIndex;
         else if (followTurn && state.OpeningStage == OpeningStage.Playing && !state.IsGameOver)
             Seat = state.CurrentTurnPlayer;
     }
@@ -206,6 +241,12 @@ internal sealed class PracticeGame(
             ["step"] = _history.Current.Step,
             ["revision"] = _revision,
             ["tree"] = _history.Snapshot(),
+            ["forkTick"] = fork?.Tick,
+            ["trials"] = JsonSerializer.SerializeToNode(_trials
+                .Where(pair => pair.Value.Parent == _history.Current.Id && pair.Value.Seat == Seat)
+                .Select(pair => new { node=pair.Key, title=pair.Value.Title, changes=pair.Value.Changes })),
+            ["analysis"] = _analysisVersion == _revision && _lines is not null
+                ? JsonSerializer.SerializeToNode(_lines.Select(x => new { title = x.Title, reason = x.Reason })) : null,
         };
         return snapshot;
     }
@@ -232,7 +273,8 @@ internal sealed class PracticeGame(
         try
         {
             engine.State.SuppressExternalProfileLookups = true;
-            engine.BeginOpeningSequence();
+            if (fork is null) engine.BeginOpeningSequence();
+            else fork.Apply(engine.State);
             await engine.WaitSettledForReplayAsync(15_000, null, budget.Token);
 
             var step = 0;

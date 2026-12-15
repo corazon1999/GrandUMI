@@ -2,6 +2,7 @@
 
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { cardRulings } from "@/lib/cardRulings";
+import { OfficialRulings } from "./ReferenceReading";
 
 const labels = {
   "zh-CN": { title: "官方问答", direct: "万代查询 · 日文", card: "官方卡页", source: "出处", note: "站内摘要，以万代原文为准。", empty: "本站暂未收录这张卡的问答，可按卡号查阅万代原文。", fallback: "摘要回退至" },
@@ -39,6 +40,7 @@ export default function CardRulings({ number }: { number: string }) {
           <span>{entries.length ? text.note : text.empty}</span>
           <a className={link} href={cardPage} target="_blank" rel="noopener noreferrer" hrefLang="ja">{text.card} ↗</a>
         </div>
+        <OfficialRulings key={number} number={number} defaultLanguage={locale==="ja"?"ja":"zh-TW"}/>
         {entries.map(entry => (
           <article key={entry.id ?? entry.question} className="border-t border-effect-rule py-2 leading-relaxed">
             {entry.language !== locale && <p className="text-xs text-effect-muted">{text.fallback} · {languageNames[entry.language]}</p>}

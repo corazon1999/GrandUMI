@@ -13,7 +13,9 @@ public static class BotDriver
     private const int ThinkDelayMs = 350;
     private static readonly SyntheticBaselinePolicy PrimaryPolicy = SyntheticBaselinePolicy.LoadConfiguredOrBuiltIn();
     private static readonly IAiPolicy Hard = new SparringPolicy(PrimaryPolicy, false);
-    private static readonly IAiPolicy Expert = new SparringPolicy(PrimaryPolicy, true);
+    private static readonly SparringPolicy Expert = new(PrimaryPolicy, true);
+    internal static double EvaluatePractice(Training.TrainingObservation view, Actions.LegalActionCandidate candidate,
+        IReadOnlyList<string>? choices) => PrimaryPolicy.Score(view,candidate,choices) + Expert.Adjust(view.Payload,candidate);
     internal static IAiPolicy ForLevel(string level) => level switch
     {
         "expert" => Expert,
