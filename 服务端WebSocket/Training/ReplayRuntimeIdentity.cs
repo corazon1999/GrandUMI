@@ -240,6 +240,7 @@ public static class ReplayRuntimeIdentityFactory
             new
             {
                 leaderKeywordWildcard,
+                matchKind,
             });
     }
 

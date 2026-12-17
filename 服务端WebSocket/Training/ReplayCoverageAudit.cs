@@ -279,7 +279,8 @@ public static class ReplayCoverageAudit
         ReplayArtifactArchiveCatalog archives,
         string? trustedDotnetExecutable = null,
         ReplayCoverageExecutionOptions? options = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        HumanDataset? dataset = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(matchLogPath);
         ArgumentNullException.ThrowIfNull(archives);
@@ -369,7 +370,7 @@ public static class ReplayCoverageAudit
                     dispatcher,
                     semaphore,
                     options,
-                    batchCancellation.Token);
+                    batchCancellation.Token, dataset);
             }
             catch
             {
@@ -391,7 +392,7 @@ public static class ReplayCoverageAudit
         ArtifactReplayWorkerDispatcher dispatcher,
         SemaphoreSlim semaphore,
         ReplayCoverageExecutionOptions options,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, HumanDataset? dataset)
     {
         if (!string.Equals(entry.Status, ReplayCoverageStatus.PreparationReady, StringComparison.Ordinal))
             return entry;
@@ -405,6 +406,22 @@ public static class ReplayCoverageAudit
         if (!sources.TryGetValue(entry.SourceId, out var source))
             throw new ReplayArtifactArchiveException("批量执行期间日志源消失，拒绝生成部分报告。");
 
+        await semaphore.WaitAsync(cancellationToken);
+        try
+        {
+            return await ReplaySourceAsync(entry, source, archives, dispatcher, options, cancellationToken, dataset);
+        }
+        finally
+        {
+            semaphore.Release();
+        }
+    }
+
+    private static async Task<ReplayCoverageEntry> ReplaySourceAsync(
+        ReplayCoverageEntry entry, LogSource source, ReplayArtifactArchiveCatalog archives,
+        ArtifactReplayWorkerDispatcher dispatcher, ReplayCoverageExecutionOptions options,
+        CancellationToken cancellationToken, HumanDataset? dataset)
+    {
         var bytes = await File.ReadAllBytesAsync(source.FullPath, cancellationToken);
         if (!string.Equals(CanonicalJson.Sha256(bytes), entry.SourceFileHash, StringComparison.Ordinal))
             throw new ReplayArtifactArchiveException("批量执行期间日志字节发生变化，拒绝混合两个快照。");
@@ -416,23 +433,15 @@ public static class ReplayCoverageAudit
             ?? throw new ReplayArtifactArchiveException(
                 "批量执行期间准备结果改变，拒绝生成部分报告。");
 
-        await semaphore.WaitAsync(cancellationToken);
-        ArtifactReplayExecutionResult result;
-        try
-        {
-            result = await dispatcher.ExecuteAsync(
-                prepared,
-                options.StableTimeoutMilliseconds,
-                options.WorkerTimeoutMilliseconds,
-                cancellationToken);
-        }
-        finally
-        {
-            semaphore.Release();
-        }
+        var collect = dataset is not null && HumanDataset.Eligible(prepared.Header.Configuration);
+        var result = await dispatcher.ExecuteAsync(
+            prepared, options.StableTimeoutMilliseconds, options.WorkerTimeoutMilliseconds,
+            cancellationToken, collect);
         cancellationToken.ThrowIfCancellationRequested();
 
         if (result.Verified is { } verified)
+        {
+            if (collect) dataset!.Accept(verified, prepared, MatchLogEventAdapter.Adapt(bytes, entry.SourceId));
             return Entry(
                 entry.SourceId,
                 entry.SourceFileHash,
@@ -442,6 +451,7 @@ public static class ReplayCoverageAudit
                 "dispatcher_replay_verified",
                 "artifact_replay_dispatch",
                 verified.ReplayDigest);
+        }
 
         var quarantine = result.Quarantine
             ?? throw new ReplayArtifactArchiveException("dispatcher 没有返回 verified 或 quarantine。");
@@ -938,7 +948,7 @@ public static class ReplayCoverageAudit
             throw new ReplayArtifactArchiveException($"{context}不能是符号链接或重解析点：{path}");
     }
 
-    private static void RejectLinkedAncestors(string path, string context)
+    internal static void RejectLinkedAncestors(string path, string context)
     {
         var current = new DirectoryInfo(Path.GetFullPath(path));
         if (!current.Exists) current = current.Parent;
@@ -952,7 +962,7 @@ public static class ReplayCoverageAudit
         }
     }
 
-    private static void EnsureOutputOutsideArchive(string archiveRoot, string outputPath)
+    internal static void EnsureOutputOutsideArchive(string archiveRoot, string outputPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         var archive = Path.TrimEndingDirectorySeparator(Path.GetFullPath(archiveRoot));

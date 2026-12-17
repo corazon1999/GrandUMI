@@ -32,6 +32,7 @@ public sealed record FeedbackActionContext(
 
 internal sealed record TrainingDecisionAudit(
     string ObservationHash,
+    int ObservationTick,
     string LegalSetHash,
     string ActionSpaceHash,
     string ActionId,
@@ -346,7 +347,7 @@ public class GameEngine
             : null;
         TrainingDecisionAudit? trainingDecisionAudit = null;
         if (policyValidation is { Ok: true }
-            && TrainingDecisionContextFeature.IsEnabled())
+            && RecordTrainingDecisions)
         {
             try
             {
@@ -363,6 +364,8 @@ public class GameEngine
                     var observation = TrainingObservationBuilder.Build(State, playerIndex);
                     trainingDecisionAudit = new TrainingDecisionAudit(
                         observation.StableHash,
+                        // 推送次数受连接状态影响，不属于玩家做决策时的规则信息。
+                        State.Tick,
                         legal.StableHash,
                         legal.ActionSpaceHash,
                         actionId!,
@@ -485,6 +488,7 @@ public class GameEngine
                     action,
                     audit.ActionId,
                     audit.ObservationHash,
+                    audit.ObservationTick,
                     audit.LegalSetHash,
                     audit.ActionSpaceHash,
                     audit.TrainingLabelEligible,
@@ -1580,6 +1584,8 @@ public class GameEngine
         if (State.IsGameOver)
             Broadcast("DuelOver", new { winner = State.WinnerIndex, reason = State.GameOverReason });
     }
+
+    internal bool RecordTrainingDecisions { get; set; } = TrainingDecisionContextFeature.IsEnabled();
 
     public void BroadcastInitialState(bool beginOpeningSequence = true)
     {

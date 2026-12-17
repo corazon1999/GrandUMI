@@ -59,8 +59,7 @@ public static class HumanTrainingGate
         if (replayVerified == 0)
             reasons.Add(HumanTrainingGateReasonCodes.NoReplayVerifiedLogs);
         else
-            // 当前 replay v2 响应只证明 checkpoint/终局一致，不承载动作前脱敏 observation 与
-            // LegalActionSet。禁止在 controller 用当前 main 代替历史 artifact 补算这些 payload。
+            // 单独的覆盖报告没有逐决策证据，数据集导出必须重新请求历史进程采样。
             reasons.Add(HumanTrainingGateReasonCodes.VerifiedDecisionEvidenceUnavailable);
 
         var statusCounts = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -221,7 +220,7 @@ public static class HumanTrainingGate
             throw new InvalidDataException("重放覆盖报告自哈希不一致");
     }
 
-    private static string ValidateOutputPath(string path)
+    internal static string ValidateOutputPath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var fullPath = Path.GetFullPath(path);
@@ -242,7 +241,7 @@ public static class HumanTrainingGate
                 character is >= '0' and <= '9' or >= 'a' and <= 'f');
 }
 
-/// <summary>真人数据发布入口。当前只生成 No-Go 证据，不生成空数据集或空模型。</summary>
+/// <summary>真人数据导出与复验入口。默认保留历史门禁检查，不发布模型。</summary>
 public static class HumanTrainingCommand
 {
     public const int NoGoExitCode = 3;
@@ -253,13 +252,17 @@ public static class HumanTrainingCommand
     {
         try
         {
-            var options = Parse(args);
+            var operation = args.FirstOrDefault() is "export" or "verify" ? args[0] : null;
+            var options = Parse(operation is null ? args : args[1..]);
             if (!File.Exists(options.LogsPath) && !Directory.Exists(options.LogsPath))
                 throw new ArgumentException($"真人训练日志路径不存在：{options.LogsPath}");
             if (!Directory.Exists(options.ArchiveRoot))
                 throw new ArgumentException($"真人训练工件归档根目录不存在：{options.ArchiveRoot}");
 
             var archives = ReplayArtifactArchiveCatalog.Load(options.ArchiveRoot);
+            if (operation is not null)
+                return await HumanDataset.RunAsync(options.LogsPath, archives, options.DotnetExecutable,
+                    options.ExecutionOptions, options.OutputPath, operation == "verify", cancellationToken);
             var coverage = await ReplayCoverageAudit.GenerateAndExecuteAsync(
                 options.LogsPath,
                 archives,
@@ -286,6 +289,7 @@ public static class HumanTrainingCommand
             return 2;
         }
         catch (Exception ex) when (ex is IOException
+            or JsonException
             or UnauthorizedAccessException
             or InvalidDataException
             or InvalidOperationException
@@ -346,8 +350,8 @@ public static class HumanTrainingCommand
 
     private static void PrintUsage()
         => Console.Error.WriteLine(
-            "用法：GrandUMIServer --training-human --logs <JSONL文件或目录> --archive-root <不可变归档目录> " +
-            "--output <E:\\GrandUMI-Temp 下的门禁报告.json> [--dotnet <dotnet路径>] " +
+            "用法：GrandUMIServer --training-human [export|verify] --logs <JSONL文件或目录> --archive-root <不可变归档目录> " +
+            "--output <E:\\GrandUMI-Temp 下的新数据集目录或门禁报告.json> [--dotnet <dotnet路径>] " +
             "[--max-concurrency <1..8>] [--stable-timeout-ms <毫秒>] " +
             "[--worker-timeout-ms <毫秒>] [--probe-timeout-ms <毫秒>]");
 

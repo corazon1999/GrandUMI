@@ -143,7 +143,8 @@ public static class MatchReplay
         bool p1AlwaysPrompt = false,
         bool openingSetupAfterFirstPlayerChoice = false,
         CardRuleset? ruleset = null,
-        int? tournamentChooser = null)
+        int? tournamentChooser = null,
+        MatchKind matchKind = MatchKind.UnknownHuman)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(onSettled);
@@ -162,7 +163,7 @@ public static class MatchReplay
             leaderKeywordWildcard: leaderKeywordWildcard,
             deferOpeningSetupUntilFirstPlayerChosen: openingSetupAfterFirstPlayerChoice,
             deferInitialSetupUntilStart: openingSetupAfterFirstPlayerChoice,
-            ruleset: ruleset);
+            ruleset: ruleset, matchKind: matchKind);
 
         engine.TournamentChooser = tournamentChooser;
         configureEngine?.Invoke(engine);

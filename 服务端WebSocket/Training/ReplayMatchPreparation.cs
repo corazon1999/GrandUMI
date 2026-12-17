@@ -261,7 +261,10 @@ public static class ReplayMatchPreparation
             StableHash = tapeHash,
             checkpointContractHash = checkpointContractHash ?? string.Empty,
         });
-        // 普通对局沿用原摘要，续局额外绑定先后手选择权。
+        if (header.Configuration.MatchKind is { } kind)
+            return CanonicalJson.Hash(JsonSerializer.SerializeToElement(new
+                { canonical, matchKind = kind.ToString(), header.Configuration.TournamentChooser }));
+        // 旧归档沿用原摘要。
         if (header.Configuration.TournamentChooser is int chooser)
             return CanonicalJson.Hash(JsonSerializer.SerializeToElement(new { canonical, tournamentChooser = chooser }));
         return CanonicalJson.Hash(canonical);

@@ -102,31 +102,32 @@ dotnet run --project .\服务端WebSocket\GrandUMIServer.csproj -- `
   --compute-device cpu
 ```
 
-### 真人数据 No-Go 门禁
+### 真人决策数据导出和复验
 
-`--training-human` 不是训练开关，而是历史真人数据发布前的 fail-closed 审计入口。它先对指定
-JSONL 日志运行不可变归档 worker 覆盖审计，再写出自哈希的
-`grandumi.human_training_gate_report.v1`。当前归档 replay v2 响应没有承载动作前脱敏
-observation、`LegalActionSet` 和实际动作三者的逐决策绑定，因此该命令当前只会返回 No-Go
-（退出码 `3`），不会生成空数据集、空模型或 shadow 候选，也不会修改生产 registry。
+测试服通过 `GRANDUMI_REPLAY_CHECKPOINT_LOG=1` 和 `GRANDUMI_TRAINING_DECISION_CONTEXT_LOG=1` 记录稳定点、动作前局面摘要和合法动作摘要。导出和复验是离线任务，不调用外部模型，也不改变人机策略。使用可信的已结束对局日志只读快照和对应的完整归档快照，保持文件名及目录结构不变。日志含敏感信息，限制原始日志、归档和数据集的访问范围，禁止放入公共目录或提交 Git。
 
-Windows 输出仍必须通过 E 盘助手创建：
+在仓库根目录执行以下 PowerShell 命令，其中 `$logs` 和 `$archives` 分别指向日志快照和归档快照。Windows 本地副本也需通过 E 盘助手创建。
 
 ```powershell
 . .\ops\windows\GrandUmiTemp.ps1
-$humanGateDirectory = Get-GrandUmiTempDirectory -Category 'ai-human-gate'
-dotnet run --project .\服务端WebSocket\GrandUMIServer.csproj -- `
-  --training-human `
-  --logs <测试服持久 MatchLogs 的只读副本> `
-  --archive-root <不可变 replay artifact 归档目录> `
-  --output (Join-Path $humanGateDirectory 'human-training-gate.v1.json')
+$root = Get-GrandUmiTempDirectory -Category 'ai-human'
+$logs = Join-Path $root 'logs'
+$archives = Join-Path $root 'archives'
+$output = Join-Path $root ('dataset-' + [Guid]::NewGuid().ToString('N'))
+$options = @('--logs', $logs, '--archive-root', $archives, '--output', $output)
+dotnet run --project .\服务端WebSocket\GrandUMIServer.csproj -- --training-human export @options
+if ($LASTEXITCODE -ne 0) { throw "导出未通过，退出码 $LASTEXITCODE" }
+dotnet run --project .\服务端WebSocket\GrandUMIServer.csproj -- --training-human verify @options
+if ($LASTEXITCODE -ne 0) { throw "复验未通过，退出码 $LASTEXITCODE" }
 ```
 
-报告只接受闭合的覆盖统计和与计数精确对应的原因码。`replay_verified=0` 时原因是
-`no_replay_verified_logs`；即使存在 `replay_verified`，在归档 worker 尚未提供
-`grandumi.verified_human_decision_evidence.v1` 前仍为
-`verified_decision_evidence_unavailable`。fixture、synthetic、Bot 局、握手成功、
-`preparation_ready`、controller 用当前 main 补算的结果均不能增加真人样本计数。
+测试服 Linux 环境以低权限账号使用 `/opt/dotnet/dotnet GrandUMIServer.dll --training-human export` 或 `verify`，参数同上，追加 `--dotnet /opt/dotnet/dotnet`。使用与归档兼容的运行环境。仅使用固定批次，避免持续追加的活跃目录。默认并发 2，可通过 `--max-concurrency 1` 降低资源占用。
+
+- `export` 要求全新输出目录。重放进程在每步执行前采样，逐检查点和终局验证通过后才返回。控制进程按席位、动作序号、请求、动作内容、合法集合和现场局面摘要复核。推送次数会因连接而变化，校验时使用现场记录的 tick，样本保留离线重放值。
+- 仅接受可识别的双人对战。人机、调试、海克斯、缺少新重放配置或缺少决策凭据的旧局均排除。系统动作、投降、平局申请等不生成策略标签。任一步证据不符就整局隔离。同局相同文件只计一次，同局冲突版本排除。不同对局的相同走法保留，便于统计选择频率。
+- `samples.jsonl` 每行一条决策，只含当事人可见局面、合法动作、实际选择及脱敏来源。训练、验证、测试按对局哈希分组，尚未按玩家分组。原始账号、文件路径和牌组原文不写入数据集。胜负与回合数单独放在 `manifest.json` 的 matches 中，按 key 关联 lineage.matchId，不能作为决策输入。清单还包含排除原因计数、归档及覆盖报告摘要和样本 SHA-256。
+- `verify` 用相同输入重新独立重放并对比两个文件，要求保留原日志和归档快照。退出码 0 表示通过，1 表示执行或复验失败，2 表示参数错误，3 表示无有效样本。空批次不会生成数据集。复验不改写原数据集。
+- 不带子命令的 `--training-human` 仍只输出旧版覆盖门禁报告，`--output` 取报告文件路径。该报告没有逐决策样本，保持 No-Go。导出和复验也不会训练模型或开放生产资格。
 
 ### 计算设备与低内存默认值
 
@@ -205,7 +206,4 @@ JSON 使用 `grandumi.replay_coverage_report.v2`，没有时间戳；输入内�
 - 代码完成不等于服务器已产生归档或覆盖报告；只有本提交后续真实部署测试服并运行命令，服务器持久路径才会出现证据。没有新 checkpoint 日志时报告必须如实为 0。
 - 测试服运行中另行激活或新增规则热更新包不会自动创建新归档；这类新身份会在审计中成为 `artifact_not_archived`。下一阶段必须把规则激活与同样的不可变归档门禁绑定后，才可允许其进入 worker。
 - 当前归档仅在测试服本机持久路径可取回，尚未建立异机冗余、保留期／容量治理和灾备恢复演练。
-- 统一动作集合、动作前 observation、数据集 manifest 和 synthetic 最小端到端已经本地实现；但测试服尚未部署本次代码，也尚无由新日志产生并通过 `replay_verified` 的真人样本。现有 synthetic 模型不能冒充真人行为克隆或 Gate B 质量证据。
-- 真人发布审计入口当前固定 fail closed：0 条 `replay_verified` 时不发布；即使将来出现重放通过局，在历史 worker 没有逐决策证据协议前也不发布。报告中的真人局数、真人样本数、数据集／模型／shadow／生产资格和生产 registry 修改标记当前都必须保持为 0 或 false。
-
-这些门禁完成前，不得把 fixture、`preparation_ready`、仅握手成功或测试候选 catalog 称为可训练数据集；只有具体对局的 `replay_verified` 才表示该局真实历史重放成功。
+- 仅有本地测试日志、握手、覆盖报告或合成模型，均不能证明已有可训练的真实玩家数据。以目标批次导出和复验的实际结果为准。

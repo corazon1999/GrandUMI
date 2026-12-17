@@ -28,6 +28,10 @@ public sealed record ReplayConfiguration(
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? TournamentChooser { get; init; }
+
+    // 旧归档按旧协议重放，不给旧进程发送未知字段。
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Game.MatchKind? MatchKind { get; init; }
 }
 
 public sealed record ReplayMatchHeader(
@@ -355,13 +359,25 @@ public static class MatchLogEventAdapter
             && choice.TryGetInt32(out var seatIndex) && seatIndex is 0 or 1
             && payload.TryGetProperty("startingDiceRolls", out var rolls) && rolls.ValueKind == JsonValueKind.Array
             && rolls.GetArrayLength() == 0 ? seatIndex : null;
+        Game.MatchKind? replayKind = null;
+        if (replayConfig.TryGetProperty("matchKind", out var recorded))
+        {
+            if (recorded.ValueKind != JsonValueKind.String
+                || !Enum.TryParse<Game.MatchKind>(recorded.GetString(), out var parsed)
+                || !Enum.IsDefined(parsed) || !recorded.ValueEquals(parsed.ToString())
+                || !payload.TryGetProperty("matchKind", out var original)
+                || original.ValueKind != JsonValueKind.String || !original.ValueEquals(parsed.ToString()))
+                throw Quarantine(ReplayQuarantineCodes.InvalidMatchStart, "matchlog_adapter",
+                    "对局类型与重放配置不一致", matchId, matchStart.Seq);
+            replayKind = parsed;
+        }
         return new ReplayMatchHeader(
             matchId,
             rngSeed,
             firstPlayer,
             players[0]!,
             players[1]!,
-            new ReplayConfiguration(wildcardElement.GetBoolean(), deferred) { TournamentChooser = tournamentChooser },
+            new ReplayConfiguration(wildcardElement.GetBoolean(), deferred) { TournamentChooser = tournamentChooser, MatchKind = replayKind },
             identity);
     }
 

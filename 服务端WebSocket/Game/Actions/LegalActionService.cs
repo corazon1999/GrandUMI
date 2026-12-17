@@ -418,6 +418,17 @@ public static class LegalActionService
             SelectionConstraint: null));
     }
 
+    internal static bool IsConsistentTrainingSet(LegalActionSet set)
+    {
+        if (set.Purpose != LegalActionPurpose.Training || set.IsEmpty
+            || set.Candidates.Any(c => !c.IsTrainingLabelEligible || !LegalActionSpace.IsPolicyAction(c.Action)))
+            return false;
+        var rebuilt = Build(set.ActorSeat, set.Purpose, set.Candidates.Select(c =>
+            new CandidateSeed(c.Action, c.Data, c.Category, c.IsTrainingLabelEligible, c.SelectionConstraint)));
+        return CanonicalJson.Hash(JsonSerializer.SerializeToElement(rebuilt))
+            == CanonicalJson.Hash(JsonSerializer.SerializeToElement(set));
+    }
+
     private static LegalActionSet Build(
         int actor,
         LegalActionPurpose purpose,

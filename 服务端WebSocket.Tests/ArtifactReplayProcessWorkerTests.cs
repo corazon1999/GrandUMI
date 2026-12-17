@@ -43,6 +43,17 @@ public sealed class ArtifactReplayProcessWorkerTests
     }
 
     [Fact]
+    public void 真人采样拒绝旧协议未知来源人机和调试模式()
+    {
+        var config = new ReplayConfiguration(false, false);
+        Assert.False(HumanDataset.Eligible(config));
+        Assert.False(HumanDataset.Eligible(config with { MatchKind = MatchKind.Bot }));
+        Assert.False(HumanDataset.Eligible(config with { MatchKind = MatchKind.UnknownHuman }));
+        Assert.False(HumanDataset.Eligible(config with { MatchKind = MatchKind.Casual, LeaderKeywordWildcard = true }));
+        Assert.True(HumanDataset.Eligible(config with { MatchKind = MatchKind.Ranked }));
+    }
+
+    [Fact]
     public async Task Release归档历史Dll_独立进程真实重放并隔离Checkpoint分歧()
     {
         if (OperatingSystem.IsWindows())
@@ -156,6 +167,50 @@ public sealed class ArtifactReplayProcessWorkerTests
                 await File.ReadAllBytesAsync(goodLog),
                 "direct-process-request",
                 catalog.PreparationRegistry).Prepared);
+            // 核对现场摘要的失败不能靠通过重放检查掩盖。重复日志也不得增加样本。
+            File.Copy(goodLog, Path.Combine(logs, "05-copy.jsonl"));
+            var tampered = Path.Combine(logs, "06-context.jsonl");
+            await WriteVerifiedLogAsync(tampered, archive.Manifest.RuntimeIdentity, playTurn: true);
+            var lines = File.ReadAllLines(tampered);
+            var index = Array.FindLastIndex(lines, line => line.Contains("training_decision_context"));
+            var context = JsonNode.Parse(lines[index])!.AsObject();
+            context["payload"]!["observationHash"] = Sha('f');
+            lines[index] = context.ToJsonString();
+            File.WriteAllLines(tampered, lines, new UTF8Encoding(false));
+            var output = Path.Combine(root, "dataset");
+            string[] Command(string operation) => [operation, "--logs", logs, "--archive-root", archives,
+                "--output", output, "--dotnet", "dotnet"];
+            Assert.Equal(0, await HumanTrainingCommand.RunAsync(Command("export")));
+            var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(output, "manifest.json")))!;
+            Assert.Equal(3, manifest["matches"]!.AsArray().Count);
+            Assert.Equal(1, manifest["excluded"]!["duplicate_match"]!.GetValue<int>());
+            Assert.Equal(1, manifest["excluded"]!["observation_mismatch"]!.GetValue<int>());
+            Assert.Equal(1, manifest["excluded"]!["replay_diverged"]!.GetValue<int>());
+            var sampleFile = Path.Combine(output, "samples.jsonl");
+            var text = File.ReadAllText(sampleFile);
+            Assert.DoesNotContain("e2e-p", text);
+            Assert.DoesNotContain("process-e2e-", text);
+            Assert.DoesNotContain("deckRaw", text);
+            Assert.DoesNotContain("Surrender", text);
+            var samples = File.ReadLines(sampleFile).Select(line => JsonSerializer.Deserialize<TrainingDatasetSample>(
+                line, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })!).ToArray();
+            Assert.Equal(6, samples.Length);
+            Assert.Equal(3, samples.Count(s => s.ActionTaken.Action == "Mulligan"));
+            Assert.All(samples, s =>
+            {
+                Assert.Equal(TrainingDatasetSourceKind.HumanVerified, s.Lineage.SourceKind);
+                Assert.True(s.Lineage.ReplayVerified);
+                Assert.Equal(JsonValueKind.Null, s.Observation.Payload.GetProperty("opponent").GetProperty("hand").ValueKind);
+            });
+            Assert.Equal(2, await HumanTrainingCommand.RunAsync(Command("export")));
+            Assert.Equal(0, await HumanTrainingCommand.RunAsync(Command("verify")));
+            File.AppendAllText(sampleFile, "{}");
+            Assert.Equal(1, await HumanTrainingCommand.RunAsync(Command("verify")));
+
+            var empty = Path.Combine(root, "empty");
+            Assert.Equal(3, await HumanTrainingCommand.RunAsync(["export", "--logs", tampered,
+                "--archive-root", archives, "--output", empty, "--dotnet", "dotnet"]));
+            Assert.False(Directory.Exists(empty));
             var proxy = new ProcessArtifactReplayWorker(archive, "dotnet");
             var request = ArtifactReplayWorkerDispatcher.BuildRequest(
                 prepared,
@@ -360,7 +415,10 @@ public sealed class ArtifactReplayProcessWorkerTests
             rngSeed: 24681357,
             deferOpeningSetupUntilFirstPlayerChosen: deferredOpening,
             deferInitialSetupUntilStart: deferredOpening,
-            ruleset: ruleset);
+            ruleset: ruleset, matchKind: MatchKind.Friendly)
+        {
+            RecordTrainingDecisions = true,
+        };
         var coordinator = new ReplayCheckpointLogCoordinator(matchId);
         var opened = false;
         try

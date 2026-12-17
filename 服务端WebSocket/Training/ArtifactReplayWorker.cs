@@ -30,7 +30,11 @@ public sealed record ArtifactReplayWorkerRequest(
     ReplayMatchHeader Header,
     IReadOnlyList<ArtifactReplayAction> Actions,
     ExpectedReplayCheckpointContract CheckpointContract,
-    int StableTimeoutMilliseconds);
+    int StableTimeoutMilliseconds)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CollectDecisions { get; init; }
+}
 
 public sealed record ReplayRandomTraceEvent(int? Actor, JsonElement Payload);
 
@@ -92,7 +96,12 @@ public sealed record VerifiedArtifactReplay(
     IReadOnlyList<VerifiedReplayCheckpoint> Checkpoints,
     VerifiedReplayTerminal Terminal,
     string ReplayDigest,
-    string StableHash);
+    string StableHash)
+{
+    // 随完整成功响应一起计算哈希。旧版本和普通重放不传输样本。
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TrainingDatasetMatchResult? Decisions { get; init; }
+}
 
 public sealed record ArtifactReplayWorkerFailure(
     string ReasonCode,
@@ -168,7 +177,8 @@ public sealed class ArtifactReplayWorkerDispatcher
         PreparedReplayMatch prepared,
         int stableTimeoutMilliseconds = 15_000,
         int workerTimeoutMilliseconds = 120_000,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool collectDecisions = false)
     {
         ArgumentNullException.ThrowIfNull(prepared);
         if (stableTimeoutMilliseconds <= 0)
@@ -206,7 +216,7 @@ public sealed class ArtifactReplayWorkerDispatcher
                 sourceSeq: null,
                 requestHash: null);
 
-        var request = BuildRequest(prepared, artifactFingerprint, stableTimeoutMilliseconds);
+        var request = BuildRequest(prepared, artifactFingerprint, stableTimeoutMilliseconds, collectDecisions);
         using var workerCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         workerCancellation.CancelAfter(workerTimeoutMilliseconds);
         try
@@ -300,7 +310,8 @@ public sealed class ArtifactReplayWorkerDispatcher
     internal static ArtifactReplayWorkerRequest BuildRequest(
         PreparedReplayMatch prepared,
         string artifactFingerprint,
-        int stableTimeoutMilliseconds)
+        int stableTimeoutMilliseconds,
+        bool collectDecisions = false)
     {
         // 这里是 P0-0 PreparedReplayMatch 到真正 MatchReplay 动作入口的唯一物化点。
         var materialized = prepared.MaterializeActionEntries();
@@ -333,7 +344,7 @@ public sealed class ArtifactReplayWorkerDispatcher
             prepared.Header,
             Array.AsReadOnly(actions),
             prepared.CheckpointContract!,
-            stableTimeoutMilliseconds);
+            stableTimeoutMilliseconds) { CollectDecisions = collectDecisions };
         return requestWithoutHash with
         {
             RequestHash = HashRequest(requestWithoutHash),
@@ -369,7 +380,9 @@ public sealed class ArtifactReplayWorkerDispatcher
             request.CheckpointContract,
             request.StableTimeoutMilliseconds,
         });
-        return CanonicalJson.Hash(canonical);
+        return request.CollectDecisions
+            ? CanonicalJson.Hash(JsonSerializer.SerializeToElement(new { canonical, collectDecisions = true }))
+            : CanonicalJson.Hash(canonical);
     }
 
     internal static bool IsValidResponseEnvelope(
@@ -392,7 +405,8 @@ public sealed class ArtifactReplayWorkerDispatcher
 
         if (response.Verified is { } verified)
         {
-            return verified.Checkpoints is not null
+            return request.CollectDecisions == (verified.Decisions is not null)
+                && verified.Checkpoints is not null
                 && verified.Terminal is not null
                 && string.Equals(verified.SourceId, request.SourceId, StringComparison.Ordinal)
                 && string.Equals(verified.SourceFileHash, request.SourceFileHash, StringComparison.Ordinal)
@@ -518,6 +532,7 @@ internal static class ArtifactReplayMessageValidator
                 || request.Header.Player0 is null
                 || request.Header.Player1 is null
                 || request.Header.Configuration is null
+                || (request.CollectDecisions && !HumanDataset.Eligible(request.Header.Configuration))
                 || request.Header.VersionIdentity is null
                 || request.Actions is null
                 || request.CheckpointContract is null
@@ -880,13 +895,18 @@ public sealed class InProcessArtifactReplayWorker : IArtifactReplayWorker
 
         var randomTrace = new List<ReplayRandomTraceEvent>();
         var checkpoints = new List<VerifiedReplayCheckpoint>();
+        var collector = request.CollectDecisions
+            ? new TrainingDatasetMatchCollector(HumanDataset.Lineage(
+                request.Header.MatchId, request.SourceFileHash, request.Artifact.EngineArtifactId))
+            : null;
         try
         {
             var entries = request.Actions
                 .Select(action => new MatchReplay.ActionEntry(
                     action.ActorSeat,
                     action.Action,
-                    action.Data.Clone()))
+                    action.Data.Clone(),
+                    action.Source == ReplayActionSource.System ? GameActionSource.System : GameActionSource.Player))
                 .ToArray();
 
             var engine = await _executor.ExecuteAsync(
@@ -926,6 +946,14 @@ public sealed class InProcessArtifactReplayWorker : IArtifactReplayWorker
                         ? request.CheckpointContract.Opening
                         : request.CheckpointContract.AfterActions[point.ActionIndex];
                     checkpoints.Add(VerifyCheckpoint(request, expected, context, actual));
+                    // 第 i 步稳定后即为第 i+1 步动作前。只有终局也验证通过才返回整局样本。
+                    if (collector is not null && point.ActionIndex + 1 < request.Actions.Count)
+                    {
+                        var next = request.Actions[point.ActionIndex + 1];
+                        if (next.Source == ReplayActionSource.Player)
+                            collector.ObserveAcceptedAction(point.Engine.State, next.ActorSeat, next.Action,
+                                next.Data, GameActionSource.Player, next.OrderSeq);
+                    }
                     await ValueTask.CompletedTask;
                 },
                 cancellationToken);
@@ -945,7 +973,7 @@ public sealed class InProcessArtifactReplayWorker : IArtifactReplayWorker
                 terminalContext,
                 terminalDigest));
             var terminal = VerifyTerminal(request, engine);
-            var verified = BuildVerified(request, checkpoints, terminal);
+            var verified = BuildVerified(request, checkpoints, terminal) with { Decisions = collector?.Complete() };
             return Success(request, verified);
         }
         catch (ReplayQuarantineException ex)
@@ -1217,5 +1245,6 @@ internal sealed class MatchReplayArtifactExecutor : IArtifactMatchReplayExecutor
             p0AlwaysPrompt: request.Header.Player0.AlwaysPromptOnLifeReveal,
             p1AlwaysPrompt: request.Header.Player1.AlwaysPromptOnLifeReveal,
             openingSetupAfterFirstPlayerChoice: request.Header.Configuration.OpeningSetupAfterFirstPlayerChoice,
-            ruleset, tournamentChooser: request.Header.Configuration.TournamentChooser);
+            ruleset, tournamentChooser: request.Header.Configuration.TournamentChooser,
+            matchKind: request.Header.Configuration.MatchKind ?? MatchKind.UnknownHuman);
 }

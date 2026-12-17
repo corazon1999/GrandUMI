@@ -297,12 +297,17 @@ public static class TrainingObservationPrivacyScanner
 
     public static ObservationPrivacyReport Scan(TrainingObservation observation, GameState state)
     {
-        var violations = new List<string>();
         var sensitiveValues = state.Players
             .SelectMany(player => new[] { player.AccountName, player.SessionId, player.DisplayName, player.VisibleName })
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .ToHashSet(StringComparer.Ordinal);
-        ScanElement(observation.Payload, "$", sensitiveValues, violations);
+        return ScanPayload(observation.Payload, sensitiveValues);
+    }
+
+    internal static ObservationPrivacyReport ScanPayload(JsonElement payload, IReadOnlySet<string> sensitiveValues)
+    {
+        var violations = new List<string>();
+        ScanElement(payload, "$", sensitiveValues, violations);
         return new ObservationPrivacyReport(
             violations.Count == 0,
             Array.AsReadOnly(violations.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()));
