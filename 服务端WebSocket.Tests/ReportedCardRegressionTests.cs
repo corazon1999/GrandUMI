@@ -11,6 +11,43 @@ public class ReportedCardRegressionTests
     private static CardInstance Card(string number) => new() { Info = CardDatabase.Get(number)! };
 
     [Fact]
+    public void 达兹波涅斯只有登场效果没有生命触发()
+    {
+        var card = Card("EB01-027");
+        Assert.True(string.IsNullOrEmpty(card.Info.Trigger));
+        Assert.True(EffectRuntime.HasEffectForTrigger(card, EffectTrigger.OnEnterField));
+        Assert.False(EffectRuntime.HasEffectForTrigger(card, EffectTrigger.OnLifeRevealTrigger));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task 山智从卡组直接登场罗杰且未登场时放回卡组底(bool choose, bool restricted)
+    {
+        var state = TestScene.New().MyCharacter("OP06-119").Build();
+        var me = state.Players[0];
+        var top = Card("P-107");
+        me.Deck.InsertRange(0, [top, Card("OP06-119")]);
+        if (restricted) state.NoPlayCharacterThisTurn.Add(0);
+        var prompts = new MockPromptService();
+        if (!choose) prompts.QueueChooseEmpty();
+        // 在运行时排空登场队列之前核对来源区。
+        await ScriptedEffectRegistry.TryGet("OP06-119")!.Resolve(new EffectContext
+        {
+            State = state, OwnerIndex = 0, Source = me.Characters.Single(), ExecutionId = "山智登场",
+            Trigger = EffectTrigger.OnEnterField, Prompts = prompts,
+        });
+        Assert.DoesNotContain(top, me.Hand);
+        if (choose && !restricted)
+        {
+            Assert.Contains(top, me.Characters);
+            Assert.Equal("deck", Assert.Single(state.PendingEnterFields, field => field.CardId == top.Id).From);
+        }
+        else Assert.Same(top, me.Deck[^1]);
+    }
+
+    [Fact]
     public async Task OP13_117_UsesOriginalCostInsteadOfCostBuffs()
     {
         var state = TestScene.New().OppCharacter("OP07-015").Build();

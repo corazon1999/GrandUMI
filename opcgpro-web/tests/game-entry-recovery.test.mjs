@@ -14,6 +14,7 @@ function protocolFixture() {
     playerName: "玩家甲", opponentName: "", matchState: "idle", navigateTo: null,
     setMatchQueueKind(value) { this.matchQueueKind = value; },
     setMatchState(value) { this.matchState = value; },
+    setSpectate(value, roomId = null) { this.spectateState = value; this.spectateRoomId = roomId; },
     setOpponentName(value) { this.opponentName = value; },
     setNavigateTo(value) { this.navigateTo = value; },
   };
@@ -43,6 +44,17 @@ function protocolFixture() {
   module.exports.registerHomeProtocols();
   return { net, game, values, blockedKeys, receive: msg => handlers.get("message")(msg) };
 }
+
+test("比赛开桌清理原有观战状态并恢复玩家视角", () => {
+  const { net, game, receive } = protocolFixture();
+  net.setSpectate("watching", "上一桌");
+  game.setMode("Observer");
+  receive({ proto: "MsgGameStart", MainDeck: "本桌卡组" });
+  assert.equal(net.spectateState, "idle");
+  assert.equal(net.spectateRoomId, null);
+  assert.equal(game.mode, "Player");
+  assert.equal(net.navigateTo, "/game");
+});
 
 test("匹配成功后会话存储写入失败仍能收到开局并发起入场", () => {
   const f = protocolFixture();

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "grandumi.card-effect-registry.v1",
-  "cardContentSha256": "db086d9556f3d371e8e58fc11144c000c73c603bccb74290b95acaaee9e95083",
+  "cardContentSha256": "30426072fda9abc44cf3209b7d616e65f84a138bfe2daf6a48e7977a565f218c",
   "implementationCardCount": 2728,
   "scriptedSources": [
     {
@@ -9417,5 +9417,5 @@
   "unresolvedTaggedCards": [],
   "orphanImplementations": [],
   "duplicateScripted": [],
-  "registrySha256": "a74ac317becd164c535e937f53b40e56910850d2279b38c1d1615a9f5e3c7eff"
+  "registrySha256": "2f0eed8091bc70597895d4c7bd020a1c647bbf49be4f865419706253cd5def43"
 }

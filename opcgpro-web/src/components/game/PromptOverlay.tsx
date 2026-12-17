@@ -3,7 +3,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
 import { useGameStore } from "@/store/gameStore";
-import { promptSelectionRules } from "@/lib/promptSelectionRules";
+import { canConfirmCardSelection, promptSelectionRules } from "@/lib/promptSelectionRules";
 import { PromptSubmissions } from "@/net/PromptSubmissions";
 import { eventBus } from "@/net/eventBus";
 import type { MsgBase, MsgGameState, MsgActionRejected } from "@/types/net";
@@ -325,9 +325,7 @@ export default function PromptOverlay() {
     ? allowVariableReturnCount
       ? selected.length >= 1 && selected.length <= prompt.maxChoose
       : selected.length === prompt.maxChoose
-    : selected.length === 0
-      ? allowZero
-      : selected.length >= prompt.minChoose && selected.length <= prompt.maxChoose;
+    : canConfirmCardSelection(prompt, selected.length, selectableChoiceIds.length, allowZero);
 
   const submitServerPrompt = (chosen: string[], showSuccess = false) => {
     if (isSubmitting || operationId === null) return false;
@@ -339,10 +337,11 @@ export default function PromptOverlay() {
   };
 
   const handleConfirm = () => {
+    if (!canConfirm) return;
     const victimId = selected[0];
     const isLocalOverflow = prompt.kind === "LocalOverflowTrash";
     if (!isLocalOverflow) {
-      submitServerPrompt(selected, true);
+      submitServerPrompt(selected, selected.length > 0);
       return;
     }
 

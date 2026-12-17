@@ -1077,6 +1077,8 @@ function handleCancelRoom(_msg: MsgCancelRoom) {
  */
 function handleGameStart(msg: MsgGameStart) {
   clearTournamentClock();
+  clearSpectateRequestTimer();
+  useNetStore.getState().setSpectate("idle");
   const gameStore = useGameStore.getState();
   // MsgGameStart 是新对局的生命周期边界。必须在首份权威快照到达前清掉上一局终局状态，
   // 否则连续匹配时会先用旧的 isGameOver/牌桌镜像渲染新对局。

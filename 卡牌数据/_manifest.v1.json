@@ -5,11 +5,11 @@
     "sha256": "1b6c7137784cd78d92d7cbe83b3b5954be92e92b878282aeeb75c841c7f97212"
   },
   "totalCards": 3070,
-  "contentSha256": "db086d9556f3d371e8e58fc11144c000c73c603bccb74290b95acaaee9e95083",
+  "contentSha256": "30426072fda9abc44cf3209b7d616e65f84a138bfe2daf6a48e7977a565f218c",
   "files": [
     {
       "path": "EB01.json",
-      "sha256": "ac94e827dfba8a6585f2aebda6db5903c7d8ce5b930e5f7620ba99285c4cdc3a",
+      "sha256": "758172a648317e89b719bc9d6919a2c44e0fbe47ebd772bda03894c501426e75",
       "cardCount": 61
     },
     {

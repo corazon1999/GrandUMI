@@ -707,7 +707,14 @@ class NetManagerClass {
     this.clearHeartbeatDeadline();
     const oldest = this.pendingPings.values().next().value;
     if (oldest === undefined || !isForeground()) return;
-    const remaining = this.HEARTBEAT_TIMEOUT_MS - (now() - oldest);
+    // 高延迟下若第一包丢了，下一次心跳只有三秒可用。给它留出最近一次实测往返和一秒抖动，
+    // 最多多等一个心跳间隔。截止时刻仍从最早未回包计时，持续失联无法无限续期。
+    // 单次迟到不改变超时策略。首次采样使用本连接的握手耗时交叉判断。
+    const lastRtt = Math.min(this.endpointRttSamples.at(-1) ?? 0,
+      this.endpointRttSamples.at(-2) ?? this.handshakeMs ?? 0);
+    const timeout = Math.min(this.HEARTBEAT_TIMEOUT_MS + this.HEARTBEAT_INTERVAL_MS,
+      Math.max(this.HEARTBEAT_TIMEOUT_MS, this.HEARTBEAT_INTERVAL_MS + lastRtt + 1_000));
+    const remaining = timeout - (now() - oldest);
     if (this.endpoints.length > 1 && remaining > 0) {
       this.warmupTimer = setTimeout(() => {
         if (this.ws === socket && isForeground() && now() >= this.nextWarmupAt) this.prepareStandby("silence");

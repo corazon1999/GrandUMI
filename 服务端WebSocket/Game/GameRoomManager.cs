@@ -566,8 +566,8 @@ public static partial class GameRoomManager
             entry.ReplayCheckpoints.Disable(engine.State, "opening_sequence_not_started");
         WebSocketBridge.OnGameChatParticipantJoined(p0Sid);
         WebSocketBridge.OnGameChatParticipantJoined(p1Sid);
-        _sessionRoom[p0Sid] = roomId;
-        _sessionRoom[p1Sid] = roomId;
+        BindPlayerSession(p0Sid, roomId);
+        BindPlayerSession(p1Sid, roomId);
         WebSocketBridge.BroadcastSpectatorList(entry);
         StartActionWorker(entry);
         EnsureStartingPlayerChoiceTimeout(entry);
@@ -667,6 +667,25 @@ public static partial class GameRoomManager
 
     public static RoomEntry? GetRoomBySession(string sessionId)
         => _sessionRoom.TryGetValue(sessionId, out var rid) && _rooms.TryGetValue(rid, out var e) ? e : null;
+
+    // 赛事可以在选手观战时自动开桌。旧桌的清理和断线回调只能删除自己的绑定。
+    internal static void BindPlayerSession(string sessionId, string roomId)
+    {
+        var previous = GetRoomBySession(sessionId);
+        _sessionRoom[sessionId] = roomId;
+        if (previous is null || previous.RoomId == roomId) return;
+        DetachSpectator(previous, sessionId);
+    }
+
+    private static void DetachSpectator(RoomEntry room, string sessionId)
+    {
+        if (!room.Spectators.TryRemove(sessionId, out var spectator)) return;
+        lock (room.SpectatorGate)
+        {
+            if (spectator.PendingRequestId is { } pendingId) room.PendingHandRequests.Remove(pendingId);
+        }
+        WebSocketBridge.BroadcastSpectatorList(room);
+    }
 
     public static RoomEntry? GetRoom(string roomId)
         => _rooms.TryGetValue(roomId, out var e) ? e : null;
@@ -2384,13 +2403,8 @@ public static partial class GameRoomManager
             if (idx < 0)
             {
                 // 观战者直接移除
-                var removed = room.Spectators.TryRemove(sessionId, out var spectator);
-                if (spectator?.PendingRequestId is { } pendingId)
-                {
-                    lock (room.SpectatorGate) room.PendingHandRequests.Remove(pendingId);
-                }
-                _sessionRoom.TryRemove(sessionId, out _);
-                if (removed) WebSocketBridge.BroadcastSpectatorList(room);
+                DetachSpectator(room, sessionId);
+                _sessionRoom.TryRemove(new KeyValuePair<string, string>(sessionId, room.RoomId));
                 return;
             }
 
@@ -2553,7 +2567,7 @@ public static partial class GameRoomManager
                         if (!sameSession) _sessionRoom.TryRemove(oldSid, out _);
                         r.PlayerSessionIds[i] = newSessionId;
                         r.Engine.State.Players[i].CardBackId = cardBackId;
-                        _sessionRoom[newSessionId] = r.RoomId;
+                        BindPlayerSession(newSessionId, r.RoomId);
                         if (!sameSession)
                             WebSocketBridge.OnGameSessionRebound(oldSid, newSessionId, r.PlayerSessionIds[1 - i]);
                         // 重新绑定引擎回调（PlayerIndex 编号未变，sid 已替换）；云回放不能因重连中断。
@@ -2715,7 +2729,7 @@ public static partial class GameRoomManager
         {
             if (!_rooms.TryGetValue(currentRoomId, out var currentRoom))
             {
-                _sessionRoom.TryRemove(sessionId, out _);
+                _sessionRoom.TryRemove(new KeyValuePair<string, string>(sessionId, currentRoomId));
             }
             else
             {
@@ -2741,11 +2755,17 @@ public static partial class GameRoomManager
             HandVisible = r.SpectatorHandsPublic[normalizedViewPlayerIndex],
         };
         r.Spectators[sessionId] = spectator;
-        _sessionRoom[sessionId] = roomId;
+        if (!_sessionRoom.TryAdd(sessionId, roomId)
+            && (!_sessionRoom.TryGetValue(sessionId, out var activeId) || activeId != roomId))
+        {
+            r.Spectators.TryRemove(sessionId, out _);
+            WebSocketBridge.Send(sessionId, new { proto = "MsgSpectateRoom", result = false, logStr = "已进入其他房间" });
+            return;
+        }
         if (!_rooms.TryGetValue(roomId, out var activeRoom) || !ReferenceEquals(activeRoom, r))
         {
             r.Spectators.TryRemove(sessionId, out _);
-            _sessionRoom.TryRemove(sessionId, out _);
+            _sessionRoom.TryRemove(new KeyValuePair<string, string>(sessionId, roomId));
             WebSocketBridge.Send(sessionId, new { proto = "MsgSpectateRoom", result = false, logStr = "对局刚刚结束" });
             return;
         }
@@ -2944,7 +2964,7 @@ public static partial class GameRoomManager
         foreach (var (sid, target) in targets)
         {
             room.Spectators.TryRemove(sid, out _);
-            _sessionRoom.TryRemove(sid, out _);
+            _sessionRoom.TryRemove(new KeyValuePair<string, string>(sid, room.RoomId));
             lock (room.SpectatorGate)
             {
                 if (target.PendingRequestId is { } pendingId)
@@ -2972,15 +2992,10 @@ public static partial class GameRoomManager
                 WebSocketBridge.Send(sessionId, new { proto = "MsgLeaveSpectate", result = false, logStr = "对战玩家不能退出观战" });
                 return;
             }
-            var removed = room.Spectators.TryRemove(sessionId, out var spectator);
-            if (spectator?.PendingRequestId is { } pendingId)
-            {
-                lock (room.SpectatorGate) room.PendingHandRequests.Remove(pendingId);
-            }
-            if (removed) WebSocketBridge.BroadcastSpectatorList(room);
+            DetachSpectator(room, sessionId);
         }
 
-        _sessionRoom.TryRemove(sessionId, out _);
+        _sessionRoom.TryRemove(new KeyValuePair<string, string>(sessionId, roomId));
         WebSocketBridge.Send(sessionId, new { proto = "MsgLeaveSpectate", result = true });
     }
 
@@ -3024,8 +3039,8 @@ public static partial class GameRoomManager
             foreach (var sid in r.PlayerSessionIds)
                 if (_grace.TryRemove(roomId + ":" + sid, out var grace)) { grace.Cancel(); grace.Dispose(); }
             r.ActionQueue.Writer.TryComplete();
-            foreach (var sid in r.PlayerSessionIds) _sessionRoom.TryRemove(sid, out _);
-            foreach (var sid in r.Spectators.Keys)   _sessionRoom.TryRemove(sid, out _);
+            foreach (var sid in r.PlayerSessionIds.Concat(r.Spectators.Keys))
+                _sessionRoom.TryRemove(new KeyValuePair<string, string>(sid, roomId));
             NotifyRulesetUpdateAfterMatch(r);
 
             // 非终局的手动/TTL 清房没有结果可发布，只需终止回放捕获。终局云回放已经发布、

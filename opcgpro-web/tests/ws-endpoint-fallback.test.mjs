@@ -304,6 +304,30 @@ test("已建立的连接给慢心跳完整的回包时间", async (t) => {
   assert.equal(NetManager.getDiagnostics().rttMs, 7_800);
 });
 
+test("三秒延迟下丢失一包后等到下一次心跳，但持续失联仍有截止时间", async t => {
+  const { NetManager, sockets } = await createConnectionFixture(t);
+  NetManager.connect([endpoints[0]]);
+  const socket = sockets[0];
+  socket.pongDelay = 3_000;
+  socket.open();
+  t.mock.timers.tick(3_000);
+  socket.receive({ proto: "MsgSecret", result: true });
+  t.mock.timers.tick(3_000);
+  socket.pongDelay = null;
+  t.mock.timers.tick(2_000);
+  socket.pongDelay = 3_500;
+  t.mock.timers.tick(5_000);
+  t.mock.timers.tick(3_500);
+  assert.equal(NetManager.getDiagnostics().rttMs, 3_500);
+  assert.equal(socket.closeCode, undefined);
+  socket.pongDelay = null;
+  t.mock.timers.tick(1_500);
+  t.mock.timers.tick(8_999);
+  assert.equal(socket.closeCode, undefined);
+  t.mock.timers.tick(1);
+  assert.equal(socket.closeCode, 4000);
+});
+
 test("前台心跳失联按实际八秒截止，提前握手的备用线路只在接管后恢复一次账号", async (t) => {
   const { NetManager, sockets, eventBus } = await createConnectionFixture(t);
   const messages = [];

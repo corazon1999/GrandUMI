@@ -58,6 +58,14 @@ export function registerGameProtocols() {
       case "MsgGameState": {
         const gs = msg as MsgGameState;
         const before = useGameStore.getState();
+        // 开桌后已排队的旧桌观战快照可能晚到，不能覆盖选手自己的牌桌。
+        const net = useNetStore.getState();
+        if (gs.viewerKind === "spectator" &&
+            (net.spectateState === "idle" || net.spectateRoomId !== gs.roomId)) break;
+        if (gs.viewerKind === "player" && !gs.isGameOver && net.spectateState !== "idle") {
+          net.setSpectate("idle");
+          before.setMode("Player");
+        }
         if (!gs.practice && before.roomId === gs.roomId && before.cinematic?.matchId === gs.cinematic?.matchId && gs.tick < before.tick) break;
         if (gs.isGameOver || !gs.currentTurn || gs.pendingPrompt || gs.battle || gs.phase !== "Main" ||
             gs.turnCount !== before.turnCount || gs.roomId !== before.roomId ||

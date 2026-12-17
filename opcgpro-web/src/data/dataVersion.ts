@@ -1,5 +1,5 @@
 // 此文件由 scripts/build-card-bundle.mjs 自动生成，请勿手动修改。
-export const DATA_VERSION = "27f535a4c996";
+export const DATA_VERSION = "45e1865214d1";
 export const WEBP_ONLY_CATALOG_PATHS: readonly string[] = [
   "eb02/EB02-046",
   "op02/OP02-077",

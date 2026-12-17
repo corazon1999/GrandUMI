@@ -44,6 +44,14 @@ export async function verifyFeedbackPrompts(page, baseUrl, viewport) {
         if (message.promptId === "look-life") {
           state.pendingPrompt = { promptId: "position-life", kind: "Option", text: "将该卡放置到生命区最上方还是最下方？",
             validChoices: ["0", "1"], minChoose: 1, maxChoose: 1, extra: { options: ["最上方", "最下方"] } };
+        } else if (message.promptId === "position-life") {
+          state.pendingPrompt = { promptId: "sanji", kind: "SanjiPlayTop", text: "选择公开的罗杰登场",
+            validChoices: ["roger"], minChoose: 0, maxChoose: 1, allowZero: true,
+            extra: { sourceNumber: "OP06-119", choiceCards: [{ id: "roger", number: "P-107" }] } };
+        } else if (message.promptId === "sanji") {
+          state.pendingPrompt = { promptId: "counter", kind: "OwnLeaderOrCharacter", text: "选择最多1张卡牌，本次战斗力量+3000",
+            validChoices: [state.my.leaderId], minChoose: 0, maxChoose: 1, allowZero: true,
+            extra: { sourceNumber: "OP18-059" } };
         } else {
           state.pendingPrompt = { promptId: "cost-selection", kind: "ReturnOwnDon", text: "选择效果成本",
             validChoices: ["don-1"], minChoose: 1, maxChoose: 1,
@@ -82,8 +90,18 @@ export async function verifyFeedbackPrompts(page, baseUrl, viewport) {
     const bottom = current.getByRole("button", { name: "最下方", exact: true });
     await bottom.waitFor();
     await bottom.click();
+    const empty = current.getByRole("button", { name: "确认（已选 0 / 1）", exact: true });
+    await empty.waitFor();
+    assert.equal(await empty.isDisabled(), true);
+    await current.locator('[data-prompt-choice-id="roger"]').click();
+    await current.getByRole("button", { name: "确认（已选 1 / 1）", exact: true }).click();
+    await current.getByText("选择最多1张卡牌，本次战斗力量+3000", { exact: true }).waitFor();
+    assert.equal(await empty.isDisabled(), true);
+    await current.getByRole("button", { name: "不选择任何目标并继续结算" }).click();
     await current.getByText("选择效果成本", { exact: true }).waitFor();
-    assert.equal(actions.length, 2);
+    assert.equal(actions.length, 4);
+    assert.deepEqual(actions[2].chosen ?? actions[2].choices, ["roger"]);
+    assert.deepEqual(actions[3].chosen ?? actions[3].choices, []);
     assert.deepEqual(actions[0].chosen ?? actions[0].choices, []);
     state.isGameOver = true;
     state.winnerIsMe = true;
@@ -102,7 +120,7 @@ export async function verifyFeedbackPrompts(page, baseUrl, viewport) {
     if (process.env.GRANDUMI_TEST_TEMP_ROOT)
       await current.screenshot({ path: path.join(process.env.GRANDUMI_TEST_TEMP_ROOT, `feedback-game-over-${viewport.width}.png`) });
     await board.click();
-    assert.equal(actions.length, 2, "投降关闭提示不能发送伪造成本响应");
+    assert.equal(actions.length, 4, "投降关闭提示不能发送伪造成本响应");
     console.log(`反馈看牌与终局交互通过：${viewport.width}×${viewport.height}`);
   } catch (error) {
     if (process.env.GRANDUMI_TEST_TEMP_ROOT)

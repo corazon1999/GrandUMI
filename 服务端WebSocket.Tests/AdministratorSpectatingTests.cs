@@ -89,6 +89,23 @@ public sealed class AdministratorSpectatingTests
         Assert.Empty(fixture.Room.Spectators);
     }
 
+    [Fact]
+    public void 观战期间比赛开桌会解除旧桌订阅并保留比赛会话()
+    {
+        using var watched = new RoomFixture("open");
+        using var match = new RoomFixture("open");
+        var sid = Guid.NewGuid().ToString("N");
+        GameRoomManager.AddSpectator(watched.Room.RoomId, sid, "选手", "选手");
+        Assert.Contains(sid, watched.Room.Spectators.Keys);
+        match.Room.PlayerSessionIds[0] = sid;
+        GameRoomManager.BindPlayerSession(sid, match.Room.RoomId);
+        Assert.Empty(watched.Room.Spectators);
+        GameRoomManager.RemoveSpectator(sid);
+        GameRoomManager.AddSpectator(watched.Room.RoomId, sid, "选手", "选手");
+        Assert.Empty(watched.Room.Spectators);
+        Assert.Same(match.Room, GameRoomManager.GetRoomBySession(sid));
+    }
+
     private static ConcurrentDictionary<string, T> GetDictionary<T>(Type type, string name)
         => (ConcurrentDictionary<string, T>)type.GetField(name, BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
 
