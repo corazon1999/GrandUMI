@@ -32,10 +32,10 @@ public class OP03_022_Arlong : IScriptedEffect
             .Where(d => d.State == DonState.Active && d.AttachedToCardId is null).ToList();
         if (activeDons.Count < 1) return;
 
-        // 收益候选：手牌中费用≤4且拥有【触发】的角色
+        // 手牌当前费用计入阿龙等静态减费，不计通常登场时才适用的付款优惠。
         var playable = me.Hand.Where(c =>
             c.Info.Kind == CardKind.Character &&
-            c.Info.Cost <= 4 &&
+            ctx.State.CurrentCostOf(ctx.OwnerIndex, c) <= 4 &&
             !string.IsNullOrEmpty(c.Info.Trigger)).ToList();
         if (playable.Count == 0) return;
         if (me.Characters.Count >= 5) return;

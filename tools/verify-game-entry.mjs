@@ -37,6 +37,8 @@ export async function verifyGameEntry(page, baseUrl, viewport) {
     const routeWait = new Promise(resolve => { releaseRoute = resolve; });
     current.on("pageerror", error => errors.push(error.message));
     if (mode === "storage-failure") await current.addInitScript(() => {
+      // 缺少派生图时，首页多档图片回退可能占满默认的 250 条记录，挤掉后续对局卡集请求。
+      performance.setResourceTimingBufferSize(2048);
       // 本场景验证演出中的准备与打断；共享上下文里的其他用例可能刚关闭了特效。
       const read = Storage.prototype.getItem;
       Storage.prototype.getItem = function (key) {

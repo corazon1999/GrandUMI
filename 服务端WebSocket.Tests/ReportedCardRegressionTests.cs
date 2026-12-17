@@ -11,6 +11,27 @@ public class ReportedCardRegressionTests
     private static CardInstance Card(string number) => new() { Info = CardDatabase.Get(number)! };
 
     [Theory]
+    [InlineData(5, 3, true)]
+    [InlineData(4, 3, false)]
+    [InlineData(5, 4, false)]
+    public async Task 阿龙攻击按手牌当前费用选择带触发的角色(int restDon, int life, bool playable)
+    {
+        var state = TestScene.New("OP03-022").MyHandAdd("OP11-023").MyActiveDon(1).AttachDonToMyLeader(2).Build();
+        var me = state.Players[0];
+        var target = me.Hand.Single();
+        me.LifeArea.AddRange(Enumerable.Range(0, life).Select(_ => Card("OP15-003")));
+        state.Players[1].CostArea.AddRange(Enumerable.Range(0, restDon).Select(_ => new DonCard { State = DonState.Rest }));
+        Assert.Equal(playable ? 4 : 7, state.CurrentCostOf(0, target));
+        var prompts = new MockPromptService().QueueConfirm(true).QueueChoose(target.Id.ToString());
+
+        await EffectRuntime.Resolve(state, 0, me.Leader, EffectTrigger.OnAttackDeclare, prompts);
+        Assert.Equal(playable, me.Characters.Contains(target));
+        Assert.Equal(!playable, me.Hand.Contains(target));
+        Assert.Equal(playable ? 1 : 0, me.CostArea.Count(d => d.State == DonState.Rest));
+        if (playable) Assert.Equal(7, state.CurrentCostOf(0, target));
+    }
+
+    [Theory]
     [InlineData("ST03-014", EffectTrigger.OnEnterField)]
     [InlineData("ST03-016", EffectTrigger.EventCounter)]
     [InlineData("ST03-016", EffectTrigger.OnLifeRevealTrigger)]
