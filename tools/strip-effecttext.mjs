@@ -85,6 +85,7 @@ const ALSO_NAME_OVERRIDES = new Map([
 // 手写脚本/监听器所需的触发连线。这里只补充，不删除已有人工标签。
 const EXACT_EFFECT_TAGS = new Map([
   ['EB06-009', ['OnEnterField', 'PreKO', 'OnAllyWillBeKOd', 'OnAllyWillLeaveField']],
+  ['EB06-013', ['OnAllyWillBeKOd', 'OnAllyWillLeaveField']],
   ['EB06-024', ['OnDamageToLeader', 'OnKO']],
 ])
 const EFFECT_TAG_OVERRIDES = new Map([

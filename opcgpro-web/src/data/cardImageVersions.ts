@@ -250,5 +250,15 @@ export const CARD_IMAGE_REVISIONS: Readonly<Record<string, string>> = {
   "p/P-160": "4ecaa394e0e8b243",
   "p/P-161": "fc5582a30ce34ba6",
   "p/P-162": "ec35c8e1bdee08bd",
-  "p/P-163": "edf115d3771a2ee6"
+  "p/P-163": "edf115d3771a2ee6",
+  "eb06/EB06-004": "be3965875c9ec8dd",
+  "eb06/EB06-008": "ea823f40f647e3a4",
+  "eb06/EB06-012": "63534cd9873ed8a9",
+  "eb06/EB06-013": "ec7f74fc81491110",
+  "eb06/EB06-015": "754bdd2a3e7e70be",
+  "eb06/EB06-018": "8e14ce1fa3210ef0",
+  "eb06/EB06-020": "d75005d6e4ace626",
+  "eb06/EB06-025": "9e5b4cad218a4a67",
+  "eb06/EB06-027": "2dbbfa928b39503b",
+  "eb06/EB06-034": "c9379fddf6faa20e"
 };

@@ -336,7 +336,8 @@ export async function verifyLoginBrowser(browser, baseUrl, viewport) {
         LoginSocket.CLOSED = 3;
         window.WebSocket = LoginSocket;
       });
-      await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+      // 禁用脚本时，首屏标题可能早于样式表可见。等样式加载后再核对唯一可见的导航。
+      await page.goto(baseUrl, { waitUntil: "load" });
       const guest = page.locator("[data-guest-home]");
       const panel = page.locator("[data-login-panel]");
       async function openFreshSignIn() {

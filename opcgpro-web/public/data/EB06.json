@@ -45,6 +45,26 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-004",
+    "name": "摩根",
+    "color": "红",
+    "type": "角色",
+    "property": "斩",
+    "power": "6000",
+    "cost": "5",
+    "keyWords": "东海/海军",
+    "counter": "反击+2000",
+    "effectTags": [],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-004.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-007",
     "name": "耶稣布",
     "color": "红",
@@ -64,6 +84,28 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-007.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-008",
+    "name": "幸运·鲁",
+    "color": "红",
+    "type": "角色",
+    "property": "射",
+    "power": "5000",
+    "cost": "5",
+    "keyWords": "东海/红发海盗团",
+    "counter": "反击+2000",
+    "effectTags": [
+      "OnOppAttackDeclare"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-008.png",
     "cartograph": ""
   },
   {
@@ -89,6 +131,77 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-009.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-012",
+    "name": "艾狄欧&神之呼吸",
+    "color": "绿",
+    "type": "角色",
+    "property": "特",
+    "power": "10000",
+    "cost": "9",
+    "keyWords": "时光旅诗",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-012.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-013",
+    "name": "爱比达",
+    "color": "绿",
+    "type": "角色",
+    "property": "打",
+    "power": "1000",
+    "cost": "2",
+    "keyWords": "东海/爱比达海盗团",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnAllyWillBeKOd",
+      "OnAllyWillLeaveField"
+    ],
+    "abilities": [
+      "阻挡者"
+    ],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-013.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-015",
+    "name": "克里克",
+    "color": "绿",
+    "type": "角色",
+    "property": "斩",
+    "power": "8000",
+    "cost": "6",
+    "keyWords": "东海/克里克海盗团",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [
+      "阻挡者"
+    ],
+    "effectEvent": "",
+    "rarity": "",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-015.png",
     "cartograph": ""
   },
   {
@@ -137,6 +250,52 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-018",
+    "name": "莉姆",
+    "color": "绿",
+    "type": "角色",
+    "property": "知",
+    "power": "3000",
+    "cost": "5",
+    "keyWords": "时光旅诗",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField",
+      "OnKO",
+      "ActivatedMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-018.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-020",
+    "name": "大战枪",
+    "color": "绿",
+    "type": "事件",
+    "property": "",
+    "power": "",
+    "cost": "2",
+    "keyWords": "东海/克里克海盗团",
+    "counter": "",
+    "effectTags": [
+      "EventMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-020.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-022",
     "name": "阿龙",
     "color": "蓝",
@@ -182,6 +341,53 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-025",
+    "name": "小八",
+    "color": "蓝",
+    "type": "角色",
+    "property": "斩",
+    "power": "2000",
+    "cost": "1",
+    "keyWords": "鱼人族/东海/阿龙一伙",
+    "counter": "反击+2000",
+    "effectTags": [
+      "OnKO",
+      "ActivatedMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-025.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-027",
+    "name": "路西",
+    "color": "蓝",
+    "type": "角色",
+    "property": "打",
+    "power": "8000",
+    "cost": "6",
+    "keyWords": "德莱斯罗兹/革命军",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [
+      "阻挡者"
+    ],
+    "effectEvent": "",
+    "rarity": "",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-027.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-033",
     "name": "嘉雅&梅利",
     "color": "紫",
@@ -201,6 +407,28 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-033.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-034",
+    "name": "克罗卡斯",
+    "color": "紫",
+    "type": "角色",
+    "property": "知",
+    "power": "1000",
+    "cost": "2",
+    "keyWords": "原罗杰海盗团",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-034.png",
     "cartograph": ""
   },
   {

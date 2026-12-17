@@ -111,10 +111,11 @@
   },
   {
     "set": "EB06",
-    "count": 15,
+    "count": 25,
     "file": "EB06.json",
     "effectTags": [
       "ActivatedMain",
+      "EventMain",
       "OnAllyWillBeKOd",
       "OnAllyWillLeaveField",
       "OnDamageToLeader",
