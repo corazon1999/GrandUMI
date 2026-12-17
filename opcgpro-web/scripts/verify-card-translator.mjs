@@ -19,21 +19,45 @@ try {
   page.on("pageerror", e => errors.push(e.message));
   await page.route("**/backend/version", route => route.fulfill({ json: {} }));
   await page.goto(base + "/card-translator");
-  const picker = page.locator("input[type=file]");
+  const picker = page.getByLabel("选择卡图", { exact: true });
   const name = page.getByLabel("卡名", { exact: true });
   const effect = page.getByLabel("效果文字");
+  await button("从原图翻译").waitFor();
+  assert.equal(await name.inputValue(), "");
+  assert.ok(await button("导出图片").isDisabled());
+  let reads = 0, queries = 0;
+  page.on("request", req => { if (req.url().includes("/api/card-reference")) queries++; });
+  await page.evaluate(() => localStorage.setItem("grandumi:card-translation:1:EB06-036",
+    JSON.stringify({ name: "不得载入的历史译文", traits: "历史", effect: "旧卡文" })));
+  await page.route("http://127.0.0.1:17863/translate", async route => {
+    const req = route.request();
+    assert.equal(req.headers()["x-grandumi-vision"], "1");
+    assert.equal(req.headers()["content-type"], "image/png");
+    assert.equal(req.postDataBuffer().subarray(1, 4).toString(), "PNG");
+    reads++;
+    await route.fulfill({ json: {
+      code: "EB06-036", name: "新卡测试", traits: "测试", effect: "【登场时】抽1张牌。",
+      original: "テスト\nテスト\nカード1枚", counter: 0,
+    } });
+  });
+  await button("从原图翻译").click();
+  await page.getByText(/Codex 已从原图翻译/).waitFor();
   const sample = await download("导出图片");
   assert.deepEqual([sample.readUInt32BE(16), sample.readUInt32BE(20)], [1187, 1658]);
-  await picker.setInputFiles({
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button("导入并翻译").click()]);
+  await chooser.setFiles({
     name: "未命名.jpg", mimeType: "image/jpeg",
     buffer: await readFile(new URL("../public/card-translator/sample.jpg", import.meta.url)),
   });
   await button("查看样例").waitFor();
   assert.equal(await page.getByLabel("卡号", { exact: true }).inputValue(), "EB06-036");
-  assert.equal(await name.inputValue(), "司克帕·贾鹏");
+  await page.getByText(/Codex 已从原图翻译/).waitFor();
+  assert.equal(await name.inputValue(), "新卡测试");
+  assert.equal(queries, 0);
+  assert.equal(reads, 2);
   assert.deepEqual(await download("导出图片"), sample);
   const previous = await effect.inputValue();
-  await effect.fill(previous.repeat(8));
+  await effect.fill(previous.repeat(70));
   await page.getByText(/卡文超出效果框/).waitFor();
   assert.ok(await button("导出图片").isDisabled());
   await effect.fill(previous);
@@ -59,12 +83,13 @@ try {
     await route.fulfill({ json: { choices: [{ message: { content } }] } });
   });
   await button("图片翻译").click();
+  await page.getByLabel("翻译方式").selectOption("custom");
   await page.getByLabel("完整接口地址").fill("https://vision.invalid/v1/chat/completions");
   await page.getByLabel("模型名称").fill("test-vision");
   await page.getByLabel("接口密钥").fill("mock-token");
   assert.equal(sent, 0);
   await button("发送图片并翻译").click();
-  await page.getByText(/已生成模型译文/).waitFor();
+  await page.getByText(/卡号与初次识别不符/).waitFor();
   await button("图片翻译").click();
   await button("发送图片并翻译").click();
   await page.getByText(/译文格式不正确/).waitFor();

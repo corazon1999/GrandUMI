@@ -4,12 +4,6 @@ export interface Translation {
   effect: string;
 }
 
-// 样例仅保存校对稿，沿用原图的费用、力量、卡号和插画。
-export const example: Translation = {
-  name: "司克帕·贾鹏",
-  traits: "埃鲁巴夫/原罗杰海盗团",
-  effect: "【登场时】我方场上存在被赋予中的咚!!的场合，从咚!!卡组追加最多1张休息状态的咚!!。之后，对方生命区最上方的最多1张卡牌加入其持有者的手牌。\n【攻击时】本回合中，对方最多1张力量不高于6000的角色效果无效。",
-};
 export const empty: Translation = { name: "", traits: "", effect: "" };
 export const defaults = { size: 36, leading: 56, stroke: 8, offset: 0, signature: "", weight: 500 };
 
@@ -26,13 +20,38 @@ export function readTranslation(data: unknown): Translation {
   return { name: name.trim(), traits: traits.trim(), effect: effect.trim() };
 }
 
+export function readVisionResult(value: unknown, strict: boolean) {
+  const text = readTranslation(value);
+  const fields = value as Record<string, unknown>;
+  const original = typeof fields.original === "string" ? fields.original.trim() : "";
+  const code = cardNumber(String(fields.code || ""));
+  const raw = fields.counter;
+  if (strict && (!code || !original || !/[ぁ-ヿ]/.test(original) || raw === undefined))
+    throw new Error("未读到完整日文卡面，请使用清晰原图重试。");
+  if (raw !== undefined && (!Number.isSafeInteger(raw) || Number(raw) < 0 || Number(raw) > 99999))
+    throw new Error("反击值识别异常，请重新翻译。");
+  if (original.length > 2400 || /[ぁ-んァ-ヺ]/.test(text.effect + text.name + text.traits))
+    throw new Error("译文仍有未翻译的日文或原文过长，请重试。");
+  const numbers = (s: string): string[] => s.normalize("NFKC").replace(/(\d),(?=\d{3})/g, "$1").match(/\d+/g) || [];
+  const translated = numbers(text.effect);
+  const sourceEffect = original.split("\n").slice(2).join("");
+  if (strict && sourceEffect.trim() && !text.effect) throw new Error("原文含有效果但译文为空，请重新翻译。");
+  const warning = numbers(sourceEffect).some(n => {
+    const index = translated.indexOf(n);
+    if (index < 0) return true;
+    translated.splice(index, 1);
+    return false;
+  }) || (!!sourceEffect && translated.length > 0);
+  return { code, original, text, counter: raw === undefined ? undefined : Number(raw), warning };
+}
+
 export type Word = { text: string; badge: boolean; width: number };
 export function wrapEffect(text: string, max: number, measure: (text: string, badge: boolean) => number) {
   const lines: Word[][] = [];
   for (const paragraph of text.trim().split(/\r?\n/)) {
     let line: Word[] = [], used = 0;
     // 标签、数字、咚!! 作为整体换行，避免把标点留在下一行行首。
-    for (const part of paragraph.match(/【[^】\n]+】|咚[!！]{2}|[+-]?\d+|[a-zA-Z]+|./gu) || []) {
+    for (const part of paragraph.match(/【[^】\n]+】|咚[!！]{2}|(?:最多|至少)\d+张|[+-]?\d+|[a-zA-Z]+|./gu) || []) {
       const badge = part.startsWith("【") && part.endsWith("】");
       const word = badge ? part.slice(1, -1) : part;
       const width = measure(word, badge);

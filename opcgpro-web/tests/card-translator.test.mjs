@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardNumber, example, readTranslation, wrapEffect } from "../src/app/card-translator/model.ts";
+import { cardNumber, readTranslation, readVisionResult, wrapEffect } from "../src/app/card-translator/model.ts";
+
+const example = { name: "测试角色", traits: "测试特征", effect: "【登场时】追加1张咚!!。\n【攻击时】咚!!卡组有咚!!的场合，力量为6000。" };
 
 test("卡图文件名与手动输入均规范为卡号，不把普通流水号当作卡号", () => {
   for (const input of ["ＥＢ０６－０３６", "日文_eb06-036_01.jpg", "EB06036", "EB06.036", "EB06_036"])
@@ -30,4 +32,17 @@ test("样例的两个时点分别生成标签，数字和咚!! 不会拆行，�
 test("行首禁则保留中文句号以及用户主动分段", () => {
   const rows = wrapEffect("本回合中。\n\n【登场时】无效。", 4, () => 1);
   assert.deepEqual(rows.map(row => row.map(w => w.text).join("")), ["本回合", "中。", "", "登场时无效。"]);
+});
+
+test("视觉结果区分反击与效果数值，识别错误提示复核，不猜测或补写缺失卡文", () => {
+  const input = { code: "OP19-032", name: "测试角色", traits: "东海", original: "テスト\n東の海\nパワー1000のキャラ1枚まで", effect: "最多1张力量为1000的角色", counter: 2000 };
+  const result = readVisionResult(input, true);
+  assert.equal(result.counter, 2000);
+  assert.equal(result.warning, false);
+  assert.equal(readVisionResult({ ...input, effect: "最多1张力量为2000的角色" }, true).warning, true);
+  assert.equal(readVisionResult({ ...input, effect: "最多1张力量为1000的角色，再抽1张牌" }, true).warning, true);
+  for (const missing of [{ code: "" }, { original: "" }, { counter: -1 }, { counter: true }, { effect: "" }, { effect: "キャラ" }])
+    assert.throws(() => readVisionResult({ ...input, ...missing }, true));
+  assert.equal(readVisionResult(example, false).counter, undefined);
+  assert.deepEqual(wrapEffect("登场最多1张", 4, w => w.length).map(row => row.map(w => w.text).join("")), ["登场", "最多1张"]);
 });

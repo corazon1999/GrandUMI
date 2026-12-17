@@ -11,6 +11,7 @@ export async function prepareFonts(text: Translation, layout: Layout) {
 }
 
 function badgeColor(word: string) {
+  if (word === "启动主要") return "#0078a8";
   if (/每回合|每轮/.test(word)) return "#b42c52";
   if (/咚|主要|反击|触发/.test(word)) return "#cf6828";
   if (/速攻|阻挡|双重|贯通|放逐/.test(word)) return "#bc3832";
@@ -26,6 +27,7 @@ export function renderCard(canvas: HTMLCanvasElement, background: HTMLCanvasElem
   text: Translation, layout: Layout, counter: boolean) {
   const ctx = canvas.getContext("2d")!;
   ctx.save();
+  ctx.clearRect(0, 0, WIDTH, HEIGHT);
   ctx.drawImage(background, 0, 0);
   ctx.lineJoin = "round";
   ctx.textBaseline = "alphabetic";

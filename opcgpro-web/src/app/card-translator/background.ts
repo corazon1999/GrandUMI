@@ -30,7 +30,7 @@ export function detectPlate(image: CanvasImageSource) {
   return best > 2800 ? top : 589;
 }
 
-// 用积分图从邻域的干净像素恢复底色。先排除黑字、白边、注音和色块，再向外扩展两像素去掉压缩残影。
+// 以黑字、注音和标签底色为起点覆盖四周的白边，不把浅色衣服或高光当成白色描边。
 function repairPlate(ctx: CanvasRenderingContext2D, top: number) {
   const w = 600, h = 794 - top - 4;
   const patch = ctx.getImageData(47, top + 4, w, h);
@@ -38,11 +38,10 @@ function repairPlate(ctx: CanvasRenderingContext2D, top: number) {
   const mask = new Uint8Array(w * h);
   for (let i = 0; i < mask.length; i++) {
     const r = p[i * 4], g = p[i * 4 + 1], b = p[i * 4 + 2];
-    if (Math.min(r, g, b) >= 140 && Math.max(r, g, b) < 231 && Math.max(r,g,b) - Math.min(r,g,b) < 53)
-      continue;
+    if (r + g + b >= 375 && Math.max(r,g,b) - Math.min(r,g,b) < 72) continue;
     const x = i % w, y = Math.floor(i / w);
-    for (let j = Math.max(0, y - 2); j <= Math.min(h - 1, y + 2); j++)
-      mask.fill(1, j * w + Math.max(0, x - 2), j * w + Math.min(w, x + 3));
+    for (let j = Math.max(0, y - 4); j <= Math.min(h - 1, y + 4); j++)
+      mask.fill(1, j * w + Math.max(0, x - 4), j * w + Math.min(w, x + 5));
   }
   const stride = w + 1;
   const sum = new Int32Array(stride * (h + 1) * 4);
@@ -81,6 +80,7 @@ function repairPlate(ctx: CanvasRenderingContext2D, top: number) {
     }
   }
   ctx.putImageData(patch, 47, top + 4);
+  return Math.ceil((mask.lastIndexOf(1) + 1) / w);
 }
 
 // 沿每列从上下边缘插值，保留卡名栏的横向渐变和特征栏的凹槽。
@@ -111,7 +111,7 @@ export function makeBackground(image: CanvasImageSource, top: number, counter: b
   const surface = createCanvas(W, H);
   const raw = surface.getContext("2d", { willReadFrequently: true })!;
   raw.drawImage(image, 0, 0, W, H);
-  repairPlate(raw, top);
+  const repairedHeight = repairPlate(raw, top);
   clearStrip(raw, 57, 840, 580, 52);
   clearStrip(raw, 164, 900, 365, 25);
   if (counter) {
@@ -121,7 +121,7 @@ export function makeBackground(image: CanvasImageSource, top: number, counter: b
   ctx.save();
   ctx.scale(WIDTH / W, scale);
   ctx.beginPath();
-  ctx.roundRect(47, top + 4, 600, 790 - top, 5);
+  if (repairedHeight) ctx.roundRect(47, top + 4, 600, repairedHeight, 5);
   ctx.rect(57, 840, 580, 52);
   ctx.rect(164, 900, 365, 25);
   if (counter) ctx.rect(32, 434, 23, 89);

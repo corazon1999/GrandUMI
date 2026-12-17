@@ -40,6 +40,13 @@
 .page .primary,.export button,.item button[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .export button,.item button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
 .page .primary:not(:disabled):hover,.export button:not(:disabled):hover { background: var(--brand-fill); color: white; }
+.page .vision { color: white; background: var(--brand-fill); border-color: var(--brand-fill); }
+.reader { display: grid; gap: 7px; }
+.reader small { line-height: 1.6; }
+.original { font-size: 13px; background: var(--wash); border-radius: 8px; padding: 9px 12px; }
+.original summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.original p { margin-top: 8px; white-space: pre-line; }
+.pending { position: absolute; left: 50%; top: 72%; transform: translate(-50%, -50%); background: #201631d9; padding: 7px 13px; color: white; border-radius: 20px; font-size: 13px; white-space: nowrap; }
 .workspace { display: grid; grid-template-columns: minmax(0,1fr) clamp(335px,28%,400px); gap: clamp(16px,1.7vw,28px); align-items: start; }
 .comparison {
   border: 1px solid var(--rule);
@@ -66,7 +73,7 @@
 .tabs { display: flex; border-bottom: 1px solid var(--rule); padding: 0 10px; }
 .tabs button { border: none; border-radius: 0; color: var(--muted-ink); flex: 1; min-height: 54px; padding: 0; border-bottom: 3px solid transparent; }
 .tabs button[aria-pressed=true] { border-color: var(--brand); color: var(--brand); font-weight: 800; }
-.form { padding: 20px; display: grid; gap: 15px; min-width: 0; }
+.form { padding: 16px 20px; display: grid; gap: 12px; min-width: 0; }
 .form h2 { font-size: 17px; font-weight: 700; }
 .form p { font-size: 13px; color: var(--muted-ink); line-height: 1.7; }
 .form label { font-size: 13px; font-weight: 650; display: block; }
