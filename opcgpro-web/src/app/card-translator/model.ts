@@ -5,7 +5,15 @@ export interface Translation {
 }
 
 export const empty: Translation = { name: "", traits: "", effect: "" };
-export const defaults = { size: 36, leading: 56, stroke: 8, offset: 0, signature: "", weight: 500 };
+export const defaults = { size: 36, leading: 56, stroke: 8, offset: 0, signature: "", weight: 500,
+  nameSize: 62, traitsSize: 32, tracking: 2 };
+
+export function counterNumber(value: string) {
+  const digits = value.normalize("NFKC").trim().replace(/^\+/, "");
+  if (!digits || /^0+$/.test(digits)) return undefined;
+  if (!/^\d{1,5}$/.test(digits)) throw new Error("反击值请输入 1 到 99999 的整数，留空沿用原图。");
+  return Number(digits);
+}
 
 export function cardNumber(input: string) {
   const match = input.normalize("NFKC").toUpperCase().match(/(?:^|[^A-Z0-9])((?:OP|EB|ST|PRB)\d{2}|P)[-_.·\s]?(\d{3})(?!\d)/);
@@ -56,10 +64,19 @@ export function wrapEffect(text: string, max: number, measure: (text: string, ba
       const word = badge ? part.slice(1, -1) : part;
       const width = measure(word, badge);
       if (line.length && used + width > max) {
-        const carry = line.length > 1 && /^[，。！？、：；）》」】]/.test(part) ? line.pop() : undefined;
+        const carry = [];
+        let nextWidth = width;
+        // 左引号不留在行尾，连着的右引号和句号一起挪到下一行。
+        while (line.length > 1) {
+          const last = line[line.length - 1];
+          if (last.width + nextWidth > max ||
+              (!/^[，。！？、：；）》」』】]/.test(carry[0]?.text || part) && !/^[（《「『]$/.test(last.text))) break;
+          carry.unshift(line.pop()!);
+          nextWidth += last.width;
+        }
         lines.push(line);
-        line = carry ? [carry] : [];
-        used = carry?.width || 0;
+        line = carry;
+        used = nextWidth - width;
       }
       line.push({ text: word, badge, width });
       used += width;

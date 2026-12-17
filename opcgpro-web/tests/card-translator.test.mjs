@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardNumber, readTranslation, readVisionResult, wrapEffect } from "../src/app/card-translator/model.ts";
+import { cardNumber, counterNumber, readTranslation, readVisionResult, wrapEffect } from "../src/app/card-translator/model.ts";
 
 const example = { name: "测试角色", traits: "测试特征", effect: "【登场时】追加1张咚!!。\n【攻击时】咚!!卡组有咚!!的场合，力量为6000。" };
 
@@ -32,6 +32,18 @@ test("样例的两个时点分别生成标签，数字和咚!! 不会拆行，�
 test("行首禁则保留中文句号以及用户主动分段", () => {
   const rows = wrapEffect("本回合中。\n\n【登场时】无效。", 4, () => 1);
   assert.deepEqual(rows.map(row => row.map(w => w.text).join("")), ["本回合", "中。", "", "登场时无效。"]);
+});
+
+test("手填反击值兼容加号、全角数字和空值，拒绝非法数值", () => {
+  for (const input of ["+2000", " ２０００ ", "＋２０００"]) assert.equal(counterNumber(input), 2000);
+  for (const input of ["", "0", "  "]) assert.equal(counterNumber(input), undefined);
+  for (const input of ["-1", "一千", "1.2", "100000", "2e3"]) assert.throws(() => counterNumber(input), /反击值/);
+});
+
+test("手工录入的引号、句号和关键词标签不会在换行时丢失", () => {
+  const lines = input => wrapEffect(input, 4, () => 1).map(row => row.map(w => w.text).join(""));
+  assert.deepEqual(lines("登场卡「路飞」。"), ["登场卡", "「路", "飞」。"]);
+  assert.deepEqual(lines("【攻击时】使其「无效」。"), ["攻击时使其", "「无", "效」。"]);
 });
 
 test("视觉结果区分反击与效果数值，识别错误提示复核，不猜测或补写缺失卡文", () => {

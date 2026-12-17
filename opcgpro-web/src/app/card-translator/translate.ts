@@ -1,7 +1,7 @@
 import { UI_BASE_PATH } from "@/lib/uiRelease";
 import { cardNumber, empty, readTranslation, readVisionResult, type Translation } from "./model";
 import { visionPrompt } from "./vision";
-import { detectPlate, createCanvas } from "./background";
+import { detectPlate, detectCounter, createCanvas } from "./background";
 import { recognizeNumber } from "./recognition";
 
 export interface Draft {
@@ -9,8 +9,10 @@ export interface Draft {
   file: string;
   code: string;
   text: Translation;
+  hasCounter: boolean;
   counter: boolean;
   top: number;
+  margin: number;
   note: string;
   review: boolean;
   original?: string;
@@ -21,40 +23,47 @@ const cacheKey = (code: string) => "grandumi:card-translation:1:" + code;
 export function saveTranslation(draft: Draft) {
   if (!cardNumber(draft.code) || !draft.text.name.trim()) throw new Error("请先补全卡号和卡名。");
   try {
-    localStorage.setItem(cacheKey(cardNumber(draft.code)), JSON.stringify({ ...draft.text, counter: draft.counter }));
+    localStorage.setItem(cacheKey(cardNumber(draft.code)), JSON.stringify({ ...draft.text, counter: draft.counter, counterValue: draft.counterValue }));
   } catch { throw new Error("本机存储不可用，请直接导出图片。"); }
 }
 
-async function lookup(code: string, preferSaved: boolean): Promise<Pick<Draft, "text" | "note" | "review"> & { counter?: boolean }> {
-  if (!code) return { text: empty, note: "未识别到卡号，请输入卡号查库或使用图片翻译。", review: true };
-  if (preferSaved) {
-    try {
-      const saved = localStorage.getItem(cacheKey(code));
-      if (saved) {
-        const entry = JSON.parse(saved);
-        return { text: readTranslation(entry), counter: entry.counter === true, note: "已载入本机校对稿", review: false };
-      }
-    } catch { /* 本机缓存不可用时继续查卡库。 */ }
-  }
+export function restoreTranslation(value: string) {
+  const code = cardNumber(value);
+  if (!code) throw new Error("请先输入完整卡号，如 EB06-036。");
+  let saved;
+  try { saved = localStorage.getItem(cacheKey(code)); }
+  catch { throw new Error("无法读取本机存储，请检查浏览器设置。"); }
+  if (!saved) throw new Error("本机没有保存此卡号的译稿。");
   try {
-    const response = await fetch(UI_BASE_PATH + "/api/card-reference?lang=zh-CN&kind=text&number=" + encodeURIComponent(code),
-      { signal: AbortSignal.timeout(9000) });
-    if (response.status === 400) return { text: empty, note: "卡库暂未收录，请使用图片翻译或手动输入。", review: true };
-    if (!response.ok) throw new Error();
-    const data = await response.json();
-    const effect = [data.effect, data.trigger && "【触发】" + data.trigger].filter(Boolean).join("\n");
-    const text = readTranslation({ ...data, effect, traits: data.traits.replace(/[,，]/g, "/") });
-    const review = data.type !== "角色" || !!data.trigger;
-    return { text, counter: !!data.counter && data.type === "角色", note: review ? "已载入卡文，当前模板仅适配无触发栏的标准角色卡。" : "已匹配 GrandUMI 中文卡库", review };
-  } catch { return { text: empty, note: "暂时无法读取卡库，请重试或手动编辑。", review: true }; }
+    const data = JSON.parse(saved);
+    const text = readTranslation(data);
+    const n = data.counterValue;
+    const counterValue = Number.isSafeInteger(n) && n > 0 && n <= 99999 ? n : undefined;
+    return { code, text, counterValue, counter: !!counterValue || data.counter === true,
+      note: "已载入本机校对稿", review: false, original: undefined };
+  } catch { throw new Error("本机译稿格式有误，已保留当前内容。"); }
 }
 
 export async function reloadText(value: string) {
   const code = cardNumber(value);
   if (!code) throw new Error("请输入完整卡号，如 EB06-036。");
-  const result = await lookup(code, false);
-  if (!result.text.name) throw new Error(result.note);
-  return { counter: false, ...result, code, original: undefined, counterValue: undefined };
+  try {
+    const response = await fetch(UI_BASE_PATH + "/api/card-reference?lang=zh-CN&kind=text&number=" + encodeURIComponent(code),
+      { signal: AbortSignal.timeout(9000) });
+    if (response.status === 400) throw new Error("卡库暂未收录，请直接填写译文。");
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    const effect = [data.effect, data.trigger && "【触发】" + data.trigger].filter(Boolean).join("\n");
+    const text = readTranslation({ ...data, effect, traits: data.traits.replace(/[,，]/g, "/") });
+    const review = data.type !== "角色" || !!data.trigger;
+    const n = Number(data.counter);
+    const counterValue = !review && Number.isSafeInteger(n) && n > 0 && n <= 99999 ? n : undefined;
+    return { text, code, original: undefined, counterValue, counter: !!counterValue,
+      note: review ? "已载入卡文，当前模板仅适配无触发栏的标准角色卡。" : "已匹配 GrandUMI 中文卡库", review };
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("卡库暂未收录")) throw error;
+    throw new Error("暂时无法读取卡库，请重试或手动编辑。");
+  }
 }
 
 export async function loadCard(file?: File, fromImage = false): Promise<Draft> {
@@ -72,17 +81,15 @@ export async function loadCard(file?: File, fromImage = false): Promise<Draft> {
     throw new Error("请使用不超过 1600 万像素的竖版完整卡图，去除截图四周的留白。");
   const detected = recognizeNumber(source);
   const fromName = file ? cardNumber(file.name) : "";
-  const code = fromName || detected;
-  if (fromImage || !file) return {
-    source, file: file?.name || "", code: detected, top: detectPlate(source), counter: false,
-    text: empty, note: "等待从原图识别日文和翻译。", review: false,
+  const code = fromImage ? detected : fromName || detected;
+  const hasCounter = detectCounter(source);
+  const mismatch = !fromImage && !!fromName && !!detected && fromName !== detected;
+  return {
+    source, file: file?.name || "", code, top: detectPlate(source), margin: 5, hasCounter, counter: hasCounter,
+    text: empty, review: mismatch,
+    note: mismatch ? "图上疑似 " + detected + "，请核对文件名中的卡号。" :
+      hasCounter ? "已汉化反击栏，留空可保留原图数值。" : "已清除原文，请填写中文卡名和卡文。",
   };
-  const result = await lookup(code, !!file);
-  if (fromName && detected && fromName !== detected) {
-    result.note = "图上疑似 " + detected + "，已按文件名查找，请核对。";
-    result.review = true;
-  }
-  return { source, file: file?.name || "", code, top: detectPlate(source), counter: false, ...result };
 }
 
 export interface VisionConfig { provider: "codex" | "custom"; endpoint: string; model: string; key: string }
@@ -139,6 +146,6 @@ export async function visionTranslate(draft: Draft, config: VisionConfig, signal
   const mismatch = draft.code && code && draft.code !== code;
   const note = warning ? "原文与译文的数字可能不符，请核对。" : mismatch ? "卡号与初次识别不符，请核对原图。" :
     (codex ? "Codex" : "视觉模型") + " 已从原图翻译" + (counter ? " · 反击 +" + counter : "");
-  return { code: code || draft.code, text, original, counterValue: counter,
+  return { code: code || draft.code, text, original, counterValue: counter || undefined,
     counter: counter === undefined ? draft.counter : counter > 0, note, review: !!mismatch || warning };
 }

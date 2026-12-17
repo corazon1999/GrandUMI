@@ -1,12 +1,13 @@
 import { defaults, wrapEffect, type Translation } from "./model";
 import { WIDTH, HEIGHT } from "./background";
+import type { Draft } from "./translate";
 
 const family = '"Noto Sans SC", "Microsoft YaHei", sans-serif';
 const font = (weight: number, size: number) => weight + " " + size + "px " + family;
 
 type Layout = typeof defaults;
 export async function prepareFonts(text: Translation, layout: Layout) {
-  const jobs = [[layout.weight, text.effect], [700, text.name], [500, text.traits + layout.signature]] as const;
+  const jobs = [[layout.weight, text.effect], [700, text.name + "反击"], [500, text.traits + layout.signature]] as const;
   await Promise.allSettled(jobs.map(([weight, s]) => document.fonts.load(font(weight, 36), s)));
 }
 
@@ -23,8 +24,48 @@ function centered(ctx: CanvasRenderingContext2D, value: string, y: number, max: 
   ctx.fillText(value, WIDTH / 2 - Math.min(max, m.width) / 2, y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, max);
 }
 
-export function renderCard(canvas: HTMLCanvasElement, background: HTMLCanvasElement, top: number,
-  text: Translation, layout: Layout, counter: boolean) {
+function drawCounter(ctx: CanvasRenderingContext2D, hasCounter: boolean, value?: number) {
+  ctx.save();
+  if (!hasCounter) {
+    // 原图没有反击栏时，仅在手动填写数值后加上整栏。
+    ctx.fillStyle = "#242126";
+    ctx.beginPath();
+    ctx.moveTo(46, 522);
+    ctx.lineTo(107, 578);
+    ctx.lineTo(107, 948);
+    ctx.lineTo(52, 995);
+    ctx.lineTo(46, 980);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ffe572";
+    ctx.beginPath();
+    ctx.moveTo(55, 897);
+    ctx.lineTo(79, 901);
+    ctx.lineTo(74, 913);
+    ctx.lineTo(97, 924);
+    ctx.lineTo(67, 918);
+    ctx.lineTo(72, 907);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "white";
+  ctx.strokeStyle = "#18171aa8";
+  ctx.lineWidth = 4;
+  ctx.font = font(700, 32);
+  ctx.strokeText("反击", -817, 87);
+  ctx.fillText("反击", -817, 87);
+  if (value) {
+    ctx.font = "700 50px Arial, sans-serif";
+    ctx.strokeText("+" + value, -661, 93, 142);
+    ctx.fillText("+" + value, -661, 93, 142);
+  }
+  ctx.restore();
+}
+
+export function renderCard(canvas: HTMLCanvasElement, background: HTMLCanvasElement, draft: Draft, layout: Layout) {
+  const { top, text, counter, hasCounter, counterValue } = draft;
   const ctx = canvas.getContext("2d")!;
   ctx.save();
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -38,7 +79,7 @@ export function renderCard(canvas: HTMLCanvasElement, background: HTMLCanvasElem
     ctx.font = font(layout.weight, size);
     return wrapEffect(text.effect, max, (word, badge) => {
       const width = ctx.measureText(word).width;
-      return badge ? width + size * .68 : width + size * .073;
+      return badge ? width + size * .68 : width + layout.tracking * size / 36;
     });
   };
   let rows = typeset();
@@ -88,18 +129,11 @@ export function renderCard(canvas: HTMLCanvasElement, background: HTMLCanvasElem
   }
   ctx.restore();
   ctx.fillStyle = "white";
-  ctx.font = '700 62px Arial, ' + family;
+  ctx.font = '700 ' + layout.nameSize + 'px Arial, ' + family;
   centered(ctx, text.name, 1480, 953);
-  ctx.font = font(500, 32);
+  ctx.font = font(500, layout.traitsSize);
   centered(ctx, text.traits, 1565, 587);
-  if (counter) {
-    ctx.save();
-    ctx.translate(86, 862);
-    ctx.rotate(-Math.PI / 2);
-    ctx.font = font(700, 32);
-    ctx.fillText("反击", 0, 0);
-    ctx.restore();
-  }
+  if (counter && (hasCounter || counterValue)) drawCounter(ctx, hasCounter, counterValue);
   if (layout.signature.trim()) {
     ctx.translate(1169, 880);
     ctx.rotate(-Math.PI / 2);

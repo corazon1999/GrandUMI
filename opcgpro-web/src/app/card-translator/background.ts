@@ -30,8 +30,26 @@ export function detectPlate(image: CanvasImageSource) {
   return best > 2800 ? top : 589;
 }
 
+// 标准反击栏有两段白字和黄色闪电。只检测栏位，默认保留卡面印刷的数值。
+export function detectCounter(image: CanvasImageSource) {
+  const ctx = createCanvas(28, 205).getContext("2d")!;
+  ctx.drawImage(image, -30, -340, W, H);
+  const data = ctx.getImageData(0, 0, 28, 205).data;
+  let digits = 0, label = 0, flash = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const y = Math.floor(i / (28 * 4));
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    if (Math.min(r, g, b) > 215) {
+      if (y < 90) digits++;
+      if (y >= 96 && y < 182) label++;
+    }
+    if (y >= 182 && r > 188 && g > 160 && b + 54 < g) flash++;
+  }
+  return digits > 150 && label > 70 && flash >= 10;
+}
+
 // 以黑字、注音和标签底色为起点覆盖四周的白边，不把浅色衣服或高光当成白色描边。
-function repairPlate(ctx: CanvasRenderingContext2D, top: number) {
+function repairPlate(ctx: CanvasRenderingContext2D, top: number, margin: number) {
   const w = 600, h = 794 - top - 4;
   const patch = ctx.getImageData(47, top + 4, w, h);
   const p = patch.data;
@@ -40,8 +58,8 @@ function repairPlate(ctx: CanvasRenderingContext2D, top: number) {
     const r = p[i * 4], g = p[i * 4 + 1], b = p[i * 4 + 2];
     if (r + g + b >= 375 && Math.max(r,g,b) - Math.min(r,g,b) < 72) continue;
     const x = i % w, y = Math.floor(i / w);
-    for (let j = Math.max(0, y - 4); j <= Math.min(h - 1, y + 4); j++)
-      mask.fill(1, j * w + Math.max(0, x - 4), j * w + Math.min(w, x + 5));
+    for (let j = Math.max(0, y - margin); j <= Math.min(h - 1, y + margin); j++)
+      mask.fill(1, j * w + Math.max(0, x - margin), j * w + Math.min(w, x + margin + 1));
   }
   const stride = w + 1;
   const sum = new Int32Array(stride * (h + 1) * 4);
@@ -66,19 +84,41 @@ function repairPlate(ctx: CanvasRenderingContext2D, top: number) {
       break;
     }
   }
-  // 只对补过的部分做一次柔化，不模糊原来的插画和边缘。
-  const restored = patch.data.slice();
-  for (let i = 0; i < mask.length; i++) {
-    if (!mask[i]) continue;
-    const x = i % w, y = Math.floor(i / w);
-    if (x < 3 || x >= w - 3 || y < 3 || y >= h - 3) continue;
-    for (let c = 0; c < 3; c++) {
-      let total = 0;
-      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++)
-        total += restored[(i + dy * w + dx) * 4 + c];
-      p[i * 4 + c] = total / 49;
+  // 沿列找到字行上下最近的干净像素，顺着衣服、手臂等轮廓补色。
+  for (let x = 0; x < w; x++) {
+    for (let y = 1; y < h; y++) {
+      if (!mask[y * w + x] || mask[(y - 1) * w + x]) continue;
+      const first = y - 1;
+      while (y < h && mask[y * w + x]) y++;
+      if (y === h || y - first > 48) continue;
+      const start = (first * w + x) * 4, end = (y * w + x) * 4;
+      for (let row = first + 1; row < y; row++) {
+        const t = (row - first) / (y - first);
+        for (let c = 0; c < 3; c++) {
+          const i = (row * w + x) * 4 + c;
+          p[i] = p[i] * .35 + (p[start+c] * (1-t) + p[end+c] * t) * .65;
+        }
+      }
     }
   }
+  // 从大到小平滑填补区，跨过原字的密集笔画，最后向原画边缘收敛。
+  const pixels = new Uint32Array(mask.length);
+  let count = 0;
+  for (let i = 0; i < mask.length; i++) if (mask[i]) pixels[count++] = i * 4;
+  const copy = p.slice();
+  for (const step of [5, 4, 3, 2, 2, 1, 1, 1]) {
+    copy.set(p);
+    for (let j = 0; j < count; j++) {
+      const i = pixels[j], x = (i / 4) % w;
+      const l = x < step ? i : i - step * 4, r = x + step >= w ? i : i + step * 4;
+      const t = i < w * step * 4 ? i : i - w * step * 4;
+      const b = i + w * step * 4 >= p.length ? i : i + w * step * 4;
+      for (let c = 0; c < 3; c++)
+        p[i+c] = (copy[i+c] * 2 + copy[l+c] + copy[r+c] + copy[t+c] + copy[b+c]) / 6;
+    }
+  }
+  // 高清原图只叠加修补的笔画，其他像素不经过低分辨率画布。
+  for (let i = 0; i < mask.length; i++) if (!mask[i]) p[i * 4 + 3] = 0;
   ctx.putImageData(patch, 47, top + 4);
   return Math.ceil((mask.lastIndexOf(1) + 1) / w);
 }
@@ -87,14 +127,15 @@ function repairPlate(ctx: CanvasRenderingContext2D, top: number) {
 function clearStrip(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   const patch = ctx.getImageData(x, y, w, h);
   const p = patch.data;
-  const edge = (i: number) => {
+  const edge = (i: number, col: number) => {
     let value = 0;
-    for (let k = -4; k <= 4; k++) value += p[i + 4 * k] ?? p[i];
-    return value / 9;
+    const from = Math.max(-4, -col), to = Math.min(4, w - col - 1);
+    for (let k = from; k <= to; k++) value += p[i + 4 * k];
+    return value / (to - from + 1);
   };
   for (let col = 0; col < w; col++) for (let c = 0; c < 3; c++) {
     const start = 4 * col + c, end = start + (h - 1) * w * 4;
-    const upper = edge(start), lower = edge(end);
+    const upper = edge(start, col), lower = edge(end, col);
     for (let row = 1; row < h - 1; row++) {
       const t = row / (h - 1);
       p[start + row * w * 4] = upper * (1 - t) + lower * t;
@@ -103,7 +144,7 @@ function clearStrip(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
   ctx.putImageData(patch, x, y);
 }
 
-export function makeBackground(image: CanvasImageSource, top: number, counter: boolean) {
+export function makeBackground(image: CanvasImageSource, top: number, counter: boolean, replaceValue: boolean, margin: number) {
   const canvas = createCanvas();
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
@@ -111,21 +152,20 @@ export function makeBackground(image: CanvasImageSource, top: number, counter: b
   const surface = createCanvas(W, H);
   const raw = surface.getContext("2d", { willReadFrequently: true })!;
   raw.drawImage(image, 0, 0, W, H);
-  const repairedHeight = repairPlate(raw, top);
+  const repairedHeight = repairPlate(raw, top, margin);
   clearStrip(raw, 57, 840, 580, 52);
   clearStrip(raw, 164, 900, 365, 25);
-  if (counter) {
-    // 横向采样反击栏左侧的卡色，只替换片假名，保留闪电和原有反击值。
-    raw.drawImage(surface, 31, 434, 2, 89, 32, 434, 23, 89);
-  }
+  const counterTop = replaceValue ? 342 : 434;
+  if (counter) raw.drawImage(surface, 29, counterTop, 2, 523 - counterTop, 31, counterTop, 28, 523 - counterTop);
   ctx.save();
   ctx.scale(WIDTH / W, scale);
   ctx.beginPath();
   if (repairedHeight) ctx.roundRect(47, top + 4, 600, repairedHeight, 5);
   ctx.rect(57, 840, 580, 52);
   ctx.rect(164, 900, 365, 25);
-  if (counter) ctx.rect(32, 434, 23, 89);
+  if (counter) ctx.rect(31, counterTop, 28, 523 - counterTop);
   ctx.clip();
+  ctx.imageSmoothingQuality = "low";
   ctx.drawImage(surface, 0, 0);
   ctx.restore();
   return canvas;

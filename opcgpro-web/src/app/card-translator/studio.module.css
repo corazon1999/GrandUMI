@@ -40,13 +40,12 @@
 .page .primary,.export button,.item button[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .export button,.item button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
 .page .primary:not(:disabled):hover,.export button:not(:disabled):hover { background: var(--brand-fill); color: white; }
-.page .vision { color: white; background: var(--brand-fill); border-color: var(--brand-fill); }
+.page .importButton,.page .vision { color: white; background: var(--brand-fill); border-color: var(--brand-fill); }
 .reader { display: grid; gap: 7px; }
 .reader small { line-height: 1.6; }
 .original { font-size: 13px; background: var(--wash); border-radius: 8px; padding: 9px 12px; }
 .original summary { cursor: pointer; color: var(--brand); font-weight: 600; }
 .original p { margin-top: 8px; white-space: pre-line; }
-.pending { position: absolute; left: 50%; top: 72%; transform: translate(-50%, -50%); background: #201631d9; padding: 7px 13px; color: white; border-radius: 20px; font-size: 13px; white-space: nowrap; }
 .workspace { display: grid; grid-template-columns: minmax(0,1fr) clamp(335px,28%,400px); gap: clamp(16px,1.7vw,28px); align-items: start; }
 .comparison {
   border: 1px solid var(--rule);
@@ -92,11 +91,19 @@
 }
 .form input[type=range] { width: 100%; display: block; margin-top: 8px; }
 .form textarea { font-size: 15px; line-height: 1.7; min-height: 128px; resize: vertical; }
+.names { display: grid; grid-template-columns: minmax(0,1fr) 105px; gap: 10px; }
+.keywords { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin: 8px 0; }
+.sliders { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 24px; }
+.sliders .slider:nth-child(3) { grid-column: 1 / -1; }
+.keywords button { min-height: 28px; padding: 3px 9px; font-size: 12px; border: 1px solid var(--rule); color: var(--ink); border-radius: 6px; }
+.effects textarea { margin-top: 0; }
+.form :is(input,textarea):focus { background: var(--paper); }
 .inline button { flex-shrink: 0; padding: 0 11px; font-size: 13px; }
 .inline { align-items: center; }
 .form .inline input:not([type=range]) { margin: 0; font-weight: 600; letter-spacing: .04em; }
-.form form .inline { margin-top: 6px; }
-.slider output { float: right; color: var(--brand); }
+.form form .inline { margin-top: 6px; gap: 6px; }
+.form form .inline button { padding-inline: 8px; gap: 4px; }
+.slider span { float: right; color: var(--brand); }
 .note,.warning,.status { font-size: 13px; line-height: 1.55; gap: 6px; }
 .note { color: var(--brand); }
 .warning,.status { background: var(--brand-tint); margin-bottom: 12px; border-radius: 8px; padding: 9px 12px; }
@@ -106,7 +113,9 @@
 .footer { justify-content: flex-start; margin-top: 14px; font-size: 13px; }
 .footer span { font-weight: 600; overflow-wrap: anywhere; }
 .footer button { min-height: 30px; font-size: 12px; }
-.queue { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 16px; }
+.queue { margin-bottom: 16px; gap: 8px; }
+.queue .primary { margin-left: auto; }
+.queue button { min-height: 34px; font-size: 13px; }
 .item button:last-child { padding: 0 9px; }
 .drag { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; font-size: 25px; font-weight: 700; background: #251639d9; color: white; pointer-events: none; }
 .zoom { margin: auto; max-width: min(1187px,96vw); width: 100%; max-height: 96dvh; background: transparent; cursor: zoom-out; }

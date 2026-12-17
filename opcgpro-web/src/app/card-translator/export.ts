@@ -24,8 +24,8 @@ export async function exportImages(drafts: Draft[], layout: typeof defaults, for
     if (!draft.text.name.trim()) throw new Error(name + " 缺少卡名，请先补全译文。");
     if (!visible) {
       await prepareFonts(draft.text, layout);
-      const bg = makeBackground(draft.source, draft.top, draft.counter);
-      const { overflow } = renderCard(canvas, bg, draft.top, draft.text, layout, draft.counter);
+      const bg = makeBackground(draft.source, draft.top, draft.counter && draft.hasCounter, !!draft.counterValue, draft.margin);
+      const { overflow } = renderCard(canvas, bg, draft, layout);
       if (overflow) throw new Error(name + " 卡文超出效果框，请调整排版。");
     }
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, formats[format], .96));
