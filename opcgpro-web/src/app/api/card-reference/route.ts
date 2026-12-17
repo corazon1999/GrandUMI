@@ -27,5 +27,5 @@ export async function GET(request:Request) {
       return Response.json({...localReading(card,lang),pending:true},{headers:{"Cache-Control":"private, no-store"}});
     }
   }
-  return Response.json(localReading(card,lang),{headers});
+  return Response.json({...localReading(card,lang),traits:card.keyWords,type:card.type,counter:card.counter},{headers});
 }

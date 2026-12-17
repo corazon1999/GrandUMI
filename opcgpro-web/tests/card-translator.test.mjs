@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { cardNumber, example, readTranslation, wrapEffect } from "../src/app/card-translator/model.ts";
+
+test("卡图文件名与手动输入均规范为卡号，不把普通流水号当作卡号", () => {
+  for (const input of ["ＥＢ０６－０３６", "日文_eb06-036_01.jpg", "EB06036", "EB06.036", "EB06_036"])
+    assert.equal(cardNumber(input), "EB06-036");
+  assert.equal(cardNumber("ST01-017"), "ST01-017");
+  assert.equal(cardNumber("P-123.jpg"), "P-123");
+  assert.equal(cardNumber("PRB01-001"), "PRB01-001");
+  for (const input of ["EB06-0361", "006-777", "ABC12-100", "EB06", "示例卡图.jpg"]) assert.equal(cardNumber(input), "");
+});
+
+test("模型或本机数据缺字段、字段类型错误或超长时拒绝覆盖，允许无效果角色", () => {
+  for (const value of [null, {}, { ...example, name: " " }, { ...example, traits: 123 }, { ...example, effect: "字".repeat(1201) }])
+    assert.throws(() => readTranslation(value), /译文格式/);
+  assert.deepEqual(readTranslation({ name: " 角色 ", traits: "", effect: "", extra: "其他" }), { name: "角色", traits: "", effect: "" });
+});
+
+test("样例的两个时点分别生成标签，数字和咚!! 不会拆行，合并排版仍保留完整卡文", () => {
+  const rows = wrapEffect(example.effect, 24, word => word.length);
+  assert.deepEqual(rows.flat().filter(x => x.badge).map(x => x.text), ["登场时", "攻击时"]);
+  assert.equal(rows.flat().filter(x => x.text === "咚!!").length, 3);
+  assert.ok(rows.flat().some(x => x.text === "6000"));
+  assert.equal(rows.flat().map(w => w.badge ? "【" + w.text + "】" : w.text).join(""), example.effect.replace("\n", ""));
+  assert.ok(rows.every(row => row.reduce((n, w) => n + w.width, 0) <= 24));
+  assert.equal(rows.find(row => row[0]?.text === "攻击时")[0].badge, true);
+});
+
+test("行首禁则保留中文句号以及用户主动分段", () => {
+  const rows = wrapEffect("本回合中。\n\n【登场时】无效。", 4, () => 1);
+  assert.deepEqual(rows.map(row => row.map(w => w.text).join("")), ["本回合", "中。", "", "登场时无效。"]);
+});

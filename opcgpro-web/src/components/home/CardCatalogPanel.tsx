@@ -2,6 +2,7 @@
 
 import { Check, SlidersHorizontal, X } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCardArtVersion, useContentVersion } from "@/hooks/useCardArtVersion";
 import port from "./Campaign.module.css";
@@ -364,6 +365,10 @@ function CardCatalog({ initialQuery = "", initialFilters }: { initialQuery?: str
         </div>
 
         <div className="flex items-center gap-2 @[1024px]:gap-2">
+          <Link href="/card-translator" prefetch={false}
+            className="inline-flex min-h-11 items-center rounded-[8px] bg-white px-3 text-label-md font-bold text-[#241b32] hover:bg-white/90 @[1024px]:min-h-9">
+            卡图翻译
+          </Link>
           <button type="button" className="min-h-11 rounded-[8px] bg-white px-3 text-label-md font-bold text-[#241b32] hover:bg-white/90 @[1024px]:min-h-9"
             onClick={() => {
               const url = new URL(location.href);
