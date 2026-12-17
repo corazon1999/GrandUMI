@@ -10,6 +10,59 @@ public class ReportedCardRegressionTests
 {
     private static CardInstance Card(string number) => new() { Info = CardDatabase.Get(number)! };
 
+    [Theory]
+    [InlineData("ST03-014", EffectTrigger.OnEnterField)]
+    [InlineData("ST03-016", EffectTrigger.EventCounter)]
+    [InlineData("ST03-016", EffectTrigger.OnLifeRevealTrigger)]
+    [InlineData("OP08-042", EffectTrigger.OnAttackDeclare)]
+    [InlineData("OP04-044", EffectTrigger.OnEnterField)]
+    public async Task 三费回手可选双方且检查当前费用(string number, EffectTrigger trigger)
+    {
+        var state = TestScene.New().MyCharacter("OP06-119").OppCharacter("OP01-006")
+            .OppCharacter("OP01-006").Build();
+        var me = state.Players[0];
+        var mine = me.Characters.Single();
+        var opponent = state.Players[1].Characters;
+        mine.CostModThisTurn = 3 - mine.Info.Cost;
+        opponent[0].CostModThisTurn = 3 - opponent[0].Info.Cost;
+        opponent[1].CostModThisTurn = 4 - opponent[1].Info.Cost;
+        var source = Card(number);
+        if (number != "ST03-016") me.Characters.Add(source);
+        if (number == "OP08-042")
+            me.CostArea.Add(new DonCard { State = DonState.Attached, AttachedToCardId = source.Id });
+        var prompts = new MockPromptService();
+        if (number == "OP04-044") prompts.QueueChooseEmpty();
+        prompts.QueueChoose(mine.Id.ToString());
+
+        await EffectRuntime.Resolve(state, 0, source, trigger, prompts);
+        var pick = prompts.ChooseHistory.Last();
+        Assert.Equal("AnyCharacter", pick.kind);
+        Assert.Equal(0, pick.min);
+        Assert.Equal(1, pick.max);
+        Assert.Contains(mine.Id.ToString(), pick.choices);
+        Assert.Contains(opponent[0].Id.ToString(), pick.choices);
+        Assert.DoesNotContain(opponent[1].Id.ToString(), pick.choices);
+        Assert.DoesNotContain(mine, me.Characters);
+        Assert.Contains(mine, me.Hand);
+        Assert.Empty(state.Players[1].Hand);
+    }
+
+    [Fact]
+    public async Task 盖德八费与三费回手分别归还各自持有者()
+    {
+        var state = TestScene.New().MyCharacter("OP04-044").MyCharacter("OP06-119").OppCharacter("OP01-006").Build();
+        var me = state.Players[0];
+        var opp = state.Players[1];
+        var mine = me.Characters[1];
+        var theirs = opp.Characters.Single();
+        mine.CostModThisTurn = 8 - mine.Info.Cost;
+        var prompts = new MockPromptService().QueueChoose(mine.Id.ToString()).QueueChoose(theirs.Id.ToString());
+        await EffectRuntime.Resolve(state, 0, me.Characters[0], EffectTrigger.OnEnterField, prompts);
+        Assert.Contains(mine, me.Hand);
+        Assert.Contains(theirs, opp.Hand);
+        Assert.DoesNotContain(mine.Id.ToString(), prompts.ChooseHistory[1].choices);
+    }
+
     [Fact]
     public void 达兹波涅斯只有登场效果没有生命触发()
     {

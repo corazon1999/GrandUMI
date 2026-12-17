@@ -67,12 +67,12 @@
   },
   "ST03-014": {
     "_name": "马歇尔·D·提奇",
-    "_note": "【登场时】将最多1张费用≤3 的角色放回手牌（近似取对方角色）。",
+    "_note": "【登场时】将双方场上至多1张费用不超过3的角色放回持有者手牌。",
     "triggers": [
       {
         "on": "OnEnterField",
         "then": [
-          { "op": "Choose", "prompt": "OpponentCharacter", "max": 1, "min": 0, "as": "$tgt", "filter": { "originalCostLte": 3 }, "text": "将最多1张费用≤3 的角色放回手牌" },
+          { "op": "Choose", "prompt": "AnyCharacter", "max": 1, "min": 0, "as": "$tgt", "filter": { "currentCostLte": 3 }, "text": "将双方场上至多1张费用不超过3的角色放回持有者手牌" },
           { "op": "BounceToHand", "target": "$tgt" }
         ]
       }
@@ -94,13 +94,13 @@
   },
   "ST03-016": {
     "_name": "压力炮",
-    "_note": "【反击】将最多1张费用≤3 的角色放回手牌；【触发】同。",
+    "_note": "【反击】将双方场上至多1张费用不超过3的角色放回持有者手牌；【触发】同。",
     "counter": [
-      { "op": "Choose", "prompt": "OpponentCharacter", "max": 1, "min": 0, "as": "$tgt", "filter": { "originalCostLte": 3 }, "text": "将最多1张费用≤3 的角色放回手牌" },
+      { "op": "Choose", "prompt": "AnyCharacter", "max": 1, "min": 0, "as": "$tgt", "filter": { "currentCostLte": 3 }, "text": "将双方场上至多1张费用不超过3的角色放回持有者手牌" },
       { "op": "BounceToHand", "target": "$tgt" }
     ],
     "trigger": [
-      { "op": "Choose", "prompt": "OpponentCharacter", "max": 1, "min": 0, "as": "$tgt", "filter": { "originalCostLte": 3 }, "text": "将最多1张费用≤3 的角色放回手牌" },
+      { "op": "Choose", "prompt": "AnyCharacter", "max": 1, "min": 0, "as": "$tgt", "filter": { "currentCostLte": 3 }, "text": "将双方场上至多1张费用不超过3的角色放回持有者手牌" },
       { "op": "BounceToHand", "target": "$tgt" }
     ]
   },
