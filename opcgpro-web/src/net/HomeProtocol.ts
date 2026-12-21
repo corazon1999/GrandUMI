@@ -674,6 +674,7 @@ function handleLogin(msg: MsgLogin) {
       displayName,
       msg.avatar ?? "",
       msg.cardBackId ?? "classic",
+      msg.ownsFlameCardBack === true,
       msg.canChangeDisplayName ?? false,
       msg.selectedDeckName ?? null,
       Array.isArray(msg.championLeaderNumbers) ? msg.championLeaderNumbers : [],
@@ -728,6 +729,7 @@ function applyPlayerData(
   displayName: string,
   avatar: string,
   cardBackId: string,
+  ownsFlameCardBack: boolean,
   canChangeDisplayName: boolean,
   selectedDeckName: string | null,
   championLeaderNumbers: string[],
@@ -739,7 +741,7 @@ function applyPlayerData(
   setSelectedDeckName(selectedDeckName);
 
   const store = useNetStore.getState();
-  store.setProfile(displayName, avatar, cardBackId, canChangeDisplayName);
+  store.setProfile(displayName, avatar, cardBackId, canChangeDisplayName, ownsFlameCardBack);
   store.setChampionTitles(championLeaderNumbers, equippedChampionLeaderNumber);
   const selected = selectedDeckName
     ? decks.find((deck) => deck.name === selectedDeckName)
@@ -775,6 +777,7 @@ function handlePlayerData(msg: MsgPlayerData) {
     msg.displayName,
     msg.avatar ?? "",
     msg.cardBackId ?? current.cardBackId,
+    msg.ownsFlameCardBack ?? current.ownsFlameCardBack,
     msg.canChangeDisplayName ?? current.canChangeDisplayName,
     msg.selectedDeckName ?? null,
     Array.isArray(msg.championLeaderNumbers) ? msg.championLeaderNumbers : [],

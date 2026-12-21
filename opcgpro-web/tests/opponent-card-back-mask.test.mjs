@@ -24,7 +24,7 @@ test("屏蔽偏好以默认关闭的兼容字段统一持久化", async () => {
   assert.match(store, /localStorage\.setItem\(KEY, JSON\.stringify\(/);
 });
 
-test("所有背面牌统一显示经典卡背，正面牌继续展示卡图", async () => {
+test("只有限定卡背启用奖励图片，屏蔽对手或加载失败回退经典卡背", async () => {
   const [cardBacks, cardBack, cardItem] = await Promise.all([
     readSource("../src/lib/cardBacks.ts"),
     readSource("../src/components/ui/CardBack.tsx"),
@@ -33,7 +33,10 @@ test("所有背面牌统一显示经典卡背，正面牌继续展示卡图", as
 
   assert.match(cardBacks, /export const DEFAULT_CARD_BACK_ID = "classic"/);
   assert.match(cardBack, /data-card-back="classic"/);
-  assert.doesNotMatch(cardBack, /useSettingsStore|resolveVisibleCardBackId|normalizeCardBackId/);
+  assert.match(cardBack, /props.cardBackId === FLAME_CARD_BACK_ID/);
+  assert.match(cardBack, /side === "opponent" && state.hideOpponentCardBack/);
+  assert.match(cardBack, /if \(hidden \|\| failed\) return <ClassicBack/);
+  assert.doesNotMatch(cardBack, /cardBackImageSrc|custom-/);
   assert.match(cardItem, /\{showFaceDown \? \(\s*<CardBack cardBackId=\{cardBackId\} side=\{cardBackSide\} \/>/);
   assert.match(cardItem, /\) : \(\s*<>\s*\{!imageFailed \? \(\s*<NextImage/);
 });

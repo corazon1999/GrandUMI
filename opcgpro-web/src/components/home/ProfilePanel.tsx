@@ -15,6 +15,7 @@ import { DailyRatingChart } from "./RankInsights";
 import NextImage from "next/image";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import CardBack from "@/components/ui/CardBack";
+import { DEFAULT_CARD_BACK_ID, FLAME_CARD_BACK_ID, FLAME_CARD_BACK_NAME } from "@/lib/cardBacks";
 import { LeaderChampionBadge } from "@/components/ui/LeaderChampionBadge";
 import { getCard, loadCardSet } from "@/data/CardLoader";
 import { advanceImageFallback, thumbSrc } from "@/lib/sprite";
@@ -80,6 +81,34 @@ function LeaderPortrait({ item, featured = false }: { item: PlayerLeaderStatsIte
         </span>
       )}
     </div>
+  );
+}
+
+function ProfileCardBacks() {
+  const unlocked = useNetStore(state => state.ownsFlameCardBack);
+  const selected = useNetStore(state => state.cardBackId);
+  if (!unlocked) return (
+    <>
+      <h3 className="font-bold text-white">经典卡背</h3>
+      <p className="mt-1 text-xs text-gray-400">手牌、主卡组和生命区统一使用默认卡背。</p>
+      <div className="mt-4"><CardBackPreview /></div>
+    </>
+  );
+  return (
+    <>
+      <h3 className="font-bold">我的卡背</h3>
+      <p className="mt-1 text-xs text-gray-400">已获得地虎杯限定卡背，点选后下局生效。</p>
+      <div className={styles.cardBackChoices}>
+        {[[DEFAULT_CARD_BACK_ID, "经典"], [FLAME_CARD_BACK_ID, FLAME_CARD_BACK_NAME]].map(([id, name]) => (
+          <button key={id} type="button" aria-label={`选用${name}卡背`} aria-pressed={selected === id}
+            disabled={selected === id} onClick={() => HomeRequest.updateCardBack(id)}>
+            <span className={styles.cardBackArt}><CardBack cardBackId={id} decorative /></span>
+            <strong>{name}</strong>
+            <span>{selected === id ? "已选用" : "选用"}</span>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -553,9 +582,7 @@ export default function ProfilePanel({
 
         <div className={styles.accountTools}>
           <article className={styles.panel + " p-4"}>
-            <h3 className="font-bold text-white">经典卡背</h3>
-            <p className="mt-1 text-xs text-gray-400">手牌、主卡组和生命区统一使用默认卡背。</p>
-            <div className="mt-4"><CardBackPreview /></div>
+            <ProfileCardBacks />
           </article>
 
           <article className={styles.panel + " p-4"}>

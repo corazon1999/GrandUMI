@@ -421,9 +421,7 @@ public static partial class WebSocketBridge
             case "MsgProfileInsights": OnProfileInsights(session, msg); break;
             case "MsgUpdateBattleReportSettings": OnUpdateBattleReportSettings(session, msg); break;
             case "MsgUpdateChampionTitle": OnUpdateChampionTitle(session, msg); break;
-            case "MsgUpdateCardBack":
-                Send(session.SessionId, new { proto = "MsgPlayerData", result = false, logStr = "当前统一使用默认卡背。" });
-                break;
+            case "MsgUpdateCardBack": OnUpdateCardBack(session, msg); break;
             case "MsgCardBackGallery":
             case "MsgUploadCardBack":
             case "MsgDeleteCardBack":
@@ -718,7 +716,7 @@ public static partial class WebSocketBridge
 
             s.PlayerName = playerData.DisplayName;
             s.Invisible = ReadLoginVisibility(playerData.Account);
-            s.CardBackId = PlayerDataStore.DefaultCardBackId;
+            s.CardBackId = playerData.VisibleCardBackId;
             if (!TryBindAccountSession(
                     s,
                     playerData.Account,
@@ -746,7 +744,8 @@ public static partial class WebSocketBridge
                 account = playerData.Account,
                 name = playerData.DisplayName,
                 avatar = playerData.Avatar,
-                cardBackId = PlayerDataStore.DefaultCardBackId,
+                cardBackId = s.CardBackId,
+                ownsFlameCardBack = playerData.OwnsFlameCardBack,
                 canChangeDisplayName = playerData.CanChangeDisplayName,
                 selectedDeckName = playerData.SelectedDeckName,
                 showRankedBattleReports = playerData.ShowRankedBattleReports,
@@ -1059,6 +1058,23 @@ public static partial class WebSocketBridge
             LogErr($"{fallback} {account}: {ex.Message}");
             Send(s.SessionId, new { proto = "MsgUpdateBattleReportSettings", result = false, logStr = fallback });
         }
+    }
+
+    private static void OnUpdateCardBack(WsSession s, Dictionary<string, JsonElement> msg)
+    {
+        if (!TryRequirePlayer(s) || !IsCurrentAccountSession(s)) return;
+        try
+        {
+            if (!s.TryConsumeRateLimit("card-back-update", capacity: 6, refillPerSecond: 0.5))
+                throw new PlayerDataValidationException("卡背操作过于频繁，请稍后再试。");
+            var id = Str(msg, "cardBackId");
+            if (id is not (PlayerDataStore.DefaultCardBackId or PlayerDataStore.FlameCardBackId))
+                throw new PlayerDataValidationException("请选择可用的卡背。");
+            var snapshot = _playerDataStore.UpdateCardBack(s.Account!, id).Snapshot;
+            s.CardBackId = snapshot.VisibleCardBackId;
+            SendPlayerData(s, snapshot, "卡背已切换，下局生效。");
+        }
+        catch (Exception ex) { SendPlayerDataError(s, ex, "切换卡背失败"); }
     }
 
     private static void OnUpdateChampionTitle(WsSession s, Dictionary<string, JsonElement> msg)
@@ -6376,7 +6392,8 @@ public static partial class WebSocketBridge
             account = snapshot.Account,
             displayName = snapshot.DisplayName,
             avatar = snapshot.Avatar,
-            cardBackId = PlayerDataStore.DefaultCardBackId,
+            cardBackId = snapshot.VisibleCardBackId,
+            ownsFlameCardBack = snapshot.OwnsFlameCardBack,
             canChangeDisplayName = snapshot.CanChangeDisplayName,
             selectedDeckName = snapshot.SelectedDeckName,
             championLeaderNumbers,

@@ -196,6 +196,7 @@ interface NetStore {
   playerName: string;
   avatar: string;
   cardBackId: string;
+  ownsFlameCardBack: boolean;
   canChangeDisplayName: boolean;
   showRankedBattleReports: boolean | null;
   championLeaderNumbers: string[];
@@ -279,7 +280,7 @@ interface NetStore {
   setReconnectCountdown: (n: number) => void;
   setLoggedIn: (v: boolean, name?: string, account?: string, showRankedBattleReports?: boolean) => void;
   setPlayerName: (name: string) => void;
-  setProfile: (name: string, avatar: string, cardBackId?: string, canChangeDisplayName?: boolean) => void;
+  setProfile: (name: string, avatar: string, cardBackId?: string, canChangeDisplayName?: boolean, ownsFlameCardBack?: boolean) => void;
   setChampionTitles: (leaderNumbers: string[], equippedLeaderNumber: string | null) => void;
   seasonTitleNotices: SeasonTitleNotice[];
   setSeasonTitleNotices: (notices: SeasonTitleNotice[]) => void;
@@ -374,6 +375,7 @@ const initialState = {
   playerName: "",
   avatar: "",
   cardBackId: "classic",
+  ownsFlameCardBack: false,
   canChangeDisplayName: false,
   showRankedBattleReports: null as boolean | null,
   championLeaderNumbers: [] as string[],
@@ -498,15 +500,17 @@ export const useNetStore = create<NetStore>((set) => ({
       playerName: name ?? prev.playerName,
       account: account ?? prev.account,
       showRankedBattleReports: v ? showRankedBattleReports ?? null : null,
+      ownsFlameCardBack: v && prev.ownsFlameCardBack,
       seasonTitleNotices: v && (account === undefined || account === prev.account) ? prev.seasonTitleNotices : [],
     })),
 
   setPlayerName: (name) => set({ playerName: name }),
 
-  setProfile: (playerName, avatar, cardBackId, canChangeDisplayName) => set((state) => ({
+  setProfile: (playerName, avatar, cardBackId, canChangeDisplayName, ownsFlameCardBack) => set((state) => ({
     playerName,
     avatar,
     cardBackId: cardBackId ?? state.cardBackId,
+    ownsFlameCardBack: ownsFlameCardBack ?? state.ownsFlameCardBack,
     canChangeDisplayName: canChangeDisplayName ?? state.canChangeDisplayName,
   })),
 

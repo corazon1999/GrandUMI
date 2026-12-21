@@ -259,6 +259,8 @@ var tournamentStore = new TournamentStore(Path.Combine(Path.GetDirectoryName(pla
 TournamentRuntime.Initialize(tournamentStore);
 void SyncCloudTitles() => tournamentStore.SyncCloudChampions(RankedStore.Default, qqAccessStore.ReadTournamentContacts);
 SyncCloudTitles();
+try { tournamentStore.BackfillFlameCardBacks(playerDataStore); }
+catch (Exception ex) { Console.Error.WriteLine($"[赛事] 烧烧果实争夺战卡背未补发：{ex.Message}"); }
 var runtimeDataDirectory = Environment.GetEnvironmentVariable("GRANDUMI_DATA_DIR");
 if (string.IsNullOrWhiteSpace(runtimeDataDirectory)) runtimeDataDirectory = Path.GetDirectoryName(playerDataStore.DatabasePath)!;
 MatchEnvironmentStore.Initialize(Path.Combine(runtimeDataDirectory, "match-environment.json"));

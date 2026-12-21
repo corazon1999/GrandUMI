@@ -41,6 +41,7 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
     route.fulfill({ contentType: "image/webp", body: karooArt }));
   const friendActions = [];
   let onlineListRequests = 0;
+  let sendCardBack;
   const roster = [
     { account: "idle-mate", name: "航海士", online: true, status: "idle" },
     { account: "busy-mate", name: "剑士", online: true, status: "playing", roomId: "fixture-room", seatIndex: 1, spectateMode: "password" },
@@ -49,10 +50,16 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await page.routeWebSocket("**/ws", socket => socket.onMessage(raw => {
     const message = JSON.parse(String(raw));
     if (message.proto === "MsgSecret") {
+      sendCardBack = (cardBackId) => socket.send(JSON.stringify({
+        proto: "MsgPlayerData", result: true, account: "card-image-fixture", displayName: "卡图验证",
+        ownsFlameCardBack: true, cardBackId, decks: [],
+      }));
       socket.send(JSON.stringify({ proto: "MsgSecret", result: true }));
       socket.send(JSON.stringify({ proto: "MsgLogin", result: true,
         account: "card-image-fixture", name: "卡图验证", decks: [], authToken: "card-image-fixture" }));
       socket.send(JSON.stringify({ proto: "MsgOnlineCount", count: 42 }));
+    } else if (message.proto === "MsgUpdateCardBack") {
+      sendCardBack(message.cardBackId);
     } else if (message.proto === "MsgPlayerList") {
       onlineListRequests++;
       socket.send(JSON.stringify({ proto: "MsgPlayerList", players: [{ account: "online-fixture", name: "在线名单验证玩家", status: "idle" }] }));
@@ -174,6 +181,15 @@ async function verifyDetailsInSession(page, baseUrl, viewport) {
   await profileNav.getByRole("button", { name: "个人资料" }).click();
   await page.getByRole("heading", { name: "经典卡背", exact: true }).waitFor();
   assert.equal(await page.locator("main img[src*=card-back-images]").count(), 0);
+  const reward = page.getByRole("button", { name: "选用烧烧果实争夺战卡背", exact: true });
+  assert.equal(await reward.count(), 0, "未获奖账号不出现限定卡背入口");
+  sendCardBack("classic");
+  await reward.waitFor();
+  await reward.locator('img[data-card-back="flame-fruit"]').evaluate(img => img.decode());
+  await reward.click();
+  await page.getByRole("button", { name: "选用烧烧果实争夺战卡背", pressed: true }).waitFor();
+  await page.getByRole("button", { name: "选用经典卡背" }).click();
+  await page.getByRole("button", { name: "选用经典卡背", pressed: true }).waitFor();
   assert.equal(await page.getByRole("main").getByRole("button", { name: /在线玩家/ }).count(), 0);
   const home = header.getByRole("button", { name: "返回首页", exact: true });
   await home.click({ trial: true });

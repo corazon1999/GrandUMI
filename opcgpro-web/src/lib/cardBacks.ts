@@ -23,17 +23,20 @@ export const CARD_BACK_OPTIONS = [
 
 export type CardBackId = string;
 export const DEFAULT_CARD_BACK_ID = "classic";
+export const FLAME_CARD_BACK_ID = "flame-fruit";
+export const FLAME_CARD_BACK_NAME = "烧烧果实争夺战";
 
 const CARD_BACK_IDS = new Set<string>(CARD_BACK_OPTIONS.map((option) => option.id));
 
 export function normalizeCardBackId(value: string | null | undefined): CardBackId {
-  return CARD_BACK_IDS.has(value ?? "") || /^custom-[1-9]\d*$/.test(value ?? "")
+  return value === FLAME_CARD_BACK_ID || CARD_BACK_IDS.has(value ?? "") || /^custom-[1-9]\d*$/.test(value ?? "")
     ? (value as CardBackId)
     : DEFAULT_CARD_BACK_ID;
 }
 
 export function cardBackName(value: string | null | undefined): string {
   const id = normalizeCardBackId(value);
+  if (id === FLAME_CARD_BACK_ID) return FLAME_CARD_BACK_NAME;
   return CARD_BACK_OPTIONS.find((option) => option.id === id)?.name ?? "玩家卡背";
 }
 

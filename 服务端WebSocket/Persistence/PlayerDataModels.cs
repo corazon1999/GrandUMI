@@ -46,7 +46,12 @@ public sealed record PlayerDataSnapshot(
     string? SelectedDeckName,
     string? EquippedChampionLeaderNumber,
     IReadOnlyList<StoredDeck> Decks,
-    bool ShowRankedBattleReports);
+    bool ShowRankedBattleReports,
+    bool OwnsFlameCardBack = false)
+{
+    public string VisibleCardBackId => OwnsFlameCardBack && CardBackId == PlayerDataStore.FlameCardBackId
+        ? PlayerDataStore.FlameCardBackId : PlayerDataStore.DefaultCardBackId;
+}
 
 /// <summary>卡背广场中的玩家投稿（图片本体通过只读 HTTP 地址按需获取）。</summary>
 public sealed record CardBackGalleryItem(

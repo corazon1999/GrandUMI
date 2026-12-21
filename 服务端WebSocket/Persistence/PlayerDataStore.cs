@@ -27,9 +27,11 @@ public sealed partial class PlayerDataStore
 
     public const int MaxDecksPerPlayer = 100;
     public const string DefaultCardBackId = "classic";
+    public const string FlameCardBackId = "flame-fruit";
     private static readonly HashSet<string> ValidCardBackIds = new(StringComparer.Ordinal)
     {
         DefaultCardBackId,
+        FlameCardBackId,
         "straw-hat",
         "marine",
         "emperor",
@@ -239,6 +241,14 @@ public sealed partial class PlayerDataStore
 
             CREATE INDEX IF NOT EXISTS ix_player_reports_reported_created
                 ON player_reports(reported_id, created_at DESC);
+
+            CREATE TABLE IF NOT EXISTS player_card_back_rewards (
+                player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+                card_back_id TEXT NOT NULL,
+                tournament_id TEXT NOT NULL,
+                granted_at INTEGER NOT NULL,
+                PRIMARY KEY (player_id,card_back_id)
+            );
 
             CREATE TABLE IF NOT EXISTS card_backs (
                 id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1725,6 +1735,32 @@ public sealed partial class PlayerDataStore
         return normalized;
     }
 
+    // 限定奖励独立于投稿和点赞，保留首次获得的赛事来源，不替玩家切换卡背。
+    internal int GrantFlameCardBacks(IEnumerable<(string TournamentId, string Account)> winners)
+    {
+        using var connection = OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var insert = connection.CreateCommand();
+        insert.Transaction = transaction;
+        insert.CommandText = """
+            INSERT INTO player_card_back_rewards(player_id,card_back_id,tournament_id,granted_at)
+            VALUES($player,$back,$event,$now) ON CONFLICT(player_id,card_back_id) DO NOTHING;
+            """;
+        insert.Parameters.AddWithValue("$back", FlameCardBackId);
+        insert.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        var player = insert.Parameters.Add("$player", SqliteType.Integer);
+        var tournament = insert.Parameters.Add("$event", SqliteType.Text);
+        var count = 0;
+        foreach (var (id, account) in winners)
+        {
+            player.Value = RequirePlayerId(connection, transaction, account);
+            tournament.Value = id;
+            count += insert.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        return count;
+    }
+
     /// <summary>保存账号卡背；选用玩家投稿时会幂等地补上点赞。</summary>
     public CardBackSelectionResult UpdateCardBack(string account, string cardBackId)
     {
@@ -1733,6 +1769,17 @@ public sealed partial class PlayerDataStore
         using var transaction = connection.BeginTransaction();
         var playerId = RequirePlayerId(connection, transaction, account);
         long? selectedCustomId = null;
+
+        if (normalizedCardBackId == FlameCardBackId)
+        {
+            using var check = connection.CreateCommand();
+            check.Transaction = transaction;
+            check.CommandText = "SELECT 1 FROM player_card_back_rewards WHERE player_id=$id AND card_back_id=$back;";
+            check.Parameters.AddWithValue("$id", playerId);
+            check.Parameters.AddWithValue("$back", FlameCardBackId);
+            if (check.ExecuteScalar() is null)
+                throw new PlayerDataValidationException("你尚未获得烧烧果实争夺战卡背。");
+        }
 
         if (TryParseCustomCardBackId(normalizedCardBackId, out var customId))
         {
@@ -3138,6 +3185,7 @@ public sealed partial class PlayerDataStore
         string displayName;
         string avatar;
         string cardBackId;
+        bool ownsFlameCardBack;
         bool canChangeDisplayName;
         string? selectedDeckName;
         string? equippedChampionLeaderNumber;
@@ -3148,9 +3196,11 @@ public sealed partial class PlayerDataStore
             player.Transaction = transaction;
             player.CommandText = """
                 SELECT account, display_name, avatar, card_back_id, display_name_change_used,
-                       selected_deck_name, equipped_champion_leader_number, show_ranked_battle_reports
+                       selected_deck_name, equipped_champion_leader_number, show_ranked_battle_reports,
+                       EXISTS(SELECT 1 FROM player_card_back_rewards WHERE player_id=$id AND card_back_id=$back)
                 FROM players WHERE id=$id;
                 """;
+            player.Parameters.AddWithValue("$back", FlameCardBackId);
             player.Parameters.AddWithValue("$id", playerId);
             using var reader = player.ExecuteReader();
             if (!reader.Read()) throw new InvalidOperationException("玩家数据不存在。");
@@ -3158,6 +3208,7 @@ public sealed partial class PlayerDataStore
             displayName = reader.GetString(1);
             avatar = reader.GetString(2);
             cardBackId = reader.IsDBNull(3) ? DefaultCardBackId : reader.GetString(3);
+            ownsFlameCardBack = reader.GetBoolean(8);
             canChangeDisplayName = reader.GetInt64(4) == 0;
             selectedDeckName = reader.IsDBNull(5) ? null : reader.GetString(5);
             equippedChampionLeaderNumber = reader.IsDBNull(6) ? null : reader.GetString(6);
@@ -3190,6 +3241,7 @@ public sealed partial class PlayerDataStore
             selectedDeckName,
             equippedChampionLeaderNumber,
             decks,
-            showRankedBattleReports);
+            showRankedBattleReports,
+            ownsFlameCardBack);
     }
 }

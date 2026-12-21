@@ -442,7 +442,8 @@ public static class StateSnapshotBuilder
                     placementRequired = rank.PlacementRequired,
                 }
                 : null,
-            cardBackId = PlayerDataStore.DefaultCardBackId,
+            cardBackId = p.CardBackId == PlayerDataStore.FlameCardBackId
+                ? PlayerDataStore.FlameCardBackId : PlayerDataStore.DefaultCardBackId,
             spriteMap = p.SpriteMap,
             handCardIds = asSelf || revealHand
                 ? p.Hand.Select(c => c.Id.ToString()).ToArray()

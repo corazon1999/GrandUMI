@@ -112,6 +112,7 @@ export interface MsgLogin extends MsgBase {
   name?: string;     // 服务器返回的玩家昵称
   avatar?: string;
   cardBackId?: string;
+  ownsFlameCardBack?: boolean;
   canChangeDisplayName?: boolean;
   showRankedBattleReports?: boolean;
   selectedDeckName?: string | null;
@@ -146,6 +147,7 @@ export interface MsgPlayerData extends MsgBase {
   displayName?: string;
   avatar?: string;
   cardBackId?: string;
+  ownsFlameCardBack?: boolean;
   canChangeDisplayName?: boolean;
   selectedDeckName?: string | null;
   championLeaderNumbers?: string[];
