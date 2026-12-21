@@ -92,6 +92,7 @@ test("连接层隔离各线路前台 RTT，保持健康对局并优先避让熔�
     Date: { now: f.clock }, performance: { now: f.clock }, console: { info() {}, warn() {}, log() {} },
     setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
     require(name) {
+      if (name === "./dualPathSocket") return { createGameSocket: url => new FakeSocket(url) };
       if (name === "./eventBus") return { eventBus: { emit() {} } };
       if (name === "./endpointPreference") return { EndpointPreferences: class extends EndpointPreferences {
         constructor() { super(f.storage, f.clock); }

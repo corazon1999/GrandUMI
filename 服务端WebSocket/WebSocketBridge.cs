@@ -246,6 +246,12 @@ public static partial class WebSocketBridge
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, requestAborted);
         var session = new WsSession { Socket = socket };
+        if (socket is DualPathSocket paired)
+            paired.CanJoin = () => !session.IsSuperseded && !session.IsQqAccessRevoked
+                && session.Account is { } account && AccountIndex.TryGetValue(account, out var id)
+                && id == session.SessionId && GameRoomManager.GetRoomBySession(id) is { } room
+                && Array.IndexOf(room.PlayerSessionIds, id) >= 0 && !room.Engine.State.IsGameOver
+                && ConnectionCount + DualPathSocket.Paired < ServerCapacity.MaxConnections * 0.8;
         session.StartSender(message => SendDirectAsync(session, message));
         Sessions[session.SessionId] = session;
         Log($"连接 {session.SessionId}");
@@ -619,7 +625,8 @@ public static partial class WebSocketBridge
                 ? Math.Clamp(parsed, 0, 60_000)
                 : 0;
 
-        var endpointHost = DiagnosticHost(Str(msg, "endpointHost"));
+        var endpointHost = s.Socket is DualPathSocket { IsPaired: true } && Bool(msg, "dualPath")
+            ? "双路" : DiagnosticHost(Str(msg, "endpointHost"));
         LatencyDiagnostics.RecordMetric($"客户端握手:{endpointHost}", Number(msg, "handshakeMs"), "ms");
         var rtt = Number(msg, "rttMs");
         if (rtt > 0) LatencyDiagnostics.RecordMetric($"客户端RTT:{endpointHost}", rtt, "ms");

@@ -1,5 +1,6 @@
 import { eventBus, type ConnectionState } from "./eventBus";
 import { EndpointPreferences } from "./endpointPreference";
+import { createGameSocket, type GameSocket } from "./dualPathSocket";
 import type { MsgBase, MsgGameState, MsgGameStateDelta, MsgLogin, MsgPing, MsgRequestState, MsgSecret } from "@/types/net";
 import {
   DEFAULT_SESSION_REPLACED_NOTICE,
@@ -20,7 +21,7 @@ const handshake: MsgSecret = {
 };
 
 interface StandbyConnection {
-  socket: WebSocket;
+  socket: GameSocket;
   url: string;
   startedAt: number;
   purpose: "silence" | "latency" | "handshake";
@@ -66,7 +67,7 @@ interface EndpointHealth {
 }
 
 class NetManagerClass {
-  private ws: WebSocket | null = null;
+  private ws: GameSocket | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private heartbeatDeadline: ReturnType<typeof setTimeout> | null = null;
   private warmupTimer: ReturnType<typeof setTimeout> | null = null;
@@ -193,7 +194,7 @@ class NetManagerClass {
   }
 
   // 心跳只能证明连接存活，不能证明牌桌已经恢复。每个连接只保留一条恢复链。
-  private requestFullState(socket: WebSocket, attempt = 0) {
+  private requestFullState(socket: GameSocket, attempt = 0) {
     if (this.ws !== socket) return;
     if (attempt >= 4) {
       this.failOver(socket, 4003, "对局完整状态恢复超时");
@@ -282,10 +283,10 @@ class NetManagerClass {
     const standby = this.takeStandby(url);
     this.connectionStartedAt = standby?.startedAt ?? now();
     this.resetConnectionMeasurements();
-    let socket: WebSocket;
+    let socket: GameSocket;
 
     try {
-      socket = standby?.socket ?? new WebSocket(url);
+      socket = standby?.socket ?? createGameSocket(url, this.endpoints);
       this.ws = socket;
     } catch {
       this.onConnectionFailed();
@@ -331,6 +332,11 @@ class NetManagerClass {
 
     socket.onmessage = (e: MessageEvent<string>) => {
       if (!this.isCurrentSocket(socket, generation)) return;
+      if (socket.activeUrl && socket.activeUrl !== this.url) {
+        this.url = socket.activeUrl;
+        this.endpointIndex = this.endpoints.indexOf(this.url);
+        this.endpointRttSamples = [];
+      }
       let stage = "解析";
       const parseStartedAt = now();
       try {
@@ -356,6 +362,10 @@ class NetManagerClass {
           this.finishResync();
           this.fullStateCount++;
         }
+        if (msg.proto === "MsgGameState") {
+          const game = msg as MsgGameState;
+          socket.setPlaying?.(game.viewerKind === "player" && !game.isGameOver && !game.practice);
+        } else if (msg.proto === "MsgDuelOver") socket.setPlaying?.(false);
         stage = "分发";
         this.onMessage(msg);
       } catch {
@@ -457,7 +467,7 @@ class NetManagerClass {
     return this.sendOn(this.ws, msg);
   }
 
-  private sendOn(socket: WebSocket, msg: MsgBase) {
+  private sendOn(socket: GameSocket, msg: MsgBase) {
     try {
       socket.send(JSON.stringify(msg));
       return true;
@@ -597,7 +607,7 @@ class NetManagerClass {
     }
   }
 
-  private startConnectionTimeout(socket: WebSocket, generation: number, phase: "handshake" | "login") {
+  private startConnectionTimeout(socket: GameSocket, generation: number, phase: "handshake" | "login") {
     this.clearConnectionTimeout();
     const waitingForLogin = phase === "login";
     // 接管预连接时，握手预算包含已经等待的时间。
@@ -617,7 +627,7 @@ class NetManagerClass {
     }, timeoutMs);
   }
 
-  private failOver(socket: WebSocket, code: number, reason: string) {
+  private failOver(socket: GameSocket, code: number, reason: string) {
     if (this.ws !== socket) return;
     console.warn(`[NetManager] ${reason}，准备切换线路：${this.url}`);
     // 先脱离旧连接，网络中断时浏览器可能迟迟收不到关闭回执。
@@ -672,7 +682,7 @@ class NetManagerClass {
     return this.ws === socket;
   }
 
-  private sendHeartbeat(socket: WebSocket) {
+  private sendHeartbeat(socket: GameSocket) {
     if (this.ws !== socket || socket.readyState !== WebSocket.OPEN) return;
     const sentAt = now();
     if (sentAt - this.lastHeartbeatAt < 2_000) return;
@@ -704,7 +714,8 @@ class NetManagerClass {
     const rtt = now() - startedAt;
     pushBounded(this.rttSamples, rtt);
     pushBounded(this.endpointRttSamples, rtt, 5);
-    this.endpointPreferences.recordRtt(this.url, percentile(this.endpointRttSamples, 0.5) ?? rtt);
+    if (!socket.protecting)
+      this.endpointPreferences.recordRtt(this.url, percentile(this.endpointRttSamples, 0.5) ?? rtt);
     const hasNewSamples = this.unsentActionSamples.length > 0 || rtt >= this.SLOW_RTT_MS;
     if (this.rttReportedGeneration !== this.socketGeneration
       || (hasNewSamples && now() - this.lastDiagnosticsAt >= 60_000)) {
@@ -715,7 +726,7 @@ class NetManagerClass {
     if (now() >= this.nextProbeAt && this.shouldProbeLatency()) this.prepareStandby("latency");
   }
 
-  private scheduleHeartbeatDeadline(socket: WebSocket) {
+  private scheduleHeartbeatDeadline(socket: GameSocket) {
     this.clearHeartbeatDeadline();
     const oldest = this.pendingPings.values().next().value;
     if (oldest === undefined || !isForeground()) return;
@@ -761,22 +772,22 @@ class NetManagerClass {
   }
 
   private shouldProbeLatency(): boolean {
-    return this.endpoints.length > 1 && this.isConnected && isForeground() && !this.deltaResyncRequested
+    return !this.ws?.protecting && this.endpoints.length > 1 && this.isConnected && isForeground() && !this.deltaResyncRequested
       && this.endpointRttSamples.length >= 3
       && this.endpointRttSamples.slice(-3).every(rtt => rtt >= this.PROBE_RTT_MS)
       && this.canSwitchForLatency?.() === true;
   }
 
   private prepareStandby(purpose: StandbyConnection["purpose"]) {
-    if (this.standby || this.endpoints.length < 2) return;
+    if (this.ws?.paired || this.standby || this.endpoints.length < 2) return;
     const url = this.endpoints[this.findNextEndpointIndex()];
     if (url === this.url || this.getEndpointHealth(url).circuitOpenUntil > Date.now()) return;
     const startedAt = now();
     // 连续慢回包时，限制探测次数，避免重复建连进一步占用弱网带宽。
     if (purpose === "latency") this.nextProbeAt = startedAt + 60_000;
     else if (purpose === "silence") this.nextWarmupAt = startedAt + 30_000;
-    let socket: WebSocket;
-    try { socket = new WebSocket(url); } catch { return; }
+    let socket: GameSocket;
+    try { socket = createGameSocket(url, this.endpoints); } catch { return; }
     const standby: StandbyConnection = { socket, url, startedAt, purpose };
     this.standby = standby;
     const cancel = () => {
@@ -909,6 +920,7 @@ class NetManagerClass {
     const sent = this.send({
       proto: "MsgNetworkDiagnostics",
       endpointHost: diagnostics.endpointHost,
+      dualPath: this.ws?.paired === true,
       actionWindowP95Ms: percentile(this.unsentActionSamples, 0.95),
       actionSampleCount: this.unsentActionSamples.length,
       handshakeMs: diagnostics.handshakeMs,
@@ -970,7 +982,7 @@ class NetManagerClass {
     }
   }
 
-  private isCurrentSocket(socket: WebSocket, generation: number) {
+  private isCurrentSocket(socket: GameSocket, generation: number) {
     return this.ws === socket && this.socketGeneration === generation;
   }
 
@@ -979,7 +991,7 @@ class NetManagerClass {
     eventBus.emit("stateChange", state);
   }
 
-  private materializeStateDelta(socket: WebSocket, delta: MsgGameStateDelta): MsgGameState | null {
+  private materializeStateDelta(socket: GameSocket, delta: MsgGameStateDelta): MsgGameState | null {
     const baseline = this.stateBaseline;
     if (!baseline || baseline.tick !== delta.baseTick) {
       if (!this.deltaResyncRequested) this.requestFullState(socket);

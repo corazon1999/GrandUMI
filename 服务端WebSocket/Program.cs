@@ -423,6 +423,18 @@ app.Map("/ws", async context =>
     }
 
     using var socket = await context.WebSockets.AcceptWebSocketAsync();
+    // 保持 /ws 的普通连接兼容。双路模式下单个 HTTP 请求结束不能取消整个对局。
+    if (context.Request.Query["transport"] == "join-v1")
+    {
+        await DualPathSocket.JoinAsync(socket, context.RequestAborted);
+        return;
+    }
+    if (context.Request.Query["transport"] == "pair-v1")
+    {
+        using var paired = new DualPathSocket(socket, context.RequestAborted);
+        await WebSocketBridge.AcceptClientAsync(paired, CancellationToken.None);
+        return;
+    }
     await WebSocketBridge.AcceptClientAsync(socket, context.RequestAborted);
 });
 

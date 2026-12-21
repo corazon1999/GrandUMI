@@ -8,8 +8,8 @@ import ts from "typescript";
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const endpoints = ["wss://direct.grand-umi.com/ws", "wss://grand-umi.com/ws"];
 
-async function createConnectionFixture(t, onWarn = () => {}) {
-  const compiled = new Map(await Promise.all(["NetManager", "eventBus", "endpointPreference", "sessionReplacement"].map(async (name) => {
+async function createConnectionFixture(t, onWarn = () => {}, paired = false) {
+  const compiled = new Map(await Promise.all(["NetManager", "eventBus", "endpointPreference", "sessionReplacement", "dualPathSocket"].map(async (name) => {
     const source = await readSource(`../src/net/${name}.ts`);
     const { outputText } = ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
@@ -19,6 +19,7 @@ async function createConnectionFixture(t, onWarn = () => {}) {
   const sockets = [];
   class Socket {
     static OPEN = 1;
+    static CLOSED = 3;
     readyState = 0;
     sent = [];
     pongDelay = 50;
@@ -35,6 +36,7 @@ async function createConnectionFixture(t, onWarn = () => {}) {
     }
 
     send(data) {
+      if (paired) { this.sent.push(data); return; }
       const message = JSON.parse(data);
       this.sent.push(message);
       if (message.proto === "MsgPing" && this.pongDelay !== null) {
@@ -44,6 +46,10 @@ async function createConnectionFixture(t, onWarn = () => {}) {
 
     receive(message) {
       this.onmessage({ data: JSON.stringify(message) });
+    }
+
+    frame(data) {
+      this.onmessage({ data });
     }
 
     close(code) {
@@ -63,6 +69,7 @@ async function createConnectionFixture(t, onWarn = () => {}) {
 
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"] });
   const globals = {
+    ...(paired ? { window: {}, MessageEvent, CloseEvent: class { constructor(_, init) { Object.assign(this, init); } } } : {}),
     WebSocket: Socket, Date, URL, setTimeout, clearTimeout, setInterval, clearInterval,
     document: { visibilityState: "visible" },
     console: { ...console, info() {}, log() {}, warn: onWarn },
@@ -79,6 +86,132 @@ async function createConnectionFixture(t, onWarn = () => {}) {
 
   return { ...load("./NetManager"), ...load("./eventBus"), sockets, document: globals.document };
 }
+
+const wire = (n, msg) => n + "\n" + JSON.stringify(msg);
+async function pairedGame(t) {
+  const fixture = await createConnectionFixture(t, undefined, true);
+  const { NetManager: net, sockets, eventBus } = fixture;
+  const messages = [];
+  eventBus.on("message", msg => messages.push(msg));
+  net.connect(endpoints);
+  const a = sockets[0];
+  assert.equal(a.url, endpoints[0] + "?transport=pair-v1");
+  a.open();
+  assert.equal(JSON.parse(a.sent[0]).proto, "MsgSecret");
+  a.frame(wire(1, { proto: "MsgSecret", result: true }));
+  a.frame(wire(2, { proto: "MsgLogin", result: true, account: "测试" }));
+  assert.equal(sockets.length, 1);
+  a.frame(wire(3, { proto: "MsgGameState", viewerKind: "player", roomId: "r", tick: 1 }));
+  assert.equal(a.sent.at(-1), "@offer");
+  const ticket = "A".repeat(64);
+  a.frame("@ticket " + ticket);
+  const b = sockets[1];
+  assert.equal(b.url, endpoints[1] + "?transport=join-v1");
+  b.open();
+  assert.deepEqual(b.sent, [ticket]);
+  b.frame("@linked");
+  assert.ok(!JSON.stringify(messages).includes(ticket));
+  return { ...fixture, net, a, b, messages };
+}
+
+test("并行线路共用一次登录、动作和快照，直连断开后保持对局并修复线路", async t => {
+  const { net, a, b, sockets, messages, eventBus } = await pairedGame(t);
+  let losses = 0;
+  eventBus.on("close", () => losses++);
+  const action = { proto: "MsgGameAction", requestId: "操作一" };
+  assert.ok(net.send(action));
+  assert.equal(a.sent.at(-1), b.sent.at(-1));
+  assert.ok(b.sent.at(-1).endsWith(JSON.stringify(action)));
+  const delta = wire(4, { proto: "MsgGameStateDelta", baseTick: 1, tick: 2, changes: { currentTurn: true } });
+  const ack = wire(5, { proto: "MsgActionAccepted", requestId: "操作一" });
+  b.frame(ack);
+  assert.equal(messages.at(-1).tick, 1);
+  a.frame(delta);
+  b.frame(delta);
+  a.frame(ack);
+  assert.deepEqual(messages.slice(-2).map(m => m.proto), ["MsgGameState", "MsgActionAccepted"]);
+  assert.equal(messages.filter(m => m.tick === 2).length, 1);
+  a.finishClose(1006);
+  b.frame(wire(6, { proto: "MsgGameStateDelta", baseTick: 2, tick: 3, changes: {} }));
+  assert.equal(messages.at(-1).tick, 3);
+  assert.equal(net.state, "connected");
+  assert.equal(losses, 0);
+  assert.equal(net.getDiagnostics().endpointHost, "grand-umi.com");
+  t.mock.timers.tick(2100);
+  assert.equal(b.sent.at(-1), "@offer");
+  b.frame("@ticket " + "B".repeat(64));
+  assert.equal(sockets[2].url, endpoints[0] + "?transport=join-v1");
+  sockets[2].open();
+  sockets[2].frame("@linked");
+  b.finishClose(1006);
+  assert.equal(losses, 0);
+  sockets[2].finishClose(1006);
+  assert.equal(losses, 1);
+  assert.equal(sockets.length, 4);
+});
+
+test("一条线路无回应时另一条继续提供心跳，不重登也不重复下发操作", async t => {
+  const { net, a, b, sockets } = await pairedGame(t);
+  for (let i = 0; i < 5; i++) {
+    const ping = b.sent.toReversed().find(m => m.includes('"MsgPing"'))
+      ?? a.sent.find(m => m.includes('"MsgPing"'));
+    const msg = JSON.parse(ping.split("\n")[1]);
+    b.frame(wire(4 + i, msg));
+    if (i < 4) t.mock.timers.tick(5000);
+  }
+  assert.equal(net.state, "connected");
+  assert.equal(a.readyState, 3);
+  assert.equal(b.readyState, 1);
+  assert.equal(sockets.length, 2);
+  assert.equal(net.getDiagnostics().reconnectCount, 0);
+});
+
+test("主路静默时从另一路收到结算，保留有回包的线路且不再申请副线", async t => {
+  const { net, a, b, sockets } = await pairedGame(t);
+  net.handleBackground();
+  t.mock.timers.tick(9000);
+  b.frame(wire(4, { proto: "MsgDuelOver" }));
+  assert.equal(a.readyState, 3);
+  assert.equal(b.readyState, 1);
+  assert.equal(net.state, "connected");
+  t.mock.timers.tick(3000);
+  assert.equal(sockets.length, 2);
+  assert.ok(!b.sent.includes("@offer"));
+});
+
+test("双路收到不连续的消息时先等待补包，超时只触发一次重连", async t => {
+  const { a, b, eventBus, messages } = await pairedGame(t);
+  let losses = 0;
+  eventBus.on("close", () => losses++);
+  a.frame(wire(5, { proto: "MsgDuelOver" }));
+  b.frame(wire(5, { proto: "MsgDuelOver" }));
+  t.mock.timers.tick(2999);
+  assert.equal(losses, 0);
+  t.mock.timers.tick(1);
+  assert.equal(losses, 1);
+  assert.ok(!messages.some(m => m.proto === "MsgDuelOver"));
+});
+
+test("会话被顶替时两路同时失效，迟到副本不能夺回登录", async t => {
+  const { net, a, b, sockets } = await pairedGame(t);
+  b.finishClose(4009);
+  a.frame(wire(4, { proto: "MsgLogin", result: true, account: "测试" }));
+  t.mock.timers.tick(31_000);
+  assert.equal(a.readyState, 3);
+  assert.equal(net.state, "disconnected");
+  assert.equal(sockets.length, 2);
+});
+
+test("旧服务端不回序号时，全程兼容普通单连接", async t => {
+  const { NetManager: net, sockets } = await createConnectionFixture(t, undefined, true);
+  net.connect(endpoints);
+  sockets[0].open();
+  sockets[0].receive({ proto: "MsgSecret", result: true });
+  sockets[0].receive({ proto: "MsgGameState", viewerKind: "player", roomId: "r", tick: 1 });
+  net.send({ proto: "MsgRequestState" });
+  assert.equal(sockets.length, 1);
+  assert.equal(JSON.parse(sockets[0].sent.at(-1)).proto, "MsgRequestState");
+});
 
 test("新正式主域、直连域和切换前旧域均优先香港直连，新主域作为兜底", async () => {
   const source = await readSource("../src/net/wsEndpoint.ts");

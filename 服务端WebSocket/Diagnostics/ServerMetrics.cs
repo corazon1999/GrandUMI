@@ -35,6 +35,11 @@ public static class ServerMetrics
         Gauge(output, "grandumi_room_action_queue_depth", GameRoomManager.TotalActionQueueDepth);
         Gauge(output, "grandumi_websocket_max_queue_depth", WebSocketBridge.MaxCurrentOutboundDepth);
         Counter(output, "grandumi_websocket_dropped_messages_total", WebSocketBridge.DroppedOutboundCount);
+        Gauge(output, "grandumi_websocket_paired", DualPathSocket.Paired);
+        Counter(output, "grandumi_websocket_path_joins_total", DualPathSocket.Joined);
+        Counter(output, "grandumi_websocket_path_survivals_total", DualPathSocket.Survived);
+        Counter(output, "grandumi_websocket_duplicates_total", DualPathSocket.Duplicates);
+        Counter(output, "grandumi_websocket_sequence_gaps_total", DualPathSocket.Gaps);
         Gauge(output, "grandumi_room_journal_queue_depth", RoomJournal.QueueDepth);
         Counter(output, "grandumi_room_journal_dropped_total", RoomJournal.DroppedEntries);
         Counter(output, "grandumi_room_journal_commit_failures_total", RoomJournal.DurableCommitFailures);
