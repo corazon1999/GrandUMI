@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardNumber, counterNumber, readTranslation, readVisionResult, wrapEffect } from "../src/app/card-translator/model.ts";
+import { existsSync, readFileSync } from "node:fs";
+import { cardNumber, counterNumber, readTranslation, readVisionResult, wrapEffect } from "../../admin-web/card-translator/model.ts";
 
 const example = { name: "测试角色", traits: "测试特征", effect: "【登场时】追加1张咚!!。\n【攻击时】咚!!卡组有咚!!的场合，力量为6000。" };
+
+test("制图工具只由管理站提供，玩家端没有制图路由、图鉴链接或公开样例", () => {
+  for (const path of ["../src/app/card-translator/page.tsx", "../public/card-translator/sample.jpg"])
+    assert.equal(existsSync(new URL(path, import.meta.url)), false);
+  const catalog = readFileSync(new URL("../src/components/home/CardCatalogPanel.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(catalog, /card-translator|卡图翻译/);
+});
 
 test("卡图文件名与手动输入均规范为卡号，不把普通流水号当作卡号", () => {
   for (const input of ["ＥＢ０６－０３６", "日文_eb06-036_01.jpg", "EB06036", "EB06.036", "EB06_036"])

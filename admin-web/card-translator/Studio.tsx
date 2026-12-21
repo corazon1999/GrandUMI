@@ -1,9 +1,5 @@
-"use client";
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, CircleAlert, Download, FileImage, FolderOpen, Languages, Maximize2, RotateCcw, Save, Search, SlidersHorizontal, Sparkles, Upload, X } from "lucide-react";
-import { publicSiteActions, SiteHeader } from "@/components/home/SiteNavigation";
-import { useNetStore } from "@/store/netStore";
 import { counterNumber, defaults } from "./model";
 import { detectPlate, HEIGHT, makeBackground, WIDTH } from "./background";
 import { loadCard, reloadText, restoreTranslation, saveTranslation, visionTranslate, type Draft, type VisionConfig } from "./translate";
@@ -23,8 +19,7 @@ function Slider({ title, value, min, max, change }: {
   </label>;
 }
 
-export default function Studio() {
-  const loggedIn = useNetStore(state => state.loggedIn);
+export default function Studio({ account, checkAccess }: { account: string; checkAccess: () => Promise<void> }) {
   const [queue, setQueue] = useState<Draft[]>([]);
   const [index, setIndex] = useState(0);
   const draft = queue[index];
@@ -78,12 +73,12 @@ export default function Studio() {
   const run = useCallback(async (message: string, task: () => Promise<void>) => {
     setWarning("");
     setBusy(message);
-    try { await task(); }
+    try { await checkAccess(); await task(); }
     catch (error) {
       setWarning(error instanceof Error && /[\u4e00-\u9fff]/.test(error.message)
         ? error.message : "操作失败，请检查图片格式或重试。");
     } finally { setBusy(""); }
-  }, []);
+  }, [checkAccess]);
 
   const readCard = useCallback(async (item: Draft, target: number) => {
     const abort = new AbortController();
@@ -149,7 +144,7 @@ export default function Studio() {
   }
   function loadText(saved: boolean) {
     void run(saved ? "正在读取译稿…" : "正在查库…", async () => {
-      const fields = saved ? restoreTranslation(draft.code) : await reloadText(draft.code);
+      const fields = saved ? restoreTranslation(account, draft.code) : await reloadText(draft.code);
       if ((text.name || text.traits || text.effect || counterValue) &&
         !window.confirm("将替换当前卡名、特征、效果和反击值，继续载入吗？")) return;
       update(fields);
@@ -174,7 +169,6 @@ export default function Studio() {
     if (e.dataTransfer.types.includes("Files")) setDrag(true);
   }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(false); }}
     onDrop={e => { e.preventDefault(); setDrag(false); importFiles(Array.from(e.dataTransfer.files)); }}>
-    <SiteHeader guest={!loggedIn} actions={publicSiteActions} active="catalog"/>
     <main className={s.scroll} data-no-i18n>
       <div className={s.page}>
         <div className={s.toolbar}>
@@ -289,7 +283,7 @@ export default function Studio() {
                   <div className={s.inline}>
                     <small>{vision ? "译稿仅保存在当前浏览器" : "本地制图 · 卡图不会上传"}</small>
                     <button disabled={!draft.code || !text.name.trim()} onClick={() => run("正在保存…", async () => {
-                      saveTranslation(draft); update({ note: "已保存到本机，可按卡号载入译稿。", review: false });
+                      saveTranslation(account, draft); update({ note: "已保存到本机，可按卡号载入译稿。", review: false });
                     })}><Save size={15}/>保存译文</button>
                   </div>
                 </> : tab === 1 ? <>

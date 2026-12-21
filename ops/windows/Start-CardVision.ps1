@@ -47,4 +47,4 @@ if (!$status) {
 }
 if ($Dev -and !$status.dev) { throw "请先停止原有服务，再开启本地开发模式。" }
 Write-Host "本机视觉翻译已就绪。请在卡图翻译页面使用「导入并翻译」。"
-if (!$NoBrowser) { Start-Process "https://test.grand-umi.com/card-translator?vision=1" }
+if (!$NoBrowser) { Start-Process "https://admin.grand-umi.com/#card-translator?vision=1" }

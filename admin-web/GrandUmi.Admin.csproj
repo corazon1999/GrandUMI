@@ -6,5 +6,24 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../服务端WebSocket/GrandUMIServer.csproj" PrivateAssets="all" />
+    <Content Remove="card-translator/**" />
+    <StudioSource Include="card-translator/*.ts;card-translator/*.tsx;card-translator/*.css;card-translator/*.mjs;card-translator/tsconfig.json" />
+    <EmbeddedResource Include="card-translator/index.html;card-translator/sample.jpg" LogicalName="Studio.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../opcgpro-web/public/fonts/k3*.woff2" LogicalName="Studio.%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- 源码和编译产物都不进入 wwwroot，只有管理会话可以下载。 -->
+  <Target Name="RestoreStudio" Inputs="card-translator/package.json;card-translator/package-lock.json"
+          Outputs="$(IntermediateOutputPath)studio/node_modules/.package-lock.json">
+    <Copy SourceFiles="card-translator/package.json;card-translator/package-lock.json" DestinationFolder="$(IntermediateOutputPath)studio" />
+    <Exec WorkingDirectory="$(IntermediateOutputPath)studio" Command="npm ci --include=dev --ignore-scripts --no-fund --no-audit" />
+  </Target>
+  <Target Name="BuildStudio" BeforeTargets="PrepareResourceNames" DependsOnTargets="RestoreStudio">
+    <Copy SourceFiles="@(StudioSource)" DestinationFolder="$(IntermediateOutputPath)studio" SkipUnchangedFiles="true" />
+    <Exec WorkingDirectory="$(IntermediateOutputPath)studio" Command="npm run build -- &quot;$(MSBuildProjectDirectory)/../opcgpro-web&quot;" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)studio/dist/studio.js" LogicalName="Studio.studio.js" WithCulture="false" Type="Non-Resx" />
+      <EmbeddedResource Include="$(IntermediateOutputPath)studio/dist/studio.css" LogicalName="Studio.studio.css" WithCulture="false" Type="Non-Resx" />
+      <EmbeddedResource Include="$(IntermediateOutputPath)studio/dist/cards.json" LogicalName="Studio.cards.json" WithCulture="false" Type="Non-Resx" />
+    </ItemGroup>
+  </Target>
 </Project>

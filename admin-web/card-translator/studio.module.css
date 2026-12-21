@@ -1,4 +1,8 @@
 .shell {
+  --muted-ink: var(--muted);
+  --brand-fill: var(--brand);
+  --brand-tint: var(--tint);
+  accent-color: var(--brand);
   height: 100dvh;
   container-type: inline-size;
   display: flex;
@@ -7,6 +11,10 @@
   background: var(--wash);
   padding: max(var(--layout-safe-top,0px),var(--global-announcement-height,0px)) var(--layout-safe-right,0px) var(--layout-safe-bottom,0px) var(--layout-safe-left,0px);
 }
+.shell :is(figure,fieldset) { margin: 0; border: 0; }
+.shell input:is([type=checkbox],[type=range]) { padding: 0; }
+.shell input[type=checkbox] { width: auto; }
+.shell select { width: auto; }
 .scroll { flex: 1; overflow: auto; }
 .page { max-width: 1520px; margin: auto; padding: clamp(16px,2.2vw,34px) clamp(16px,3vw,48px) 54px; font-size: 14px; }
 .page :is(button,select), .zoom button {
@@ -56,7 +64,7 @@
   background-size: 14px 14px;
 }
 .pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(22px,3vw,46px); }
-.pair figure { position: relative; max-width: max(365px,calc((100dvh - 319px) * .716)); width: 100%; justify-self: center; }
+.pair figure { position: relative; max-width: max(365px,calc((100dvh - 254px) * .716)); width: 100%; justify-self: center; }
 .pair figcaption { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 16px; font-weight: 700; margin-bottom: 14px; }
 .pair figcaption span { display: inline-flex; align-items: center; gap: 8px; }
 .pair figcaption span::before { content: ""; width: 5px; height: 15px; border-radius: 3px; background: var(--muted-ink); }
@@ -118,7 +126,7 @@
 .queue button { min-height: 34px; font-size: 13px; }
 .item button:last-child { padding: 0 9px; }
 .drag { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; font-size: 25px; font-weight: 700; background: #251639d9; color: white; pointer-events: none; }
-.zoom { margin: auto; max-width: min(1187px,96vw); width: 100%; max-height: 96dvh; background: transparent; cursor: zoom-out; }
+.zoom { margin: auto; padding: 0; border: none; max-width: min(1187px,96vw); width: 100%; max-height: 96dvh; background: transparent; cursor: zoom-out; }
 .zoom::backdrop { background: #0c0a12da; }
 .zoom button { position: fixed; top: 15px; right: 24px; background: #171023; color: white; width: 44px; padding: 0; }
 @media (max-width: 1040px) {

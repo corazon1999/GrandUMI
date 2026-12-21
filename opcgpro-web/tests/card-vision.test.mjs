@@ -4,13 +4,13 @@ import http from "node:http";
 import { test } from "node:test";
 import { createReader } from "../../tools/card-vision.mjs";
 
-test("视觉桥只接收测试站发送的卡图，不允许指定模型参数、文件路径或其他来源", async t => {
+test("视觉桥只接收管理站发送的卡图，不允许玩家站、指定模型参数或文件路径", async t => {
   let reads = 0;
   const server = createReader(async () => { reads++; return { ok: true }; });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => server.close());
-  const origin = "https://test.grand-umi.com";
+  const origin = "https://admin.grand-umi.com";
   const header = { host: "127.0.0.1:17863", origin, "Content-Type": "image/png", "X-GrandUMI-Vision": "1" };
   const png = Buffer.alloc(48);
   png.write("89504e470d0a1a0a", "hex");
@@ -27,6 +27,8 @@ test("视觉桥只接收测试站发送的卡图，不允许指定模型参数�
   });
   assert.equal(await send({}, Buffer.alloc(0), "/translate", "OPTIONS"), 204);
   assert.equal(await send({ origin: "https://example.org" }), 403);
+  assert.equal(await send({ origin: "https://test.grand-umi.com" }), 403);
+  assert.equal(await send({ origin: "https://grand-umi.com" }), 403);
   assert.equal(await send({ origin: "http://127.0.0.1:3317" }), 403);
   assert.equal(await send({ host: "example.org" }), 403);
   assert.equal(await send({ "X-GrandUMI-Vision": "" }), 400);

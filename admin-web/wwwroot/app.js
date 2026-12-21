@@ -4,7 +4,7 @@ const navigation = document.querySelector("#navigation");
 const pages = [
   ["home", "工作台", "E80F"], ["players", "玩家账号", "E716"], ["cases", "举报与反馈", "E8C4"],
   ["events", "赛事与对局", "E7C1"], ["notices", "运营公告", "E789"], ["rules", "玩法规则", "E8F1"],
-  ["operations", "系统运维", "E968"], ["audit", "审计记录", "E81C"]
+  ["card-translator", "卡图翻译", "E8A5"], ["operations", "系统运维", "E968"], ["audit", "审计记录", "E81C"]
 ];
 const sources = {player_report:"玩家举报", bug_report:"游戏反馈", qq_event:"群反馈", manual:"人工记录", consistency_doctor:"一致性巡检"};
 const statuses = {new:"待分诊", triaged:"已分诊", investigating:"调查中", actioned:"已处置", resolved:"已解决", rejected:"已驳回", appealed:"申诉中", closed:"已关闭"};
@@ -87,9 +87,9 @@ async function api(path, payload) {
   }
 }
 function nav(page) {
-  navigation.innerHTML=pages.map(([id,name,icon],i)=>
-    (i===0?'<p class="nav-title">值班工作区</p>':i===6?'<p class="nav-title">系统</p>':'')+
-    '<a class="nav-item" href="#'+id+'"'+(id===page?' aria-current="page"':'')+'><span class="symbol" aria-hidden="true">&#x'+icon+';</span>'+name+'</a>').join("");
+  navigation.innerHTML=identity.account ? pages.map(([id,name,icon],i)=>
+    (i===0?'<p class="nav-title">值班工作区</p>':id==="operations"?'<p class="nav-title">系统</p>':'')+
+    '<a class="nav-item" href="#'+id+'"'+(id===page?' aria-current="page"':'')+'><span class="symbol" aria-hidden="true">&#x'+icon+';</span>'+name+'</a>').join("") : "";
   const name=pages.find(p=>p[0]===page)?.[1] ?? "管理登录";
   document.querySelector("#location").textContent=name;
   document.title=name+" · GrandUMI 管理站";
@@ -470,7 +470,12 @@ async function audit(q) {
   const offset=Math.max(0,Number(q.get("offset"))||0),rows=await api("work/audit?offset="+offset);
   return title("审计记录","玩家查询与特权操作记录")+panel("最近操作",rows.map(auditRow).join("")||blank("当前没有操作记录。"),'<button class="btn" id="verify-audit">校验审计链</button>')+pager("audit",{},offset,rows.length===25);
 }
-const screens={home,players,cases:casePage,events,notices,rules,operations,audit};
+async function cardTranslator(q) {
+  await api("work/card-translator/access");
+  const mode=q.get("vision")==="1" ? "?vision=1" : "";
+  return '<iframe title="卡图翻译" class="card-studio" src="/api/work/card-translator/index.html'+mode+'"></iframe>';
+}
+const screens={home,players,cases:casePage,events,notices,rules,"card-translator":cardTranslator,operations,audit};
 async function route() {
   if(!identity.account){showLogin();return;}
   const seq=++generation;

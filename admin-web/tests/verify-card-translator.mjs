@@ -1,38 +1,51 @@
-// 对已启动的本地前端运行，可选参数为端口。模型接口完全由浏览器拦截。
+// 对本机演练管理站运行，可选参数为端口。模型接口完全由浏览器拦截。
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright-core";
-import { unzipSync } from "fflate";
+import { createRequire } from "node:module";
+const require = createRequire(new URL("../../opcgpro-web/package.json", import.meta.url));
+const { chromium } = require("playwright-core");
+const { unzipSync } = require("fflate");
 
-const base = "http://127.0.0.1:" + Number(process.argv[2] || 3000);
+const base = "http://127.0.0.1:" + Number(process.argv[2] || 4173);
 const browser = await chromium.launch({ executablePath: process.env.GRANDUMI_BROWSER_EXECUTABLE });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 920 } });
-  page.setDefaultTimeout(15000);
+  const tab = await browser.newPage({ viewport: { width: 1440, height: 920 } });
+  tab.setDefaultTimeout(15000);
+  const page = tab.frameLocator("iframe.card-studio");
   const button = name => page.getByRole("button", { name, exact: true });
   const download = async name => {
-    const [file] = await Promise.all([page.waitForEvent("download"), button(name).click()]);
+    const [file] = await Promise.all([tab.waitForEvent("download"), button(name).click()]);
     return readFile(await file.path());
   };
   const errors = [];
-  page.on("pageerror", e => errors.push(e.message));
-  await page.route("**/backend/version", route => route.fulfill({ json: {} }));
-  await page.goto(base + "/card-translator");
+  tab.on("pageerror", e => errors.push(e.message));
+  const paths = ["access","index.html","index.html?vision=1","studio.js","studio.css","sample.jpg","reference?number=EB06-034"];
+  const protectedFiles = async status => {
+    for (const path of paths) {
+      const reply = await tab.request.get(base + "/api/work/card-translator/" + path);
+      assert.equal(reply.status(), status, path);
+      assert.equal(reply.headers()["cache-control"], "no-store");
+    }
+  };
+  await protectedFiles(401);
+  await tab.goto(base);
+  await tab.getByRole("link", { name: "卡图翻译" }).click();
+  await protectedFiles(200);
   const picker = page.getByLabel("选择卡图", { exact: true });
   const name = page.getByLabel("卡名", { exact: true });
   const effect = page.getByLabel("效果文字");
   const counter = page.getByLabel("反击值", { exact: true });
-  const source = fileURLToPath(new URL("../public/card-translator/sample.jpg", import.meta.url));
+  const source = fileURLToPath(new URL("../card-translator/sample.jpg", import.meta.url));
   await name.waitFor();
   assert.equal(await page.getByText(/Codex|图片翻译|导入并翻译|从原图翻译|接口密钥/).count(), 0);
   assert.equal(await name.inputValue(), "");
   assert.ok(await button("导出图片").isDisabled());
   let reads = 0, queries = 0;
-  page.on("request", req => { if (req.url().includes("/api/card-reference")) queries++; });
-  await page.evaluate(() => localStorage.setItem("grandumi:card-translation:1:EB06-036",
+  tab.on("request", req => { if (req.url().includes("/reference?")) queries++; });
+  await tab.evaluate(() => localStorage.setItem("grandumi:admin:card-translation:1:其他管理员:EB06-036",
     JSON.stringify({ name: "不得载入的历史译文", traits: "历史", effect: "旧卡文" })));
-  await page.route("http://127.0.0.1:17863/translate", async route => {
+  await tab.route("http://127.0.0.1:17863/translate", async route => {
     const req = route.request();
     assert.equal(req.headers()["x-grandumi-vision"], "1");
     assert.equal(req.headers()["content-type"], "image/png");
@@ -80,15 +93,15 @@ try {
   assert.deepEqual(Buffer.from(manual["2-EB06-036-中文.png"]), plain);
   assert.equal(queries, 0);
   assert.equal(reads, 0);
-  await page.goto(base + "/card-translator?vision=1");
+  await tab.goto(base + "/#card-translator?vision=1");
   await button("从原图翻译").click();
   await page.getByText(/Codex 已从原图翻译/).waitFor();
   const sample = await download("导出图片");
   assert.deepEqual([sample.readUInt32BE(16), sample.readUInt32BE(20)], [1187, 1658]);
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button("导入并翻译").click()]);
+  const [chooser] = await Promise.all([tab.waitForEvent("filechooser"), button("导入并翻译").click()]);
   await chooser.setFiles({
     name: "未命名.jpg", mimeType: "image/jpeg",
-    buffer: await readFile(new URL("../public/card-translator/sample.jpg", import.meta.url)),
+    buffer: await readFile(source),
   });
   await button("查看样例").waitFor();
   assert.equal(await page.getByLabel("卡号", { exact: true }).inputValue(), "EB06-036");
@@ -111,12 +124,12 @@ try {
   await page.getByText("已载入本机校对稿").waitFor();
   assert.equal(await name.inputValue(), "校对稿");
   await page.locator("#card-code").fill("EB06-034");
-  page.once("dialog", dialog => dialog.dismiss());
+  tab.once("dialog", dialog => dialog.dismiss());
   await button("查库").click();
   await button("查库").waitFor();
-  await page.waitForFunction(() => !document.querySelector("#card-code").matches(":disabled"));
+  await page.locator("#card-code:enabled").waitFor();
   assert.equal(await name.inputValue(), "校对稿");
-  page.once("dialog", dialog => dialog.accept());
+  tab.once("dialog", dialog => dialog.accept());
   await button("查库").click();
   await page.getByText("已匹配 GrandUMI 中文卡库").waitFor();
   assert.equal(await name.inputValue(), "克罗卡斯");
@@ -124,7 +137,7 @@ try {
   assert.deepEqual(Object.keys(unzipSync(zip)), ["1-EB06-036-中文.png", "2-EB06-034-中文.png"]);
 
   let sent = 0;
-  await page.route("https://vision.invalid/**", async route => {
+  await tab.route("https://vision.invalid/**", async route => {
     const request = route.request();
     assert.equal(request.headers().authorization, "Bearer mock-token");
     assert.match(request.postDataJSON().messages[0].content[1].image_url.url, /^data:image\/jpeg;base64,/);
@@ -145,7 +158,11 @@ try {
   await button("译文").click();
   assert.equal(await name.inputValue(), "模型译名");
   assert.equal(sent, 2);
-  assert.ok(!await page.evaluate(() => JSON.stringify(localStorage).includes("mock-token")));
+  assert.ok(!await tab.evaluate(() => JSON.stringify(localStorage).includes("mock-token")));
+  await tab.getByRole("button", {name:"退出"}).click();
+  await tab.getByText("登录管理中心").waitFor();
+  assert.equal(await tab.locator("iframe.card-studio").count(), 0);
+  await protectedFiles(401);
   assert.deepEqual(errors, []);
   console.log("卡图翻译浏览器回归通过。");
 } finally { await browser.close(); }

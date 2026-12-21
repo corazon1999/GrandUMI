@@ -117,6 +117,7 @@ var api = app.MapGroup("/api/work").AddEndpointFilter(async (ctx, next) =>
     ctx.HttpContext.Items["actor"] = actor.Account;
     return await next(ctx);
 });
+api.MapCardTranslator();
 api.MapGet("/overview", () =>
 {
     var queue = data.Cases.ListCases(new(Status:"new", Limit:5));

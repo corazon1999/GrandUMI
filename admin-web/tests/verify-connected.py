@@ -100,15 +100,23 @@ with server("connected") as port:
 
     call("/internal/ready")
     call("/api/work/overview", code=401)
+    studio = "/api/work/card-translator/"
+    for path in ("index.html", "index.html?vision=1", "studio.js", "studio.css", "sample.jpg", "access", "reference?number=EB06-034"):
+        call(studio + path, code=401)
     call("/api/session", code=403, extra={"Host": "localhost"})
     call("/api/session/demo", {}, 404)
     login = {"account": operator, "password": password}
     call("/api/session/login", login, 403, {"Origin": "https://grand-umi.com"})
     call("/api/session/login", {**login,"password":"错误密码"}, 401)
     call("/api/session/login", {**login, "account":"sail_021"}, 401)
+    call(studio + "access", code=401)
     _, cookie = call("/api/session/login", login)
     assert all(flag in cookie.lower() for flag in ["__host-", "httponly", "secure", "samesite=strict", "path=/"])
     headers["Cookie"] = cookie.split(";", 1)[0]
+    assert call(studio + "access")[0]["account"] == operator
+    assert call(studio + "reference?number=EB06-034")[0]["name"] == "克罗卡斯"
+    call(studio + "reference?number=EB99-999", code=400)
+    call(studio + "cards.json", code=404)
     overview, _ = call("/api/work/overview")
     case = overview["queue"][0]["caseId"]
     route = "/api/work/cases/" + case
@@ -136,6 +144,7 @@ with server("connected") as port:
         assert db.execute("SELECT COUNT(*) FROM shared_player_auth_sessions").fetchone()[0] == 0
         assert db.execute("SELECT last_login_at FROM shared_accounts WHERE account=?", (operator,)).fetchone()[0] == now
         db.execute("INSERT INTO shared_account_qq_bindings(account_key,qq,revision,bound_at,updated_at,updated_by) VALUES(?, '10000002',1,?,?,?)", (operator,now,now,operator))
+    call(studio + "studio.js", code=401)
     call("/api/work/overview", code=401)
 print("通过：独立登录、正式域名、只读账号库、案件流转、处罚与撤销、重复请求、审计、权限失效及游戏会话隔离。")
 

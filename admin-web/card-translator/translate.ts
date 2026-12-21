@@ -1,4 +1,3 @@
-import { UI_BASE_PATH } from "@/lib/uiRelease";
 import { cardNumber, empty, readTranslation, readVisionResult, type Translation } from "./model";
 import { visionPrompt } from "./vision";
 import { detectPlate, detectCounter, createCanvas } from "./background";
@@ -19,19 +18,19 @@ export interface Draft {
   counterValue?: number;
 }
 
-const cacheKey = (code: string) => "grandumi:card-translation:1:" + code;
-export function saveTranslation(draft: Draft) {
+const cacheKey = (account: string, code: string) => "grandumi:admin:card-translation:1:" + encodeURIComponent(account) + ":" + code;
+export function saveTranslation(account: string, draft: Draft) {
   if (!cardNumber(draft.code) || !draft.text.name.trim()) throw new Error("请先补全卡号和卡名。");
   try {
-    localStorage.setItem(cacheKey(cardNumber(draft.code)), JSON.stringify({ ...draft.text, counter: draft.counter, counterValue: draft.counterValue }));
+    localStorage.setItem(cacheKey(account, cardNumber(draft.code)), JSON.stringify({ ...draft.text, counter: draft.counter, counterValue: draft.counterValue }));
   } catch { throw new Error("本机存储不可用，请直接导出图片。"); }
 }
 
-export function restoreTranslation(value: string) {
+export function restoreTranslation(account: string, value: string) {
   const code = cardNumber(value);
   if (!code) throw new Error("请先输入完整卡号，如 EB06-036。");
   let saved;
-  try { saved = localStorage.getItem(cacheKey(code)); }
+  try { saved = localStorage.getItem(cacheKey(account, code)); }
   catch { throw new Error("无法读取本机存储，请检查浏览器设置。"); }
   if (!saved) throw new Error("本机没有保存此卡号的译稿。");
   try {
@@ -48,7 +47,7 @@ export async function reloadText(value: string) {
   const code = cardNumber(value);
   if (!code) throw new Error("请输入完整卡号，如 EB06-036。");
   try {
-    const response = await fetch(UI_BASE_PATH + "/api/card-reference?lang=zh-CN&kind=text&number=" + encodeURIComponent(code),
+    const response = await fetch("./reference?number=" + encodeURIComponent(code),
       { signal: AbortSignal.timeout(9000) });
     if (response.status === 400) throw new Error("卡库暂未收录，请直接填写译文。");
     if (!response.ok) throw new Error();
@@ -70,7 +69,7 @@ export async function loadCard(file?: File, fromImage = false): Promise<Draft> {
   if (file && (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 12 * 1024 * 1024))
     throw new Error("请导入 12 MB 以内的 JPG、PNG 或 WebP 图片。");
   const source = new Image();
-  const url = file ? URL.createObjectURL(file) : UI_BASE_PATH + "/card-translator/sample.jpg";
+  const url = file ? URL.createObjectURL(file) : "./sample.jpg";
   try {
     source.src = url;
     await source.decode();

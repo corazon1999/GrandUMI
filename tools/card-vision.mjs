@@ -4,8 +4,8 @@ import { createServer } from "node:http";
 import { mkdtemp, readFile, unlink, rmdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { visionPrompt, visionSchema } from "../opcgpro-web/src/app/card-translator/vision.ts";
-import { readVisionResult } from "../opcgpro-web/src/app/card-translator/model.ts";
+import { visionPrompt, visionSchema } from "../admin-web/card-translator/vision.ts";
+import { readVisionResult } from "../admin-web/card-translator/model.ts";
 
 const address = "127.0.0.1";
 const port = 17863;
@@ -54,9 +54,9 @@ function validCard(image) {
 }
 
 export function createReader(recognize = translate, dev = false) {
-  const origins = new Set(["https://test.grand-umi.com"]);
+  const origins = new Set(["https://admin.grand-umi.com"]);
   if (dev) {
-    for (const host of ["127.0.0.1", "localhost"]) for (const p of [3000, 3317]) origins.add("http://" + host + ":" + p);
+    for (const host of ["127.0.0.1", "localhost"]) origins.add("http://" + host + ":4173");
   }
   let active = false;
   const server = createServer(async (req, res) => {
