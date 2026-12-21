@@ -2344,6 +2344,12 @@ public static partial class GameRoomManager
         int idx = Array.IndexOf(room.PlayerSessionIds, sessionId);
         EnqueueRecoveryWork(room, new RoomWork("RequestState", LatencyDiagnostics.Start(), async () =>
         {
+            // 请求可能在旧会话断开前入队。只有登录重领可以结束断线宽限。
+            if (idx >= 0)
+            {
+                lock (room.CleanupGate)
+                    if (room.PlayerSessionIds[idx] != sessionId || room.DisconnectedPlayers[idx]) return;
+            }
             // 新客户端可能在准备快照后立即请求重同步，不能因此跳过准备阶段。
             if (room.Engine.State.OpeningPreparationDeadlineUtc is null)
                 room.Engine.BeginOpeningSequence();
@@ -2367,9 +2373,6 @@ public static partial class GameRoomManager
                     cinematic: room.Engine.CinematicSnapshotProvider?.Invoke(spectator?.ViewPlayerIndex ?? 0)));
                 return;
             }
-            var wasDisconnected = CompleteDisconnectGrace(room, idx, sessionId);
-            if (wasDisconnected)
-                WebSocketBridge.Send(room.PlayerSessionIds[1 - idx], new { proto = "MsgPlayerReconnected" });
             WebSocketBridge.Send(sessionId, StateSnapshotBuilder.Build(
                 room.Engine.State,
                 idx,
@@ -2446,27 +2449,38 @@ public static partial class GameRoomManager
         long graceRemaining)
     {
         var cts = new CancellationTokenSource();
+        var token = cts.Token;
         _grace[room.RoomId + ":" + sessionId] = cts;
         _ = Task.Run(async () =>
         {
-            try { await Task.Delay(TimeSpan.FromMilliseconds(graceRemaining), cts.Token); }
+            try { await Task.Delay(TimeSpan.FromMilliseconds(graceRemaining), token); }
             catch (TaskCanceledException) { return; }
-            // 超时 → 判负
-            var r = GetRoom(room.RoomId);
-            if (r is null || r.IsRecoveryPaused) return;
-            // 终局任务不能像普通玩家操作一样在队列满时静默丢弃；否则房间最终会被清理，
-            // 在线一方却收不到权威终局快照，只会一直停留在“正在结算”。
-            EnqueueRecoveryWork(r, new RoomWork("DisconnectTimeout", LatencyDiagnostics.Start(), () =>
-            {
-                var committed = FinishByDisconnectTimeout(
-                    r,
-                    playerIndex,
-                    $"{r.PlayerDisplayNames[playerIndex]} 断线超时",
-                    new { disconnected = playerIndex });
-                if (committed) CleanupRoomFromCoordinator(r.RoomId);
-                return Task.CompletedTask;
-            }));
+            EnqueueDisconnectTimeout(room, playerIndex, sessionId, cts, requested: false);
         });
+    }
+
+    private static void EnqueueDisconnectTimeout(
+        RoomEntry room, int playerIndex, string sessionId, CancellationTokenSource timer, bool requested)
+    {
+        var action = requested ? "EndByDisconnect" : "DisconnectTimeout";
+        EnqueueRecoveryWork(room, new RoomWork(action, LatencyDiagnostics.Start(), () =>
+        {
+            // 入队后重连仍可先完成。与重领共用锁，核对本次断线的计时器后再提交终局。
+            lock (room.CleanupGate)
+            {
+                if (!ReferenceEquals(GetRoom(room.RoomId), room) || room.IsRecoveryPaused
+                    || room.Engine.State.IsGameOver || room.PlayerSessionIds[playerIndex] != sessionId
+                    || !room.DisconnectedPlayers[playerIndex]
+                    || !_grace.TryGetValue(room.RoomId + ":" + sessionId, out var current)
+                    || !ReferenceEquals(current, timer)) return Task.CompletedTask;
+
+                var reason = requested ? "断线，对手确认结束对局" : "断线超时";
+                if (FinishByDisconnectTimeout(room, playerIndex,
+                    $"{room.PlayerDisplayNames[playerIndex]} {reason}", new { disconnected = playerIndex }))
+                    CleanupRoomFromCoordinator(room.RoomId);
+            }
+            return Task.CompletedTask;
+        }));
     }
 
     /// <summary>
@@ -2511,20 +2525,7 @@ public static partial class GameRoomManager
                 return;
             }
         }
-        _grace.TryRemove(room.RoomId + ":" + oppSid, out _);
-        cts.Cancel(); // 取消对手宽限计时器，避免随后超时逻辑重复判负
-
-        // 与自动断线判负共用保证入队语义，避免压力下“结束对局”请求被丢弃。
-        EnqueueRecoveryWork(room, new RoomWork("EndByDisconnect", LatencyDiagnostics.Start(), () =>
-        {
-            var committed = FinishByDisconnectTimeout(
-                room,
-                oppIdx,
-                $"{room.PlayerDisplayNames[oppIdx]} 断线，对手确认结束对局",
-                new { disconnected = oppIdx });
-            if (committed) CleanupRoomFromCoordinator(room.RoomId);
-            return Task.CompletedTask;
-        }));
+        EnqueueDisconnectTimeout(room, oppIdx, oppSid, cts, requested: true);
     }
 
     /// <summary>按账号重新领取对局；新连接执行重连，同连接也会补发权威状态用于从大厅脱困。</summary>

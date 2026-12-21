@@ -250,6 +250,32 @@ test("心跳超时后只在原账号恢复时补报一次，保留原线路且�
   assert.ok(!JSON.stringify(report).includes(login.account));
 });
 
+test("前台断线后备用入口握手卡住，三秒后并行重试原入口，先恢复者只登录一次", async t => {
+  const { NetManager, sockets, eventBus } = await createConnectionFixture(t);
+  NetManager.connect(endpoints);
+  const login = { proto: "MsgLogin", result: true, account: "测试玩家" };
+  sockets[0].open();
+  sockets[0].receive({ proto: "MsgSecret", result: true });
+  sockets[0].receive(login);
+  eventBus.on("reconnected", () => NetManager.send({ proto: "MsgLogin", resume: true }));
+  sockets[0].finishClose(1006);
+  sockets[1].open();
+  t.mock.timers.tick(2_999);
+  assert.equal(sockets.length, 2);
+  t.mock.timers.tick(1);
+  assert.equal(sockets[2]?.url, endpoints[0]);
+  sockets[2].open();
+  sockets[2].receive({ proto: "MsgSecret", result: true });
+  sockets[1].receive({ proto: "MsgSecret", result: true });
+  sockets[2].receive(login);
+  NetManager.finishRecovery();
+  t.mock.timers.tick(8_000);
+  assert.equal(NetManager.state, "connected");
+  assert.equal(sockets.length, 3);
+  assert.equal(sockets.flatMap(s => s.sent).filter(m => m.proto === "MsgLogin").length, 1);
+  assert.equal(sockets[2].sent.find(m => m.disconnectReason)?.disconnectCode, 1006);
+});
+
 test("后台异常关闭后握手重试失败仍记录最初的关闭码，不上传关闭帧原文", async (t) => {
   const { NetManager, sockets, document } = await createConnectionFixture(t);
   const login = { proto: "MsgLogin", result: true, account: "测试玩家" };
@@ -384,6 +410,82 @@ test("慢回包赶在截止前返回会撤销预连接，旧心跳和重复回�
   primary.receive(firstPing);
   t.mock.timers.tick(100);
   assert.equal(primary.closeCode, 4000);
+});
+
+async function stalledSession(t) {
+  const fixture = await createConnectionFixture(t);
+  const { NetManager, sockets } = fixture;
+  NetManager.connect(endpoints);
+  const primary = sockets[0];
+  primary.open();
+  primary.receive({ proto: "MsgSecret", result: true });
+  primary.receive({ proto: "MsgLogin", result: true, account: "测试玩家" });
+  t.mock.timers.tick(50);
+  primary.pongDelay = null;
+  t.mock.timers.tick(4_950);
+  t.mock.timers.tick(3_000);
+  const standby = sockets[1];
+  assert.equal(standby?.url, endpoints[1]);
+  return { ...fixture, primary, standby };
+}
+
+test("双线同时卡顿时原线路先恢复，保留登录且不通知掉线", async t => {
+  const { NetManager, primary, standby, eventBus } = await stalledSession(t);
+  let losses = 0;
+  eventBus.on("close", () => losses++);
+  t.mock.timers.tick(5_500);
+  assert.equal(primary.closeCode, undefined);
+  primary.receive(primary.sent.filter(m => m.proto === "MsgPing").at(-1));
+  assert.equal(standby.readyState, 3);
+  t.mock.timers.tick(3_000);
+  assert.equal(NetManager.state, "connected");
+  assert.equal(losses, 0);
+});
+
+test("心跳截止后备用线路先握手，立即接管且只重登一次", async t => {
+  const { primary, standby, eventBus } = await stalledSession(t);
+  let resumed = 0;
+  eventBus.on("reconnected", () => resumed++);
+  t.mock.timers.tick(5_500);
+  assert.equal(primary.closeCode, undefined);
+  standby.open();
+  standby.receive({ proto: "MsgSecret", result: true });
+  assert.equal(primary.closeCode, 4000);
+  t.mock.timers.tick(3_000);
+  assert.equal(resumed, 1);
+  assert.equal(standby.closeCode, undefined);
+});
+
+test("双线均无响应时额外等待最多三秒，不会无限延长", async t => {
+  const { primary } = await stalledSession(t);
+  t.mock.timers.tick(7_999);
+  assert.equal(primary.closeCode, undefined);
+  t.mock.timers.tick(1);
+  assert.equal(primary.closeCode, 4000);
+});
+
+test("掉线恢复后两分钟内不因一般延迟主动切回，失联仍立即启动备用线路", async t => {
+  const { NetManager, sockets } = await createConnectionFixture(t);
+  NetManager.setLatencySwitchGuard(() => true);
+  NetManager.connect(endpoints);
+  const login = { proto: "MsgLogin", result: true, account: "测试玩家" };
+  sockets[0].open();
+  sockets[0].receive({ proto: "MsgSecret", result: true });
+  sockets[0].receive(login);
+  sockets[0].finishClose(1006);
+  const backup = sockets[1];
+  backup.pongDelay = 450;
+  backup.open();
+  backup.receive({ proto: "MsgSecret", result: true });
+  backup.receive(login);
+  NetManager.finishRecovery();
+  for (let i = 0; i < 20; i++) {
+    t.mock.timers.tick(450);
+    t.mock.timers.tick(4_550);
+  }
+  assert.equal(sockets.length, 2);
+  backup.finishClose(1006);
+  assert.equal(sockets[2].url, endpoints[0]);
 });
 
 test("页面切回前台先验证原连接，重复唤醒不会中断握手或重复发送心跳", async (t) => {

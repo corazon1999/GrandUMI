@@ -24,6 +24,7 @@ interface StandbyConnection {
   url: string;
   startedAt: number;
   purpose: "silence" | "latency" | "handshake";
+  takeOverOnHandshake?: boolean;
   handshake?: { reply: MsgSecret; elapsedMs: number };
 }
 
@@ -105,6 +106,8 @@ class NetManagerClass {
   private readonly HEARTBEAT_INTERVAL_MS = 5_000;
   private readonly HEARTBEAT_TIMEOUT_MS = 8_000;
   private readonly STANDBY_LEAD_MS = 2_500;
+  private readonly STANDBY_OVERLAP_MS = 3_000;
+  private readonly RECOVERY_PROBE_COOLDOWN_MS = 120_000;
   private readonly SLOW_RTT_MS = 1_500;
   private readonly PROBE_RTT_MS = 350;
   private readonly FAST_RTT_MS = 500;
@@ -411,6 +414,9 @@ class NetManagerClass {
       this.authenticatedAccount = (msg as MsgLogin).account || null;
       if (this.pendingDisconnect && this.pendingDisconnect.account !== this.authenticatedAccount)
         this.pendingDisconnect = null;
+      // 刚从故障中恢复时，暂缓为了降低延迟而再次重登。真正失联仍可立即换线。
+      if (this.pendingDisconnect && this.pendingDisconnect.disconnectCode !== 4005)
+        this.nextProbeAt = now() + this.RECOVERY_PROBE_COOLDOWN_MS;
       if (this.pendingDisconnect) this.reportNetworkDiagnostics();
     }
 
@@ -545,7 +551,10 @@ class NetManagerClass {
   private onConnectionFailed() {
     this.markEndpointFailure(this.url);
     eventBus.emit("connectFail");
-    if (this.endpointFailuresInCycle < this.endpoints.length - 1) {
+    // 恢复时已轮到最后一个入口，仍应接管先完成握手的连接，不能把它丢弃后再退避。
+    const ready = this.standby?.purpose === "handshake" && this.standby.handshake
+      && this.standby.socket.readyState === WebSocket.OPEN;
+    if (ready || this.endpointFailuresInCycle < this.endpoints.length - 1) {
       this.endpointFailuresInCycle++;
       this.endpointIndex = this.findNextEndpointIndex();
       this.url = this.endpoints[this.endpointIndex];
@@ -591,10 +600,13 @@ class NetManagerClass {
   private startConnectionTimeout(socket: WebSocket, generation: number, phase: "handshake" | "login") {
     this.clearConnectionTimeout();
     const waitingForLogin = phase === "login";
-    const timeoutMs = waitingForLogin ? this.LOGIN_RECOVERY_TIMEOUT_MS : this.HANDSHAKE_TIMEOUT_MS;
+    // 接管预连接时，握手预算包含已经等待的时间。
+    const timeoutMs = waitingForLogin ? this.LOGIN_RECOVERY_TIMEOUT_MS
+      : Math.max(0, this.HANDSHAKE_TIMEOUT_MS - (now() - this.connectionStartedAt));
     const reason = waitingForLogin ? "恢复登录超时" : "连接握手超时";
-    // 直连先行。握手迟迟没有响应时才并行探测，不在两条线路上重复登录。
-    if (!waitingForLogin && this.endpoints.length > 1 && this.endpointFailuresInCycle === 0) {
+    // 首次前台恢复不必串行等完整个备用入口超时。只并行握手，不重复登录。
+    const firstRecovery = this.pendingDisconnect?.foreground && this.pendingDisconnect.retryFailures === 0;
+    if (!waitingForLogin && this.endpoints.length > 1 && (this.endpointFailuresInCycle === 0 || firstRecovery)) {
       this.handshakeRaceTimer = setTimeout(() => {
         if (this.isCurrentSocket(socket, generation) && isForeground()) this.prepareStandby("handshake");
       }, this.HANDSHAKE_RACE_MS);
@@ -715,13 +727,29 @@ class NetManagerClass {
     const timeout = Math.min(this.HEARTBEAT_TIMEOUT_MS + this.HEARTBEAT_INTERVAL_MS,
       Math.max(this.HEARTBEAT_TIMEOUT_MS, this.HEARTBEAT_INTERVAL_MS + lastRtt + 1_000));
     const remaining = timeout - (now() - oldest);
+    const established = this.isConnected && !!this.authenticatedAccount && this.endpointRttSamples.length > 0;
     if (this.endpoints.length > 1 && remaining > 0) {
+      // 已登录且有心跳记录时提前试连，给跨线路握手留足时间。
+      const lead = established ? this.HEARTBEAT_INTERVAL_MS : this.STANDBY_LEAD_MS;
       this.warmupTimer = setTimeout(() => {
         if (this.ws === socket && isForeground() && now() >= this.nextWarmupAt) this.prepareStandby("silence");
-      }, Math.max(0, remaining - this.STANDBY_LEAD_MS));
+      }, Math.max(0, remaining - lead));
     }
     this.heartbeatDeadline = setTimeout(() => {
       if (this.ws !== socket || !isForeground()) return;
+      const standby = this.standby;
+      if (established && standby?.purpose === "silence" && !standby.handshake
+          && standby.socket.readyState <= WebSocket.OPEN) {
+        // 两线一起卡顿时保留旧会话，原心跳先到就取消探测，备用先完成则立即接管。
+        const extra = oldest + timeout + this.STANDBY_OVERLAP_MS - now();
+        if (extra > 0) {
+          standby.takeOverOnHandshake = true;
+          this.heartbeatDeadline = setTimeout(() => {
+            if (this.ws === socket && isForeground()) this.failOver(socket, 4000, "心跳超时");
+          }, extra);
+          return;
+        }
+      }
       this.failOver(socket, 4000, "心跳超时");
     }, Math.max(0, remaining));
   }
@@ -770,7 +798,12 @@ class NetManagerClass {
       if (msg?.proto === "MsgSecret" && !standby.handshake) {
         if (msg.result !== true) return cancel();
         standby.handshake = { reply: msg, elapsedMs: now() - startedAt };
-        if (purpose === "silence") return;
+        if (purpose === "silence") {
+          if (standby.takeOverOnHandshake && this.ws && isForeground()
+            && this.endpoints[this.findNextEndpointIndex()] === url)
+            this.failOver(this.ws, 4000, "心跳超时");
+          return;
+        }
         if (purpose === "handshake") {
           const current = this.ws;
           if (!current || !isForeground() || this.endpoints[this.findNextEndpointIndex()] !== url

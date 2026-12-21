@@ -108,6 +108,58 @@ public sealed class InactivityTerminalRecoveryTests
         }
     }
 
+    [Theory]
+    [InlineData("自动判负")]
+    [InlineData("对手确认")]
+    [InlineData("旧快照请求")]
+    public async Task 断线时排队的旧任务不能改变之后的连接状态(string scenario)
+    {
+        GrandUMI.Tests.TestScene.New();
+        var root = TestDirectory("disconnect-reclaim");
+        var previousPersist = Environment.GetEnvironmentVariable("GRANDUMI_PERSIST_DIR");
+        var previousMatchLogs = Environment.GetEnvironmentVariable("GRANDUMI_MATCH_LOG_DIR");
+        ConfigureDirectories(root);
+        GameRoomManager.RoomEntry? room = null;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            room = CreateRoom();
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Increment(ref room.ActionQueueDepth);
+            Assert.True(room.ActionQueue.Writer.TryWrite(new GameRoomManager.RoomWork("等待重连", 0, () =>
+            {
+                entered.SetResult();
+                return release.Task;
+            })));
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            if (scenario == "旧快照请求") GameRoomManager.HandleRequestState(room.PlayerSessionIds[0]);
+            if (scenario == "自动判负") room.DisconnectGraceRemainingMs[0] = 1;
+            GameRoomManager.OnPlayerDisconnect(room.PlayerSessionIds[0]);
+            if (scenario == "对手确认")
+            {
+                lock (room.ClockGate) room.DisconnectGraceRemainingMs[0] = 0;
+                GameRoomManager.RequestEndByDisconnect(room.PlayerSessionIds[1]);
+            }
+            // 断线广播和待验证的任务均已入队。重连在房间队列外同步完成绑定。
+            await WaitUntilAsync(() => room.ActionQueue.Reader.Count >= 2);
+            if (scenario != "旧快照请求")
+                Assert.True(GameRoomManager.TryReclaim($"重连-{Guid.NewGuid():N}", room.PlayerAccounts[0]));
+            release.SetResult();
+            await WaitUntilAsync(() => room.ActionQueue.Reader.Count == 0 || room.Engine.State.IsGameOver);
+            Assert.Equal(scenario == "旧快照请求", room.DisconnectedPlayers[0]);
+            Assert.False(room.Engine.State.IsGameOver);
+            Assert.Same(room, GameRoomManager.GetRoom(room.RoomId));
+        }
+        finally
+        {
+            release.TrySetResult();
+            if (room is not null) await ForceCleanupAsync(room);
+            GameRoomManager.ConfigureCloudReplays(null);
+            RestoreDirectories(previousPersist, previousMatchLogs);
+            TryDelete(root);
+        }
+    }
+
     [Fact]
     public async Task 掉线宽限耗尽_先提交终局WAL且清理失败时不再显示进行中()
     {
