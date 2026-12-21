@@ -84,7 +84,7 @@
 .form h2 { font-size: 17px; font-weight: 700; }
 .form p { font-size: 13px; color: var(--muted-ink); line-height: 1.7; }
 .form label { font-size: 13px; font-weight: 650; display: block; }
-.form :is(input:not([type=range],[type=checkbox]),textarea,select) {
+.form :is(input:not([type=range],[type=checkbox]),textarea,select,.marks) {
   display: block;
   font-size: 14px;
   font-weight: 400;
@@ -98,13 +98,28 @@
   padding: 9px 11px;
 }
 .form input[type=range] { width: 100%; display: block; margin-top: 8px; }
-.form textarea { font-size: 15px; line-height: 1.7; min-height: 128px; resize: vertical; }
+.form textarea { min-height: 128px; resize: vertical; }
 .names { display: grid; grid-template-columns: minmax(0,1fr) 105px; gap: 10px; }
 .keywords { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin: 8px 0; }
 .sliders { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 24px; }
 .sliders .slider:nth-child(3) { grid-column: 1 / -1; }
 .keywords button { min-height: 28px; padding: 3px 9px; font-size: 12px; border: 1px solid var(--rule); color: var(--ink); border-radius: 6px; }
-.effects textarea { margin-top: 0; }
+.formatting { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.formatting button { min-height: 28px; padding: 3px 8px; font-size: 12px; gap: 5px; border-radius: 6px; }
+.formatting b { font: 800 15px Arial, sans-serif; }
+.formatting button[aria-pressed=true] { background: var(--brand-tint); color: var(--brand); border-color: var(--brand); }
+.formatting button:last-child { margin-left: auto; border-color: transparent; color: var(--muted-ink); }
+.editor { position: relative; }
+.form .editor :is(textarea,.marks) {
+  margin: 0; font-size: 15px; line-height: 1.7; white-space: pre-wrap;
+  overflow-wrap: break-word; overflow-y: auto; scrollbar-gutter: stable;
+}
+/* 叠层只强调选中的字，不改变输入框的字宽、换行和光标位置。 */
+.form .editor .marks {
+  position: absolute; inset: 0; pointer-events: none; user-select: none;
+  color: transparent; background: transparent; scrollbar-color: transparent transparent;
+}
+.marks span { -webkit-text-stroke: .65px var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); }
 .form :is(input,textarea):focus { background: var(--paper); }
 .inline button { flex-shrink: 0; padding: 0 11px; font-size: 13px; }
 .inline { align-items: center; }

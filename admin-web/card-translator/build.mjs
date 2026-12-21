@@ -11,7 +11,7 @@ await build({
   define: { "process.env.NODE_ENV": '"production"' },
 });
 const faces = read("src/app/stitch-fonts.css").match(/@font-face\s*\{[^}]*\}/g)
-  .filter(rule => rule.includes("'Noto Sans SC'") && /font-weight: (400|500|700);/.test(rule));
+  .filter(rule => rule.includes("'Noto Sans SC'") && /font-weight: (400|500|700|900);/.test(rule));
 if (!faces.length) throw new Error("缺少制图所需的中文字体。");
 const css = readFileSync("dist/studio.css", "utf8");
 writeFileSync("dist/studio.css", faces.join("\n").replaceAll("/fonts/", "./fonts/") + "\n" + css);

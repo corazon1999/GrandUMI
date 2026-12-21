@@ -7,7 +7,8 @@ const font = (weight: number, size: number) => weight + " " + size + "px " + fam
 
 type Layout = typeof defaults;
 export async function prepareFonts(text: Translation, layout: Layout) {
-  const jobs = [[layout.weight, text.effect], [700, text.name + "反击"], [500, text.traits + layout.signature]] as const;
+  const jobs: [number, string][] = [[layout.weight, text.effect], [700, text.name + "反击"], [500, text.traits + layout.signature]];
+  if (text.bold) jobs.push([900, text.effect]);
   await Promise.allSettled(jobs.map(([weight, s]) => document.fonts.load(font(weight, 36), s)));
 }
 
@@ -76,11 +77,12 @@ export function renderCard(canvas: HTMLCanvasElement, background: HTMLCanvasElem
   const max = WIDTH - 188;
   let size = layout.size, step = layout.leading;
   const typeset = () => {
-    ctx.font = font(layout.weight, size);
-    return wrapEffect(text.effect, max, (word, badge) => {
+    return wrapEffect(text.effect, max, (word, badge, bold, last) => {
+      ctx.font = font(bold ? 900 : layout.weight, size);
       const width = ctx.measureText(word).width;
+      if (!last) return width;
       return badge ? width + size * .68 : width + layout.tracking * size / 36;
-    });
+    }, text.bold);
   };
   let rows = typeset();
   const fits = () => startY + (rows.length - 1) * step + size * 1.2 < 1355 &&
@@ -101,27 +103,36 @@ export function renderCard(canvas: HTMLCanvasElement, background: HTMLCanvasElem
     for (const outline of [true, false]) {
       let x = 94;
       for (const word of row) {
-        if (word.badge) {
-          const width = word.width - size * .32;
-          if (outline) {
-            ctx.fillStyle = badgeColor(word.text);
-            ctx.strokeStyle = "white";
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.roundRect(x, y - size * .55, width, size * 1.1, size * .32);
-            ctx.fill();
-            ctx.stroke();
-          } else {
-            ctx.fillStyle = "white";
-            ctx.fillText(word.text, x + size * .2, y + size * .35, width - size * .4);
-          }
-        } else if (outline && layout.stroke) {
+        if (word.badge && outline) {
+          ctx.fillStyle = badgeColor(word.text);
           ctx.strokeStyle = "white";
-          ctx.lineWidth = layout.stroke * size / layout.size;
-          ctx.strokeText(word.text, x, y + size * .36);
-        } else if (!outline) {
-          ctx.fillStyle = "#080808";
-          ctx.fillText(word.text, x, y + size * .36);
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.roundRect(x, y - size * .55, word.width - size * .32, size * 1.1, size * .32);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          let left = x + (word.badge ? size * .2 : 0);
+          for (const run of word.runs) {
+            ctx.font = font(run.bold ? 900 : layout.weight, size);
+            if (word.badge) {
+              ctx.fillStyle = "white";
+              const scale = (word.width - size * .72) / (word.width - size * .68);
+              const width = ctx.measureText(run.text).width * scale;
+              ctx.fillText(run.text, left, y + size * .35, width);
+              left += width;
+            } else {
+              if (outline && layout.stroke) {
+                ctx.strokeStyle = "white";
+                ctx.lineWidth = layout.stroke * size / layout.size;
+                ctx.strokeText(run.text, left, y + size * .36);
+              } else if (!outline) {
+                ctx.fillStyle = "#080808";
+                ctx.fillText(run.text, left, y + size * .36);
+              }
+              left += run.width;
+            }
+          }
         }
         x += word.width;
       }

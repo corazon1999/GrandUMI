@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, CircleAlert, Download, FileImage, FolderOpen, Languages, Maximize2, RotateCcw, Save, Search, SlidersHorizontal, Sparkles, Upload, X } from "lucide-react";
-import { counterNumber, defaults } from "./model";
+import { boldRuns, changeEffect, counterNumber, defaults, toggleBold, type Translation } from "./model";
 import { detectPlate, HEIGHT, makeBackground, WIDTH } from "./background";
 import { loadCard, reloadText, restoreTranslation, saveTranslation, visionTranslate, type Draft, type VisionConfig } from "./translate";
 import { prepareFonts, renderCard } from "./render";
@@ -19,6 +19,67 @@ function Slider({ title, value, min, max, change }: {
   </label>;
 }
 
+function EffectEditor({ text, edit, warn }: {
+  text: Translation; edit: (value: Translation) => void; warn: (message: string) => void;
+}) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const marks = useRef<HTMLDivElement>(null);
+  const [[start, end], select] = useState([0, 0]);
+  const active = !!text.bold && start < end && !text.bold.slice(start, end).includes("0");
+  function syncScroll() {
+    if (marks.current && field.current) marks.current.scrollTop = field.current.scrollTop;
+  }
+  useLayoutEffect(syncScroll, [text]);
+
+  function toggle() {
+    const input = field.current!;
+    const { selectionStart, selectionEnd } = input;
+    input.focus();
+    if (selectionStart === selectionEnd) return warn("请先在效果文字中选中要加粗的字句。");
+    edit(toggleBold(text, selectionStart, selectionEnd));
+  }
+  function insertKeyword(word: string) {
+    const input = field.current!;
+    const { selectionStart: start, selectionEnd: end } = input;
+    const token = "【" + word + "】";
+    const next = text.effect.slice(0, start) + token + text.effect.slice(end);
+    if (next.length > input.maxLength) return warn("效果文字已达长度上限。");
+    const caret = start + token.length;
+    edit(changeEffect(text, next, caret));
+    input.focus();
+    requestAnimationFrame(() => input.setSelectionRange(caret, caret));
+  }
+  return <>
+    <div className={s.keywords} aria-label="插入关键词">
+      {keywords.map(word => <button key={word} type="button" onClick={() => insertKeyword(word)}>{word}</button>)}
+    </div>
+    <div className={s.formatting}>
+      <button type="button" aria-pressed={active} aria-keyshortcuts="Control+b Meta+b"
+        title="选中文字后点击加粗，再次点击取消" onMouseDown={e => e.preventDefault()} onClick={toggle}>
+        <b aria-hidden="true">B</b>加粗
+      </button>
+      <small>选中文字后按 Ctrl+B</small>
+      <button type="button" disabled={!text.bold} onClick={() => edit({ ...text, bold: undefined })}>清除加粗</button>
+    </div>
+    <div className={s.editor}>
+      <textarea ref={field} id="effect-text" rows={5} maxLength={1200}
+        placeholder="输入译文，点击上方关键词插入标签" value={text.effect}
+        onChange={e => edit(changeEffect(text, e.target.value, e.target.selectionEnd))}
+        onSelect={e => select([e.currentTarget.selectionStart, e.currentTarget.selectionEnd])}
+        onScroll={syncScroll} onKeyDown={e => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b" && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            if (!e.repeat) toggle();
+          }
+        }}/>
+      {text.bold && <div ref={marks} className={s.marks} aria-hidden="true">
+        {boldRuns(text.effect, text.bold).map((run, i) => run.bold ? <span key={i}>{run.text}</span> : run.text)}
+        {text.effect.endsWith("\n") && "\n"}
+      </div>}
+    </div>
+  </>;
+}
+
 export default function Studio({ account, checkAccess }: { account: string; checkAccess: () => Promise<void> }) {
   const [queue, setQueue] = useState<Draft[]>([]);
   const [index, setIndex] = useState(0);
@@ -33,7 +94,6 @@ export default function Studio({ account, checkAccess }: { account: string; chec
   const [drag, setDrag] = useState(false);
   const [result, setResult] = useState<ReturnType<typeof renderCard>>();
   const input = useRef<HTMLInputElement>(null);
-  const effectField = useRef<HTMLTextAreaElement>(null);
   const visionInput = useRef<HTMLInputElement>(null);
   const original = useRef<HTMLCanvasElement>(null);
   const translated = useRef<HTMLCanvasElement>(null);
@@ -128,19 +188,8 @@ export default function Studio({ account, checkAccess }: { account: string; chec
     setWarning("");
     setQueue(items => items.map((item, i) => i === index ? { ...item, ...fields } : item));
   }
-  function edit(key: keyof Draft["text"], value: string) {
-    update({ text: { ...text, [key]: value }, note: "已编辑，请核对中文预览。", review: false });
-  }
-  function insertKeyword(word: string) {
-    const input = effectField.current;
-    if (!input) return;
-    const { selectionStart: start, selectionEnd: end } = input;
-    const token = "【" + word + "】";
-    const next = text.effect.slice(0, start) + token + text.effect.slice(end);
-    if (next.length > input.maxLength) return setWarning("效果文字已达长度上限。");
-    edit("effect", next);
-    input.focus();
-    requestAnimationFrame(() => input.setSelectionRange(start + token.length, start + token.length));
+  function edit(value: Translation) {
+    update({ text: value, note: "已编辑，请核对中文预览。", review: false });
   }
   function loadText(saved: boolean) {
     void run(saved ? "正在读取译稿…" : "正在查库…", async () => {
@@ -257,7 +306,7 @@ export default function Studio({ account, checkAccess }: { account: string; chec
                     <p lang="ja">{draft.original}</p>
                   </details>}
                   <div className={s.names}>
-                    <label>卡名<input maxLength={80} placeholder="输入中文卡名" value={text.name} onChange={e => edit("name", e.target.value)}/></label>
+                    <label>卡名<input maxLength={80} placeholder="输入中文卡名" value={text.name} onChange={e => edit({ ...text, name: e.target.value })}/></label>
                     <label>反击值<input inputMode="numeric" list="counter-values" placeholder={hasCounter ? "沿用原值" : "无"} value={counterValue ?? ""}
                       onChange={e => {
                         try {
@@ -268,17 +317,13 @@ export default function Studio({ account, checkAccess }: { account: string; chec
                       }}/></label>
                     <datalist id="counter-values"><option value="1000"/><option value="2000"/></datalist>
                   </div>
-                  <label>特征<input maxLength={120} value={text.traits} placeholder="用 / 分隔特征" onChange={e => edit("traits", e.target.value)}/></label>
+                  <label>特征<input maxLength={120} value={text.traits} placeholder="用 / 分隔特征" onChange={e => edit({ ...text, traits: e.target.value })}/></label>
                   <div className={s.effects}>
                     <div className={s.inline}>
                       <label htmlFor="effect-text">效果文字</label>
                       <small>{result && text.effect ? result.size + " px · " + result.lines + " 行" : "回车换行，使用【】标记关键词"}</small>
                     </div>
-                    <div className={s.keywords} aria-label="插入关键词">
-                      {keywords.map(word => <button key={word} type="button" onClick={() => insertKeyword(word)}>{word}</button>)}
-                    </div>
-                    <textarea ref={effectField} id="effect-text" rows={5} maxLength={1200}
-                      placeholder="输入译文，点击上方关键词插入标签" value={text.effect} onChange={e => edit("effect", e.target.value)}/>
+                    <EffectEditor key={index} text={text} edit={edit} warn={setWarning}/>
                   </div>
                   <div className={s.inline}>
                     <small>{vision ? "译稿仅保存在当前浏览器" : "本地制图 · 卡图不会上传"}</small>
