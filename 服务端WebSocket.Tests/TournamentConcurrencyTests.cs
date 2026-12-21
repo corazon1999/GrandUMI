@@ -303,11 +303,20 @@ public sealed class TournamentConcurrencyTests(ITestOutputHelper output)
                 await continuation.Engine.WaitSettledAsync();
                 Assert.Equal(0, state.FirstPlayer);
                 var raw = string.Join('\n', new[] { deck.Leader }.Concat(deck.Cards));
+                // 按续局实际落盘的开局版本重放，同时核对调度前双方尚未设置生命。
+                using var journal = new FileStream(RoomJournal.PathOf(next.RoomId!), FileMode.Open,
+                    FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(journal);
+                using var header = JsonDocument.Parse((await reader.ReadLineAsync())!);
+                var afterRedraw = header.RootElement.GetProperty("dealLifeAfterMulligan").GetBoolean();
+                Assert.True(afterRedraw);
+                Assert.All(state.Players, player => Assert.Empty(player.LifeArea));
                 var replay = await MatchReplay.RebuildAsync(next.RoomId!, state.RngSeed, -1, (first.Player0!, raw), (first.Player1!, raw),
                     [new(1, "ChooseFirstPlayer", choose)], openingSetupAfterFirstPlayerChoice: true,
-                    matchKind: MatchKind.Tournament, tournamentChooser: 1);
+                    matchKind: MatchKind.Tournament, tournamentChooser: 1, dealLifeAfterMulligan: afterRedraw);
                 Assert.Empty(replay.State.StartingDiceRounds); Assert.Equal(0, replay.State.FirstPlayer);
                 Assert.Equal(state.Players[0].Hand.Select(c => c.Info.Number), replay.State.Players[0].Hand.Select(c => c.Info.Number));
+                Assert.Equal(state.Players[1].Hand.Select(c => c.Info.Number), replay.State.Players[1].Hand.Select(c => c.Info.Number));
             }
         }
         finally
