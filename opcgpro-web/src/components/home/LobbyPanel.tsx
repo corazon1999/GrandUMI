@@ -157,7 +157,10 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   const [playMode, setPlayMode] = useState<"match" | "friend" | "practice">(
     initialMode === "bot" ? "practice" : initialMode,
   );
-  const [activity, setActivity] = useState<MsgLobbyActivity["modes"] | null>(null);
+  const [activity, setActivity] = useState<MsgLobbyActivity | null>(null);
+  const queueActivity = connState !== "connected" ? undefined
+    : matchQueueKind === "hex" || matchQueueKind === "expansion" ? activity?.modes[matchQueueKind]
+    : activity?.queues?.[matchQueueKind];
   const [joinInput, setJoinInput] = useState("");
   const [applyBanList, setApplyBanList] = useState(false);
   const [friendHexMode, setFriendHexMode] = useState(false);
@@ -232,7 +235,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
   useEffect(() => {
     if (connState !== "connected" || playMode !== "match") return;
     const onMessage = (msg: { proto: string }) => {
-      if (msg.proto === "MsgLobbyActivity") setActivity((msg as MsgLobbyActivity).modes);
+      if (msg.proto === "MsgLobbyActivity") setActivity(msg as MsgLobbyActivity);
     };
     eventBus.on("message", onMessage);
     HomeRequest.requestLobbyActivity();
@@ -513,6 +516,8 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
             <div className="flex flex-col items-center gap-3 py-2" role="status">
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
               <p className="font-bold text-primary">正在寻找{matchQueueLabel}对手…</p>
+              {rankedMode === "wild" && queueActivity?.matching === 1 &&
+                <p className="text-sm text-on-surface-muted">当前队列仅你一人，标准模式单独匹配。</p>}
               {environment && <p className="text-sm text-on-surface-muted">当前环境 {environment.name}</p>}
               <button type="button" onClick={handleCancelMatch} className="min-h-11 rounded-lg px-4 text-sm text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface">
                 取消匹配
@@ -765,7 +770,7 @@ export default function LobbyPanel({ onGoToDeck, initialMode = "match" }: { onGo
               <section key={id} id={`lobby-mode-${id}-content`} className={styles.playBody} aria-label="对战设置" hidden={id !== activeMode}>
                 {id === activeMode && <>
                   {id !== "friend" && id !== "practice" &&
-                    <ActivityLine mode={id} activity={connState === "connected" ? activity?.[id] : undefined} />}
+                    <ActivityLine mode={id} activity={queueActivity} />}
                   {modeContent}
                 </>}
               </section>

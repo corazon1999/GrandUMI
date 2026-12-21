@@ -1354,9 +1354,28 @@ public static partial class WebSocketBridge
             .GroupBy(player => player.MatchQueueKind)
             .ToDictionary(group => group.Key, group => group.Count());
 
+        return BuildLobbyActivityPacket(rooms, waiting);
+    }
+
+    internal static object BuildLobbyActivityPacket(IReadOnlyDictionary<MatchKind, int> rooms,
+        IReadOnlyDictionary<string, int> waiting)
+    {
+        // 总览继续使用模式合计。大厅只显示所选卡池实际共用的队列。
+        object QueueActivity(string queue) => new
+        {
+            rooms = rooms.GetValueOrDefault(MatchKindForQueue(queue)),
+            matching = waiting.GetValueOrDefault(queue),
+        };
         return new
         {
             proto = "MsgLobbyActivity",
+            queues = new
+            {
+                ranked = QueueActivity("ranked"),
+                rankedWild = QueueActivity("rankedWild"),
+                casualStandard = QueueActivity("casualStandard"),
+                casual = QueueActivity("casual"),
+            },
             modes = new
             {
                 ranked = new
@@ -4448,9 +4467,11 @@ public static partial class WebSocketBridge
             }, error => LogWarn($"练习状态读取失败：{error.Message}"));
             return;
         }
+        // 重连握手后客户端可能先于自动登录请求快照。此时新会话尚未绑定牌桌，
+        // 不能据此发送终局。登录成功后由房间重领流程补发权威快照。
+        if (!s.IsLoggedIn || s.IsSuperseded) return;
         if (checkMatchQueue)
         {
-            if (!s.IsLoggedIn) return;
             lock (MatchQueueGate)
             {
                 if (s.IsMatching)

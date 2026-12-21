@@ -22,6 +22,28 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-002",
+    "name": "山智",
+    "color": "红",
+    "type": "角色",
+    "property": "打",
+    "power": "1000",
+    "cost": "4",
+    "keyWords": "东海/草帽一伙",
+    "counter": "反击+2000",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "R",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-002.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-003",
     "name": "杰克斯",
     "color": "红",
@@ -432,6 +454,29 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-036",
+    "name": "司克帕·贾鹏",
+    "color": "紫",
+    "type": "角色",
+    "property": "斩",
+    "power": "9000",
+    "cost": "7",
+    "keyWords": "埃鲁巴夫/原罗杰海盗团",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField",
+      "OnAttackDeclare"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "R",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-036.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-037",
     "name": "斯摩格",
     "color": "紫",
@@ -480,6 +525,28 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-044",
+    "name": "可比",
+    "color": "黑",
+    "type": "角色",
+    "property": "打",
+    "power": "4000",
+    "cost": "3",
+    "keyWords": "东海/海军",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-044.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-045",
     "name": "奈美",
     "color": "黑",
@@ -502,6 +569,28 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-047",
+    "name": "蒙奇·D·路飞",
+    "color": "黑",
+    "type": "角色",
+    "property": "打",
+    "power": "0",
+    "cost": "1",
+    "keyWords": "东海/风车村",
+    "counter": "反击+2000",
+    "effectTags": [
+      "ActivatedMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "R",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-047.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-052",
     "name": "乌西亚诺",
     "color": "黄",
@@ -521,6 +610,30 @@
     "trigger": "【触发】我方领袖拥有《革命军》特征且双方生命区卡牌的张数合计不多于5张的场合，此卡牌登场。",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-052.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-053",
+    "name": "甘·福尔&皮耶尔",
+    "color": "黄",
+    "type": "角色",
+    "property": "斩/打",
+    "power": "6000",
+    "cost": "4",
+    "keyWords": "动物/空岛",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [
+      "阻挡者"
+    ],
+    "effectEvent": "",
+    "rarity": "R",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-053.png",
     "cartograph": ""
   },
   {

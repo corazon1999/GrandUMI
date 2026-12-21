@@ -5,6 +5,18 @@ import test from "node:test";
 
 const root = process.cwd();
 
+test("单人调度丢失确认时仅重取快照，显示当前席位并保留手动同步入口", async () => {
+  const source = await readFile(path.join(root, "src/components/game/MulliganOverlay.tsx"), "utf8");
+  assert.match(source, /practicePending = isPractice && openingStage === "Mulligan" && isPending/);
+  const recovery = source.slice(source.indexOf("if (practicePending)"), source.indexOf("if (!timedOut"));
+  assert.match(recovery, /GameRequest\.refreshStateSnapshot\(\)/);
+  assert.match(recovery, /MAX_RECOVERY_ATTEMPTS/);
+  assert.match(recovery, /return \(\) => window\.clearInterval/);
+  assert.doesNotMatch(recovery, /GameRequest\.(mulligan|requestState)\(|setPending\(false/);
+  assert.match(source, /practiceSeat === 0 \? "一号位" : "二号位"/);
+  assert.match(source, /重新同步手牌/);
+});
+
 test("对局结束后调度遮罩立即卸载", async () => {
   const source = await readFile(
     path.join(root, "src/components/game/MulliganOverlay.tsx"),

@@ -96,6 +96,7 @@ public class GameEngine
     /// <summary>骰点对局是否延迟到先后手确定后再洗牌、设置生命区并抽取起手牌。</summary>
     private readonly bool _deferOpeningSetupUntilFirstPlayerChosen;
     private readonly bool _deferInitialSetupUntilStart;
+    private readonly bool _dealLifeAfterMulligan;
     internal int? TournamentChooser { get; set; }
     private bool _openingSequenceStarted;
     /// <summary>双方领袖的 OnGameStart 是否已在准备起手牌前完成。</summary>
@@ -155,7 +156,8 @@ public class GameEngine
                                        bool deferInitialSetupUntilStart = false,
                                        CardRuleset? ruleset = null,
                                        MatchKind matchKind = MatchKind.UnknownHuman,
-                                       bool hexMode = false)
+                                       bool hexMode = false,
+                                       bool dealLifeAfterMulligan = false)
     {
         var seed = rngSeed ?? RandomNumberGenerator.GetInt32(int.MaxValue);
         var content = CardContentReleases.ForNewRoom(ruleset);
@@ -165,6 +167,7 @@ public class GameEngine
         _idFactory = DeterministicId.SeededFactory(seed);
         _deferOpeningSetupUntilFirstPlayerChosen = deferOpeningSetupUntilFirstPlayerChosen;
         _deferInitialSetupUntilStart = deferInitialSetupUntilStart;
+        _dealLifeAfterMulligan = dealLifeAfterMulligan;
         DeterministicId.Current = _idFactory;
         State = new GameState
         {
@@ -1920,6 +1923,9 @@ public class GameEngine
         if (completesMulligan)
         {
             State.MulliganDeadlineUtc = null;
+            // 双方都完成调度后才设置生命，重抽时所有起手牌均可被洗回完整牌组。
+            if (_dealLifeAfterMulligan)
+                foreach (var player in State.Players) DealInitialLife(player, topCardAtBottom: true);
             CaptureStartingHands();
             // 注册双方领袖的永续被动（如 OP16-080【对方回合中】我方角色费用+1）。
             // 注册为纯状态写入（无 prompt），同步完成后再广播，使快照立即包含该效果。
@@ -2424,18 +2430,25 @@ public class GameEngine
     private void InitLifeAndHand(PlayerState p, int playerIndex)
     {
         ShuffleDeck(p, playerIndex, "initial_setup");
-        // 生命数 = 领航 cost 字段
-        int lifeCount = p.Leader.Info.Cost > 0 ? p.Leader.Info.Cost : 5;
-        for (int i = 0; i < lifeCount && p.Deck.Count > 0; i++)
-        {
-            var top = p.Deck[0]; p.Deck.RemoveAt(0);
-            p.LifeArea.Add(top);
-        }
+        // 旧对局按原顺序发牌，确保重启恢复时每张实例与原动作日志一致。
+        if (!_dealLifeAfterMulligan) DealInitialLife(p, topCardAtBottom: false);
         // 抽 5 张起手
         for (int i = 0; i < 5 && p.Deck.Count > 0; i++)
         {
             var top = p.Deck[0]; p.Deck.RemoveAt(0);
             p.Hand.Add(top);
+        }
+    }
+
+    private static void DealInitialLife(PlayerState p, bool topCardAtBottom)
+    {
+        int lifeCount = p.Leader.Info.Cost > 0 ? p.Leader.Info.Cost : 5;
+        for (int i = 0; i < lifeCount && p.Deck.Count > 0; i++)
+        {
+            var top = p.Deck[0];
+            p.Deck.RemoveAt(0);
+            if (topCardAtBottom) p.LifeArea.Insert(0, top);
+            else p.LifeArea.Add(top);
         }
     }
 

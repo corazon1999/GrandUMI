@@ -66,7 +66,7 @@ public sealed record ReplayMatchStartPayload(
 public static class ReplayRuntimeIdentityFactory
 {
     public const string DeterministicIdVersion = "grandumi.seed-counter-guid.le.v1";
-    public const string OpeningProtocolVersion = "grandumi.opening.effects-before-dice.deferred-setup.v1";
+    public const string OpeningProtocolVersion = "grandumi.opening.life-after-mulligan.v2";
     public const string ReplayConfigSchema = "grandumi.replay-config.v1";
 
     private static readonly Regex CommitPattern = new(

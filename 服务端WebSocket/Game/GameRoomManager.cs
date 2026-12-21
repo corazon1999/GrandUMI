@@ -390,6 +390,7 @@ public static partial class GameRoomManager
             leaderKeywordWildcard: vsBot && botLevel is null,
             deferOpeningSetupUntilFirstPlayerChosen: openingSetupAfterFirstPlayerChoice,
             deferInitialSetupUntilStart: true,
+            dealLifeAfterMulligan: true,
             matchKind: matchKind,
             hexMode: hexMode,
             ruleset: content.Rules);
@@ -545,6 +546,7 @@ public static partial class GameRoomManager
                     .Select(item => new { id = item.Key, tier = item.Value.ToString() })
                     .ToArray(),
                 openingSetupAfterFirstPlayerChoice,
+                dealLifeAfterMulligan = true,
                 p0 = new { account = p0Account, displayName = entry.PlayerDisplayNames[0], deckRaw = p0Deck, alwaysPrompt = p0AlwaysPrompt, cardBackId = p0CardBackId, spriteMap = engine.State.Players[0].SpriteMap, spectateMode = entry.SpectateModes[0], spectatorHandsPublic = entry.SpectatorHandsPublic[0], spectateCode = entry.SpectateCodes[0] },
                 p1 = new { account = p1Account, displayName = entry.PlayerDisplayNames[1], deckRaw = p1Deck, alwaysPrompt = p1AlwaysPrompt, cardBackId = p1CardBackId, spriteMap = engine.State.Players[1].SpriteMap, spectateMode = entry.SpectateModes[1], spectatorHandsPublic = entry.SpectatorHandsPublic[1], spectateCode = entry.SpectateCodes[1] },
                 vsBot,
@@ -3766,6 +3768,8 @@ public static partial class GameRoomManager
             p0AlwaysPrompt: p0Always,
             p1AlwaysPrompt: p1Always,
             openingSetupAfterFirstPlayerChoice: openingSetupAfterFirstPlayerChoice,
+            dealLifeAfterMulligan: h.TryGetProperty("dealLifeAfterMulligan", out var afterRedraw)
+                && afterRedraw.ValueKind == JsonValueKind.True,
             ruleset: ruleset,
             matchKind: matchKind,
             hexMode: hexMode,

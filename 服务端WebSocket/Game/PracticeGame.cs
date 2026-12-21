@@ -269,6 +269,7 @@ internal sealed class PracticeGame(
             _seed,
             deferOpeningSetupUntilFirstPlayerChosen: true,
             deferInitialSetupUntilStart: true,
+            dealLifeAfterMulligan: true,
             ruleset: ruleset);
         try
         {

@@ -33,7 +33,7 @@ public sealed class EB06StarterCardEffectsTests
     }
 
     [Theory]
-    [InlineData("EB06", 25)]
+    [InlineData("EB06", 30)]
     [InlineData("ST37", 17)]
     [InlineData("ST38", 17)]
     public void 新系列卡牌与各时机通过加载及运行时登记(string set, int count)

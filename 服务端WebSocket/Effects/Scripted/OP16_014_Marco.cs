@@ -48,6 +48,13 @@ public class OP16_014_Marco : IScriptedEffect
 
             ctx.State.MarkPreventEffectLeaveBatch(ctx.OwnerIndex, victim.Id,
                 card => card.Id != self.Id, isKoReplacement: !nonKoLeave);
+            // 马尔高替代自己的离场后可能马上复活，实例编号仍相同。
+            // 批量保护原本排除了作为成本的卡，须额外终止本次旧目标的离场处理。
+            if (victim == self && me.Characters.Contains(self))
+            {
+                if (nonKoLeave) ctx.State.MarkPreventLeave(self.Id);
+                else ctx.State.MarkPreventKO(self.Id);
+            }
             return;
         }
 

@@ -260,5 +260,10 @@ export const CARD_IMAGE_REVISIONS: Readonly<Record<string, string>> = {
   "eb06/EB06-020": "d75005d6e4ace626",
   "eb06/EB06-025": "9e5b4cad218a4a67",
   "eb06/EB06-027": "2dbbfa928b39503b",
-  "eb06/EB06-034": "bb6f5995474489a6"
+  "eb06/EB06-034": "bb6f5995474489a6",
+  "eb06/EB06-002": "0131e0d2e613fc3b",
+  "eb06/EB06-036": "df4af341307b4046",
+  "eb06/EB06-044": "2da3fca85904c9ac",
+  "eb06/EB06-047": "dd8a636b81dab6c3",
+  "eb06/EB06-053": "416b28b3e9d739a4"
 };

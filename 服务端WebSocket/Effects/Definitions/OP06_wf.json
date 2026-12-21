@@ -1369,6 +1369,7 @@
         {
           "op": "Choose",
           "prompt": "OwnLeaderOrCharacter",
+          "text": "选择至多1张己方领袖或角色，本次战斗力量+3000。不选则不加攻。",
           "max": 1,
           "min": 0,
           "as": "$t"

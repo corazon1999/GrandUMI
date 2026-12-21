@@ -25,6 +25,10 @@ public static class HandStaticCost
 
         switch (card.Info.Number)
         {
+            // 只比较角色的原本力量，贴咚及临时加攻不影响手牌减费。
+            case "EB06-002":
+                return me.Characters.Any(c => state.OriginalPowerOf(playerIdx, c) >= 7000) ? 0 : -2;
+
             // P-120 山智：对方生命牌本回合曾离开生命区时，手牌中的此卡费用-2。
             case "P-120":
                 return state.LifeLeftThisTurn.Contains(1 - playerIdx) ? -2 : 0;

@@ -223,6 +223,48 @@ public class StartingPlayerFlowTests
         Assert.Equal(original.State.MulliganBothDone, rebuilt.State.MulliganBothDone);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task 调度前后按对局开局版本设置生命并精确恢复牌序(bool afterRedraw)
+    {
+        TestScene.New();
+        var deck = BuildLegalDeck("OP15-001");
+        const int seed = 21012;
+        var game = new GameEngine("life-setup", ("s0", "alice", deck), ("s1", "bob", deck),
+            firstPlayer: 0, rngSeed: seed, deferInitialSetupUntilStart: true, dealLifeAfterMulligan: afterRedraw);
+        game.BeginOpeningSequence();
+        await game.WaitSettledAsync();
+        var players = game.State.Players;
+        var count = players[0].Leader.Info.Cost;
+        Assert.All(players, p => Assert.Equal(afterRedraw ? 0 : count, p.LifeCount));
+        var actions = new[]
+        {
+            MatchReplay.Action(0, "Mulligan", "{\"redraw\":true}"),
+            MatchReplay.Action(1, "Mulligan", "{\"redraw\":false}"),
+        };
+        game.HandleAction(0, actions[0].Action, actions[0].Data);
+        await game.WaitSettledAsync();
+        Assert.False(players[0].HasReDraw);
+        Assert.All(players, p => Assert.Equal(afterRedraw ? 0 : count, p.LifeCount));
+        var expected = players.Select(p => afterRedraw
+            ? p.Deck.Take(count).Reverse().ToArray() : p.LifeArea.ToArray()).ToArray();
+        game.HandleAction(1, actions[1].Action, actions[1].Data);
+        await game.WaitSettledAsync();
+        var rebuilt = await MatchReplay.RebuildAsync("life-setup", seed, 0, ("alice", deck), ("bob", deck),
+            actions, dealLifeAfterMulligan: afterRedraw);
+        for (int seat = 0; seat < 2; seat++)
+        {
+            var player = players[seat];
+            Assert.Equal(count, player.LifeCount);
+            Assert.Equal(expected[seat], player.LifeArea);
+            var replay = rebuilt.State.Players[seat];
+            Assert.Equal(player.LifeArea.Select(c => c.Id), replay.LifeArea.Select(c => c.Id));
+            Assert.Equal(player.Hand.Select(c => c.Id), replay.Hand.Select(c => c.Id));
+            Assert.Equal(player.Deck.Select(c => c.Id), replay.Deck.Select(c => c.Id));
+        }
+    }
+
     private static GameEngine CreateEngine(int firstPlayer, int seed)
     {
         TestScene.New();

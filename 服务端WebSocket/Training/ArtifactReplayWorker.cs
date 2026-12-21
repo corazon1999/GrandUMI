@@ -1246,5 +1246,6 @@ internal sealed class MatchReplayArtifactExecutor : IArtifactMatchReplayExecutor
             p1AlwaysPrompt: request.Header.Player1.AlwaysPromptOnLifeReveal,
             openingSetupAfterFirstPlayerChoice: request.Header.Configuration.OpeningSetupAfterFirstPlayerChoice,
             ruleset, tournamentChooser: request.Header.Configuration.TournamentChooser,
-            matchKind: request.Header.Configuration.MatchKind ?? MatchKind.UnknownHuman);
+            matchKind: request.Header.Configuration.MatchKind ?? MatchKind.UnknownHuman,
+            dealLifeAfterMulligan: request.Header.VersionIdentity.OpeningProtocolVersion == ReplayRuntimeIdentityFactory.OpeningProtocolVersion);
 }

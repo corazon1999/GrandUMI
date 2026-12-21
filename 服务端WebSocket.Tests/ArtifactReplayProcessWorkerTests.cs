@@ -414,7 +414,8 @@ public sealed class ArtifactReplayProcessWorkerTests
             firstPlayer: firstPlayer,
             rngSeed: 24681357,
             deferOpeningSetupUntilFirstPlayerChosen: deferredOpening,
-            deferInitialSetupUntilStart: deferredOpening,
+            deferInitialSetupUntilStart: true,
+            dealLifeAfterMulligan: true,
             ruleset: ruleset, matchKind: MatchKind.Friendly)
         {
             RecordTrainingDecisions = true,
@@ -448,11 +449,8 @@ public sealed class ArtifactReplayProcessWorkerTests
                     matchKind: "Friendly",
                     leaderKeywordWildcard: false));
             engine.FlushPendingMatchLogs();
-            if (deferredOpening)
-            {
-                engine.BeginOpeningSequence();
-                await engine.WaitSettledAsync();
-            }
+            engine.BeginOpeningSequence();
+            await engine.WaitSettledAsync();
             Assert.True(coordinator.WriteOpening(engine));
 
             if (deferredOpening)

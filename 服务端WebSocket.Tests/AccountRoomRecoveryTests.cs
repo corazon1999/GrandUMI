@@ -14,6 +14,34 @@ public sealed class AccountRoomRecoveryTests
     private static readonly MethodInfo RejectForAccountRoomOccupancyMethod = typeof(WebSocketBridge).GetMethod(
         "RejectForAccountRoomOccupancy", BindingFlags.NonPublic | BindingFlags.Static)!;
 
+    [Fact]
+    public async Task 重连握手后早到的快照请求不发送虚假终局()
+    {
+        var player = new WsSession { Socket = null! };
+        var replies = new ConcurrentQueue<string>();
+        player.StartSender(outbound =>
+        {
+            replies.Enqueue(JsonSerializer.SerializeToElement(outbound.Data).GetProperty("proto").GetString()!);
+            return Task.CompletedTask;
+        });
+        var sessions = Assert.IsType<ConcurrentDictionary<string, WsSession>>(SessionsField.GetValue(null));
+        Assert.True(sessions.TryAdd(player.SessionId, player));
+        try
+        {
+            var request = typeof(WebSocketBridge).GetMethod("OnRequestState", BindingFlags.Static | BindingFlags.NonPublic)!;
+            request.Invoke(null, [player, false]);
+            player.Account = Guid.NewGuid().ToString("N");
+            request.Invoke(null, [player, true]);
+            await player.StopSenderAsync();
+            Assert.Equal(["MsgEnterMatch"], replies.ToArray());
+        }
+        finally
+        {
+            sessions.TryRemove(player.SessionId, out _);
+            await player.StopSenderAsync();
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

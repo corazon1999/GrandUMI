@@ -365,6 +365,7 @@ export interface LobbyActivity {
 export interface MsgLobbyActivity extends MsgBase {
   proto: "MsgLobbyActivity";
   modes: Record<"ranked" | "casual" | "expansion" | "hex", LobbyActivity>;
+  queues?: Partial<Record<MatchQueueKind, LobbyActivity>>;
 }
 
 export interface MatchEnvironment {

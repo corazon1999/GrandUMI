@@ -18,7 +18,8 @@ export default function MulliganOverlay() {
   const opp = useGameStore((s) => s.opponent);
   const firstPlayerChosen = useGameStore((s) => s.firstPlayerChosen);
   const isFirst = useGameStore((s) => s.isFirstPlayer);
-  const isPractice = useGameStore((s) => Boolean(s.practice));
+  const practiceSeat = useGameStore((s) => s.practice?.seat);
+  const isPractice = practiceSeat !== undefined;
   const openingStage = useGameStore((s) => s.openingStage);
   const mulliganBothDone = useGameStore((s) => s.mulliganBothDone);
   const mulliganDeadlineUtc = useGameStore((s) => s.mulliganDeadlineUtc);
@@ -37,8 +38,22 @@ export default function MulliganOverlay() {
   );
   const isExpiring = remainingSeconds <= 10;
   const timedOut = Boolean(mulliganDeadlineUtc && remainingSeconds === 0);
+  const practicePending = isPractice && openingStage === "Mulligan" && isPending && !mulliganBothDone && !isGameOver;
 
   useEffect(() => {
+    // 单人调度没有超时。仅重取快照，收到权威状态之前保持操作锁，不重复提交换牌。
+    if (practicePending) {
+      let attempts = 0;
+      setRecoveryAttempts(0);
+      const timer = window.setInterval(() => {
+        if (useGameStore.getState().isPending) {
+          GameRequest.refreshStateSnapshot();
+          setRecoveryAttempts(++attempts);
+        }
+        if (attempts >= MAX_RECOVERY_ATTEMPTS) window.clearInterval(timer);
+      }, RECOVERY_RETRY_INTERVAL_MS);
+      return () => window.clearInterval(timer);
+    }
     if (!timedOut || mulliganBothDone || !mulliganDeadlineUtc) {
       setRecoveryAttempts(0);
       return;
@@ -61,7 +76,7 @@ export default function MulliganOverlay() {
     }, RECOVERY_RETRY_INTERVAL_MS);
 
     return () => window.clearInterval(timer);
-  }, [timedOut, mulliganBothDone, mulliganDeadlineUtc]);
+  }, [timedOut, mulliganBothDone, mulliganDeadlineUtc, practicePending, practiceSeat]);
 
   useEffect(() => {
     if (!opp?.mulliganDone) {
@@ -98,7 +113,7 @@ export default function MulliganOverlay() {
       >
         <div className="text-center">
           <p className="text-white text-lg font-bold mb-1">
-            {isPractice ? `${my.name} · ${isFirst ? "先手" : "后手"}` : isFirst ? "你是先手" : "你是后手"}
+            {isPractice ? `${practiceSeat === 0 ? "一号位" : "二号位"} · ${my.name} · ${isFirst ? "先手" : "后手"}` : isFirst ? "你是先手" : "你是后手"}
           </p>
           {mulliganDeadlineUtc && (
             <p className={`mb-2 text-sm font-black tabular-nums ${isExpiring ? "text-rose-300" : "text-amber-200"}`}>
@@ -160,6 +175,15 @@ export default function MulliganOverlay() {
           </motion.div>
         )}
 
+        {practicePending && recoveryAttempts > 0 && (
+          <div role="status" className="flex flex-col items-center gap-2 text-sm text-gray-200">
+            正在等待练习牌桌确认，可重新同步当前手牌。
+            <button type="button" onClick={() => GameRequest.refreshStateSnapshot()}
+              className="min-h-12 rounded-lg border border-white/20 bg-gray-800 px-4 py-2 text-white hover:bg-gray-700">
+              重新同步手牌
+            </button>
+          </div>
+        )}
         {timedOut && (
           <motion.div
             className="flex flex-col items-center gap-2 text-center"

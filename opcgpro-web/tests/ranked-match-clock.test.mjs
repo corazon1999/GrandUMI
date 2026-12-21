@@ -19,6 +19,14 @@ test("公开匹配明确保留排位与休闲两个入口", async () => {
   assert.match(types, /MatchQueueKind = "ranked" \| "rankedWild" \| "casualStandard" \| "casual"/);
 });
 
+test("卡池切换后展示独立队列，超限单人等待时提示分池", async () => {
+  const lobby = await readSource("../src/components/home/LobbyPanel.tsx");
+  assert.ok(lobby.includes("activity?.queues?.[matchQueueKind]"));
+  assert.ok(lobby.includes("activity?.modes[matchQueueKind]"));
+  assert.ok(lobby.includes('rankedMode === "wild" && queueActivity?.matching === 1'));
+  assert.ok(lobby.includes("activity={queueActivity}"));
+});
+
 test("排位前必须选择阵营，更换阵营须确认并清空排位进度", async () => {
   const [lobby, protocol, types, rankedStore] = await Promise.all([
     readSource("../src/components/home/LobbyPanel.tsx"),

@@ -76,7 +76,8 @@ public static class MatchReplay
         Hex.HexCatalogConfiguration? hexCatalogConfiguration = null,
         string? p0DisplayName = null,
         string? p1DisplayName = null,
-        int? tournamentChooser = null)
+        int? tournamentChooser = null,
+        bool dealLifeAfterMulligan = false)
     {
         var engine = new GameEngine(
             roomId,
@@ -86,7 +87,8 @@ public static class MatchReplay
             rngSeed: seed,
             leaderKeywordWildcard: leaderKeywordWildcard,
             deferOpeningSetupUntilFirstPlayerChosen: openingSetupAfterFirstPlayerChoice,
-            deferInitialSetupUntilStart: openingSetupAfterFirstPlayerChoice,
+            deferInitialSetupUntilStart: openingSetupAfterFirstPlayerChoice || dealLifeAfterMulligan,
+            dealLifeAfterMulligan: dealLifeAfterMulligan,
             ruleset: ruleset,
             matchKind: matchKind,
             hexMode: hexMode);
@@ -103,7 +105,7 @@ public static class MatchReplay
         engine.State.Players[0].AlwaysPromptOnLifeReveal = p0AlwaysPrompt;
         engine.State.Players[1].AlwaysPromptOnLifeReveal = p1AlwaysPrompt;
 
-        if (openingSetupAfterFirstPlayerChoice)
+        if (openingSetupAfterFirstPlayerChoice || dealLifeAfterMulligan)
             engine.BeginOpeningSequence();
 
         // 构造后理论上无在途链，仍等一次以防万一
@@ -144,7 +146,8 @@ public static class MatchReplay
         bool openingSetupAfterFirstPlayerChoice = false,
         CardRuleset? ruleset = null,
         int? tournamentChooser = null,
-        MatchKind matchKind = MatchKind.UnknownHuman)
+        MatchKind matchKind = MatchKind.UnknownHuman,
+        bool dealLifeAfterMulligan = false)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(onSettled);
@@ -162,7 +165,8 @@ public static class MatchReplay
             rngSeed: seed,
             leaderKeywordWildcard: leaderKeywordWildcard,
             deferOpeningSetupUntilFirstPlayerChosen: openingSetupAfterFirstPlayerChoice,
-            deferInitialSetupUntilStart: openingSetupAfterFirstPlayerChoice,
+            deferInitialSetupUntilStart: openingSetupAfterFirstPlayerChoice || dealLifeAfterMulligan,
+            dealLifeAfterMulligan: dealLifeAfterMulligan,
             ruleset: ruleset, matchKind: matchKind);
 
         engine.TournamentChooser = tournamentChooser;
@@ -171,7 +175,7 @@ public static class MatchReplay
         engine.State.Players[1].AlwaysPromptOnLifeReveal = p1AlwaysPrompt;
         engine.FlushPendingMatchLogs();
 
-        if (openingSetupAfterFirstPlayerChoice)
+        if (openingSetupAfterFirstPlayerChoice || dealLifeAfterMulligan)
             engine.BeginOpeningSequence();
 
         await engine.WaitSettledForReplayAsync(

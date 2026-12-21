@@ -86,6 +86,7 @@ public sealed class PracticeGameTests
             var firstMulliganSeat = practice.Seat;
             Assert.Equal(1 - winningSeat, (int)mulligan["firstPlayer"]!);
             Assert.Equal("Mulligan", (string?)mulligan["openingStage"]);
+            Assert.Equal(0, (int)mulligan["my"]!["lifeCount"]!);
             Assert.Null(mulligan["mulliganDeadlineUtc"]);
             Assert.Equal(5, mulligan["my"]!["handCardIds"]!.AsArray().Count);
             Assert.Null(await practice.ApplyAsync((int)mulligan["tick"]!, "Mulligan", JsonSerializer.SerializeToElement(new { redraw = true })));
@@ -94,6 +95,7 @@ public sealed class PracticeGameTests
             Assert.Equal(1 - firstMulliganSeat, practice.Seat);
             Assert.Equal(5, secondMulligan["my"]!["handCardIds"]!.AsArray().Count);
             Assert.True((bool)secondMulligan["opponent"]!["mulliganDone"]!);
+            Assert.Equal(0, (int)secondMulligan["opponent"]!["lifeCount"]!);
             Assert.False((bool)secondMulligan["opponent"]!["hasReDraw"]!);
             Assert.Null(await practice.ApplyAsync((int)secondMulligan["tick"]!, "Mulligan", JsonSerializer.SerializeToElement(new { redraw = false })));
 
@@ -102,6 +104,7 @@ public sealed class PracticeGameTests
             {
                 var board = practice.Snapshot();
                 Assert.Equal("Playing", (string?)board["openingStage"]);
+                if (turn == 1) Assert.True((int)board["my"]!["lifeCount"]! > 0);
                 Assert.True((bool)board["mulliganBothDone"]!);
                 Assert.True((bool)board["currentTurn"]!);
                 Assert.Equal(turn, (int)board["turnCount"]!);

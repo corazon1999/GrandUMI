@@ -10,6 +10,23 @@ namespace GrandUMI.Tests;
 [Collection("匹配身份隔离")]
 public sealed class CasualFormatMatchmakingTests
 {
+    [Fact]
+    public void 大厅按卡池分别统计排位和休闲且保留旧版汇总()
+    {
+        var activity = WebSocketBridge.BuildLobbyActivityPacket(
+            new Dictionary<MatchKind, int> { [MatchKind.Ranked] = 5, [MatchKind.RankedWild] = 1,
+                [MatchKind.CasualStandard] = 2, [MatchKind.CasualWild] = 3 },
+            new Dictionary<string, int> { ["ranked"] = 4, ["rankedWild"] = 1, ["casualStandard"] = 7 });
+        var packet = System.Text.Json.JsonSerializer.SerializeToElement(activity);
+        var queues = packet.GetProperty("queues");
+        Assert.Equal(1, queues.GetProperty("rankedWild").GetProperty("matching").GetInt32());
+        Assert.Equal(0, queues.GetProperty("casual").GetProperty("matching").GetInt32());
+        Assert.Equal(3, queues.GetProperty("casual").GetProperty("rooms").GetInt32());
+        Assert.Equal(7, queues.GetProperty("casualStandard").GetProperty("matching").GetInt32());
+        Assert.Equal(5, packet.GetProperty("modes").GetProperty("ranked").GetProperty("matching").GetInt32());
+        Assert.Equal(6, packet.GetProperty("modes").GetProperty("ranked").GetProperty("rooms").GetInt32());
+    }
+
     private static readonly MethodInfo QueueForMethod = RequiredMethod("QueueFor");
     private static readonly MethodInfo DeckFormatForQueueMethod = RequiredMethod("DeckFormatForQueue");
     private static readonly MethodInfo DeckFormatForMatchKindMethod = RequiredMethod("DeckFormatForMatchKind");
