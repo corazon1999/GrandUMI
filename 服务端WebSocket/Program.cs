@@ -257,6 +257,8 @@ var adminOperationsMetricsCache = new AdminOperationsMetricsCache(
 
 var tournamentStore = new TournamentStore(Path.Combine(Path.GetDirectoryName(playerDataStore.DatabasePath)!, "tournaments.db"));
 TournamentRuntime.Initialize(tournamentStore);
+void SyncCloudTitles() => tournamentStore.SyncCloudChampions(RankedStore.Default, qqAccessStore.ReadTournamentContacts);
+SyncCloudTitles();
 var runtimeDataDirectory = Environment.GetEnvironmentVariable("GRANDUMI_DATA_DIR");
 if (string.IsNullOrWhiteSpace(runtimeDataDirectory)) runtimeDataDirectory = Path.GetDirectoryName(playerDataStore.DatabasePath)!;
 MatchEnvironmentStore.Initialize(Path.Combine(runtimeDataDirectory, "match-environment.json"));
@@ -440,7 +442,7 @@ app.Map("/ws", async context =>
 
 app.Lifetime.ApplicationStopping.Register(WebSocketBridge.Stop);
 using var tournamentCancellation = new CancellationTokenSource();
-var tournamentTask = TournamentRuntime.RunAsync(tournamentCancellation.Token);
+var tournamentTask = TournamentRuntime.RunAsync(tournamentCancellation.Token, SyncCloudTitles);
 app.Lifetime.ApplicationStopping.Register(tournamentCancellation.Cancel);
 using var roomExpirationCancellation = new CancellationTokenSource();
 var roomExpirationTask = GameRoomManager.RunExpirationMonitorAsync(roomExpirationCancellation.Token);

@@ -22,6 +22,28 @@ public sealed class HunterSeasonTests : IDisposable
     private RankedStore Store() => new(_path);
 
     [Fact]
+    public void 补发保留已有等级并在下一次夺冠升级且不覆盖其他佩戴()
+    {
+        SeedCloudChampionProfiles();
+        var store = TestHonorStore(false);
+        store.GrantAdminTitle("释迦", "凤梨", "云赛事冠军 V", "云赛事冠军 III", Guid.NewGuid().ToString());
+        store.GrantAdminTitle("释迦", "ling", "S1 海贼王", null, Guid.NewGuid().ToString());
+        store.EquipSeasonTitle("ling", "S1 海贼王");
+        store.SettleCloudChampions([("a", "凤梨"), ("b", "ling"), ("c", "易云"), ("d", "易云")]);
+        Assert.Equal("云赛事冠军 V", store.GetPublicEquippedSeasonTitle("凤梨"));
+        Assert.Single(store.ReadSeasonTitleNotices("凤梨"));
+        store.SettleCloudChampions([("a", "凤梨"), ("e", "凤梨"), ("f", "ling")]);
+        var restarted = TestHonorStore(false);
+        Assert.Equal("云赛事冠军 VI", Assert.Single(restarted.GetAdminTitleState("凤梨").Owned));
+        Assert.Equal("云赛事冠军 VI", restarted.GetPublicEquippedSeasonTitle("凤梨"));
+        Assert.Equal("云赛事冠军 II", restarted.GetPublicEquippedSeasonTitle("易云"));
+        Assert.Equal("S1 海贼王", restarted.GetPublicEquippedSeasonTitle("ling"));
+        Assert.Contains("云赛事冠军 III", restarted.GetAdminTitleState("ling").Owned);
+        Assert.Throws<SeasonTitleValidationException>(() =>
+            restarted.GrantAdminTitle("释迦", "ling", "云赛事冠军 V", null, Guid.NewGuid().ToString()));
+    }
+
+    [Fact]
     public void 云赛事冠军按玩家升级为三级称号且重复初始化保持结果()
     {
         SeedCloudChampionProfiles();

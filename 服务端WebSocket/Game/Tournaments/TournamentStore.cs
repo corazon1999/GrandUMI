@@ -406,7 +406,9 @@ public sealed partial class TournamentStore
             using var receipt = connection.CreateCommand(); receipt.Transaction = tx;
             receipt.CommandText = "INSERT INTO tournament_commands(actor,request_id,tournament_id) VALUES($actor,$request,$id)";
             receipt.Parameters.AddWithValue("$actor", actor.ToUpperInvariant()); receipt.Parameters.AddWithValue("$request", request.RequestId); receipt.Parameters.AddWithValue("$id", t.Id); receipt.ExecuteNonQuery();
-            tx.Commit(); return t;
+            tx.Commit();
+            ScheduleCloudSettlement(t);
+            return t;
         }
     }
 
@@ -513,7 +515,9 @@ public sealed partial class TournamentStore
             using var c = Open(); using var tx = c.BeginTransaction();
             var t = ReadById(c, tx, id);
             if (t is null || !update(t)) return false;
-            t.Revision++; Save(c, tx, t); tx.Commit(); return true;
+            t.Revision++; Save(c, tx, t); tx.Commit();
+            ScheduleCloudSettlement(t);
+            return true;
         }
     }
     public static void Finish(TournamentTable table, string outcome, string reason, string actor, long now)

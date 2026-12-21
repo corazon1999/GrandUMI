@@ -11,9 +11,8 @@ test("云赛事冠军分级文本共用金色云纹冠军徽章", async () => {
     readSource("../src/components/ui/HunterIdentity.module.css"),
     readSource("../src/components/home/HuntersLayoutVerification.tsx"),
   ]);
-  for (const tier of ["I", "II", "III"]) {
-    assert.match(identity, new RegExp(`"云赛事冠军 ${tier}": \\{ faction: "cloudChampion", variant: "cloudChampion", effect: "solar"`));
-  }
+  assert.match(identity, /"云赛事冠军 I": \{ faction: "cloudChampion", variant: "cloudChampion", effect: "solar"/);
+  assert.ok(identity.includes('/^云赛事冠军 [IVXLCDM]+$/.test(base) ? HONORS["云赛事冠军 I"]'));
   assert.match(identity, /seasonPrefix && <small>\{seasonPrefix\}<\/small>/);
   assert.match(emblem, /variant === "cloudChampion"/);
   assert.match(emblem, /云赛事冠军共用同一枚奖杯、云纹和盾牌徽章，等级只由称号文本描述/);

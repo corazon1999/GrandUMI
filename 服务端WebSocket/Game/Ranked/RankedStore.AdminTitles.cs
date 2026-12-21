@@ -62,6 +62,13 @@ public sealed partial class RankedStore
                 if (existing == 1) return;
                 throw new SeasonTitleValidationException("请求编号已用于其他称号操作，请重新确认。");
             }
+            if (title.StartsWith(CloudPrefix, StringComparison.Ordinal) || previousTitle?.StartsWith(CloudPrefix, StringComparison.Ordinal) == true)
+            {
+                command.Parameters.AddWithValue("$system", CloudActor);
+                command.CommandText = "SELECT 1 FROM rank_admin_title_changes WHERE account_key=$key AND actor=$system AND active=1;";
+                if (command.ExecuteScalar() is not null)
+                    throw new SeasonTitleValidationException("该玩家的云赛事冠军称号已按比赛成绩自动结算。");
+            }
             command.CommandText = "SELECT 1 FROM rank_admin_title_changes WHERE account_key=$key AND title=$title AND active=1;";
             if (earned.Contains(title, StringComparer.Ordinal) || command.ExecuteScalar() is not null)
                 throw new SeasonTitleValidationException("该玩家已拥有所选称号。");
@@ -91,23 +98,24 @@ public sealed partial class RankedStore
         }
     }
 
-    private IReadOnlyList<(string Key, string Title, string? UpgradedTitle)> ReadActiveAdminTitles(string? key = null)
+    private IReadOnlyList<(string Key, string Title, string? UpgradedTitle, bool Automatic)> ReadActiveAdminTitles(string? key = null)
     {
         using var connection = OpenSeasonTitleDatabase(_seasonTitleEquipmentDatabasePath);
         using var read = connection.CreateCommand();
-        read.CommandText = "SELECT account_key,title,previous_title FROM rank_admin_title_changes WHERE active=1";
+        read.CommandText = "SELECT account_key,title,previous_title,actor FROM rank_admin_title_changes WHERE active=1";
         if (key is not null)
         {
             read.CommandText += " AND account_key=$key";
             read.Parameters.AddWithValue("$key", key);
         }
         using var reader = read.ExecuteReader();
-        var titles = new List<(string, string, string?)>();
+        var titles = new List<(string, string, string?, bool)>();
         while (reader.Read())
         {
             var title = reader.GetString(1);
             var previous = reader.IsDBNull(2) ? null : reader.GetString(2);
-            titles.Add((reader.GetString(0), title, IsLegacyCloudUpgrade(title, previous) ? previous : null));
+            titles.Add((reader.GetString(0), title,
+                IsLegacyCloudUpgrade(title, previous) ? previous : null, reader.GetString(3) == CloudActor));
         }
         return titles;
     }

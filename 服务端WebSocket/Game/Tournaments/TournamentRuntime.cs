@@ -17,11 +17,11 @@ public static class TournamentRuntime
     });
     public static void Initialize(TournamentStore store) => Store = store;
 
-    public static async Task RunAsync(CancellationToken cancellationToken)
+    public static async Task RunAsync(CancellationToken cancellationToken, Action? syncTitles = null)
     {
         try
         {
-            await Task.WhenAll(RunMaintenanceAsync(cancellationToken), RunRoomStartsAsync(cancellationToken),
+            await Task.WhenAll(RunMaintenanceAsync(cancellationToken, syncTitles), RunRoomStartsAsync(cancellationToken),
                 WebSocketBridge.RunEventRemindersAsync(cancellationToken));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
@@ -96,12 +96,12 @@ public static class TournamentRuntime
         }
     }
 
-    private static async Task RunMaintenanceAsync(CancellationToken cancellationToken)
+    private static async Task RunMaintenanceAsync(CancellationToken cancellationToken, Action? syncTitles)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
         while (await timer.WaitForNextTickAsync(cancellationToken))
         {
-            try { await SynchronizeAsync(); }
+            try { await SynchronizeAsync(); syncTitles?.Invoke(); }
             catch (Exception ex) { Console.Error.WriteLine($"[赛事] 状态同步暂未完成，将重试：{ex.Message}"); }
         }
     }

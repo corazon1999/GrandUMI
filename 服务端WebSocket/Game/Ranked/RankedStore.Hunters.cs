@@ -175,11 +175,14 @@ public sealed partial class RankedStore
             update.CommandText = """
                 UPDATE rank_season_title_equipment
                 SET title=$title,updated_at_utc=$now
-                WHERE account_key=$key AND title<>$title AND title IN ($cloud1,$cloud2,$cloud3);
+                WHERE account_key=$key AND title<>$title AND title IN ($cloud1,$cloud2,$cloud3)
+                  AND NOT EXISTS (SELECT 1 FROM rank_admin_title_changes
+                    WHERE account_key=$key AND active=1 AND actor=$actor);
                 """;
             update.Parameters.AddWithValue("$key", accountKey);
             update.Parameters.AddWithValue("$title", title);
             update.Parameters.AddWithValue("$now", ChatDecorationUtcText(DateTime.UtcNow));
+            update.Parameters.AddWithValue("$actor", CloudActor);
             update.Parameters.AddWithValue("$cloud1", LegacyCloudChampionTitles[0]);
             update.Parameters.AddWithValue("$cloud2", LegacyCloudChampionTitles[1]);
             update.Parameters.AddWithValue("$cloud3", LegacyCloudChampionTitles[2]);
@@ -216,8 +219,8 @@ public sealed partial class RankedStore
         titles.AddRange(ReadOtherSeasonTitles(key).Select(item => item.Title));
         if (includeAdminGrants)
         {
-            foreach (var (_, title, upgradedTitle) in ReadActiveAdminTitles(key))
-                ApplyAdminTitle(titles, title, upgradedTitle);
+            foreach (var (_, title, upgradedTitle, automatic) in ReadActiveAdminTitles(key))
+                ApplyAdminTitle(titles, title, upgradedTitle, automatic);
         }
         return titles.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
     }
@@ -273,19 +276,21 @@ public sealed partial class RankedStore
         }
         if (HasSeasonArchives)
         {
-            foreach (var (key, title, upgradedTitle) in ReadActiveAdminTitles())
+            foreach (var (key, title, upgradedTitle, automatic) in ReadActiveAdminTitles())
             {
                 if (!titles.TryGetValue(key, out var list)) titles[key] = list = new List<string>();
-                ApplyAdminTitle(list, title, upgradedTitle);
+                ApplyAdminTitle(list, title, upgradedTitle, automatic);
             }
         }
         return titles.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value, StringComparer.Ordinal);
     }
 
-    private static void ApplyAdminTitle(List<string> titles, string title, string? upgradedTitle)
+    private static void ApplyAdminTitle(List<string> titles, string title, string? upgradedTitle, bool automatic)
     {
         // 升级只改变称号柜与展示，历史赛事归档保持原记录。
-        if (upgradedTitle is not null) titles.RemoveAll(item => item == upgradedTitle);
+        if (automatic)
+            titles.RemoveAll(item => item.StartsWith(CloudPrefix, StringComparison.Ordinal));
+        else if (upgradedTitle is not null) titles.RemoveAll(item => item == upgradedTitle);
         if (!titles.Contains(title, StringComparer.Ordinal)) titles.Add(title);
     }
 
