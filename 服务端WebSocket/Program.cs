@@ -448,6 +448,7 @@ var tournamentTask = TournamentRuntime.RunAsync(tournamentCancellation.Token, Sy
 app.Lifetime.ApplicationStopping.Register(tournamentCancellation.Cancel);
 using var roomExpirationCancellation = new CancellationTokenSource();
 var roomExpirationTask = GameRoomManager.RunExpirationMonitorAsync(roomExpirationCancellation.Token);
+var networkProtectionTask = GameRoomManager.RunNetworkProtectionAsync(roomExpirationCancellation.Token);
 app.Lifetime.ApplicationStopping.Register(roomExpirationCancellation.Cancel);
 using var cloudReplayCompletionCancellation = new CancellationTokenSource();
 var cloudReplayCompletionTask = cloudReplayStore.RunPendingCompletionMonitorAsync(
@@ -490,7 +491,7 @@ finally
     cloudReplayCompletionCancellation.Cancel();
     rankedLeaderboardCancellation.Cancel();
     consistencyDoctorCancellation.Cancel();
-    await Task.WhenAll(tournamentTask, roomExpirationTask);
+    await Task.WhenAll(tournamentTask, roomExpirationTask, networkProtectionTask);
     await Task.WhenAll(
         cloudReplayCompletionTask,
         leaderStatsTask,

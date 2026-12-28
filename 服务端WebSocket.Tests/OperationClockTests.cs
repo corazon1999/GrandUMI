@@ -900,6 +900,85 @@ public class OperationClockTests
         }
     }
 
+    [Fact]
+    public void 集中掉线要求跨房间和在线比例_持续异常也有上限和冷却()
+    {
+        var window = new NetworkIncidentWindow();
+        Assert.False(window.Update(0, 20, 5, 3));
+        Assert.False(window.Update(0, 20, 6, 2));
+        Assert.False(window.Update(0, 32, 6, 3));
+        Assert.True(window.Update(0, 30, 6, 3));
+        Assert.True(window.Update(44_999, 30, 0, 0));
+        Assert.False(window.Update(45_000, 30, 0, 0));
+        Assert.False(window.Update(95_000, 30, 10, 5));
+        for (int seconds = 0; seconds < 180; seconds += 2)
+            Assert.True(window.Update(165_000 + seconds * 1000, 30, 10, 5));
+        Assert.False(window.Update(345_000, 30, 10, 5));
+    }
+
+    [Fact]
+    public async Task 集中掉线只暂停异常房间_重领后自动解除且不重置累计额度()
+    {
+        TestScene.New();
+        var rooms = Enumerable.Range(0, 4).Select(_ => CreateRankedRoom()).ToArray();
+        try
+        {
+            var window = new NetworkIncidentWindow();
+            foreach (var r in rooms.Take(3))
+                foreach (var sid in r.PlayerSessionIds) GameRoomManager.OnPlayerDisconnect(sid);
+            GameRoomManager.CheckNetworkProtection(window);
+            await WaitUntilAsync(() => rooms.Take(3).All(r => r.Engine.State.NetworkProtectionActive));
+            Assert.False(rooms[3].Engine.State.NetworkProtectionActive);
+            var room = rooms[0];
+            lock (room.CleanupGate) Assert.Equal(0, room.DisconnectStartedAt[0]);
+            var left = room.DisconnectGraceRemainingMs.ToArray();
+            for (int i = 0; i < 2; i++)
+                Assert.True(GameRoomManager.TryReclaim(Guid.NewGuid().ToString("N"), room.PlayerAccounts[i]));
+            GameRoomManager.CheckNetworkProtection(window);
+            await WaitUntilAsync(() => !room.Engine.State.NetworkProtectionActive);
+            Assert.Equal(left, room.DisconnectGraceRemainingMs);
+            Assert.True(rooms[1].Engine.State.NetworkProtectionActive);
+        }
+        finally { foreach (var room in rooms) Cleanup(room); }
+    }
+
+    [Fact]
+    public async Task 保护中暂停挂机和新断线宽限_对手不能要求判负_解除后仅扣剩余时间()
+    {
+        TestScene.New();
+        var room = CreateRankedRoom();
+        try
+        {
+            for (int i = 0; i < 2; i++)
+                room.Engine.HandleAction(i, "Mulligan", JsonSerializer.SerializeToElement(new { redraw = false }));
+            room.Engine.Broadcast("ClockTest");
+            var state = room.Engine.State;
+            var active = state.CurrentTurnPlayer;
+            room.InactivityActiveSince = Stopwatch.GetTimestamp() - StopwatchTicks(70_000);
+            lock (room.CleanupGate) GameRoomManager.SetNetworkProtection(room, true);
+            Assert.True(state.OperationClockPaused);
+            Assert.Equal(-1, state.OperationClockActivePlayer);
+            Assert.False(state.InactivityWarningActive);
+            var left = room.InactivityPausedElapsedMs;
+            Assert.InRange(left, 69_990, 72_000);
+            lock (room.CleanupGate) GameRoomManager.SetNetworkProtection(room, false);
+            Assert.Equal(active, state.OperationClockActivePlayer);
+            Assert.True(state.InactivityWarningActive);
+            Assert.InRange(state.InactivityLossRemainingMs, 167_000, 171_000);
+            room.DisconnectGraceRemainingMs[0] = 150;
+            lock (room.CleanupGate) GameRoomManager.SetNetworkProtection(room, true);
+            GameRoomManager.OnPlayerDisconnect(room.PlayerSessionIds[0]);
+            await Task.Delay(250);
+            GameRoomManager.RequestEndByDisconnect(room.PlayerSessionIds[1]);
+            Assert.False(state.IsGameOver);
+            Assert.Equal(150, room.DisconnectGraceRemainingMs[0]);
+            lock (room.CleanupGate) GameRoomManager.SetNetworkProtection(room, false);
+            await WaitUntilAsync(() => state.IsGameOver);
+            Assert.Contains("断线超时", state.GameOverReason);
+        }
+        finally { Cleanup(room); }
+    }
+
     private static GameRoomManager.RoomEntry CreateRankedRoom()
         => CreateTimedRoom(MatchKind.Ranked);
 

@@ -1,6 +1,6 @@
 import { eventBus, type ConnectionState } from "./eventBus";
 import { EndpointPreferences } from "./endpointPreference";
-import { createGameSocket, type GameSocket } from "./dualPathSocket";
+import { createGameSocket, type GameSocket, type PathStats } from "./dualPathSocket";
 import type { MsgBase, MsgGameState, MsgGameStateDelta, MsgLogin, MsgPing, MsgRequestState, MsgSecret } from "@/types/net";
 import {
   DEFAULT_SESSION_REPLACED_NOTICE,
@@ -30,6 +30,7 @@ interface StandbyConnection {
 }
 
 export interface NetworkDiagnostics {
+  paths: PathStats[];
   endpointHost: string;
   connectionGeneration: number;
   handshakeMs: number | null;
@@ -49,6 +50,8 @@ export interface NetworkDiagnostics {
 }
 
 interface PendingDisconnect {
+  paths: PathStats[];
+  paired: boolean;
   account: string;
   startedAt: number;
   disconnectReason: string;
@@ -95,6 +98,7 @@ class NetManagerClass {
   private lastDisconnectReason: string | null = null;
   private authenticatedAccount: string | null = null;
   private pendingDisconnect: PendingDisconnect | null = null;
+  private pathProbeEnabled = false;
   private rttReportedGeneration = 0;
 
   // 重连参数
@@ -157,6 +161,7 @@ class NetManagerClass {
   getDiagnostics(): NetworkDiagnostics {
     const health = this.getEndpointHealth(this.url);
     return {
+      paths: this.pathProbeEnabled ? this.ws?.pathStats?.() ?? [] : [],
       endpointHost: endpointHost(this.url),
       connectionGeneration: this.socketGeneration,
       handshakeMs: this.handshakeMs,
@@ -260,7 +265,7 @@ class NetManagerClass {
     this.socketGeneration++;
     this.resetGameStateBaseline();
     this.pendingPings.clear();
-    this.recordDisconnect(closeReason, 4002);
+    this.recordDisconnect(closeReason, 4002, socket);
     this.notifyConnectionLoss();
     try {
       socket?.close(4002, closeReason);
@@ -295,6 +300,10 @@ class NetManagerClass {
 
     this.startConnectionTimeout(socket, generation, "handshake");
 
+    socket.onpaired = () => {
+      if (this.isCurrentSocket(socket, generation)) this.scheduleHeartbeatDeadline(socket);
+    };
+
     socket.onopen = () => {
       if (!this.isCurrentSocket(socket, generation)) return;
       if (!isReconnectAttempt) this.setState("handshaking");
@@ -320,7 +329,7 @@ class NetManagerClass {
       }
 
       // 关闭帧原文由对端提供，诊断中只保留关闭码。
-      this.recordDisconnect("连接关闭", event.code);
+      this.recordDisconnect("连接关闭", event.code, socket);
       this.notifyConnectionLoss();
       this.onConnectionFailed();
     };
@@ -412,6 +421,7 @@ class NetManagerClass {
         this.wasConnectedBefore = true;
         this.lossNotified = false;
         this.stateDeltaEnabled = Boolean((msg as { stateDeltaEnabled?: boolean }).stateDeltaEnabled);
+        this.pathProbeEnabled = (msg as MsgSecret).pathProbeEnabled === true;
         if (!this.startHeartbeat()) return;
         this.setState(isReconnect ? "recovering" : "connected");
         eventBus.emit("connectSucc");
@@ -492,6 +502,7 @@ class NetManagerClass {
 
   /** 后台定时器可能被冻结，跨越后台的心跳不能用于判定失联或评估线路。 */
   handleBackground() {
+    this.ws?.resetProbes?.();
     this.clearHeartbeatDeadline();
     this.discardStandby();
     this.pendingPings.clear();
@@ -509,6 +520,7 @@ class NetManagerClass {
     }
     const socket = this.ws;
     if (socket && socket.readyState <= WebSocket.OPEN) {
+      if (this.lastHeartbeatAt === -Infinity) socket.resetProbes?.();
       if (this.isConnected && socket.readyState === WebSocket.OPEN) this.sendHeartbeat(socket);
       return;
     }
@@ -580,13 +592,15 @@ class NetManagerClass {
     this.scheduleReconnect();
   }
 
-  private recordDisconnect(reason: string, code: number) {
+  private recordDisconnect(reason: string, code: number, socket: GameSocket | null) {
     this.lastDisconnectReason = reason === "连接关闭" ? `WebSocket ${code}` : reason;
     // 同一次掉线后握手、登录可能反复失败，保留首次失联的线路和原因。
     if (this.pendingDisconnect) {
       this.pendingDisconnect.retryFailures++;
     } else if (this.authenticatedAccount) {
       this.pendingDisconnect = {
+        paths: this.pathProbeEnabled ? socket?.pathStats?.() ?? [] : [],
+        paired: socket?.paired === true,
         account: this.authenticatedAccount,
         startedAt: now(),
         disconnectReason: reason,
@@ -637,7 +651,7 @@ class NetManagerClass {
     this.stopHeartbeat();
     this.resetGameStateBaseline();
     this.pendingPings.clear();
-    this.recordDisconnect(reason, code);
+    this.recordDisconnect(reason, code, socket);
     this.notifyConnectionLoss();
     try {
       // 已经握手的备用线路可以立即发送原账号恢复请求，尽量缩短服务端感知的离线时间。
@@ -693,6 +707,7 @@ class NetManagerClass {
     }
     // 后台仍保活，但不把浏览器节流时间计入线路延迟。
     if (!isForeground()) return;
+    if (this.pathProbeEnabled) socket.probePaths?.(id);
     this.lastHeartbeatAt = sentAt;
     this.pendingPings.set(id, sentAt);
     if (this.pendingPings.size === 1) this.scheduleHeartbeatDeadline(socket);
@@ -716,7 +731,7 @@ class NetManagerClass {
     pushBounded(this.endpointRttSamples, rtt, 5);
     if (!socket.protecting)
       this.endpointPreferences.recordRtt(this.url, percentile(this.endpointRttSamples, 0.5) ?? rtt);
-    const hasNewSamples = this.unsentActionSamples.length > 0 || rtt >= this.SLOW_RTT_MS;
+    const hasNewSamples = socket.protecting || this.unsentActionSamples.length > 0 || rtt >= this.SLOW_RTT_MS;
     if (this.rttReportedGeneration !== this.socketGeneration
       || (hasNewSamples && now() - this.lastDiagnosticsAt >= 60_000)) {
       this.rttReportedGeneration = this.socketGeneration;
@@ -735,21 +750,23 @@ class NetManagerClass {
     // 单次迟到不改变超时策略。首次采样使用本连接的握手耗时交叉判断。
     const lastRtt = Math.min(this.endpointRttSamples.at(-1) ?? 0,
       this.endpointRttSamples.at(-2) ?? this.handshakeMs ?? 0);
+    // 双路同时静默时给第二轮心跳留出机会，仍从最早未回包计时。
     const timeout = Math.min(this.HEARTBEAT_TIMEOUT_MS + this.HEARTBEAT_INTERVAL_MS,
-      Math.max(this.HEARTBEAT_TIMEOUT_MS, this.HEARTBEAT_INTERVAL_MS + lastRtt + 1_000));
+      Math.max(socket.paired ? 10_000 : this.HEARTBEAT_TIMEOUT_MS, this.HEARTBEAT_INTERVAL_MS + lastRtt + 1_000));
     const remaining = timeout - (now() - oldest);
     const established = this.isConnected && !!this.authenticatedAccount && this.endpointRttSamples.length > 0;
     if (this.endpoints.length > 1 && remaining > 0) {
       // 已登录且有心跳记录时提前试连，给跨线路握手留足时间。
-      const lead = established ? this.HEARTBEAT_INTERVAL_MS : this.STANDBY_LEAD_MS;
+      const lead = established || socket.paired ? this.HEARTBEAT_INTERVAL_MS : this.STANDBY_LEAD_MS;
       this.warmupTimer = setTimeout(() => {
-        if (this.ws === socket && isForeground() && now() >= this.nextWarmupAt) this.prepareStandby("silence");
+        if (this.ws === socket && isForeground() && (socket.paired || now() >= this.nextWarmupAt))
+          this.prepareStandby("silence");
       }, Math.max(0, remaining - lead));
     }
     this.heartbeatDeadline = setTimeout(() => {
       if (this.ws !== socket || !isForeground()) return;
       const standby = this.standby;
-      if (established && standby?.purpose === "silence" && !standby.handshake
+      if ((established || socket.paired) && standby?.purpose === "silence" && !standby.handshake
           && standby.socket.readyState <= WebSocket.OPEN) {
         // 两线一起卡顿时保留旧会话，原心跳先到就取消探测，备用先完成则立即接管。
         const extra = oldest + timeout + this.STANDBY_OVERLAP_MS - now();
@@ -779,7 +796,7 @@ class NetManagerClass {
   }
 
   private prepareStandby(purpose: StandbyConnection["purpose"]) {
-    if (this.ws?.paired || this.standby || this.endpoints.length < 2) return;
+    if ((this.ws?.paired && purpose !== "silence") || this.standby || this.endpoints.length < 2) return;
     const url = this.endpoints[this.findNextEndpointIndex()];
     if (url === this.url || this.getEndpointHealth(url).circuitOpenUntil > Date.now()) return;
     const startedAt = now();
@@ -921,6 +938,7 @@ class NetManagerClass {
       proto: "MsgNetworkDiagnostics",
       endpointHost: diagnostics.endpointHost,
       dualPath: this.ws?.paired === true,
+      paths: diagnostics.paths,
       actionWindowP95Ms: percentile(this.unsentActionSamples, 0.95),
       actionSampleCount: this.unsentActionSamples.length,
       handshakeMs: diagnostics.handshakeMs,
@@ -930,6 +948,8 @@ class NetManagerClass {
       endpointFailureCount: diagnostics.endpointFailureCount,
       // 显式选择字段，不发送本地账号或关闭帧文本。账号由服务端从当前会话确定。
       ...(loss && {
+        disconnectPaired: loss.paired,
+        disconnectPaths: loss.paths,
         disconnectReason: loss.disconnectReason,
         disconnectCode: loss.disconnectCode,
         disconnectHost: loss.disconnectHost,

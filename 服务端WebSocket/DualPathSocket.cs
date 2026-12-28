@@ -55,6 +55,7 @@ internal sealed class DualPathSocket : WebSocket
         internal readonly WebSocket Socket = socket;
         internal readonly Channel<Outbound> Writes = Channel.CreateBounded<Outbound>(64);
         internal int PendingBytes;
+        internal long NextProbe;
         internal bool Queue(byte[] frame, TaskCompletionSource? written = null)
         {
             // 允许单条大消息，慢线路不能无限持有未发送快照。
@@ -135,6 +136,17 @@ internal sealed class DualPathSocket : WebSocket
                 {
                     if (!_paths.Contains(path) || State != WebSocketState.Open) break;
                     if (frame.AsSpan().SequenceEqual("@offer"u8)) Offer(path);
+                    else if (frame.AsSpan().StartsWith("@probe "u8))
+                    {
+                        // 只允许固定格式的小包，按线路限频。不能占用游戏序号或广播到另一条路。
+                        var now = Environment.TickCount64;
+                        if (_started && now >= path.NextProbe && frame.Length is > 7 and <= 40
+                            && !frame.AsSpan(7).ContainsAnyExcept("0123456789-"u8))
+                        {
+                            path.NextProbe = now + 1_000;
+                            path.Queue(frame);
+                        }
+                    }
                     else if (!Accept(frame)) { Abort(); break; }
                 }
             }

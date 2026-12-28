@@ -8,7 +8,7 @@ export default async function InactivityRecoveryLayoutVerificationPage({
 }) {
   if (process.env.GRANDUMI_LAYOUT_VERIFICATION !== "1") notFound();
   const { view, device } = await searchParams;
-  const normalizedView = view === "reconnecting" || view === "recovering" || view === "failed"
+  const normalizedView = view === "reconnecting" || view === "recovering" || view === "failed" || view === "protected"
     ? view
     : "warning";
   return (

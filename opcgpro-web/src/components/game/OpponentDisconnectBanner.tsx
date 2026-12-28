@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { eventBus } from "@/net/eventBus";
+import { useGameStore } from "@/store/gameStore";
 
 /**
  * OpponentDisconnectBanner — 对手断线横幅提示
@@ -11,6 +12,7 @@ import { eventBus } from "@/net/eventBus";
  * 断线期间双方操作棋钟暂停，服务端按每名玩家每局累计 90 秒宽限权威判负。
  */
 export default function OpponentDisconnectBanner() {
+  const protectedRoom = useGameStore(s => s.networkProtectionActive && !s.isGameOver);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [timedOut, setTimedOut] = useState(false);
 
@@ -35,11 +37,25 @@ export default function OpponentDisconnectBanner() {
 
   // 本地只负责展示；到 0 后等待服务端权威终局快照。
   useEffect(() => {
-    if (countdown === null) return;
+    if (protectedRoom || countdown === null) return;
     if (countdown <= 0) { setTimedOut(true); return; }
     const t = setInterval(() => setCountdown((n) => (n !== null && n > 0 ? n - 1 : 0)), 1000);
     return () => clearInterval(t);
-  }, [countdown]);
+  }, [countdown, protectedRoom]);
+
+  if (protectedRoom) {
+    return (
+      <div role="status"
+        className="pointer-events-none absolute left-1/2 z-[70] -translate-x-1/2 rounded-lg border border-amber-200/60 bg-slate-950/95 px-5 py-2 text-center text-sm font-bold text-amber-200 shadow-lg"
+        style={{
+          top: "calc(1rem + var(--layout-safe-top, env(safe-area-inset-top)))",
+          maxWidth: "calc(100% - 2rem)",
+        }}
+      >
+        网络波动，已暂停对局计时和断线判负
+      </div>
+    );
+  }
 
   if (countdown === null) return null;
 

@@ -224,6 +224,8 @@ public class GameState
     public int OperationClockActivePlayer { get; set; } = -1;
     public DateTime? OperationClockSyncUtc { get; set; }
     public bool OperationClockPaused { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool NetworkProtectionActive { get; set; }
     public MatchKind MatchKind { get; set; } = MatchKind.UnknownHuman;
 
     /// <summary>海克斯模式的独立权威状态。普通对局保留禁用实例，避免把玩法状态伪装成卡牌 DSL。</summary>

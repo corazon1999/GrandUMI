@@ -182,6 +182,7 @@ public static class StateSnapshotBuilder
                 : state.OperationClockActivePlayer == myIdx ? "my" : "opponent",
             operationClockSyncUtc = state.OperationClockSyncUtc,
             operationClockPaused = state.OperationClockPaused,
+            networkProtectionActive = state.NetworkProtectionActive,
             matchKind = state.MatchKind.ToString(),
             hexState,
             cinematic,

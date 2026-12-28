@@ -88,7 +88,7 @@ async function createConnectionFixture(t, onWarn = () => {}, paired = false) {
 }
 
 const wire = (n, msg) => n + "\n" + JSON.stringify(msg);
-async function pairedGame(t) {
+async function pairedGame(t, pathProbeEnabled = false) {
   const fixture = await createConnectionFixture(t, undefined, true);
   const { NetManager: net, sockets, eventBus } = fixture;
   const messages = [];
@@ -98,7 +98,7 @@ async function pairedGame(t) {
   assert.equal(a.url, endpoints[0] + "?transport=pair-v1");
   a.open();
   assert.equal(JSON.parse(a.sent[0]).proto, "MsgSecret");
-  a.frame(wire(1, { proto: "MsgSecret", result: true }));
+  a.frame(wire(1, { proto: "MsgSecret", result: true, pathProbeEnabled }));
   a.frame(wire(2, { proto: "MsgLogin", result: true, account: "测试" }));
   assert.equal(sockets.length, 1);
   a.frame(wire(3, { proto: "MsgGameState", viewerKind: "player", roomId: "r", tick: 1 }));
@@ -113,6 +113,99 @@ async function pairedGame(t) {
   assert.ok(!JSON.stringify(messages).includes(ticket));
   return { ...fixture, net, a, b, messages };
 }
+
+test("两路静默先并行握手，旧线路在重叠期恢复保留原登录", async t => {
+  const { net, a, b, sockets } = await pairedGame(t);
+  t.mock.timers.tick(5000);
+  const standby = sockets[2];
+  standby.open();
+  assert.equal(standby.sent.length, 1);
+  assert.equal(JSON.parse(standby.sent[0]).proto, "MsgSecret");
+  t.mock.timers.tick(6000);
+  assert.equal(net.state, "connected");
+  const ping = JSON.parse(b.sent.findLast(m => m.includes("MsgPing")).split("\n")[1]);
+  b.frame(wire(4, ping));
+  assert.equal(standby.readyState, 3);
+  assert.equal(net.getDiagnostics().reconnectCount, 0);
+  assert.equal(a.readyState, 1);
+  assert.equal(b.readyState, 1);
+  assert.equal(net.state, "connected");
+});
+
+test("两路都不回包时等待有上限，新握手完成后只接管一次并补报断前线路", async t => {
+  const { net, a, b, sockets, eventBus } = await pairedGame(t, true);
+  let recovered = 0;
+  eventBus.on("reconnected", () => recovered++);
+  t.mock.timers.tick(5000);
+  const standby = sockets[2];
+  standby.open();
+  t.mock.timers.tick(5500);
+  assert.equal(a.readyState, 1);
+  standby.frame(wire(1, { proto: "MsgSecret", result: true }));
+  assert.equal(recovered, 1);
+  assert.equal(a.readyState, 3);
+  assert.equal(b.readyState, 3);
+  standby.frame(wire(2, { proto: "MsgLogin", result: true, account: "测试" }));
+  const report = JSON.parse(standby.sent.findLast(m => m.includes("disconnectReason")).split("\n")[1]);
+  assert.equal(report.disconnectPaired, true);
+  assert.equal(report.disconnectPaths.length, 2);
+  assert.ok(report.disconnectPaths.every(path => path.silentMs >= 10000));
+  assert.equal(sockets.length, 3);
+  assert.equal(net.getDiagnostics().reconnectCount, 1);
+});
+
+test("两路和预连接都无回包，最多等待十三秒进入恢复", async t => {
+  const { net, sockets } = await pairedGame(t);
+  t.mock.timers.tick(5000);
+  sockets[2].open();
+  t.mock.timers.tick(7999);
+  assert.equal(net.state, "connected");
+  t.mock.timers.tick(1);
+  assert.equal(net.state, "reconnecting");
+});
+
+test("逐路原路探针独立测量慢副本，重复回包不污染数据，后台清除旧采样", async t => {
+  const { net, a, b } = await pairedGame(t, true);
+  a.frame(wire(4, JSON.parse(a.sent.find(m => m.includes("MsgPing")).split("\n")[1])));
+  t.mock.timers.tick(5000);
+  const probe = a.sent.at(-1);
+  assert.match(probe, /^@probe /);
+  assert.equal(probe, b.sent.at(-1));
+  t.mock.timers.tick(60);
+  a.frame(probe);
+  t.mock.timers.tick(400);
+  b.frame(probe);
+  a.frame(probe);
+  const [first, second] = net.getDiagnostics().paths;
+  assert.equal(first.rttMs, 60);
+  assert.equal(first.silentMs, 400);
+  assert.equal(second.rttMs, 460);
+  assert.equal(second.silentMs, 0);
+  net.handleBackground();
+  assert.ok(net.getDiagnostics().paths.every(p => p.rttMs === null));
+});
+
+test("直连只能收不能发时不会被代理的业务回包掩盖，单独修复直连", async t => {
+  const { net, a, b, sockets } = await pairedGame(t, true);
+  a.frame(wire(4, JSON.parse(a.sent.find(m => m.includes("MsgPing")).split("\n")[1])));
+  for (let i = 0; i < 4; i++) {
+    t.mock.timers.tick(5000);
+    const ack = wire(5 + i, JSON.parse(b.sent.findLast(m => m.includes("MsgPing")).split("\n")[1]));
+    a.frame(ack);
+    b.frame(ack);
+    b.frame(b.sent.at(-1));
+  }
+  assert.equal(net.state, "connected");
+  assert.equal(a.readyState, 3);
+  assert.equal(b.readyState, 1);
+  assert.ok(net.getDiagnostics().paths[0].misses >= 2);
+  t.mock.timers.tick(2100);
+  b.frame("@ticket " + "C".repeat(64));
+  sockets[2].open();
+  sockets[2].frame("@linked");
+  assert.equal(net.getDiagnostics().paths[0].recoveries, 1);
+  assert.equal(net.getDiagnostics().reconnectCount, 0);
+});
 
 test("并行线路共用一次登录、动作和快照，直连断开后保持对局并修复线路", async t => {
   const { net, a, b, sockets, messages, eventBus } = await pairedGame(t);

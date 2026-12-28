@@ -208,6 +208,7 @@ public static partial class GameRoomManager
         internal bool[] DisconnectedPlayers { get; } = new bool[2];
         internal long[] DisconnectGraceRemainingMs { get; } = [GracePeriodSeconds * 1000L, GracePeriodSeconds * 1000L];
         internal long[] DisconnectStartedAt { get; } = new long[2];
+        internal long[] NetworkLossAt { get; } = new long[2];
         /// <summary>连接诊断只记录代际与次数，不保存会话标识。</summary>
         internal int[] ConnectionGenerations { get; } = [1, 1];
         internal int[] ReconnectCounts { get; } = new int[2];
@@ -1309,7 +1310,7 @@ public static partial class GameRoomManager
     {
         var state = room.Engine.State;
         if (!state.OperationClockEnabled || state.IsGameOver || !state.MulliganBothDone) return -1;
-        if (room.DisconnectedPlayers[0] || room.DisconnectedPlayers[1]) return -1;
+        if (state.NetworkProtectionActive || room.DisconnectedPlayers[0] || room.DisconnectedPlayers[1]) return -1;
         if (state.PendingDrawRequester is not null) return -1;
         if (state.PendingPrompt is { } prompt) return prompt.PlayerIndex;
         if (state.Phase is Phase.BattleBlock or Phase.BattleCounter)
@@ -1515,7 +1516,7 @@ public static partial class GameRoomManager
         CancelOperationClockTimerLocked(room);
         state.OperationClockActivePlayer = playerIndex;
         state.OperationClockPaused = state.MulliganBothDone
-            && (room.DisconnectedPlayers[0] || room.DisconnectedPlayers[1]);
+            && (state.NetworkProtectionActive || room.DisconnectedPlayers[0] || room.DisconnectedPlayers[1]);
         state.OperationClockSyncUtc = DateTime.UtcNow;
         var startedAt = Stopwatch.GetTimestamp();
         room.OperationClockActiveSince = playerIndex is 0 or 1 ? startedAt : 0;
@@ -2423,7 +2424,8 @@ public static partial class GameRoomManager
                 PauseInactivityTrackingLocked(room, cutoff);
                 room.DisconnectedPlayers[idx] = true;
                 room.DisconnectCounts[idx]++;
-                room.DisconnectStartedAt[idx] = cutoff;
+                room.NetworkLossAt[idx] = cutoff;
+                room.DisconnectStartedAt[idx] = room.Engine.State.NetworkProtectionActive ? 0 : cutoff;
                 StopOperationClockLocked(room);
                 room.Engine.State.OperationClockPaused = room.Engine.State.OperationClockEnabled;
                 graceRemaining = room.DisconnectGraceRemainingMs[idx];
@@ -2440,7 +2442,8 @@ public static partial class GameRoomManager
             }));
 
             // 在 CleanupGate 内注册宽限任务；终局清理随后必能观察并取消它，不会留下孤儿判负任务。
-            StartDisconnectGraceTimer(room, idx, sessionId, graceRemaining);
+            if (!room.Engine.State.NetworkProtectionActive)
+                StartDisconnectGraceTimer(room, idx, sessionId, graceRemaining);
         }
     }
 
@@ -2472,7 +2475,7 @@ public static partial class GameRoomManager
             {
                 if (!ReferenceEquals(GetRoom(room.RoomId), room) || room.IsRecoveryPaused
                     || room.Engine.State.IsGameOver || room.PlayerSessionIds[playerIndex] != sessionId
-                    || !room.DisconnectedPlayers[playerIndex]
+                    || room.Engine.State.NetworkProtectionActive || !room.DisconnectedPlayers[playerIndex]
                     || !_grace.TryGetValue(room.RoomId + ":" + sessionId, out var current)
                     || !ReferenceEquals(current, timer)) return Task.CompletedTask;
 
@@ -2509,6 +2512,11 @@ public static partial class GameRoomManager
 
         int oppIdx = 1 - idx;
         var oppSid = room.PlayerSessionIds[oppIdx];
+        if (room.Engine.State.NetworkProtectionActive)
+        {
+            WebSocketBridge.Send(sessionId, new { proto = "MsgActionRejected", reason = "集中掉线保护期间暂停判负" });
+            return;
+        }
 
         // 必须确认对手确实在断线宽限期中（计时器存在），否则拒绝，避免在线方滥用判负
         if (!_grace.TryGetValue(room.RoomId + ":" + oppSid, out var cts))
@@ -2659,13 +2667,15 @@ public static partial class GameRoomManager
                     room.DisconnectGraceRemainingMs[playerIndex] - (long)Math.Ceiling(elapsed));
             }
             room.DisconnectedPlayers[playerIndex] = false;
+            room.NetworkLossAt[playerIndex] = 0;
             room.DisconnectStartedAt[playerIndex] = 0;
             if (wasDisconnected)
             {
                 room.ConnectionGenerations[playerIndex]++;
                 room.ReconnectCounts[playerIndex]++;
             }
-            room.Engine.State.OperationClockPaused = room.DisconnectedPlayers[0] || room.DisconnectedPlayers[1];
+            room.Engine.State.OperationClockPaused = room.Engine.State.NetworkProtectionActive
+                || room.DisconnectedPlayers[0] || room.DisconnectedPlayers[1];
             if (wasDisconnected && !room.Engine.State.OperationClockPaused)
                 StartOperationClockLocked(room, DetermineOperationClockPlayer(room));
             if (wasDisconnected) PersistTournamentDisconnectGrace(room);

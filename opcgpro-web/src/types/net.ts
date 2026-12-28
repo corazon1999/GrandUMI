@@ -87,6 +87,7 @@ export interface MsgSecret extends MsgBase {
   Secret?: string;   // 服务器返回的 AES 密钥
   result?: boolean;  // 版本是否匹配
   stateDeltaEnabled?: boolean; // 服务端确认本连接启用增量快照
+  pathProbeEnabled?: boolean; // 服务端支持按物理连接原路回送探针
 }
 
 // ── 心跳 ──────────────────────────────────────────────────────────────
@@ -1417,6 +1418,7 @@ export interface MsgGameState extends MsgBase {
   operationClockActive?: "my" | "opponent" | null;
   operationClockSyncUtc?: string | null;
   operationClockPaused?: boolean;
+  networkProtectionActive?: boolean;
   matchKind?: "Ranked" | "RankedWild" | "Casual" | "CasualStandard" | "CasualWild" | "Matchmaking" | "RoomCode" | "Friendly" | "Bot" | "Hex" | "UnknownHuman" | "Tournament" | "NewCardExpansion";
   hexState?: HexModeSnapshot | null;
   cinematic?: GameCinematicSnapshot | null;

@@ -245,6 +245,7 @@ interface GameStore {
   operationClockActive: "my" | "opponent" | null;
   operationClockSyncUtc: string | null;
   operationClockPaused: boolean;
+  networkProtectionActive: boolean;
   matchKind: MsgGameState["matchKind"];
   hexState: HexModeSnapshot | null;
   phase: BattlePhase;
@@ -379,6 +380,7 @@ export const useGameStore = create<GameStore>()(
     operationClockActive: null,
     operationClockSyncUtc: null,
     operationClockPaused: false,
+    networkProtectionActive: false,
     matchKind: "UnknownHuman",
     hexState: null,
     phase: "Main",
@@ -520,6 +522,7 @@ export const useGameStore = create<GameStore>()(
         s.operationClockActive = msg.operationClockActive ?? null;
         s.operationClockSyncUtc = msg.operationClockSyncUtc ?? null;
         s.operationClockPaused = msg.operationClockPaused ?? false;
+        s.networkProtectionActive = msg.networkProtectionActive === true && !msg.isGameOver;
         s.matchKind = msg.matchKind ?? "UnknownHuman";
         s.hexState = cloneHexModeSnapshot(msg.hexState ?? null);
         s.isGameOver = preserveTerminal || (msg.isGameOver ?? false);
@@ -786,6 +789,7 @@ export const useGameStore = create<GameStore>()(
       s.operationClockActive = null;
       s.operationClockSyncUtc = null;
       s.operationClockPaused = false;
+      s.networkProtectionActive = false;
       s.matchKind = "UnknownHuman";
       s.hexState = null;
       s.phase = "Main";

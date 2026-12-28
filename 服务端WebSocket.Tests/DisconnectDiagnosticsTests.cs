@@ -6,6 +6,24 @@ namespace GrandUMIServer.Tests;
 
 public sealed class DisconnectDiagnosticsTests
 {
+    [Fact]
+    public void 断前双路只记录白名单线路和有界数字()
+    {
+        var msg = Report();
+        msg["disconnectPaired"] = JsonSerializer.SerializeToElement(true);
+        msg["disconnectPaths"] = JsonSerializer.SerializeToElement(new object[]
+        {
+            new { route = "direct", rttMs = 38, silentMs = 10001, misses = 3, recoveries = 1, open = true },
+            new { route = "proxy", rttMs = 9999999, silentMs = -4, misses = "伪造", recoveries = 2 }
+        });
+        var report = WebSocketBridge.TakeDisconnectReport(new WsSession { Account = "测试" }, msg);
+        Assert.Contains("断前双路=True", report);
+        Assert.Contains("直连[打开=True,往返=38ms,静默=10001ms,未回=3,恢复=1]", report);
+        Assert.Contains("代理[打开=False,往返=600000ms,静默=0ms,未回=-1,恢复=2]", report);
+        Assert.DoesNotContain("伪造", report);
+        msg["paths"] = JsonSerializer.SerializeToElement(new object[] { new { route = "伪造" }, 3 });
+        Assert.Empty(WebSocketBridge.ReadPathMetrics(msg, "paths", true));
+    }
     private static Dictionary<string, JsonElement> Report() =>
         JsonSerializer.Deserialize<Dictionary<string, JsonElement>>("""
         {

@@ -95,7 +95,13 @@ public class WsSession
     public DateTime LastSeenUtc => new(Interlocked.Read(ref _lastSeenUtcTicks), DateTimeKind.Utc);
 
     /// <summary>收到任意客户端消息时刷新，用于识别 WebSocket 半开连接。</summary>
-    public void MarkSeen() => Interlocked.Exchange(ref _lastSeenUtcTicks, DateTime.UtcNow.Ticks);
+    public void MarkSeen()
+    {
+        Interlocked.Exchange(ref _lastSeenUtcTicks, DateTime.UtcNow.Ticks);
+        Interlocked.Exchange(ref LastInboundTimestamp, Stopwatch.GetTimestamp());
+    }
+
+    internal long LastInboundTimestamp = Stopwatch.GetTimestamp();
 
     public bool IsRecentlyActive(TimeSpan maxIdle)
         => DateTime.UtcNow - LastSeenUtc <= maxIdle;

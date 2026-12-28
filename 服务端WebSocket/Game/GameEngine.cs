@@ -136,7 +136,7 @@ public class GameEngine
         "HexDraftStarted", "HexChoiceLocked", "HexDraftResolved",
         "DuelOver", "Surrender", "DrawRequested", "DrawRequestRejected", "DrawAgreed",
         "OperationTimeout", "InactivityWarning", "PlayerActivity", "InactivityTimeout",
-        "DisconnectTimeout", "PlayerDisconnected", "PlayerReconnected",
+        "DisconnectTimeout", "PlayerDisconnected", "PlayerReconnected", "NetworkProtection",
         "DebugOP17CoverageStarted", "DebugOP17CoverageResult",
     };
 

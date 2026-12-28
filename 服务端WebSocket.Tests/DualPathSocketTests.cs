@@ -66,6 +66,12 @@ public sealed class DualPathSocketTests
         await DualPathSocket.JoinAsync(invalid, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2));
         Assert.NotEqual(WebSocketState.Open, invalid.State);
 
+        await Send(b, "@probe 2-8");
+        Assert.Equal("@probe 2-8", await Read(b));
+        await Send(b, "@probe 2-9");
+        await Send(a, "@probe 非法内容");
+        await Send(a, "@probe 2-8");
+        Assert.Equal("@probe 2-8", await Read(a));
         await Send(b, "2\n后到的请求");
         await Send(a, "1\n发动效果");
         Assert.Equal("发动效果", await Read(link));

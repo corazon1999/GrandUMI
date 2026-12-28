@@ -8,6 +8,10 @@ export interface GameSocket {
   send(data: string): void;
   close(code?: number, reason?: string): void;
   setPlaying?(playing: boolean): void;
+  probePaths?(id: string): void;
+  resetProbes?(): void;
+  onpaired?: () => void;
+  pathStats?(): PathStats[];
   readonly protecting?: boolean;
   readonly paired?: boolean;
   readonly activeUrl?: string;
@@ -24,9 +28,21 @@ export function createGameSocket(url: string, endpoints: readonly string[]): Gam
   return new WebSocket(url);
 }
 
-type Path = { socket: WebSocket; url: string; lastData: number };
+export type PathStats = {
+  route: "direct" | "proxy";
+  open: boolean;
+  rttMs: number | null;
+  silentMs: number;
+  misses: number;
+  recoveries: number;
+};
+type Path = {
+  socket: WebSocket; url: string; lastData: number;
+  pending: Map<string, number>; rtt: number | null; lastPong: number;
+};
 
 export class DualPathSocket implements GameSocket {
+  onpaired?: () => void;
   onopen: GameSocket["onopen"] = null;
   onclose: GameSocket["onclose"] = null;
   onerror: GameSocket["onerror"] = null;
@@ -42,6 +58,49 @@ export class DualPathSocket implements GameSocket {
   private gapTimer: ReturnType<typeof setTimeout> | null = null;
   private retry: ReturnType<typeof setTimeout> | null = null;
   private failures = 0;
+  private readonly history = new Map<string, { misses: number; recoveries: number; last: number; rtt: number | null }>();
+
+  // 探针在同一条物理连接上原路返回，不通过业务序号或另一条线路代答。
+  probePaths(id: string) {
+    if (!this.protecting || this.closed) return;
+    const now = Date.now();
+    for (const path of this.paths) {
+      if (path.socket.readyState !== WebSocket.OPEN) continue;
+      const stats = this.history.get(path.url)!;
+      for (const [key, at] of path.pending) {
+        if (now - at < 10_000) continue;
+        path.pending.delete(key);
+        stats.misses++;
+      }
+      try {
+        path.socket.send("@probe " + id);
+        path.pending.set(id, now);
+      } catch { stats.misses++; }
+    }
+  }
+
+  resetProbes() {
+    for (const path of this.paths) {
+      path.pending.clear();
+      path.lastPong = Date.now();
+      path.rtt = null;
+    }
+  }
+
+  pathStats(): PathStats[] {
+    if (!this.protecting) return [];
+    const now = Date.now();
+    return [...this.history].map(([url, stats]) => {
+      const path = this.paths.find(p => p.url === url);
+      return {
+        route: url === direct ? "direct" : "proxy",
+        open: !this.closed && path?.socket.readyState === WebSocket.OPEN,
+        rttMs: path ? path.rtt : stats.rtt,
+        silentMs: Math.max(0, now - (path ? path.lastPong : stats.last)),
+        misses: stats.misses, recoveries: stats.recoveries,
+      };
+    });
+  }
 
   constructor(private readonly first: string, private readonly other: string) {
     const path = this.open(first, "pair-v1");
@@ -62,21 +121,25 @@ export class DualPathSocket implements GameSocket {
   setPlaying(playing: boolean) {
     if (this.playing === playing || this.closed) return;
     this.playing = playing;
-    if (playing) this.offer();
-    else {
+    if (playing) {
+      this.resetProbes();
+      this.offer();
+    } else {
       this.clearRetry();
       this.cancelJoin();
       if (this.paths.length > 1) {
         const [a, b] = this.paths;
         // 结算时保留仍在回包的线路，避免刚好把最后一条可用线路关掉。
-        this.drop(a.socket.readyState !== WebSocket.OPEN || b.lastData - a.lastData > 8000 ? a : b);
+        const keepSecond = b.socket.readyState === WebSocket.OPEN && (a.socket.readyState !== WebSocket.OPEN
+          || b.lastData - a.lastData > 8000 || (b.rtt !== null && b.lastPong - a.lastPong > 10_000));
+        this.drop(keepSecond ? a : b);
       }
     }
   }
 
   private open(url: string, mode: string): Path {
     const socket = new WebSocket(url + "?transport=" + mode);
-    const path = { socket, url, lastData: Date.now() };
+    const path: Path = { socket, url, lastData: Date.now(), pending: new Map(), rtt: null, lastPong: Date.now() };
     socket.onmessage = event => this.receive(path, event.data);
     socket.onerror = event => {
       if (!this.closed && this.paths.length === 1 && this.paths[0] === path) this.onerror?.(event);
@@ -100,6 +163,8 @@ export class DualPathSocket implements GameSocket {
   }
 
   private drop(path: Path) {
+    const stats = this.history.get(path.url);
+    if (stats) stats.misses += path.pending.size;
     this.paths.splice(this.paths.indexOf(path), 1);
     path.socket.close();
     this.scheduleRepair();
@@ -143,12 +208,29 @@ export class DualPathSocket implements GameSocket {
       this.joining = null;
       this.failures = 0;
       path.lastData = Date.now();
+      path.lastPong = path.lastData;
+      const prior = this.history.get(path.url);
+      if (prior) prior.recoveries++;
+      else this.history.set(path.url, { misses: 0, recoveries: 0, last: path.lastData, rtt: null });
       // 不能把加入前的静默期算作两条线路的质量差异。
       this.paths[0].lastData = path.lastData;
       this.paths.push(path);
+      this.onpaired?.();
       return;
     }
     if (!this.paths.includes(path)) return;
+    if (frame.startsWith("@probe ")) {
+      const id = frame.slice(7);
+      const sent = path.pending.get(id);
+      if (sent === undefined) return;
+      path.pending.delete(id);
+      const stats = this.history.get(path.url)!;
+      const now = Date.now();
+      if (now - path.lastPong >= 10_000) stats.recoveries++;
+      stats.last = path.lastPong = now;
+      stats.rtt = path.rtt = Math.max(0, now - sent);
+      return;
+    }
     if (frame.startsWith("@ticket ")) {
       if (!this.protecting || this.joining || this.paths.length !== 1 || !/^@ticket [A-F0-9]{64}$/.test(frame)) return;
       try {
@@ -173,6 +255,8 @@ export class DualPathSocket implements GameSocket {
       return this.fail();
     this.negotiated = true;
     path.lastData = Date.now();
+    if (!this.history.has(path.url))
+      this.history.set(path.url, { misses: 0, recoveries: 0, last: path.lastData, rtt: null });
     if (seq <= this.received || this.waiting.has(seq)) return;
     this.waiting.set(seq, frame.slice(split + 1));
     while (!this.closed && this.waiting.has(this.received + 1)) {
@@ -198,7 +282,9 @@ export class DualPathSocket implements GameSocket {
     for (const path of [...this.paths]) {
       const other = this.paths.find(p => p !== path);
       if (other && other.socket.readyState === WebSocket.OPEN && Date.now() - other.lastData < 8000
-          && (Date.now() - path.lastData > 15_000 || path.socket.bufferedAmount > 524_288)) {
+          && (Date.now() - path.lastData > 15_000 || path.socket.bufferedAmount > 524_288
+            || (other.rtt !== null && Date.now() - other.lastPong < 8000
+              && path.pending.size >= 2 && Date.now() - path.lastPong > 15_000))) {
         this.drop(path);
         continue;
       }

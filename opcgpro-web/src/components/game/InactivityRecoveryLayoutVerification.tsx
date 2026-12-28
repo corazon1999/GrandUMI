@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import InactivityWarningOverlay from "@/components/game/InactivityWarningOverlay";
 import ReconnectOverlay from "@/components/game/ReconnectOverlay";
+import OpponentDisconnectBanner from "@/components/game/OpponentDisconnectBanner";
 import LayoutPreviewFrame from "@/components/home/LayoutPreviewFrame";
 import { NetManager } from "@/net/NetManager";
 import { useGameStore } from "@/store/gameStore";
 import { useNetStore } from "@/store/netStore";
 import type { ConnectionState } from "@/net/eventBus";
 
-type VerificationView = "warning" | "reconnecting" | "recovering" | "failed";
+type VerificationView = "warning" | "protected" | "reconnecting" | "recovering" | "failed";
 
 const FIXTURE_CONNECTION_EPOCH = 9;
 
@@ -25,16 +26,17 @@ export default function InactivityRecoveryLayoutVerification({
 
   useEffect(() => {
     NetManager.disconnect();
-    const connState: ConnectionState = view === "warning" ? "connected" : view;
+    const connState: ConnectionState = view === "warning" || view === "protected" ? "connected" : view;
     const now = new Date();
     useGameStore.setState({
       inactivityActive: "my",
-      inactivityWarningActive: true,
+      inactivityWarningActive: view !== "protected",
+      networkProtectionActive: view === "protected",
       inactivityLossRemainingMs: 158_000,
       inactivitySyncUtc: now.toISOString(),
       serverNowUtc: now.toISOString(),
       isGameOver: false,
-      snapshotConnectionEpoch: view === "warning"
+      snapshotConnectionEpoch: connState === "connected"
         ? FIXTURE_CONNECTION_EPOCH
         : FIXTURE_CONNECTION_EPOCH - 1,
     });
@@ -66,6 +68,7 @@ export default function InactivityRecoveryLayoutVerification({
         {ready && (
           <>
             <InactivityWarningOverlay />
+            <OpponentDisconnectBanner />
             <ReconnectOverlay />
           </>
         )}

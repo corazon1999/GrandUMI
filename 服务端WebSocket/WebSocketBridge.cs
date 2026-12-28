@@ -204,6 +204,10 @@ public static partial class WebSocketBridge
     // ── 连接接受 ──────────────────────────────────────────────────────────
     public static bool IsReady => Volatile.Read(ref _accepting) != 0;
     public static int ConnectionCount => Sessions.Count;
+
+    internal static long LastInbound(string sessionId)
+        => Sessions.TryGetValue(sessionId, out var s) && s.IsLoggedIn && !s.IsSuperseded
+            ? Interlocked.Read(ref s.LastInboundTimestamp) : 0;
     /// <summary>兼容既有调用：在线玩家数始终表示账号索引中的唯一权威会话数。</summary>
     public static int LoggedInCount => GetSessionMetrics().UniqueLoggedInAccountCount;
     public static int LoggedInSessionCount => Sessions.Count(item => item.Value.IsLoggedIn);
@@ -532,7 +536,7 @@ public static partial class WebSocketBridge
     private static readonly object LegacySecret = CreateSecretReply(false);
     private static readonly object DeltaSecret = CreateSecretReply(true);
     private static object CreateSecretReply(bool stateDeltaEnabled)
-        => new { proto = "MsgSecret", Secret = "", result = true, vesion = "0.999", stateDeltaEnabled };
+        => new { proto = "MsgSecret", Secret = "", result = true, vesion = "0.999", stateDeltaEnabled, pathProbeEnabled = true };
 
     private static void OnSecret(WsSession s, Dictionary<string, JsonElement> msg)
     {
@@ -606,7 +610,38 @@ public static partial class WebSocketBridge
         var foreground = Bool(msg, "foreground") ? "前台" : "后台";
         var network = Bool(msg, "offline") ? "离线" : "未提示离线";
         return $"客户端断线补报 {s.Account} 会话={s.SessionId[..8]} 原因={reason} 关闭码={code} "
-            + $"线路={from}→{to} 页面={foreground} 浏览器={network} 重试失败={retries} 恢复耗时={recoveryMs}ms";
+            + $"线路={from}→{to} 页面={foreground} 浏览器={network} 重试失败={retries} 恢复耗时={recoveryMs}ms"
+            + $" 断前双路={Bool(msg, "disconnectPaired")} {ReadPathMetrics(msg, "disconnectPaths", false)}";
+    }
+
+    // 诊断只接受两条已知线路和有界整数，不信任客户端上报的身份、路径或故障判断。
+    internal static string ReadPathMetrics(IReadOnlyDictionary<string, JsonElement> msg, string key, bool record)
+    {
+        if (!msg.TryGetValue(key, out var paths) || paths.ValueKind != JsonValueKind.Array
+            || paths.GetArrayLength() is 0 or > 2) return "";
+        var result = new Dictionary<string, string>();
+        foreach (var path in paths.EnumerateArray())
+        {
+            if (path.ValueKind != JsonValueKind.Object || !path.TryGetProperty("route", out var route)
+                || route.ValueKind != JsonValueKind.String) continue;
+            var name = route.GetString() switch { "direct" => "直连", "proxy" => "代理", _ => null };
+            if (name == null || result.ContainsKey(name)) continue;
+            int Read(string field) => path.TryGetProperty(field, out var v) && v.ValueKind == JsonValueKind.Number
+                && v.TryGetInt32(out var n) ? Math.Clamp(n, 0, 600_000) : -1;
+            var open = path.TryGetProperty("open", out var state) && state.ValueKind == JsonValueKind.True;
+            var rtt = Read("rttMs");
+            var silent = Read("silentMs");
+            var misses = Read("misses");
+            var recovered = Read("recoveries");
+            result[name] = $"{name}[打开={open},往返={rtt}ms,静默={silent}ms,未回={misses},恢复={recovered}]";
+            if (!record) continue;
+            if (open && rtt >= 0 && silent is >= 0 and < 10_000)
+                LatencyDiagnostics.RecordMetric($"物理线路往返:{name}", rtt, "ms");
+            if (silent >= 0) LatencyDiagnostics.RecordMetric($"物理线路静默:{name}", silent, "ms");
+            if (misses >= 0) LatencyDiagnostics.RecordMetric($"物理线路未回累计:{name}", misses, "次");
+            if (recovered >= 0) LatencyDiagnostics.RecordMetric($"物理线路恢复累计:{name}", recovered, "次");
+        }
+        return string.Join(" ", result.Values);
     }
 
     /// <summary>接收线路质量摘要和重连后一次性发送的断线诊断。</summary>
@@ -615,6 +650,7 @@ public static partial class WebSocketBridge
         if (msg.ContainsKey("disconnectReason") && IsCurrentAccountSession(s)
             && TakeDisconnectReport(s, msg) is { } report) Log(report);
         if (!s.TryConsumeRateLimit("network-diagnostics", capacity: 3, refillPerSecond: 1d / 60d)) return;
+        if (s.Socket is DualPathSocket && IsCurrentAccountSession(s)) ReadPathMetrics(msg, "paths", true);
 
         static double Number(IReadOnlyDictionary<string, JsonElement> values, string key)
             => values.TryGetValue(key, out var value)

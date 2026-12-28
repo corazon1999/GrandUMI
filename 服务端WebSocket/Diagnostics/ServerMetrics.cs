@@ -31,6 +31,8 @@ public static class ServerMetrics
         Gauge(output, "grandumi_superseded_sessions", sessions.SupersededSessionCount);
         Counter(output, "grandumi_superseded_sessions_total", sessions.SupersededSessionTotal);
         Gauge(output, "grandumi_rooms", GameRoomManager.RoomCount);
+        Gauge(output, "grandumi_network_protected_rooms", GameRoomManager.ProtectedRoomCount);
+        Counter(output, "grandumi_network_incidents_total", GameRoomManager.NetworkIncidents);
         Gauge(output, "grandumi_spectators", GameRoomManager.SpectatorCount);
         Gauge(output, "grandumi_room_action_queue_depth", GameRoomManager.TotalActionQueueDepth);
         Gauge(output, "grandumi_websocket_max_queue_depth", WebSocketBridge.MaxCurrentOutboundDepth);
