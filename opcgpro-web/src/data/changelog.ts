@@ -20,6 +20,27 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-28-eb06-nine-cards",
+    version: "2026.12.28.1",
+    date: "2026-12-28",
+    title: "EB06 新增 9 张卡，日熊与摩根分号",
+    sections: [
+      {
+        category: "新增",
+        items: [
+          "EB06 新增日熊、既然拔出了枪，那就赌上性命吧、路西、Mr.斯托亚、希尔巴兹·雷利、布鲁克、前进·梅丽号、吉隆和出发吧!!!伟大航路!!!!，共收录 39 张。新卡可查看中文卡图，并可在新开的对局中使用。",
+        ],
+      },
+      {
+        category: "修复",
+        items: [
+          "EB06-004 现为日熊。摩根暂列 EB06-006，最终编号待正式卡表确认。旧卡组如果用了 EB06-004 代表摩根，请重新选择摩根。",
+          "EB06-011「既然拔出了枪，那就赌上性命吧」已按卡面修正为红色事件卡。",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-22-tournament-rewards-dual-path",
     version: "2026.12.22.1",
     date: "2026-12-22",
