@@ -20,6 +20,20 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-28-eb06-issho-moria",
+    version: "2026.12.28.2",
+    date: "2026-12-28",
+    title: "EB06 新增一生和月光·莫利亚",
+    sections: [
+      {
+        category: "新增",
+        items: [
+          "EB06 新增紫色 7 费一生和黑色 9 费月光·莫利亚，共收录 41 张。一生可让对方最多两张休息角色跳过下次重置。莫利亚可在领袖符合条件时让废弃区中最多三张不同名的角色休息登场。",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-28-eb06-nine-cards",
     version: "2026.12.28.1",
     date: "2026-12-28",

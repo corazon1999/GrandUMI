@@ -500,6 +500,28 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-031",
+    "name": "一生",
+    "color": "紫",
+    "type": "角色",
+    "property": "斩",
+    "power": "8000",
+    "cost": "7",
+    "keyWords": "德莱斯罗兹/大将/海军",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "R",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-031.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-033",
     "name": "嘉雅&梅利",
     "color": "紫",
@@ -634,6 +656,28 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-042.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-043",
+    "name": "月光·莫利亚",
+    "color": "黑",
+    "type": "角色",
+    "property": "特",
+    "power": "8000",
+    "cost": "9",
+    "keyWords": "王下七武海/恐怖之船海盗团",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "R",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-043.png",
     "cartograph": ""
   },
   {
