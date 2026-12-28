@@ -20,6 +20,20 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-29-eb06-five-chinese-images",
+    version: "2026.12.29.1",
+    date: "2026-12-29",
+    title: "补齐 EB06 五张中文卡图",
+    sections: [
+      {
+        category: "修复",
+        items: [
+          "EB06 的山智、司克帕·贾鹏、可比、蒙奇·D·路飞、甘·福尔&皮耶尔现已显示中文卡图，替换原有文字占位图。",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-28-eb06-issho-moria",
     version: "2026.12.28.2",
     date: "2026-12-28",
