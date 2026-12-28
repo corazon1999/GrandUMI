@@ -58,21 +58,48 @@ public sealed class EB06_043 : IScriptedEffect, IFieldStaticEffect, ITriggeredEf
     public async Task Resolve(EffectContext ctx)
     {
         int owner = ctx.OwnerIndex;
-        if (!ctx.State.Players[owner].Leader.Info.HasKeyword(Crew)) return;
-        var trash = ctx.State.Players[owner].Trash;
+        var state = ctx.State;
+        var me = state.Players[owner];
+        if (!me.Leader.Info.HasKeyword(Crew) || state.NoPlayCharacterThisTurn.Contains(owner)) return;
+        var trash = me.Trash;
         var selected = new List<CardInstance>();
         // 先确定整批目标，再登场，避免满场替换时新进废弃区的角色被再次选中。
         while (selected.Count < 3)
         {
             var pick = await EastBlueChoices.Pick(ctx, trash,
                 c => c.Info.Kind == CardKind.Character && c.Info.Cost <= 4 && c.Info.HasKeyword(Crew)
+                    && !c.Info.Abilities.Contains("无法通过效果登场")
+                    && (!state.NoPlayCharacterOriginalCostGteThisTurn.TryGetValue(owner, out int threshold)
+                        || c.Info.Cost < threshold)
                     && !selected.Any(other => other.MatchesName(c.Info.Name, ctx.State)
                         || c.MatchesName(other.Info.Name, ctx.State)),
                 "OwnTrashCharacter", $"选择第{selected.Count + 1}张不同名且费用不高于4的《{Crew}》角色休息登场，或结束选择");
             if (pick.Count == 0) break;
             selected.Add(pick[0]);
         }
+        int overflow = me.Characters.Count + selected.Count - 5;
+        if (overflow > 0)
+        {
+            var victims = await EastBlueChoices.Pick(ctx, me.Characters, _ => true, "OverflowTrash",
+                $"登场前请选择{overflow}张原有角色放置到废弃区", overflow, overflow);
+            if (victims.Count != overflow) return;
+            foreach (var victim in victims)
+            {
+                me.Characters.Remove(victim);
+                me.Trash.Add(victim);
+            }
+        }
         foreach (var target in selected)
-            await AtomicOps.PlayFromTrashFree(ctx.State, owner, target, restState: true, explicitPrompts: ctx.Prompts);
+        {
+            int index = state.PendingEnterFields.Count;
+            await AtomicOps.PlayFromTrashFree(state, owner, target, restState: true, explicitPrompts: ctx.Prompts);
+            // 同时登场的角色共享一个触发批次，由玩家决定各自登场效果的顺序。
+            if (selected.Count > 1 && state.PendingEnterFields.Count == index + 1
+                && state.PendingEnterFields[index].CardId == target.Id)
+            {
+                state.PendingEnterFields.RemoveAt(index);
+                state.EnqueueEnterField(owner, target, "trash", simultaneousBatchId: ctx.ExecutionId);
+            }
+        }
     }
 }

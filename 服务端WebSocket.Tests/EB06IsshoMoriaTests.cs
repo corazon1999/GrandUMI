@@ -135,12 +135,51 @@ public sealed class EB06IsshoMoriaTests
         var second = Card("OP06-087");
         me.Trash.AddRange([first, second]);
         var p = new MockPromptService().QueueChoose(Id(first)).QueueChoose(Id(second))
-            .QueueChoose(Id(old)).QueueChoose(Id(me.Characters[2]));
+            .QueueChoose(Id(old), Id(me.Characters[2]));
         await Enter(s, me.Characters[0], p);
         Assert.Equal(5, me.Characters.Count);
+        var overflow = Assert.Single(p.ChooseHistory, h => h.kind == "OverflowTrash");
+        Assert.Equal((2, 2), (overflow.min, overflow.max));
+        Assert.DoesNotContain(Id(first), overflow.choices);
+        Assert.DoesNotContain(Id(second), overflow.choices);
         Assert.Contains(old, me.Trash);
         Assert.Contains(first, me.Characters);
         Assert.Contains(second, me.Characters);
         Assert.All(p.ChooseHistory.Take(2), h => Assert.Equal("OwnTrashCharacter", h.kind));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task 莫利亚排除本回合禁止登场的角色且不误弃场上角色(bool all)
+    {
+        var s = TestScene.New("OP06-080").MyCharacter("EB06-043").Build();
+        var me = s.Players[0];
+        var low = Card("OP06-085");
+        me.Trash.AddRange([low, Card("OP06-083")]);
+        if (all) s.NoPlayCharacterThisTurn.Add(0);
+        else s.NoPlayCharacterOriginalCostGteThisTurn[0] = 4;
+        var p = new MockPromptService().QueueChoose(Id(low));
+        await Enter(s, me.Characters[0], p);
+        if (all) Assert.Empty(p.ChooseHistory);
+        else Assert.Equal([Id(low)], Assert.Single(p.ChooseHistory).choices);
+        Assert.Equal(all ? 1 : 2, me.Characters.Count);
+        Assert.Equal(13, s.CurrentCostOf(0, me.Characters[0]));
+    }
+
+    [Fact]
+    public async Task 莫利亚同批登场角色可选择触发顺序()
+    {
+        var s = TestScene.New("OP06-080").MyCharacter("EB06-043").Build();
+        var me = s.Players[0];
+        var first = Card("OP06-081");
+        var second = Card("OP06-082");
+        me.Trash.AddRange([first, second]);
+        me.Deck.AddRange([Card("EB06-004"), Card("EB06-006"), Card("EB06-031")]);
+        var p = new MockPromptService().QueueChoose(Id(first)).QueueChoose(Id(second)).QueueChoose(Id(second));
+        await Enter(s, me.Characters[0], p);
+        var order = Assert.Single(p.ChooseHistory, h => h.kind == "EffectOrder");
+        Assert.Equal([Id(first), Id(second)], order.choices);
+        Assert.True(first.IsTapped && second.IsTapped);
     }
 }
