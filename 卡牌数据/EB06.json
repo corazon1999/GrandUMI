@@ -68,6 +68,28 @@
   },
   {
     "number": "EB06-004",
+    "name": "日熊",
+    "color": "红",
+    "type": "角色",
+    "property": "斩",
+    "power": "1000",
+    "cost": "1",
+    "keyWords": "东海/山贼",
+    "counter": "反击+2000",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "R",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-004.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-006",
     "name": "摩根",
     "color": "红",
     "type": "角色",
@@ -83,7 +105,7 @@
     "subscript": 5,
     "trigger": "",
     "set": "特别补充包【EBC-06】",
-    "image": "/cards/eb06/EB06-004.png",
+    "image": "/cards/eb06/EB06-006.png",
     "cartograph": ""
   },
   {
@@ -153,6 +175,28 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-009.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-011",
+    "name": "既然拔出了枪，那就赌上性命吧",
+    "color": "红",
+    "type": "事件",
+    "property": "",
+    "power": "",
+    "cost": "6",
+    "keyWords": "东海/红发海盗团",
+    "counter": "",
+    "effectTags": [
+      "EventMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "【触发】抽取2张卡牌，丢弃我方的1张手牌。",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-011.png",
     "cartograph": ""
   },
   {
@@ -386,6 +430,28 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-026",
+    "name": "路西",
+    "color": "蓝",
+    "type": "角色",
+    "property": "打",
+    "power": "3000",
+    "cost": "2",
+    "keyWords": "德莱斯罗兹/草帽一伙",
+    "counter": "反击+2000",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "R",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-026.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-027",
     "name": "路西",
     "color": "蓝",
@@ -407,6 +473,30 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-027.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-028",
+    "name": "Mr.斯托亚",
+    "color": "蓝",
+    "type": "角色",
+    "property": "打",
+    "power": "5000",
+    "cost": "4",
+    "keyWords": "德莱斯罗兹/黑胡子海盗团",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField",
+      "PreKO",
+      "OnAllyWillLeaveField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-028.png",
     "cartograph": ""
   },
   {
@@ -451,6 +541,28 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-034.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-035",
+    "name": "希尔巴兹·雷利",
+    "color": "紫",
+    "type": "角色",
+    "property": "斩",
+    "power": "7000",
+    "cost": "6",
+    "keyWords": "原罗杰海盗团",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-035.png",
     "cartograph": ""
   },
   {
@@ -569,6 +681,29 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-046",
+    "name": "布鲁克",
+    "color": "黑",
+    "type": "角色",
+    "property": "斩",
+    "power": "6000",
+    "cost": "5",
+    "keyWords": "草帽一伙",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnEnterField",
+      "OnKO"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-046.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-047",
     "name": "蒙奇·D·路飞",
     "color": "黑",
@@ -588,6 +723,28 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-047.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-051",
+    "name": "前进·梅丽号",
+    "color": "黑",
+    "type": "舞台",
+    "property": "",
+    "power": "",
+    "cost": "1",
+    "keyWords": "东海/草帽一伙",
+    "counter": "",
+    "effectTags": [
+      "OnEnterField"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-051.png",
     "cartograph": ""
   },
   {
@@ -659,6 +816,28 @@
     "cartograph": ""
   },
   {
+    "number": "EB06-056",
+    "name": "吉隆",
+    "color": "黄",
+    "type": "角色",
+    "property": "打",
+    "power": "5000",
+    "cost": "4",
+    "keyWords": "革命军",
+    "counter": "反击+1000",
+    "effectTags": [
+      "OnAttackDeclare"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "【触发】我方领袖拥有《革命军》特征且双方生命区卡牌的张数合计不多于5张的场合，此卡牌登场。",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-056.png",
+    "cartograph": ""
+  },
+  {
     "number": "EB06-058",
     "name": "蒙奇·D·龙",
     "color": "黄",
@@ -680,6 +859,28 @@
     "trigger": "",
     "set": "特别补充包【EBC-06】",
     "image": "/cards/eb06/EB06-058.png",
+    "cartograph": ""
+  },
+  {
+    "number": "EB06-060",
+    "name": "出发吧!!!伟大航路!!!!",
+    "color": "黄",
+    "type": "事件",
+    "property": "",
+    "power": "",
+    "cost": "1",
+    "keyWords": "东海/草帽一伙",
+    "counter": "",
+    "effectTags": [
+      "EventMain"
+    ],
+    "abilities": [],
+    "effectEvent": "",
+    "rarity": "C",
+    "subscript": 5,
+    "trigger": "【触发】发动此卡牌的【主要】效果。",
+    "set": "特别补充包【EBC-06】",
+    "image": "/cards/eb06/EB06-060.png",
     "cartograph": ""
   }
 ]

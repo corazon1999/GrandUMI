@@ -33,7 +33,7 @@ public sealed class EB06StarterCardEffectsTests
     }
 
     [Theory]
-    [InlineData("EB06", 30)]
+    [InlineData("EB06", 39)]
     [InlineData("ST37", 17)]
     [InlineData("ST38", 17)]
     public void 新系列卡牌与各时机通过加载及运行时登记(string set, int count)
@@ -45,13 +45,13 @@ public sealed class EB06StarterCardEffectsTests
         {
             Assert.Equal(CardPlayability.Playable, info.Playability);
             var effect = ScriptedEffectRegistry.TryGet(info.Number);
-            if (info.Number is "EB06-004" or "ST37-004" or "ST37-011" or "ST38-002" or "ST38-014")
+            if (info.Number is "EB06-006" or "ST37-004" or "ST37-011" or "ST38-002" or "ST38-014")
             {
                 Assert.Empty(info.EffectTags);
                 Assert.Null(effect);
                 continue;
             }
-            if (info.Number is "EB06-003" or "EB06-033" or "EB06-042" or "EB06-052")
+            if (info.Number is "EB06-003" or "EB06-033" or "EB06-042" or "EB06-052" or "EB06-060")
             {
                 var instance = new CardInstance { Info = info };
                 foreach (var tag in info.EffectTags)

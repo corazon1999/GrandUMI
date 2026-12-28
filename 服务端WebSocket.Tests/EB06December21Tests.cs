@@ -110,11 +110,11 @@ public sealed class EB06December21Tests
     [Fact]
     public async Task 甘福尔按对手生命数和当前费用筛选可击倒目标()
     {
-        var s = TestScene.New().MyCharacter("EB06-053").MyHandAdd("EB06-004")
+        var s = TestScene.New().MyCharacter("EB06-053").MyHandAdd("EB06-006")
             .OppCharacter("EB06-044").OppCharacter("EB06-002").Build();
         var me = s.Players[0];
         var opp = s.Players[1];
-        opp.LifeArea.AddRange(Enumerable.Range(0, 3).Select(_ => Card("EB06-004")));
+        opp.LifeArea.AddRange(Enumerable.Range(0, 3).Select(_ => Card("EB06-006")));
         var target = opp.Characters[0];
         var p = new MockPromptService().QueueChoose(me.Hand[0].Id.ToString()).QueueChoose(target.Id.ToString());
         await Run(s, me.Characters[0], p);

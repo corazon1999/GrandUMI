@@ -94,5 +94,31 @@
         }
       ]
     }
+  },
+  "EB06-060": {
+    "main": {
+      "then": [
+        {
+          "op": "LookTopReveal",
+          "count": 5,
+          "max": 1,
+          "match": {
+            "originalCostGte": 6
+          },
+          "restTo": "bottom"
+        }
+      ]
+    },
+    "trigger": [
+      {
+        "op": "LookTopReveal",
+        "count": 5,
+        "max": 1,
+        "match": {
+          "originalCostGte": 6
+        },
+        "restTo": "bottom"
+      }
+    ]
   }
 }

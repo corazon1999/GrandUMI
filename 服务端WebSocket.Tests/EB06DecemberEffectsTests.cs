@@ -17,7 +17,7 @@ public sealed class EB06DecemberEffectsTests
         var source = Card(number);
         if (source.Info.Kind == CardKind.Character) me.Characters.Add(source);
         me.Deck.Clear();
-        me.Deck.AddRange(Enumerable.Range(0, 8).Select(_ => Card("EB06-004")));
+        me.Deck.AddRange(Enumerable.Range(0, 8).Select(_ => Card("EB06-006")));
         return (state, me, state.Players[1], source);
     }
 
@@ -28,7 +28,7 @@ public sealed class EB06DecemberEffectsTests
     [Fact]
     public void 摩根无效果且有两千反击()
     {
-        var (_, _, _, card) = Setup("EB06-004");
+        var (_, _, _, card) = Setup("EB06-006");
         Assert.Equal(2000, card.Info.Counter);
         Assert.Equal(6000, card.Info.Power);
         Assert.Empty(card.Info.EffectTags);
@@ -41,7 +41,7 @@ public sealed class EB06DecemberEffectsTests
     {
         var (s, me, opp, source) = Setup("EB06-008");
         var legal = Card("EB06-025");
-        var strong = Card("EB06-004");
+        var strong = Card("EB06-006");
         strong.PowerModThisTurn = 1000;
         opp.Characters.AddRange([strong, legal]);
         var prompts = new MockPromptService().QueueConfirm(pay);
@@ -59,7 +59,7 @@ public sealed class EB06DecemberEffectsTests
     public async Task 艾狄欧依次休息KO并封锁剩余角色(string leader, bool enabled)
     {
         var (s, _, opp, source) = Setup("EB06-012", leader);
-        var target = Card("EB06-004");
+        var target = Card("EB06-006");
         var survivor = Card("EB06-015");
         survivor.IsTapped = true;
         opp.Characters.AddRange([target, survivor]);
@@ -72,8 +72,8 @@ public sealed class EB06DecemberEffectsTests
     }
 
     [Theory]
-    [InlineData("EB06-004", 1, true)]
-    [InlineData("EB06-004", 0, false)]
+    [InlineData("EB06-006", 1, true)]
+    [InlineData("EB06-006", 0, false)]
     [InlineData("EB06-012", 1, false)]
     public async Task 爱比达仅能代替其他东海角色因对方效果离场(string number, int side, bool saved)
     {
@@ -126,7 +126,7 @@ public sealed class EB06DecemberEffectsTests
     public async Task 莉姆双时机检索五选二并按顺序放底(EffectTrigger trigger)
     {
         var (s, me, _, source) = Setup("EB06-018");
-        var top = new[] { Card("EB06-012"), Card("EB06-004"), Card("EB06-018"), Card("EB06-025"), Card("EB06-012") };
+        var top = new[] { Card("EB06-012"), Card("EB06-006"), Card("EB06-018"), Card("EB06-025"), Card("EB06-012") };
         me.Deck.InsertRange(0, top);
         var prompts = new MockPromptService().QueueChoose(Id(top[0]), Id(top[2]))
             .QueueChoose(Id(top[3]), Id(top[4]), Id(top[1]));
@@ -162,7 +162,7 @@ public sealed class EB06DecemberEffectsTests
         var krieg = Card("EB06-015");
         if (hasKrieg) me.Characters.Add(krieg);
         me.CostArea.AddRange(Enumerable.Range(0, 4).Select(_ => new DonCard { State = DonState.Rest }));
-        var target = Card("EB06-004");
+        var target = Card("EB06-006");
         target.IsTapped = true;
         target.CostModThisTurn = mode == 0 ? -1 : 2;
         opp.Characters.AddRange([Card("EB06-025"), target]);
@@ -203,7 +203,7 @@ public sealed class EB06DecemberEffectsTests
         var (s, me, opp, source) = Setup("EB06-027", leader);
         var legal = Card("OP10-041");
         me.Hand.AddRange([Card("OP10-060"), Card("OP06-038"), Card("EB06-020"), legal]);
-        var target = Card("EB06-004");
+        var target = Card("EB06-006");
         opp.Characters.Add(target);
         var prompts = new MockPromptService();
         await Run(s, source, prompts);

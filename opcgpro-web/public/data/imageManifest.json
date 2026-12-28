@@ -1090,7 +1090,10 @@
     "/cards/eb06/EB06-003.png?v=8d6dd9f23b04"
   ],
   "EB06-004": [
-    "/cards/eb06/EB06-004.png?v=56efd2b77002"
+    "/cards/eb06/EB06-004.png?v=c0c30d9435a4"
+  ],
+  "EB06-006": [
+    "/cards/eb06/EB06-006.png?v=56efd2b77002"
   ],
   "EB06-007": [
     "/cards/eb06/EB06-007.png?v=de6bb3785120"
@@ -1100,6 +1103,9 @@
   ],
   "EB06-009": [
     "/cards/eb06/EB06-009.png?v=c16c74f43dde"
+  ],
+  "EB06-011": [
+    "/cards/eb06/EB06-011.png?v=3d1b929dbfa9"
   ],
   "EB06-012": [
     "/cards/eb06/EB06-012.png?v=2c6104fb3d7c"
@@ -1131,14 +1137,23 @@
   "EB06-025": [
     "/cards/eb06/EB06-025.png?v=97f10a5c0979"
   ],
+  "EB06-026": [
+    "/cards/eb06/EB06-026.png?v=dfbfa7db63ba"
+  ],
   "EB06-027": [
     "/cards/eb06/EB06-027.png?v=c7134c1743c8"
+  ],
+  "EB06-028": [
+    "/cards/eb06/EB06-028.png?v=1dbfe5589d6f"
   ],
   "EB06-033": [
     "/cards/eb06/EB06-033.png?v=e5a39c428962"
   ],
   "EB06-034": [
     "/cards/eb06/EB06-034.png?v=4f2562b8b2ee"
+  ],
+  "EB06-035": [
+    "/cards/eb06/EB06-035.png?v=752bd21d0142"
   ],
   "EB06-036": [
     "/cards/eb06/EB06-036.png?v=6c6c59bbe48c"
@@ -1155,8 +1170,14 @@
   "EB06-045": [
     "/cards/eb06/EB06-045.png?v=4439afb7f3bd"
   ],
+  "EB06-046": [
+    "/cards/eb06/EB06-046.png?v=450289fbbe08"
+  ],
   "EB06-047": [
     "/cards/eb06/EB06-047.png?v=2dc3b542d382"
+  ],
+  "EB06-051": [
+    "/cards/eb06/EB06-051.png?v=7c1ab8932b45"
   ],
   "EB06-052": [
     "/cards/eb06/EB06-052.png?v=690ea3439e5f"
@@ -1167,8 +1188,14 @@
   "EB06-055": [
     "/cards/eb06/EB06-055.png?v=15ee44f4b14d"
   ],
+  "EB06-056": [
+    "/cards/eb06/EB06-056.png?v=e799e99866df"
+  ],
   "EB06-058": [
     "/cards/eb06/EB06-058.png?v=1e835cd9d203"
+  ],
+  "EB06-060": [
+    "/cards/eb06/EB06-060.png?v=13dc49021e5b"
   ],
   "OP01-001": [
     "/cards/op01/OP01-001.png",

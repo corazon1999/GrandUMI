@@ -1,9 +1,25 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { decodeSheet, normalizeCard } from "../../tools/import-tencent-doc-card-updates.mjs";
+import { decodeSheet, normalizeCard, mergeTencentCardUpdates } from "../../tools/import-tencent-doc-card-updates.mjs";
 
 const readJson = async (relative) => JSON.parse(await readFile(new URL(relative, import.meta.url), "utf8"));
+
+test("EB06 旧摩根与日熊分号且不串别名，红发事件按卡图修正颜色", async () => {
+  const cards = await readJson("../../卡牌数据/EB06.json");
+  const byNumber = Object.fromEntries(cards.map(card => [card.number, card]));
+  assert.equal(Object.keys(byNumber).length, 39);
+  const higuma = byNumber["EB06-004"], morgan = byNumber["EB06-006"], event = byNumber["EB06-011"];
+  assert.equal(higuma.name, "日熊");
+  assert.equal(higuma.rarity, "R");
+  assert.equal(morgan.name, "摩根");
+  assert.equal(event.color, "红");
+  assert.equal(normalizeCard({ ...event, color: "绿" }, "EB06").color, "红");
+  const old = { ...morgan, number: higuma.number, image: higuma.image };
+  const merged = mergeTencentCardUpdates([old], [higuma, morgan]);
+  assert.deepEqual(merged, [higuma, morgan]);
+  assert.deepEqual(mergeTencentCardUpdates(merged, [higuma, morgan]), merged);
+});
 
 test("新预组共用表识别左移后的资料列并排除空白预留卡号", () => {
   const varint = (number) => {
@@ -55,7 +71,7 @@ test("EB06 和两套预组的新增卡同步到前后端及正画清单", async 
   const manifest = await readJson("../public/data/imageManifest.json");
   const bundle = await readJson("../public/data/allCards.json");
   const additions = {
-    EB06: ["001", "002", "003", "004", "007", "008", "009", "012", "013", "015", "016", "017", "018", "020", "022", "024", "025", "027", "033", "034", "036", "037", "042", "044", "045", "047", "052", "053", "055", "058"],
+    EB06: ["001", "002", "003", "004", "006", "007", "008", "009", "011", "012", "013", "015", "016", "017", "018", "020", "022", "024", "025", "026", "027", "028", "033", "034", "035", "036", "037", "042", "044", "045", "046", "047", "051", "052", "053", "055", "056", "058", "060"],
     ST37: Array.from({ length: 17 }, (_, index) => String(index + 1).padStart(3, "0")),
     ST38: Array.from({ length: 17 }, (_, index) => String(index + 1).padStart(3, "0")),
   };

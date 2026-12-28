@@ -71,6 +71,7 @@ const setCodes = requestedSets.length ? requestedSets : Object.keys(SOURCES);
 // 2026-10-08 已逐张核对中文卡图：补足表格空缺并纠正误填字段。
 // 卡面是这些固定资料的依据，后续重复导入也应保留校正结果。
 const CARD_FACE_OVERRIDES = {
+  "EB06-004": { rarity: "R" },
   // 2026-10-30：最后公开的路飞秘藏卡已核对中文卡面，为第5角标。
   "OP18-118": { subscript: 5 },
   // 2026-10-29：新公开卡均为第5角标，补齐实物照片可核对的数值与双属性。
@@ -285,9 +286,11 @@ export function decodeSheet(buffer, setCode) {
     const numberPattern = new RegExp(`^${setCode}-\\d{3}$`);
     const numberColumn = [4, 3].find(column => numberPattern.test(valueAt(columns, column).toUpperCase()));
     if (numberColumn === undefined) continue;
-    const number = valueAt(columns, numberColumn).toUpperCase();
+    const printed = valueAt(columns, numberColumn).toUpperCase();
     const name = valueAt(columns, numberColumn + 2);
     if (!name) continue;
+    // 日熊卡面为004。摩根样图编号暂不可辨，按表内006位暂存，待正式卡表确认。
+    const number = printed === "EB06-004" && name === "摩根" ? "EB06-006" : printed;
     cards.push({
       row: row + 1,
       number,
@@ -307,6 +310,8 @@ export function decodeSheet(buffer, setCode) {
       alternateImageUrl: numberColumn === 4 ? imageAt(columns, 3) : "",
     });
   }
+  if (setCode === "EB06" && new Set(cards.map(card => card.number)).size !== cards.length)
+    throw new Error("EB06 存在重复卡号，请先核对样图和表格位置。");
   return cards.sort((a, b) => a.number.localeCompare(b.number, "en", { numeric: true }));
 }
 
@@ -345,9 +350,21 @@ export function normalizeCard(card, setCode) {
   };
 }
 
+// 旧快照中的摩根曾占用日熊编号。必须在按卡号筛选新卡前拆开，防止旧名称变成日熊别名。
+function correctMorganNumber(cards) {
+  const old = cards.find(c => c.number === "EB06-004" && c.name === "摩根");
+  if (!old) return cards;
+  const target = cards.find(c => c.number === "EB06-006");
+  if (target && target.name !== "摩根") throw new Error("EB06-006 已被其他卡牌占用，请复核摩根编号。");
+  const rest = cards.filter(c => c !== old);
+  if (!target) rest.push({ ...old, number: "EB06-006", image: "/cards/eb06/EB06-006.png" });
+  return rest;
+}
+
 // 表格曾将罗宾误填到035。先恢复033身份，再执行通常的空值兼容，
 // 避免把罗宾名称、能力和别名错误继承给斯皮德。重复导入不会再次迁移。
 export function mergeTencentCardUpdates(existingCards, importedCards) {
+  existingCards = correctMorganNumber(existingCards);
   const oldRobin = existingCards.find(card => card.number === "EB05-035" && card.name === "妮古·罗宾");
   const robin = importedCards.find(card => card.number === "EB05-033" && card.name === "妮古·罗宾");
   const speed = importedCards.find(card => card.number === "EB05-035" && card.name === "斯皮德");
@@ -512,8 +529,9 @@ async function main() {
     console.log(`读取 ${setCode}……`);
     const buffer = await loadSheetBuffer(SOURCES[setCode].tab, setCode);
     const existingCards = await readExistingCards(setCode);
+    const knownCards = existingCards.filter(c => !(c.number === "EB06-004" && c.name === "摩根"));
     const sourceCards = decodeSheet(buffer, setCode)
-      .filter(card => !newOnly || !existingCards.some(existing => existing.number === card.number))
+      .filter(card => !newOnly || !knownCards.some(existing => existing.number === card.number))
       .map(withTencentImageFallback);
     if (!sourceCards.length) {
       if (!newOnly) throw new Error(`${setCode} 没有已填写的卡牌`);

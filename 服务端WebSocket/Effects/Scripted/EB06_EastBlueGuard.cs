@@ -8,12 +8,14 @@ public abstract class EastBlueGuard : IScriptedEffect, ITriggeredEffectAvailabil
 {
     public abstract string CardNumber { get; }
     protected abstract bool CoversOtherLeaves { get; }
+    protected virtual bool SelfOnly => false;
     protected abstract bool CanPayGuard(PlayerState player);
     protected abstract Task<bool> PayGuard(EffectContext ctx);
     protected abstract Task Enter(EffectContext ctx);
 
     public bool HandlesTrigger(EffectTrigger trigger) => trigger is EffectTrigger.OnEnterField or EffectTrigger.PreKO
-        or EffectTrigger.OnAllyWillBeKOd || (CoversOtherLeaves && trigger == EffectTrigger.OnAllyWillLeaveField);
+        || (!SelfOnly && trigger == EffectTrigger.OnAllyWillBeKOd)
+        || (CoversOtherLeaves && trigger == EffectTrigger.OnAllyWillLeaveField);
 
     private static CardInstance? Victim(PlayerState player, CardInstance source, EffectTrigger trigger,
         IReadOnlyDictionary<string, object?>? payload)
@@ -44,7 +46,7 @@ public abstract class EastBlueGuard : IScriptedEffect, ITriggeredEffectAvailabil
         var player = state.Players[owner];
         return HandlesTrigger(trigger) && player.Characters.Contains(source) && !player.TurnOnceUsed.Contains(Once(source))
             && CanPayGuard(player) && OpponentActs(state, owner, trigger, payload)
-            && Victim(player, source, trigger, payload) is not null;
+            && Victim(player, source, trigger, payload) is { } victim && (!SelfOnly || victim == source);
     }
 
     public async Task Resolve(EffectContext ctx)
@@ -56,7 +58,7 @@ public abstract class EastBlueGuard : IScriptedEffect, ITriggeredEffectAvailabil
         if (!await PayGuard(ctx) || !me.Characters.Contains(victim)) return;
         me.TurnOnceUsed.Add(Once(ctx.Source));
         if (CoversOtherLeaves)
-            ctx.State.MarkPreventEffectLeaveBatch(ctx.OwnerIndex, victim.Id, _ => true,
+            ctx.State.MarkPreventEffectLeaveBatch(ctx.OwnerIndex, victim.Id, card => !SelfOnly || card == victim,
                 isKoReplacement: ctx.Trigger is EffectTrigger.PreKO or EffectTrigger.OnAllyWillBeKOd);
         else
         {
